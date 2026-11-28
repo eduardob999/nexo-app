@@ -63,8 +63,8 @@ function createFirestore(): Firestore {
     return initializeFirestore(app, {
       localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
       // Some mobile networks and browsers block the streaming channel, which leaves the app
-      // on saved data forever. Auto-detect falls back to long polling when that happens.
-      experimentalAutoDetectLongPolling: true,
+      // on saved data forever. Long polling is forced: it is slower but goes through whatever the streaming channel cannot.
+      experimentalForceLongPolling: true,
     });
   } catch (error) {
     resolvedPersistence = 'memory-only';
@@ -74,7 +74,7 @@ function createFirestore(): Firestore {
         'IndexedDB (private browsing) or does not support it.',
       error,
     );
-    return initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+    return initializeFirestore(app, { experimentalForceLongPolling: true });
   }
 }
 

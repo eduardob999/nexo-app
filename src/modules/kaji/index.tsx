@@ -166,6 +166,7 @@ export function KajiModule({ uid, openId }: ModuleProps) {
         <Setup lang={lang} defaultName="" joinHid={hid ? null : joinHid}
           onCreate={async (name, me) => { await createHousehold(uid, name, me, lang); }}
           onJoin={async (h, me) => { await join(uid, h, me, lang); window.location.hash = '#/kaji'; }} />
+        <p className="empty">{(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''}</p>
       </main>
     );
   }

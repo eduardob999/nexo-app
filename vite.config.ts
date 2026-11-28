@@ -78,7 +78,7 @@ export default defineConfig({
   base,
   // So the About screen states the shipped version rather than a number kept in
   // step by hand, which is a number that eventually is not.
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(`${version}+${new Date().toISOString().slice(5, 16).replace(/[-:T]/g, '')}`) },
   plugins: [react(), serviceWorkerManifest()],
   build: {
     target: 'es2022',
