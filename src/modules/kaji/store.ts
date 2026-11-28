@@ -64,7 +64,7 @@ export function watchMyHousehold(uid: string, on: (hid: string | null) => void):
             (h) => {
               const members = (h.data() as { members?: Record<string, string> } | undefined)?.members ?? {};
               diag.__nexoDiag += ` | casa ${h.exists() ? 'exists' : 'missing'}, you ${members[uid] ?? 'not a member'}`;
-              if (members[uid]) { on('casa'); return; }
+              if (members[uid]) { void setDoc(doc(db, 'users', uid, 'meta', 'household'), { id: 'casa' }).catch(() => {}); on('casa'); return; }
               on(null);
             },
             (e: unknown) => { diag.__nexoDiag += ` | casa read failed: ${(e as { code?: string }).code ?? String(e)}`; },
@@ -78,6 +78,10 @@ export function watchMyHousehold(uid: string, on: (hid: string | null) => void):
 }
 
 export async function createHousehold(uid: string, name: string, myName: string, lang: 'en' | 'es' | 'ja'): Promise<string> {
+  // Last line of defence: a second household beside the real one splits the housework in two. Ask the server, and
+  // refuse if it already names one, whatever the screen believed when the button was pressed.
+  const existing = await getDocFromServer(doc(db, 'users', uid, 'meta', 'household'));
+  if (existing.exists()) throw new Error('You already have a household. Reload the app.');
   const hid = newId();
   const now = Date.now();
   await setDoc(house(hid), clean({ name, members: { [uid]: 'owner' }, names: { [uid]: myName }, langs: { [uid]: lang }, createdAt: now } satisfies HouseholdDoc));
