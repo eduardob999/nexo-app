@@ -57,8 +57,18 @@ export function watchMyHousehold(uid: string, on: (hid: string | null) => void):
       getDocFromServer(doc(db, 'users', uid, 'meta', 'household')).then(
         (d) => {
           const sid = (d.data() as { id?: string } | undefined)?.id ?? null;
-          diag.__nexoDiag = `${diag.__nexoDiag ?? ''} | server says ${d.exists() ? `household ${sid}` : 'no household'}`;
-          on(sid);
+          diag.__nexoDiag = `${diag.__nexoDiag ?? ''} | server says ${d.exists() ? `household ${sid}` : 'no household'} for ${uid}`;
+          if (sid) { on(sid); return; }
+          // The pointer is missing for this session. Look for the household itself: if this account is a member, use it.
+          getDocFromServer(doc(db, 'households', 'casa')).then(
+            (h) => {
+              const members = (h.data() as { members?: Record<string, string> } | undefined)?.members ?? {};
+              diag.__nexoDiag += ` | casa ${h.exists() ? 'exists' : 'missing'}, you ${members[uid] ?? 'not a member'}`;
+              if (members[uid]) { on('casa'); return; }
+              on(null);
+            },
+            (e: unknown) => { diag.__nexoDiag += ` | casa read failed: ${(e as { code?: string }).code ?? String(e)}`; },
+          );
         },
         (e: unknown) => { diag.__nexoDiag = `${diag.__nexoDiag ?? ''} | server read failed: ${(e as { code?: string }).code ?? String(e)}`; },
       );
