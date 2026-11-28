@@ -159,6 +159,10 @@ export function KajiModule({ uid, openId }: ModuleProps) {
   const joinHid = openId?.startsWith('join-') ? openId.slice(5) : null;
   const link = hid ? `${window.location.origin}${window.location.pathname}#/kaji/join-${hid}` : '';
   if (hid === undefined) return <main className="screen"><p className="empty">{t(lang, 'loading')}</p></main>;
+  // A household is known but its documents have not arrived: that is loading, never the place to create a second household.
+  if (hid && (!data || !actions)) {
+    return <main className="screen"><p className="empty">{t(lang, 'loading')}</p><p className="empty">{(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''} household {hid}</p></main>;
+  }
   if (!hid || !data || !actions) {
     return (
       <main className="screen kaji">
