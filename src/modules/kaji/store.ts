@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDoc, limit as limitTo, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocFromServer, limit as limitTo, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { SEED } from './catalog';
 import type { LedgerEntry } from './ledger';
@@ -50,7 +50,18 @@ export function watchMyHousehold(uid: string, on: (hid: string | null) => void):
     { includeMetadataChanges: true },
     (s) => {
       if (!s.exists() && s.metadata.fromCache) return;
-      on((s.data() as { id?: string } | undefined)?.id ?? null);
+      const id = (s.data() as { id?: string } | undefined)?.id ?? null;
+      if (id) { on(id); return; }
+      // The listener says there is no household. Ask the server directly before believing it, and say why on screen.
+      const diag = window as unknown as { __nexoDiag?: string };
+      getDocFromServer(doc(db, 'users', uid, 'meta', 'household')).then(
+        (d) => {
+          const sid = (d.data() as { id?: string } | undefined)?.id ?? null;
+          diag.__nexoDiag = `${diag.__nexoDiag ?? ''} | server says ${d.exists() ? `household ${sid}` : 'no household'}`;
+          on(sid);
+        },
+        (e: unknown) => { diag.__nexoDiag = `${diag.__nexoDiag ?? ''} | server read failed: ${(e as { code?: string }).code ?? String(e)}`; },
+      );
     },
     () => {},
   );
