@@ -196,8 +196,8 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
               return task ? (
                 <li key={event.id} className="kaji-item">
                   <span className="kaji-ic">{task.icon}</span>
-                  <span className="kaji-main"><b>{taskName(task, lang)}</b><small className="mut">{event.minutes} {t(lang, 'minutes')}{event.note ? ` · ${event.note.length > 40 ? event.note.slice(0, 40) + '…' : event.note}` : ''}</small></span>
-                  <button className={rated ? 'chip-btn' : 'copy-main'} onClick={() => setFlow({ step: 'later', task, event })}>{rated ? t(lang, 'rated') : t(lang, 'rate')}</button>
+                  <span className="kaji-main"><b>{taskName(task, lang)}</b><small className="mut"><button type="button" className="chip-btn small" aria-label={`${t(lang, 'edit')} ${event.minutes} ${t(lang, 'minutes')}`} onClick={() => setFlow({ step: 'later', task, event })}>{event.minutes} {t(lang, 'minutes')} ✎</button>{event.note ? ` · ${event.note.length > 40 ? event.note.slice(0, 40) + '…' : event.note}` : ''}</small></span>
+                  <button className={rated ? 'chip-btn' : 'copy-main'} onClick={() => setFlow({ step: 'later', task, event })}>{rated ? t(lang, 'edit') : t(lang, 'rate')}</button>
                 </li>
               ) : null;
             })}
