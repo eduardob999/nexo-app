@@ -557,8 +557,6 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .sleep-links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .linkish { border: 0; background: none; padding: 8px 0; min-height: 44px; font-size: 14px; color: var(--accent); text-decoration: underline; }
 .sleep-edit { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
-.sleep-edit label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-.sleep-edit input { height: 44px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 16px var(--mono); }
 .sleep-sheet { max-height: 92dvh; overflow-y: auto; }
 .sleep-sheet .sheet-foot { position: sticky; bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); z-index: 1; background: var(--surface); padding-bottom: calc(24px + env(safe-area-inset-bottom)); margin-bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); }
 .sheet-title { font-size: 20px; }
@@ -913,3 +911,22 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji-hs-src { padding: 12px 16px; } .kaji-hs-src input, .kaji-hs-src textarea { width: 100%; box-sizing: border-box; } .kaji-hs-src textarea { border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; padding: 9px 10px; resize: vertical; }
 .kaji-hs-source { flex-wrap: nowrap; align-items: flex-start; } .kaji-hs-url { color: var(--accent); font-size: 14px; overflow-wrap: anywhere; } .kaji-hs-pre { white-space: pre-wrap; font-size: 13.5px; margin: 6px 0 0; overflow-wrap: anywhere; }
 .draft-card-link { display: block; font-size: 13px; color: var(--accent, var(--ink)); margin-bottom: 4px; text-decoration: underline; }
+
+/* Time picker (a time as a button, wheels in a small sheet) and the minutes picker, in place of text boxes. */
+.time-pick { display: inline-grid; gap: 4px; justify-items: start; } .time-pick > small { font-size: 12px; color: var(--muted); }
+.time-field { min-width: 92px; height: 48px; padding: 0 16px; border: 1px solid transparent; border-radius: 14px; background: var(--chip); color: var(--ink); font: 500 20px var(--mono); cursor: pointer; }
+.time-field.unset { color: var(--muted); }
+.time-scrim { z-index: 60; } .time-sheet { max-height: 92dvh; overflow-y: auto; gap: 12px; }
+.wheels { position: relative; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.wheels::before { content: ''; position: absolute; left: 50%; transform: translateX(-50%); top: 88px; width: 220px; height: 44px; border-radius: 14px; background: var(--accent-tint); }
+.wheels > i { position: relative; font: 500 26px var(--mono); font-style: normal; color: var(--ink); }
+.wheel { position: relative; width: 88px; height: 220px; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; padding-top: 88px; box-sizing: border-box; scrollbar-width: none; touch-action: pan-y; border-radius: 14px; -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel::after { content: ''; display: block; height: 88px; }
+.wheel button { display: block; width: 100%; height: 44px; scroll-snap-align: center; border: 0; background: transparent; color: var(--muted); font: 500 22px var(--mono); cursor: pointer; }
+.wheel button.on { color: var(--ink); font-size: 28px; }
+.time-steps { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.mins { display: grid; gap: 10px; }
+.mins-row { display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; gap: 6px; align-items: center; } .mins-row .chip-btn { padding: 0; height: 48px; font-family: var(--mono); }
+.mins output { min-width: 96px; text-align: center; color: var(--ink); } .mins output b { font: 500 34px var(--mono); } .mins output small { color: var(--muted); font-size: 14px; }
+.mins input[type='range'] { width: 100%; height: 32px; accent-color: var(--accent); }

@@ -4,6 +4,7 @@ import { t } from './i18n';
 import type { Lang } from './model';
 import { watchAsks } from './store';
 import type { KajiActions, KajiData } from './ui';
+import { TimeField } from '../../TimeField';
 
 /** The request button for the other person: pick a kind, write a line, send. It becomes a card on the owner's board. */
 export function AskButton({ data, lang, actions, preview }: { data: KajiData; lang: Lang; actions: KajiActions; preview?: Ask[] }) {
@@ -90,7 +91,7 @@ function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string;
             {def.needsWhen ? (
               <div className="kaji-row">
                 <label className="kaji-field"><span>{t(lang, 'askWhen')}</span><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); }} /></label>
-                <label className="kaji-field"><span>{t(lang, 'askTime')}</span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+                <div className="kaji-field"><span>{t(lang, 'askTime')}</span><TimeField bare label={t(lang, 'askTime')} value={time} onChange={setTime} clearLabel="✕" cancelLabel={t(lang, 'cancel')} /></div>
               </div>
             ) : null}
             {err ? <p className="mut" role="alert">{err}</p> : null}

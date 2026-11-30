@@ -6,6 +6,7 @@ import type { Category, Lang, TaskType } from './model';
 import type { KajiActions, KajiData } from './ui';
 import { blankTask, slug } from './quicklog';
 import { taskName } from './view';
+import { TimeField } from '../../TimeField';
 
 const CATS = Object.keys(CATEGORY_LABEL) as Category[];
 
@@ -73,8 +74,8 @@ function EditSheet({ lang, data, task, isNew, onSave, onClose }: { lang: Lang; d
         <label className="kaji-field"><span>{t(lang, 'priorMinutes')}</span><input inputMode="numeric" value={x.priorMinutes} onChange={(e) => set({ priorMinutes: Math.max(1, num(e.target.value, 10)) })} style={{ width: 90 }} /></label>
         {x.mode === 'fixed' || x.window ? (
           <div className="kaji-row">
-            <label className="kaji-field"><span>{t(lang, 'windowFrom')}</span><input type="time" value={x.window?.from ?? '18:00'} onChange={(e) => set({ window: { from: e.target.value, to: x.window?.to ?? '20:00' } })} /></label>
-            <label className="kaji-field"><span>{t(lang, 'windowTo')}</span><input type="time" value={x.window?.to ?? '20:00'} onChange={(e) => set({ window: { from: x.window?.from ?? '18:00', to: e.target.value } })} /></label>
+            <div className="kaji-field"><span>{t(lang, 'windowFrom')}</span><TimeField bare label={t(lang, 'windowFrom')} value={x.window?.from ?? '18:00'} onChange={(v) => set({ window: { from: v, to: x.window?.to ?? '20:00' } })} cancelLabel={t(lang, 'cancel')} /></div>
+            <div className="kaji-field"><span>{t(lang, 'windowTo')}</span><TimeField bare label={t(lang, 'windowTo')} value={x.window?.to ?? '20:00'} onChange={(v) => set({ window: { from: x.window?.from ?? '18:00', to: v } })} cancelLabel={t(lang, 'cancel')} /></div>
           </div>
         ) : null}
         <div className="kaji-field"><span>{t(lang, 'allowed')}</span>

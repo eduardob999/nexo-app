@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Face } from '../../SleepFeedback';
+import { MinutesPicker } from '../../MinutesPicker';
 import { faces, t } from './i18n';
 import { CATEGORY_LABEL } from './i18n';
 import type { Category, Lang, TaskType } from './model';
@@ -26,8 +27,8 @@ export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes,
         <span className="grab" />
         <b className="sheet-title">{task.icon} {task.names[lang]}</b>
         {minutes !== undefined && onMinutes ? (
-          <label className="kaji-field"><span>{t(lang, 'tookMin')} ({t(lang, 'minutes')}) · {t(lang, 'fixClock')}</span>
-            <input inputMode="numeric" pattern="[0-9]*" value={minutes} aria-label={t(lang, 'minutes')} onChange={(e) => { const m = parseInt(e.target.value.replace(/[^0-9]/g, ''), 10); onMinutes(Number.isFinite(m) ? Math.min(m, 1440) : 1); }} style={{ width: 96 }} /></label>
+          <div className="kaji-field"><span>{t(lang, 'tookMin')} · {t(lang, 'fixClock')}</span>
+            <MinutesPicker value={minutes} onChange={onMinutes} unit={t(lang, 'minutes')} label={t(lang, 'tookMin')} /></div>
         ) : null}
         {row('effort', t(lang, 'effort'), 'facesHard')}
         {row('dislike', t(lang, 'mind'), 'facesMind')}
@@ -43,23 +44,20 @@ export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes,
   );
 }
 
-/** "How long, about?" with the last answers as one-tap chips and a field for anything else. */
+/** "How long, about?" with the last answers as one-tap chips and a picker for anything else. */
 export function HowLongSheet({ lang, task, choices, onPick, onCancel }: { lang: Lang; task: TaskType; choices: number[]; onPick: (m: number) => void; onCancel: () => void }) {
-  const [v, setV] = useState('');
-  const n = Number(v);
+  const [n, setN] = useState(choices[0] ?? 25);
   return (
     <div className="scrim" onClick={onCancel}>
-      <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'howLong')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (n > 0) onPick(Math.round(n)); }}>
+      <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'howLong')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); onPick(n); }}>
         <span className="grab" />
         <b className="sheet-title">{task.icon} {task.names[lang]}</b>
         <p className="mut sheet-sub">{t(lang, 'howLong')}</p>
         <div className="kaji-chips">
           {choices.map((m) => <button type="button" key={m} className="chip-btn" onClick={() => onPick(m)}>{m} {t(lang, 'minutes')}</button>)}
         </div>
-        <div className="kaji-row">
-          <input inputMode="numeric" pattern="[0-9]*" placeholder="25" value={v} onChange={(e) => setV(e.target.value.replace(/[^0-9]/g, ''))} aria-label={t(lang, 'minutes')} />
-          <button type="submit" className="copy-main" disabled={!(n > 0)}>{t(lang, 'save')}</button>
-        </div>
+        <MinutesPicker value={n} onChange={setN} unit={t(lang, 'minutes')} label={t(lang, 'howLong')} />
+        <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onCancel}>{t(lang, 'cancel')}</button><button type="submit" className="copy-main">{t(lang, 'save')}</button></div>
       </form>
     </div>
   );

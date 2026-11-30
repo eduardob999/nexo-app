@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { clock, fullPrefs, suggestWake, ymd, type WakeDoc, type WakeFeedback, type WakePrefs, type WakeRecord } from './alarm';
 import { SleepFeedback } from './SleepFeedback';
+import { TimeField } from './TimeField';
 import { fmtHours, hhmm, isMorning, phaseOf, planDoc, planSleep, durationHours, type SleepPlan, type SleepRec } from './sleepmodel';
 import type { Card } from './types';
 
@@ -29,8 +30,8 @@ function EditTimes({ rec, onSave, onClose }: { rec: SleepRec; onSave: (t: { bed:
   const split = (s: string): [number, number] => [Number(s.slice(0, 2)), Number(s.slice(3, 5))];
   return (
     <form className="sleep-edit" onSubmit={(e) => { e.preventDefault(); onSave({ bed: split(bed), wake: up ? split(up) : null }); onClose(); }}>
-      <label>Bed<input type="time" value={bed} onChange={(e) => setBed(e.target.value)} required /></label>
-      <label>Up<input type="time" value={up} onChange={(e) => setUp(e.target.value)} /></label>
+      <TimeField label="Bed" value={bed} onChange={setBed} />
+      <TimeField label="Up" value={up} onChange={setUp} nowLabel="Now" clearLabel="Clear" />
       <button type="submit" className="chip-btn small">Save</button>
       <button type="button" className="chip-btn small" onClick={onClose}>Cancel</button>
     </form>

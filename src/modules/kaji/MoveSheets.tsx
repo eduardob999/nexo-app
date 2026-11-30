@@ -4,6 +4,7 @@ import { REASONS, type Lang, type PlannedItem, type Reason, type Settings, type 
 import { reasonValid, rescheduleOptions } from './reschedule';
 import type { Slot } from './planner';
 import { clockLabel, DAY, dayKey, weekday } from './time';
+import { TimeField } from '../../TimeField';
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -24,10 +25,12 @@ function Chips({ lang, value, onPick, list }: { lang: Lang; value: Reason | null
 export function RescheduleSheet({ lang, task, item, now, settings, nexo = null, nexoWho, onPick, onCancel }: { lang: Lang; task: TaskType; item: PlannedItem; now: number; settings: Settings; nexo?: Slot | null; nexoWho?: string; onPick: (start: number, reason: Reason | null, note: string, toUid?: string) => void; onCancel: () => void }) {
   const [reason, setReason] = useState<Reason | null>(null);
   const [note, setNote] = useState('');
-  const [custom, setCustom] = useState('');
+  const [day, setDay] = useState('');
+  const [time, setTime] = useState('');
   const opts = rescheduleOptions(item, now, settings);
   const label = (id: string, start: number) => `${t(lang, id === 'later' ? 'laterToday' : id === 'evening' ? 'thisEvening' : id === 'weekend' ? 'nextWeekend' : 'tomorrow')} · ${WD[weekday(start)]} ${clockLabel(start)}`;
-  const customMs = custom ? Date.parse(`${custom}:00+09:00`) : NaN;
+  const customMs = day && time ? Date.parse(`${day}T${time}:00+09:00`) : NaN;
+  const days = Array.from({ length: 7 }, (_, n) => now + n * DAY);
   const customOk = Number.isFinite(customMs) && customMs > now;
   const go = (start: number, toUid?: string) => onPick(start, reason, reason === 'other' ? note.trim() : '', toUid);
   return (
@@ -45,9 +48,12 @@ export function RescheduleSheet({ lang, task, item, now, settings, nexo = null, 
         <div className="kaji-pick">
           {opts.map((o, n) => <button type="button" key={o.id} className={n === 0 && !nexo ? 'copy-main' : 'chip-btn'} onClick={() => go(o.start)}>{label(o.id, o.start)}</button>)}
         </div>
-        <label className="kaji-field"><span>{t(lang, 'pickTime')}</span>
-          <span className="kaji-row"><input type="datetime-local" value={custom} min={`${dayKey(now)}T00:00`} max={`${dayKey(now + 6 * DAY)}T23:59`} onChange={(e) => setCustom(e.target.value)} />
-            <button type="button" className="chip-btn" disabled={!customOk} onClick={() => go(customMs)}>{t(lang, 'setTime')}</button></span></label>
+        <div className="kaji-field"><span>{t(lang, 'pickTime')}</span>
+          <div className="kaji-chips">
+            {days.map((d) => <button type="button" key={dayKey(d)} className="chip-btn small" aria-pressed={day === dayKey(d)} onClick={() => setDay(day === dayKey(d) ? '' : dayKey(d))}>{WD[weekday(d)]} {Number(dayKey(d).slice(8))}</button>)}
+          </div>
+          <span className="kaji-row"><TimeField bare label={t(lang, 'pickTime')} value={time} onChange={setTime} cancelLabel={t(lang, 'cancel')} />
+            <button type="button" className="chip-btn" disabled={!customOk} onClick={() => go(customMs)}>{t(lang, 'setTime')}</button></span></div>
         <p className="mut sheet-sub">{t(lang, 'whyOptional')}</p>
         <Chips lang={lang} value={reason} onPick={setReason} list={REASONS.filter((r) => r !== 'dislike')} />
         {reason === 'other' ? <input className="kaji-text" maxLength={200} value={note} placeholder={t(lang, 'reasonText')} onChange={(e) => setNote(e.target.value)} /> : null}

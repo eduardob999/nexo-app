@@ -7,6 +7,7 @@ import { t } from './i18n';
 import { DEFAULT_SETTINGS, type Lang, type Settings } from './model';
 import { DAY } from './time';
 import type { KajiActions, KajiData } from './ui';
+import { TimeField } from '../../TimeField';
 
 export function SettingsScreen({ data, actions, lang, link }: { data: KajiData; actions: KajiActions; lang: Lang; link: string }) {
   const s = data.settings;
@@ -30,8 +31,8 @@ export function SettingsScreen({ data, actions, lang, link }: { data: KajiData; 
         ) : null}
         <label className="setting"><span>{t(lang, 'buffer')}</span><input inputMode="numeric" value={s.bufferMin} onChange={(e) => save({ bufferMin: num(e.target.value, 15) })} style={{ maxWidth: 80 }} /></label>
         <label className="setting"><span>{t(lang, 'freeze')}</span><input inputMode="numeric" value={s.freezeMin} onChange={(e) => save({ freezeMin: num(e.target.value, 120) })} style={{ maxWidth: 80 }} /></label>
-        <div className="setting"><span>{t(lang, 'slot')}</span><span className="kaji-row"><input type="time" value={s.slot.from} onChange={(e) => save({ slot: { ...s.slot, from: e.target.value } })} /><input type="time" value={s.slot.to} onChange={(e) => save({ slot: { ...s.slot, to: e.target.value } })} /></span></div>
-        <div className="setting"><span>{t(lang, 'quiet')}</span><span className="kaji-row"><input type="time" value={s.quiet.from} onChange={(e) => save({ quiet: { ...s.quiet, from: e.target.value } })} /><input type="time" value={s.quiet.to} onChange={(e) => save({ quiet: { ...s.quiet, to: e.target.value } })} /></span></div>
+        <div className="setting"><span>{t(lang, 'slot')}</span><span className="kaji-row"><TimeField bare label={`${t(lang, 'slot')} 1`} value={s.slot.from} onChange={(v) => save({ slot: { ...s.slot, from: v } })} cancelLabel={t(lang, 'cancel')} /><TimeField bare label={`${t(lang, 'slot')} 2`} value={s.slot.to} onChange={(v) => save({ slot: { ...s.slot, to: v } })} cancelLabel={t(lang, 'cancel')} /></span></div>
+        <div className="setting"><span>{t(lang, 'quiet')}</span><span className="kaji-row"><TimeField bare label={`${t(lang, 'quiet')} 1`} value={s.quiet.from} onChange={(v) => save({ quiet: { ...s.quiet, from: v } })} cancelLabel={t(lang, 'cancel')} /><TimeField bare label={`${t(lang, 'quiet')} 2`} value={s.quiet.to} onChange={(v) => save({ quiet: { ...s.quiet, to: v } })} cancelLabel={t(lang, 'cancel')} /></span></div>
         <label className="setting kaji-slider"><span>{t(lang, 'burden')}: ×{(s.burdenA + s.burdenB * 5).toFixed(1)}</span>
           <input type="range" min={0} max={0.4} step={0.05} value={s.burdenB} onChange={(e) => { const b = Number(e.target.value); save({ burdenB: b, burdenA: Math.round((1.2 - 3 * b) * 100) / 100 }); }} aria-label={t(lang, 'burden')} /></label>
       </div>
@@ -40,8 +41,8 @@ export function SettingsScreen({ data, actions, lang, link }: { data: KajiData; 
       <div className="panel settings secret-form">
         {(s.meals ?? DEFAULT_SETTINGS.meals ?? []).map((w, k, all) => (
           <div className="setting" key={k}><span>{t(lang, ['breakfast', 'lunch', 'dinner'][k] ?? '')}</span><span className="kaji-row">
-            <input type="time" value={w.from} onChange={(e) => save({ meals: all.map((x, j) => (j === k ? { ...x, from: e.target.value } : x)) })} />
-            <input type="time" value={w.to} onChange={(e) => save({ meals: all.map((x, j) => (j === k ? { ...x, to: e.target.value } : x)) })} /></span></div>
+            <TimeField bare label={`${t(lang, ['breakfast', 'lunch', 'dinner'][k] ?? '')} 1`} value={w.from} onChange={(v) => save({ meals: all.map((x, j) => (j === k ? { ...x, from: v } : x)) })} cancelLabel={t(lang, 'cancel')} />
+            <TimeField bare label={`${t(lang, ['breakfast', 'lunch', 'dinner'][k] ?? '')} 2`} value={w.to} onChange={(v) => save({ meals: all.map((x, j) => (j === k ? { ...x, to: v } : x)) })} cancelLabel={t(lang, 'cancel')} /></span></div>
         ))}
         <label className="setting"><span>{t(lang, 'outDefault')}</span><input inputMode="numeric" value={s.outDefaultMin ?? 240} onChange={(e) => save({ outDefaultMin: num(e.target.value, 240) })} style={{ maxWidth: 80 }} /></label>
         <label className="setting"><span>{t(lang, 'karmaShareLabel')}</span><input inputMode="numeric" value={Math.round((s.karmaShare ?? 0.5) * 100)} onChange={(e) => save({ karmaShare: num(e.target.value, 50) / 100 })} style={{ maxWidth: 80 }} /></label>

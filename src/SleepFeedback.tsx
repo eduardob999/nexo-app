@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TimeField } from './TimeField';
 import type { WakeFeedback, WakeRecord } from './alarm';
 import { clock } from './alarm';
 import { FACTORS, fixTimes, fmtHours, hhmm, durationHours, type SleepRec, type TimeFix } from './sleepmodel';
@@ -49,8 +50,8 @@ export function SleepFeedback({ rec, wakeLog, onSave, onClose }: Props) {
           <b className="sheet-title">How did you sleep?</b>
           <p className="mut sheet-sub">{dur !== null ? `${fmtHours(dur)} asleep. Change the times if they differ.` : 'Check the two times.'}</p>
           <div className="sleep-edit">
-            <label>Fell asleep<input type="time" value={asleep ?? hhmm(new Date(rec.bed))} onChange={(e) => setAsleep(e.target.value)} /></label>
-            <label>Woke up<input type="time" value={woke ?? (rec.wake ? hhmm(new Date(rec.wake)) : '')} onChange={(e) => setWoke(e.target.value)} /></label>
+            <TimeField label="Fell asleep" value={asleep ?? hhmm(new Date(rec.bed))} onChange={setAsleep} />
+            <TimeField label="Woke up" value={woke ?? (rec.wake ? hhmm(new Date(rec.wake)) : '')} onChange={setWoke} nowLabel="Now" />
           </div>
         </div>
         <div className="faces" role="radiogroup" aria-label="How rested">
