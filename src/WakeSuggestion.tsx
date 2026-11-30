@@ -83,7 +83,7 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
         {morning ? (
           <>
             <span className="kicker">GOOD MORNING</span>
-            <p className="wake-q">Bed was <b className="mono">{hhmm(new Date(r.bed))}</b>.<span className="mut"> Tap when you are up to record the night.</span></p>
+            <p className="wake-q">Bed was <b className="mono">{hhmm(new Date(r.bed))}</b>.<span className="mut"> Tap I'm up, then correct the sleep and wake times if needed.</span></p>
             <button className="copy-main big" onClick={() => { onImUp?.(r.night); setSheet(true); }}>I'm up</button>
           </>
         ) : (
@@ -95,7 +95,7 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
         )}
         {morning ? <div className="sleep-links">{editLink()}</div> : null}
         {edit(r)}
-        {sheet && onRate ? <SleepFeedback rec={{ ...r, wake: r.wake ?? new Date().toISOString() }} wakeLog={wake?.log?.[ymd(now)]} onClose={() => setSheet(false)} onSave={(rating, f, n, fb) => { onRate(r.night, rating, f, n); if (fb && onAnswer) { const wr = wake?.log?.[ymd(now)]; if (wr) onAnswer(ymd(now), wr, fb, prefs); } setSheet(false); }} /> : null}
+        {sheet && onRate ? <SleepFeedback rec={{ ...r, wake: r.wake ?? new Date().toISOString() }} wakeLog={wake?.log?.[ymd(now)]} onClose={() => setSheet(false)} onSave={(rating, f, n, fb, times) => { if (times) onEditTimes?.(r.night, times); onRate(r.night, rating, f, n); if (fb && onAnswer) { const wr = wake?.log?.[ymd(now)]; if (wr) onAnswer(ymd(now), wr, fb, prefs); } setSheet(false); }} /> : null}
       </section>
     );
   }
@@ -110,7 +110,7 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
         <button className="copy-main big" onClick={() => setSheet(true)}>Rate your sleep</button>
         <div className="sleep-links">{editLink()}</div>
         {edit(r)}
-        {sheet && onRate ? <SleepFeedback rec={r} wakeLog={wake?.log?.[ymd(now)]} onClose={() => setSheet(false)} onSave={(rating, f, n, fb) => { onRate(r.night, rating, f, n); if (fb && onAnswer) { const wr = wake?.log?.[ymd(now)]; if (wr) onAnswer(ymd(now), wr, fb, prefs); } setSheet(false); }} /> : null}
+        {sheet && onRate ? <SleepFeedback rec={r} wakeLog={wake?.log?.[ymd(now)]} onClose={() => setSheet(false)} onSave={(rating, f, n, fb, times) => { if (times) onEditTimes?.(r.night, times); onRate(r.night, rating, f, n); if (fb && onAnswer) { const wr = wake?.log?.[ymd(now)]; if (wr) onAnswer(ymd(now), wr, fb, prefs); } setSheet(false); }} /> : null}
       </section>
     );
   }

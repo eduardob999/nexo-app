@@ -99,6 +99,29 @@ export function isWeekendNight(night: string): boolean {
   return dow === 0 || dow === 6;
 }
 
+/** The two clock values he can correct, as [hour, minute]. Only the ones he changed are present. */
+export interface TimeFix { bed?: [number, number]; wake?: [number, number] }
+
+const clockPair = (s: string): [number, number] => [Number(s.slice(0, 2)), Number(s.slice(3, 5))];
+
+/**
+ * The record as it will read with the times he typed ("HH:MM", or null for a field he left alone), and what to save.
+ * A field typed back to the recorded minute counts as unchanged, so the exact press time is kept.
+ */
+export function fixTimes(rec: SleepRec, bed: string | null, wake: string | null): { rec: SleepRec; fix: TimeFix | null } {
+  const fix: TimeFix = {};
+  const out: SleepRec = { ...rec };
+  if (bed && bed !== hhmm(new Date(rec.bed))) {
+    fix.bed = clockPair(bed);
+    out.bed = isoLocal(bedDate(rec.night, ...fix.bed));
+  }
+  if (wake && (!rec.wake || wake !== hhmm(new Date(rec.wake)))) {
+    fix.wake = clockPair(wake);
+    out.wake = isoLocal(wakeDate(rec.night, ...fix.wake));
+  }
+  return { rec: out, fix: fix.bed || fix.wake ? fix : null };
+}
+
 // ---------- records ----------
 
 export function durationHours(r: SleepRec): number | null {

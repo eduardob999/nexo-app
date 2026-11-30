@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { WakeFeedback, WakeRecord } from './alarm';
 import { clock } from './alarm';
-import { FACTORS, fmtHours, hhmm, durationHours, type SleepRec } from './sleepmodel';
+import { FACTORS, fixTimes, fmtHours, hhmm, durationHours, type SleepRec, type TimeFix } from './sleepmodel';
 
 const FACES = [
   { v: 1, label: 'Awful', mouth: 'M8 17q4-4 8 0' },
@@ -24,26 +24,34 @@ interface Props {
   rec: SleepRec;
   /** The wake-up suggestion that went off this morning, when it is still unanswered. */
   wakeLog?: WakeRecord | undefined;
-  onSave: (rating: number | null, factors: Record<string, boolean | number>, note: string, wakeFeedback?: WakeFeedback) => void;
+  onSave: (rating: number | null, factors: Record<string, boolean | number>, note: string, wakeFeedback?: WakeFeedback, times?: TimeFix) => void;
   onClose: () => void;
 }
 
-/** The one survey after waking: how rested, what might explain it, and whether the alarm time was right. */
+/** The one survey after waking: when he really slept and woke, how rested, what might explain it, and whether the alarm time was right. */
 export function SleepFeedback({ rec, wakeLog, onSave, onClose }: Props) {
   const [rating, setRating] = useState<number | null>(rec.rating ?? null);
   const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(Object.entries(rec.factors ?? {}).filter(([, v]) => v === true)) as Record<string, boolean>);
   const [note, setNote] = useState(rec.note ?? '');
   const [fb, setFb] = useState<WakeFeedback | undefined>(undefined);
-  const dur = durationHours(rec);
+  // null until he types, so an untouched field follows the record as it arrives.
+  const [asleep, setAsleep] = useState<string | null>(null);
+  const [woke, setWoke] = useState<string | null>(null);
+  const fixed = fixTimes(rec, asleep, woke);
+  const dur = durationHours(fixed.rec);
   const askWake = wakeLog && !wakeLog.feedback;
-  const save = () => onSave(rating, Object.fromEntries(FACTORS.map((f) => [f.key, on[f.key] === true])), note.trim(), fb);
+  const save = () => onSave(rating, Object.fromEntries(FACTORS.map((f) => [f.key, on[f.key] === true])), note.trim(), fb, fixed.fix ?? undefined);
   return (
     <div className="scrim" onClick={onClose}>
       <form className="sheet sleep-sheet" role="dialog" aria-label="How did you sleep" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); save(); }}>
         <span className="grab" />
         <div>
           <b className="sheet-title">How did you sleep?</b>
-          <p className="mut sheet-sub">{dur !== null ? `${fmtHours(dur)}, ` : ''}bed {hhmm(new Date(rec.bed))}{rec.wake ? `, up ${hhmm(new Date(rec.wake))}` : ''}</p>
+          <p className="mut sheet-sub">{dur !== null ? `${fmtHours(dur)} asleep. Change the times if they differ.` : 'Check the two times.'}</p>
+          <div className="sleep-edit">
+            <label>Fell asleep<input type="time" value={asleep ?? hhmm(new Date(rec.bed))} onChange={(e) => setAsleep(e.target.value)} /></label>
+            <label>Woke up<input type="time" value={woke ?? (rec.wake ? hhmm(new Date(rec.wake)) : '')} onChange={(e) => setWoke(e.target.value)} /></label>
+          </div>
         </div>
         <div className="faces" role="radiogroup" aria-label="How rested">
           {FACES.map((f) => (

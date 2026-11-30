@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PREFS } from './alarm';
-import { addDays, axisPos, bars, bedDate, durationHours, factorEffects, fallAsleepMinutes, fmtHours, isoLocal, isWeekendNight, learnedUsualWake, neededHours, nightKey, paybackMinutes, phaseOf, planSleep, sleepDebt, sleepStats, isMorning, type SleepRec } from './sleepmodel';
+import { addDays, axisPos, bars, bedDate, durationHours, factorEffects, fallAsleepMinutes, fixTimes, fmtHours, isoLocal, isWeekendNight, learnedUsualWake, neededHours, nightKey, paybackMinutes, phaseOf, planSleep, sleepDebt, sleepStats, isMorning, type SleepRec } from './sleepmodel';
 import type { Card } from './types';
 
 const L = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo - 1, d, h, mi);
@@ -240,5 +240,29 @@ describe('insights', () => {
     const withE = [1, 2, 3].map((i) => rec(nightsBack(i), 7, 5, { factors: { exercise: true } }));
     const without = [4, 5, 6].map((i) => rec(nightsBack(i), 7, 3, { factors: {} }));
     expect(factorEffects([...withE, ...without]).find((x) => x.key === 'exercise')?.verdict).toBe('helps');
+  });
+});
+
+describe('correcting the times after I\'m up', () => {
+  const r = rec('2026-11-04', 8, null, {}, 23, 40);
+
+  it('saves nothing when he leaves the times, or types the recorded ones', () => {
+    expect(fixTimes(r, null, null).fix).toBeNull();
+    expect(fixTimes(r, '23:40', '07:40').fix).toBeNull();
+    expect(fixTimes(r, '', '').fix).toBeNull();
+  });
+
+  it('takes the real sleep and wake times, across midnight', () => {
+    const f = fixTimes(r, '00:30', '06:50');
+    expect(f.fix).toEqual({ bed: [0, 30], wake: [6, 50] });
+    expect(new Date(f.rec.bed)).toEqual(L(2026, 11, 5, 0, 30));
+    expect(new Date(f.rec.wake as string)).toEqual(L(2026, 11, 5, 6, 50));
+    expect(durationHours(f.rec)).toBeCloseTo(6 + 20 / 60);
+  });
+
+  it('changes only the field he touched', () => {
+    const f = fixTimes(r, null, '06:00');
+    expect(f.fix).toEqual({ wake: [6, 0] });
+    expect(f.rec.bed).toBe(r.bed);
   });
 });
