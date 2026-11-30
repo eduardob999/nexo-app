@@ -63,8 +63,8 @@ function createFirestore(): Firestore {
     return initializeFirestore(app, {
       localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
       // Some mobile networks and browsers block the streaming channel, which leaves the app
-      // on saved data forever. Long polling is forced: it is slower but goes through whatever the streaming channel cannot.
-      experimentalForceLongPolling: true,
+      // on saved data forever. The SDK detects that and switches to long polling.
+      experimentalAutoDetectLongPolling: true,
     });
   } catch (error) {
     resolvedPersistence = 'memory-only';
@@ -74,14 +74,28 @@ function createFirestore(): Firestore {
         'IndexedDB (private browsing) or does not support it.',
       error,
     );
-    return initializeFirestore(app, { experimentalForceLongPolling: true });
+    return initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
   }
 }
 
 export const db: Firestore = createFirestore();
 
+let paused = false;
+
+/** Close the connection while nobody is using the app (idle.ts). Reads stay on the local copy and writes queue. */
+export function pauseNetwork(): void {
+  paused = true;
+  void disableNetwork(db).catch(() => {});
+}
+
+export function resumeNetwork(): void {
+  paused = false;
+  void enableNetwork(db).catch(() => {});
+}
+
 /** Drop and reopen the network connection. A listener that resumed from the background can sit on the cached copy for minutes. */
 export async function reconnect(): Promise<void> {
+  if (paused) return;
   await disableNetwork(db);
   await enableNetwork(db);
 }

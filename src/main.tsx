@@ -1,6 +1,8 @@
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { isFirebaseConfigured, pauseNetwork, resumeNetwork } from './firebase';
+import { pauseWhenUnused } from './idle';
 import { PreviewApp } from './preview/PreviewApp';
 import { captureInstallPrompt } from './install';
 import { ensureBaseline } from './seen';
@@ -39,3 +41,6 @@ createRoot(container).render(<StrictMode><Guard>{previewing ? <PreviewApp /> : <
 ensureBaseline();
 captureInstallPrompt();
 registerServiceWorker();
+if (isFirebaseConfigured && !previewing) {
+  pauseWhenUnused(pauseNetwork, () => { resumeNetwork(); window.dispatchEvent(new Event('nexo:resume')); });
+}

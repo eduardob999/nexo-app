@@ -208,21 +208,14 @@ function OwnerApp() {
       cacheRef.since = Date.now();
       setSyncCache({ cache: true, since: cacheRef.since });
       window.clearTimeout(kick);
-      // One reconnect is not always enough: a connection that stalls during its handshake stays stalled.
-      // Keep trying every 10 seconds, up to eight times, for as long as the server has not answered.
-      let tries = 0;
-      const retry = () => {
-        if (!cacheRef.cache || document.visibilityState === 'hidden' || tries >= 8) return;
-        tries += 1;
-        void reconnect().catch(() => {});
-        kick = window.setTimeout(retry, 10_000);
-      };
-      kick = window.setTimeout(retry, 6_000);
+      // Once only: repeating it while the server refuses (a spent quota) only adds requests.
+      kick = window.setTimeout(() => { if (cacheRef.cache && document.visibilityState !== 'hidden') void reconnect().catch(() => {}); }, 6_000);
     };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
+    window.addEventListener('nexo:resume', wake);
     wake();
-    return () => { stop(); stopNexo(); window.clearInterval(tick); window.clearTimeout(kick); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); };
+    return () => { stop(); stopNexo(); window.clearInterval(tick); window.clearTimeout(kick); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); window.removeEventListener('nexo:resume', wake); };
   }, [user]);
 
   const onChat = route.name === 'chat';
