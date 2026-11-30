@@ -58,6 +58,8 @@ export function registerServiceWorker(): void {
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') void registration.update().catch(() => undefined);
         });
+        // A window that is never hidden would never look again, so also look once an hour.
+        window.setInterval(() => void registration.update().catch(() => undefined), 3_600_000);
 
         // Already waiting: the update installed on a previous visit, or before
         // this listener existed.

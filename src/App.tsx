@@ -11,6 +11,7 @@ import { newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard
 import { doneCutoff } from './shelf';
 import type { RestRec } from './restmodel';
 import { isFirebaseConfigured, reconnect } from './firebase';
+import { retryDelay } from './idle';
 import { nexoSection } from './nexo';
 import { Notes } from './Notes';
 import { Search } from './Search';
@@ -208,8 +209,17 @@ function OwnerApp() {
       cacheRef.since = Date.now();
       setSyncCache({ cache: true, since: cacheRef.since });
       window.clearTimeout(kick);
-      // Once only: repeating it while the server refuses (a spent quota) only adds requests.
-      kick = window.setTimeout(() => { if (cacheRef.cache && document.visibilityState !== 'hidden') void reconnect().catch(() => {}); }, 6_000);
+      // Keep trying while on screen, so a window left open cannot stay stale; each wait is longer than the last.
+      let tries = 0;
+      let askedAt = 0;   // kept apart from cacheRef.since, which says how long the screen has been on saved data
+      const retry = () => {
+        if (document.visibilityState === 'hidden') return;
+        // an answer from the server resets the pace for the next time the connection drops
+        if (cacheRef.cache && Date.now() - Math.max(cacheRef.since, askedAt) >= retryDelay(tries)) { tries += 1; askedAt = Date.now(); void reconnect().catch(() => {}); }
+        else if (!cacheRef.cache) tries = 0;
+        kick = window.setTimeout(retry, 5_000);
+      };
+      kick = window.setTimeout(retry, 5_000);
     };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);

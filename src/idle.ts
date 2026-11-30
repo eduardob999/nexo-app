@@ -1,22 +1,29 @@
 /**
- * Stop talking to the server while nobody is using the app.
+ * Stop talking to the server while the app is in the background.
  *
- * A copy left open keeps its live queries running all night, and every time the connection is re-established the
- * server bills the documents again. That used up the free daily read limit on 2026-11-29 and 30. So the connection
- * is closed after a while in the background, or after a long time with no touch or key, and reopened on return.
- * The local copy stays on screen, and anything written meanwhile is queued by the SDK.
+ * Copies of the app used up the free daily read limit on 2026-11-29 and 30. A window that is on screen stays
+ * connected, however long it goes untouched: he keeps one open and relies on it being current. Only a hidden
+ * one (minimised, another tab, locked phone) disconnects. Notifications are unaffected, they are pushed to the
+ * service worker and do not use this connection. The local copy stays, and writes are queued by the SDK.
  */
 export const HIDDEN_MS = 3 * 60_000;
-export const IDLE_MS = 10 * 60_000;
 
-const INPUTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focus'] as const;
+/**
+ * How long to wait before reopening a connection that is on screen and still has no answer from the server.
+ * It keeps trying for ever, so a window left open cannot stay stale, but ever more slowly, so that a server
+ * that is refusing (a spent quota) is asked four times an hour and no more.
+ */
+export function retryDelay(tries: number): number {
+  const steps = [6_000, 30_000, 2 * 60_000, 5 * 60_000];
+  return steps[tries] ?? 15 * 60_000;
+}
 
 export interface IdleEnv {
-  win: Pick<Window, 'addEventListener' | 'removeEventListener' | 'setTimeout' | 'clearTimeout'>;
+  win: Pick<Window, 'setTimeout' | 'clearTimeout'>;
   doc: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
 }
 
-export function pauseWhenUnused(
+export function pauseWhenHidden(
   pause: () => void,
   resume: () => void,
   env: IdleEnv = { win: window, doc: document },
@@ -24,32 +31,20 @@ export function pauseWhenUnused(
   const { win, doc } = env;
   let paused = false;
   let timer: number | undefined;
-  let deadline = 0;
 
-  const stop = () => { if (!paused) { paused = true; pause(); } };
-  const arm = (ms: number) => {
-    win.clearTimeout(timer);
-    deadline = Date.now() + ms;
-    timer = win.setTimeout(stop, ms);
-  };
-  const used = () => {
-    if (doc.visibilityState === 'hidden') return;
-    if (paused) { paused = false; resume(); arm(IDLE_MS); return; }
-    // pointermove fires constantly: only move the deadline once it has drifted by a few seconds
-    if (deadline - Date.now() < IDLE_MS - 5_000) arm(IDLE_MS);
-  };
   const visibility = () => {
-    if (doc.visibilityState === 'hidden') { arm(HIDDEN_MS); return; }
+    win.clearTimeout(timer);
+    if (doc.visibilityState === 'hidden') {
+      timer = win.setTimeout(() => { if (!paused) { paused = true; pause(); } }, HIDDEN_MS);
+      return;
+    }
     if (paused) { paused = false; resume(); }
-    arm(IDLE_MS);
   };
 
   doc.addEventListener('visibilitychange', visibility);
-  INPUTS.forEach((e) => win.addEventListener(e, used, { passive: true }));
-  arm(doc.visibilityState === 'hidden' ? HIDDEN_MS : IDLE_MS);
+  visibility();
   return () => {
     win.clearTimeout(timer);
     doc.removeEventListener('visibilitychange', visibility);
-    INPUTS.forEach((e) => win.removeEventListener(e, used));
   };
 }

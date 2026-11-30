@@ -82,7 +82,7 @@ export const db: Firestore = createFirestore();
 
 let paused = false;
 
-/** Close the connection while nobody is using the app (idle.ts). Reads stay on the local copy and writes queue. */
+/** Close the connection while the app is in the background (idle.ts). Reads stay on the local copy and writes queue. */
 export function pauseNetwork(): void {
   paused = true;
   void disableNetwork(db).catch(() => {});
