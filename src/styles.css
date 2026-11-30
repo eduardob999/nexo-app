@@ -863,7 +863,10 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji-listitem { flex-wrap: nowrap; }
 .kaji-rt { font-size: 11.5px; color: var(--muted); letter-spacing: .02em; }
 .kaji-tabs button { white-space: nowrap; font-size: 12px; padding: 0 1px; }
+/* nine tabs do not fit a phone: the row scrolls sideways instead of overlapping */
+.kaji-tabs { overflow-x: auto; scrollbar-width: none; } .kaji-tabs button { flex: 1 0 auto; padding: 0 7px; }
 .kaji-ask { display: grid; gap: 6px; padding: 12px 16px; margin-bottom: 8px; } .kaji-askrow { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; } .kaji-askrow small { white-space: nowrap; }
+.kaji-answer { margin: 2px 0 4px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kaji-sheet textarea { border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; padding: 9px 10px; resize: none; }
 .tabs-5 { grid-template-columns: repeat(5, 1fr); } .tabs-5 a { padding-left: 2px; padding-right: 2px; font-size: 11.5px; }
 .kaji-sheet .kaji-text { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; box-sizing: border-box; }

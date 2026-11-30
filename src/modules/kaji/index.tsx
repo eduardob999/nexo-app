@@ -4,6 +4,7 @@ import { estimateFor } from './adapt';
 import { migrateTasks } from './catalog';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
+import { HistoryScreen } from './HistoryScreen';
 import { ListsScreen } from './ListsScreen';
 import { HousingScreen } from './HousingScreen';
 import { MoneyTab } from './MoneyScreen';
@@ -14,7 +15,7 @@ import { applySwaps, plan as makePlan, type Unplaced } from './planner';
 import { SettingsScreen } from './SettingsScreen';
 import { Setup } from './Setup';
 import { backHome, goOut, type Presence } from './home';
-import { addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, saveSettings, saveSurvey, savePlan, saveTask, setAway, setPresence,
+import { addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, saveSettings, saveSurvey, savePlan, saveTask, setAway, setPresence,
   watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchSettings, watchSurvey, watchSwaps, watchTasks,
   type BusyDoc, type HouseholdDoc, type NotToday, type PlanDoc, type Swap } from './store';
 import { dayKey, MIN, weekday } from './time';
@@ -24,8 +25,8 @@ import { WeekScreen } from './WeekScreen';
 
 export { kajiManifest } from './manifest';
 
-type Tab = 'today' | 'week' | 'balance' | 'chores' | 'lists' | 'money' | 'house' | 'more';
-const TABS: Tab[] = ['today', 'week', 'balance', 'chores', 'lists', 'money', 'house', 'more'];
+type Tab = 'today' | 'week' | 'history' | 'balance' | 'chores' | 'lists' | 'money' | 'house' | 'more';
+const TABS: Tab[] = ['today', 'week', 'history', 'balance', 'chores', 'lists', 'money', 'house', 'more'];
 
 /** Kaji is English only. */
 export function initialLang(): Lang {
@@ -39,10 +40,11 @@ export function KajiView({ data, actions, lang, link, tab: forced, previewLists,
     <main className="screen kaji">
       <header className="top"><div><span className="kicker">KAJI</span><h1>{t(lang, 'kajiSub')}</h1></div></header>
       <div className="seg kaji-tabs" role="tablist">
-        {TABS.map((k) => <button key={k} role="tab" aria-pressed={tab === k} onClick={() => setTab(k)} style={{ textTransform: 'none' }}>{t(lang, k)}</button>)}
+        {TABS.map((k) => <button key={k} role="tab" aria-pressed={tab === k} onClick={() => setTab(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
       </div>
       {tab === 'today' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks } : {})} /> : null}
       {tab === 'week' ? <WeekScreen data={data} lang={lang} actions={actions} /> : null}
+      {tab === 'history' ? <HistoryScreen data={data} actions={actions} lang={lang} /> : null}
       {tab === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
       {tab === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
       {tab === 'lists' ? <ListsScreen data={data} lang={lang} {...(previewLists ? { preview: previewLists } : {})} /> : null}
@@ -117,7 +119,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
         for (const w of o?.with ?? []) await logEvent(hid, { taskId: w.taskId, uid, kind: 'done', at: Date.now(), minutes: w.minutes, planned: true, ...(o?.start !== undefined ? { start: o.start } : {}) });
       },
       rate: async (id, r) => rateEvent(hid, id, r),
-      undo: async () => {},
+      undo: async (id) => undoLog(hid, id),
       notToday: async (item) => addNotToday(hid, uid, item.taskId, dayKey(item.start)),
       reschedule: async (item, start, reason, note, toUid) => {
         await logEvent(hid, { taskId: item.taskId, uid, kind: 'rescheduled', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, newStart: start, ...(reason ? { reason } : {}), ...(note ? { note: note.slice(0, 200) } : {}) });

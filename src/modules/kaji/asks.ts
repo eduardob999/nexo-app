@@ -4,8 +4,9 @@ import type { Lang } from './model';
  * A request from the other person to the owner. She picks one of a few kinds and writes a line; it becomes a card on his board and
  * NOTHING is done until he answers it. Her text is only ever quoted back to him, never acted on.
  */
-export type AskKind = 'remind' | 'plan' | 'question' | 'other';
-export interface Ask { id: string; kind: AskKind; text: string; when?: number | null; by: string; byName: string; at: number; state: 'new' | 'sent' | 'done'; cardId?: string }
+/** `call` is her Call Nexo button: Nexo answers it directly, and the answer comes back on the same document. */
+export type AskKind = 'remind' | 'plan' | 'question' | 'other' | 'call';
+export interface Ask { id: string; kind: AskKind; text: string; when?: number | null; by: string; byName: string; at: number; state: 'new' | 'sent' | 'done'; cardId?: string; answer?: string; answeredAt?: number }
 
 export const KINDS: { id: AskKind; icon: string; needsWhen: boolean; label: Record<Lang, string>; hint: Record<Lang, string> }[] = [
   { id: 'remind', icon: '🔔', needsWhen: true, label: { en: 'Remind him', es: 'Recordarle algo', ja: 'リマインド' }, hint: { en: 'Remind him of something, on a day', es: 'Que se acuerde de algo, un día', ja: 'ある日に思い出してもらう' } },

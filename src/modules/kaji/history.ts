@@ -1,5 +1,7 @@
 import { t } from './i18n';
-import type { Lang, Member, TaskType } from './model';
+import type { Lang, LogEvent, Member, TaskType } from './model';
+import { dayKey } from './time';
+import { CLOCK_SLACK } from './view';
 import type { LearnedShift } from './reschedule';
 
 export interface Entry { by: string; what: string; at: number }
@@ -25,4 +27,15 @@ export function learnedLine(l: LearnedShift, tasks: TaskType[], lang: Lang): str
     ? t(lang, l.value < 0 ? 'learnedEarlier' : 'learnedLater').replace('{m}', String(Math.abs(l.value)))
     : t(lang, 'learnedFreq').replace('{x}', String(l.value));
   return `${name}: ${body.replace('{n}', String(l.n))}`;
+}
+
+/** What both people did, newest first, grouped by day: finished, moved and dismissed chores of the last `days` days. */
+export function activityDays(log: LogEvent[], now: number, days = 14, who?: string): { day: string; events: LogEvent[] }[] {
+  const out = new Map<string, LogEvent[]>();
+  const wanted = log.filter((e) => e.at <= now + CLOCK_SLACK && e.at >= now - days * 86_400_000 && (!who || e.uid === who));
+  for (const e of wanted.sort((a, b) => b.at - a.at)) {
+    const k = dayKey(e.at);
+    out.set(k, [...(out.get(k) ?? []), e]);
+  }
+  return [...out.entries()].map(([day, events]) => ({ day, events }));
 }

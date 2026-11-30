@@ -7,6 +7,7 @@ import { useSky } from '../../sky/useSky';
 import type { Ask } from './asks';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
+import { HistoryScreen } from './HistoryScreen';
 import { t } from './i18n';
 import { initialLang, useKaji } from './index';
 import type { HAny } from './housing';
@@ -46,7 +47,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, p
   previewLists?: { lists: KList[]; items: KItem[] }; previewLedger?: LedgerEntry[]; previewAsks?: Ask[]; previewHousing?: HAny[];
 }) {
   const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
-  const [more, setMore] = useState<'balance' | 'chores' | 'settings'>('balance');
+  const [more, setMore] = useState<'history' | 'balance' | 'chores' | 'settings'>('history');
   const me = data.members.find((m) => m.uid === data.me);
   const owner = data.members.find((m) => data.house.members[m.uid] === 'owner');
   const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -64,8 +65,9 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, p
         {tab === 'more' ? (
           <>
             <div className="seg kaji-tabs" role="tablist">
-              {(['balance', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'settings' ? 'settings' : k)}</button>)}
+              {(['history', 'balance', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
             </div>
+            {more === 'history' ? <HistoryScreen data={data} actions={actions} lang={lang} /> : null}
             {more === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
             {more === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
             {more === 'settings' ? <SettingsScreen data={data} actions={actions} lang={lang} link={link} /> : null}

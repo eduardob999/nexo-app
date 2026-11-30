@@ -9,19 +9,54 @@ import type { KajiActions, KajiData } from './ui';
 export function AskButton({ data, lang, actions, preview }: { data: KajiData; lang: Lang; actions: KajiActions; preview?: Ask[] }) {
   const owner = data.members.find((m) => data.house.members[m.uid] === 'owner');
   const [open, setOpen] = useState(false);
+  const [calling, setCalling] = useState(false);
   const [asks, setAsks] = useState<Ask[]>(preview ?? []);
   useEffect(() => (preview ? undefined : watchAsks(data.hid, data.me, setAsks)), [data.hid, data.me, preview]);
   if (!owner || owner.uid === data.me) return null;
   return (
     <>
       <div className="panel kaji-ask">
-        <button className="copy-main" onClick={() => setOpen(true)}>🙋 {t(lang, 'ask').replace('Eduardo', owner.name)}</button>
-        {asks.slice(0, 3).map((a) => (
-          <span key={a.id} className="kaji-askrow mut"><span>{KINDS.find((k) => k.id === a.kind)?.icon} {a.text.length > 44 ? a.text.slice(0, 44) + '…' : a.text}</span><small>{a.state === 'done' ? t(lang, 'askDone') : t(lang, 'askNew')}</small></span>
+        <button className="copy-main" onClick={() => setCalling(true)}>📣 {t(lang, 'callNexo')}</button>
+        <button className="chip-btn" onClick={() => setOpen(true)}>🙋 {t(lang, 'ask').replace('Eduardo', owner.name)}</button>
+        {asks.slice(0, 4).map((a) => (
+          <div key={a.id}>
+            <span className="kaji-askrow mut"><span>{a.kind === 'call' ? '📣' : KINDS.find((k) => k.id === a.kind)?.icon} {a.text.length > 44 ? a.text.slice(0, 44) + '…' : a.text}</span><small>{a.state === 'done' ? t(lang, 'askDone') : a.kind === 'call' ? t(lang, 'callWaiting') : t(lang, 'askNew')}</small></span>
+            {a.answer ? <p className="kaji-answer">{a.answer}</p> : null}
+          </div>
         ))}
       </div>
+      {calling ? <CallSheet lang={lang} onClose={() => setCalling(false)} onSend={(text) => actions.ask('call', text, null)} /> : null}
       {open ? <AskSheet lang={lang} owner={owner.name} onClose={() => setOpen(false)} onSend={async (kind, text, when) => { await actions.ask(kind, text, when); }} /> : null}
     </>
+  );
+}
+
+function CallSheet({ lang, onSend, onClose }: { lang: Lang; onSend: (text: string) => Promise<void>; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [err, setErr] = useState('');
+  const [state, setState] = useState<'write' | 'sending' | 'sent'>('write');
+  const submit = async () => {
+    const p = problem('call', text, null);
+    if (p) { setErr(t(lang, p === 'long' ? 'askLong' : 'askShort')); return; }
+    setState('sending');
+    try { await onSend(text.trim()); setState('sent'); } catch { setState('write'); setErr('That did not go through. Try again.'); }
+  };
+  return (
+    <div className="scrim" onClick={onClose}>
+      <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'callNexo')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <span className="grab" />
+        <div><b className="sheet-title">{t(lang, 'callNexo')}</b><p className="mut sheet-sub">{t(lang, 'callAbout')}</p></div>
+        {state === 'sent' ? (
+          <><p>{t(lang, 'callSent')}</p><div className="sheet-foot"><span /><button type="button" className="copy-main" onClick={onClose}>OK</button></div></>
+        ) : (
+          <>
+            <label className="kaji-field"><span>{t(lang, 'callText')}</span><textarea rows={3} maxLength={400} value={text} onChange={(e) => { setText(e.target.value); setErr(''); }} /></label>
+            {err ? <p className="mut" role="alert">{err}</p> : null}
+            <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'cancel')}</button><button type="submit" className="copy-main" disabled={state === 'sending'}>{t(lang, 'callNexo')}</button></div>
+          </>
+        )}
+      </form>
+    </div>
   );
 }
 

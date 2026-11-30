@@ -2,9 +2,12 @@ import type { LogEvent, PlannedItem, SwapRecord, TaskType } from './model';
 import { swapItem } from './planner';
 import { dayKey, dayStart, DAY } from './time';
 
+/** The screens' `now` is rounded down to the planner's five-minute step, so something logged a moment ago is "later than now" by up to that much. */
+export const CLOCK_SLACK = 6 * 60_000;
+
 /** A planned chore counts as done once the log has that chore after (roughly) its start, so the screen answers before the replan. */
 export function isDone(item: PlannedItem, log: LogEvent[], now: number): boolean {
-  return log.some((e) => e.taskId === item.taskId && e.kind === 'done' && e.at >= item.start - 6 * 3_600_000 && e.at <= now + 60_000);
+  return log.some((e) => e.taskId === item.taskId && e.kind === 'done' && e.at >= item.start - 6 * 3_600_000 && e.at <= now + CLOCK_SLACK);
 }
 
 /** What one person still has to do today, soonest first, plus what is overdue from earlier today. */
@@ -48,7 +51,7 @@ export const memberColor = (index: number): string => MEMBER_COLORS[index % MEMB
 
 /** What this person finished in the last two days, newest first, with whether it has any rating yet: the list that lets her rate later. */
 export function recentDone(log: LogEvent[], uid: string, now: number, limit = 12): { event: LogEvent; rated: boolean }[] {
-  return log.filter((e) => e.uid === uid && e.kind === 'done' && e.at <= now + 60_000 && e.at >= now - 14 * 86_400_000)
+  return log.filter((e) => e.uid === uid && e.kind === 'done' && e.at <= now + CLOCK_SLACK && e.at >= now - 14 * 86_400_000)
     .sort((a, b) => b.at - a.at).slice(0, limit)
     .map((event) => ({ event, rated: typeof event.effort === 'number' || typeof event.dislike === 'number' || typeof event.enjoyment === 'number' || Boolean(event.note) }));
 }
