@@ -215,12 +215,14 @@ export const LECTURE_STYLE = [
   'Do not name authors, papers or companies, and do not write a number that is not in the facts.',
   'The opinion part is in the first person, uses only my opinion notes, stays modest, and links the lecture to my research only through the facts about me. Close it with the broad question the lecture raised, not with a conclusion about one field.',
   'Do not mention the facts, the transcript or this prompt inside the report.',
+  'Vary how paragraphs and sentences open: no two paragraphs begin with the same words or the same pattern, and any example openers in these rules are illustrations to vary, never a template to repeat.',
 ].join('\n');
 
 export const GENERAL_STYLE = [
   'Plain, direct prose in my voice; no em dashes; no filler openers; hedge exactly where the sources hedge.',
   'Answer every numbered requirement, in the order the instructions give, using the headings the instructions name.',
   'No numbers from my own results and no claim that anything is published or certain.',
+  'Vary how paragraphs and sentences open: no two paragraphs begin with the same words or the same pattern, and any example openers in these rules are illustrations to vary, never a template to repeat.',
 ].join('\n');
 
 /** The style text a draft prompt starts from: his own when he has edited it, otherwise the default for this kind of assignment. */
