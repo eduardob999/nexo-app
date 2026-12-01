@@ -61,6 +61,10 @@ export interface Flow {
   naturalizeExample?: string;
   /** What came back from the naturalizing model, kept until he accepts or drops it. */
   naturalized?: string;
+  /** His rewrite of the draft in his own words, from the second box in the write step. */
+  rewrite?: string;
+  /** The text the rewrite replaced, so he can bring it back. */
+  beforeRewrite?: string;
   /** He passed the naturalizing step (or chose to skip it). */
   naturalizeDone?: boolean;
   /** Steps he moved past with the forward button: a step whose work is only copying (a prompt) or that he chose to skip counts as done. */

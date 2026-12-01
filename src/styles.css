@@ -930,3 +930,15 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .mins-row { display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; gap: 6px; align-items: center; } .mins-row .chip-btn { padding: 0; height: 48px; font-family: var(--mono); }
 .mins output { min-width: 96px; text-align: center; color: var(--ink); } .mins output b { font: 500 34px var(--mono); } .mins output small { color: var(--muted); font-size: 14px; }
 .mins input[type='range'] { width: 100%; height: 32px; accent-color: var(--accent); }
+
+/* Fude: the draft and his rewrite, one above the other on a phone, side by side on a wide screen. */
+.fude-twin.open > .fude-text, .fude-twin.open > .fude-edit { max-height: 22vh; overflow: auto; }
+.fude-twin.open > textarea.fude-text { height: 22vh; min-height: 0; }
+.fude-rewrite { min-width: 0; }
+.fude-rewrite textarea.fude-text { height: 24vh; min-height: 0; width: 100%; box-sizing: border-box; border: 1px solid currentColor; }
+@media (min-width: 900px) {
+  .screen.hw.twin-open { max-width: 1240px; }
+  .fude-twin.open { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .fude-twin.open > .fude-text, .fude-twin.open > .fude-edit { max-height: 70vh; margin-top: 12px; }
+  .fude-twin.open > textarea.fude-text, .fude-rewrite textarea.fude-text { height: 70vh; }
+}

@@ -1,3 +1,4 @@
+import { RewriteBox } from './Rewrite';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Autosaver, type SaveState } from './autosave';
 import { Camera } from './Camera';
@@ -493,8 +494,11 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
   const [step, setStep] = useState(() => (flowOn ? (doc.flow?.submittedAt ? LAST_STEP : doc.flow?.step ? clampStep(storedStep(doc.flow)) : firstOpenStep(doc)) : 6));
   const goStep = (n: number, pass?: boolean) => { setStep(n); window.scrollTo(0, 0); const passed = pass && step < n ? [...new Set([...(doc.flow?.passed ?? []), step])] : undefined; flowApi?.save(doc, { step: n, v: 2, ...(passed ? { passed } : {}) }); };
   const show6 = !flowOn || step === 6;
+  const [twinOpen, setTwinOpen] = useState(() => !!doc.flow?.rewrite?.trim());
+  const twin = flowOn && show6 && twinOpen;
+  const replaceAll = (t: string) => { setText(t); saver.current?.change(t); saver.current?.blur(); };
   return (
-    <main className={`screen hw${flowOn ? ' flow' : ''}`}>
+    <main className={`screen hw${flowOn ? ' flow' : ''}${twin ? ' twin-open' : ''}`}>
       <header className="thread-top"><Back /><span className="kicker">{profile.name} · {dueLabel(doc.due)}</span></header>
       <h1 className="thread-title">{doc.title}</h1>
       {flowOn && flowApi ? (<>
@@ -514,6 +518,8 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
         onAcceptAll={() => { const r = acceptAll(text, notes); if (r.applied.length) { setText(r.text); saver.current?.change(r.text); saver.current?.blur(); r.applied.forEach((n) => onNote?.(doc, n, 'accepted')); } }}
         onRejectAll={() => notes.filter((n) => n.status === 'open').forEach((n) => onNote?.(doc, n, 'dismissed'))} /> : null}
       {show6 && onBase ? <ChangesPanel base={doc.base} text={text} onBase={(b) => onBase(doc, b)} onText={(t) => { setText(t); saver.current?.change(t); saver.current?.blur(); }} /> : null}
+      {flowOn && show6 && !twinOpen ? <div className="fude-review"><button type="button" className="tool-chip" aria-expanded={false} onClick={() => setTwinOpen(true)}>Rewrite in my own words</button></div> : null}
+      <div className={twin ? 'fude-twin open' : 'fude-twin'}>
       {show6 && suggest ? (
         <div className="fude-edit">
           <div className="fude-back" aria-hidden="true">
@@ -553,6 +559,12 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
         onCompositionEnd={(e) => { saver.current?.compositionEnd(e.currentTarget.value); if (live) auto.current?.compositionEnd(e.currentTarget.value); }}
         onBlur={() => saver.current?.blur()} />
       ) : null}
+      {twin && flowApi ? <RewriteBox saved={doc.flow?.rewrite ?? ''} before={doc.flow?.beforeRewrite} text={text}
+        count={(t) => { const c = lintText(t, profile, doc.budget ?? profile.budget); return `${(doc.budget ?? profile.budget)?.unit === 'chars' ? c.chars : c.words} ${c.budget?.unit ?? 'words'}`; }}
+        onSave={(t) => flowApi.save(doc, { rewrite: t })}
+        onUse={(r) => { flowApi.save(doc, { beforeRewrite: text, rewrite: r }); replaceAll(r); }}
+        onRestore={(earlier) => replaceAll(earlier)} onClose={() => setTwinOpen(false)} /> : null}
+      </div>
       {show6 && (doc.cardId || (doc.draftId && onSendBack) ? (
         <div className="fude-review">
           {doc.cardId ? <a className="tool-chip" href={`#/card/${encodeURIComponent(doc.cardId)}`}>Back to the card</a> : null}
