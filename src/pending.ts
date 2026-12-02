@@ -1,0 +1,98 @@
+import { addEntry, attachFile, attachToDraft } from './cards';
+import { makeThumb, uploadToDrive } from './drive';
+import type { Card, Draft } from './types';
+import { drain, idbStore, toItems, type DrainResult, type QueueStore, type Steps } from './uploadqueue';
+
+/**
+ * The phone side of the upload queue: where the files wait, and the steps that send them.
+ * See uploadqueue.ts for why. Nothing here throws to the caller: a failed send leaves the file queued.
+ */
+let store: QueueStore | null = null;
+const queue = (): QueueStore => (store ??= idbStore());
+
+const listeners = new Set<(s: PendingState) => void>();
+export interface PendingState { count: number; busy: boolean; error: string; needsTap: boolean }
+let state: PendingState = { count: 0, busy: false, error: '', needsTap: false };
+
+function set(next: Partial<PendingState>): void {
+  state = { ...state, ...next };
+  listeners.forEach((l) => l(state));
+}
+export function watchPending(l: (s: PendingState) => void): () => void {
+  listeners.add(l);
+  l(state);
+  void refreshCount();
+  return () => { listeners.delete(l); };
+}
+async function refreshCount(): Promise<void> {
+  try { set({ count: (await queue().all()).length }); } catch { /* storage blocked: nothing can be queued either */ }
+}
+
+function stepsFor(interactive: boolean): Steps {
+  return {
+    upload: (f) => uploadToDrive(f, interactive),
+    thumb: (f) => makeThumb(f),
+    attach: async (item, up, thumb) => {
+      if (item.target.cardId || item.target.receiptId) await attachFile(item.uid, item.target, up, thumb);
+      if (item.draftId) await attachToDraft(item.uid, { id: item.draftId } as Draft, up);
+    },
+    announce: async (item, up) => {
+      if (!item.announce) return;
+      await addEntry(item.uid, item.announce as Card, `Attached:\n${up.name}: ${up.viewUrl}`);
+    },
+  };
+}
+
+let running: Promise<DrainResult> | null = null;
+
+/**
+ * Send what is waiting. `interactive` is true only from inside a tap, because only then may Google's
+ * sign-in window open; every automatic call is quiet and simply leaves the files queued.
+ */
+export function sendPending(interactive = false): Promise<DrainResult> {
+  if (running) return running;
+  set({ busy: true });
+  running = (async () => {
+    try {
+      const r = await drain(queue(), stepsFor(interactive));
+      set({ count: r.waiting, busy: false, needsTap: r.needsTap, error: r.waiting > 0 ? (r.error ?? '') : '' });
+      return r;
+    } catch (e) {
+      set({ busy: false, error: e instanceof Error ? e.message : 'Could not send' });
+      return { done: 0, waiting: state.count, needsTap: false };
+    } finally { running = null; }
+  })();
+  return running;
+}
+
+/**
+ * Put files on a card (or receipt, or draft). They are written to the phone first, so they cannot be lost,
+ * then sent at once if Google already allows it. Resolves with how many reached the card now.
+ */
+export async function queueFiles(
+  uid: string, files: File[], extra: Parameters<typeof toItems>[2],
+): Promise<DrainResult> {
+  if (files.length === 0) return { done: 0, waiting: 0, needsTap: false };
+  const items = toItems(uid, files, extra);
+  try { for (const i of items) await queue().put(i); }
+  catch { throw new Error('This phone would not keep the file, so it was not saved. Try again.'); }
+  await refreshCount();
+  return sendPending(true);
+}
+
+/** Retry on the events that mean the network or the app is back. */
+export function startPendingWatch(): () => void {
+  const quiet = () => { void sendPending(false); };
+  const onVisible = () => { if (document.visibilityState === 'visible') quiet(); };
+  window.addEventListener('online', quiet);
+  window.addEventListener('nexo:resume', quiet);
+  document.addEventListener('visibilitychange', onVisible);
+  const timer = window.setInterval(() => { if (state.count > 0) quiet(); }, 60_000);
+  quiet();
+  return () => {
+    window.removeEventListener('online', quiet);
+    window.removeEventListener('nexo:resume', quiet);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.clearInterval(timer);
+  };
+}

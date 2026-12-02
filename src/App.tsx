@@ -5,9 +5,11 @@ import { AddSheet } from './AddSheet';
 import type { WakeDoc } from './alarm';
 import type { SleepRec } from './sleepmodel';
 import { SleepScreen } from './SleepScreen';
-import { makeThumb, uploadToDrive, warmDrive } from './drive';
+import { warmDrive } from './drive';
+import { queueFiles } from './pending';
+import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
-import { newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, attachFile, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, pendingDraftsOf, cardClosedBySend, markLater, markSent, requestMailCheck, requestSend, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchDoneTrips, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
+import { newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, pendingDraftsOf, cardClosedBySend, markLater, markSent, requestMailCheck, requestSend, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchDoneTrips, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
 import { doneCutoff } from './shelf';
 import type { RestRec } from './restmodel';
 import { isFirebaseConfigured, reconnect } from './firebase';
@@ -75,7 +77,7 @@ function ThreadView({ uid, card, drafts }: { uid: string; card: Card; drafts: Dr
       onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
       onReopen={() => { void reopenCard(uid, card.id); flash('Reopened'); }}
       onDelete={() => { void deleteCard(uid, card.id); window.location.hash = '#/'; flash('Card deleted'); }}
-      onAttach={async (files) => { const done: { name: string; url: string }[] = []; for (const f of files) { const thumb = await makeThumb(f); const up = await uploadToDrive(f); await attachFile(uid, { cardId: card.id }, up, thumb); done.push({ name: up.name, url: up.viewUrl }); } flash('Attached'); return done; }} />
+      onAttach={async (files) => { const r = await queueFiles(uid, files, { target: { cardId: card.id }, announce: { id: card.id, ...(card.for ? { for: card.for } : {}), ...(card.status ? { status: card.status } : {}), ...(card.type ? { type: card.type } : {}) } }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached'); return []; }} />
   );
 }
 
@@ -83,8 +85,8 @@ function ThreadView({ uid, card, drafts }: { uid: string; card: Card; drafts: Dr
 async function uploadNewCardFiles(uid: string, cardId: string, files: File[]): Promise<void> {
   if (files.length === 0) return;
   try {
-    for (const f of files) { const thumb = await makeThumb(f); const up = await uploadToDrive(f); await attachFile(uid, { cardId }, up, thumb); }
-    flash(files.length > 1 ? 'Card added with photos' : 'Card added with photo');
+    const r = await queueFiles(uid, files, { target: { cardId } });
+    flash(r.waiting > 0 ? 'Card added, photo saved and sending' : files.length > 1 ? 'Card added with photos' : 'Card added with photo');
   } catch (e) { flash(uploadFailText(e), 'warn'); }
 }
 
@@ -284,6 +286,7 @@ function OwnerApp() {
     <>
       <ToastHost />
       <UpdateBar />
+      <PendingUploads />
       {sky ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
       {syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : null}
       {tab === 'notes' ? (
@@ -318,7 +321,7 @@ function OwnerApp() {
           watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))}
           onAttachExisting={(d, f) => { if (f.driveId) void attachToDraft(user.uid, d, { id: f.id, name: f.name ?? 'file', ...(f.type ? { type: f.type } : {}), driveId: f.driveId, ...(f.viewUrl ? { viewUrl: f.viewUrl } : {}) }); }}
           onDetach={(d, id) => { void detachFromDraft(user.uid, d, id); }}
-          onUpload={async (d, files) => { for (const f of files) { const thumb = await makeThumb(f); const up = await uploadToDrive(f); if (d.linkedNote) await attachFile(user.uid, { cardId: d.linkedNote }, up, thumb); await attachToDraft(user.uid, d, up); } flash('Attached to draft'); }}
+          onUpload={async (d, files) => { const r = await queueFiles(user.uid, files, { target: d.linkedNote ? { cardId: d.linkedNote } : {}, draftId: d.id }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached to draft'); }}
           onCopied={(id) => { void markCopied(user.uid, id); flash('Copied'); }}
           onSent={(id) => { const d = drafts.find((x) => x.id === id); const close = d ? cardClosedBySend(d, drafts, cards) : undefined; void markSent(user.uid, id, close); if (close) flash('Sent, card marked done'); }}
           onDiscard={(id) => { void discardDraft(user.uid, id); }}
@@ -362,7 +365,7 @@ function OwnerApp() {
             setShareBusy(shared.files.length > 0 ? 'Uploading' : 'Attaching');
             void (async () => {
               try {
-                for (const f of shared.files) { const thumb = await makeThumb(f); const up = await uploadToDrive(f); await attachFile(user.uid, { cardId: card.id }, up, thumb); }
+                await queueFiles(user.uid, shared.files, { target: { cardId: card.id } });
                 if (shared.text) await addEntry(user.uid, card, shared.text);
                 flash(`Attached to ${card.title ?? 'the card'}`);
                 setShared(null);

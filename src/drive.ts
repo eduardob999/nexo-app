@@ -1,5 +1,6 @@
 import { GoogleAuthProvider, reauthenticateWithPopup } from 'firebase/auth';
 import { auth } from './firebase';
+import { NeedsTap } from './uploadqueue';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const FOLDER_NAME = 'Nexo attachments';
@@ -33,6 +34,18 @@ function setLinked(on: boolean): void {
  */
 export function driveReady(): boolean { return readToken() !== null || isLinked(); }
 
+/**
+ * What Google's sign-in popup says when it fails, in words that mean something. The raw text is
+ * "Firebase: Error (auth/popup-closed-by-user)", which reads like the app is broken when he only closed the window.
+ */
+export function friendlyAuthError(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  if (/popup-closed|cancelled-popup|user-cancelled/i.test(text)) return 'The Google window was closed before it finished. Your files are saved, tap Finish now to try again.';
+  if (/popup-blocked/i.test(text)) return 'The phone blocked the Google window. Your files are saved, tap Finish now.';
+  if (/network|failed to fetch|offline/i.test(text)) return 'No connection. Your files are saved and will go when you are back online.';
+  return 'Google did not finish. Your files are saved, tap Finish now to try again.';
+}
+
 let inflight: Promise<string> | null = null;
 
 /**
@@ -48,7 +61,7 @@ function refreshToken(): Promise<string> {
     const provider = new GoogleAuthProvider();
     provider.addScope(SCOPE);
     if (user.email) provider.setCustomParameters({ login_hint: user.email });
-    const result = await reauthenticateWithPopup(user, provider);
+    const result = await reauthenticateWithPopup(user, provider).catch((e: unknown) => { throw new Error(friendlyAuthError(e)); });
     const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken;
     if (!token) throw new Error('Google did not give access to Drive');
     try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ value: token, until: Date.now() + 55 * 60_000 } satisfies Token)); } catch { /* private window */ }
@@ -67,11 +80,13 @@ export function warmDrive(): void {
 }
 
 /** A usable token: the stored one, or a fresh one when Drive was connected before. */
-async function driveToken(): Promise<string> {
+async function driveToken(interactive: boolean): Promise<string> {
   const t = readToken();
   if (t) return t.value;
-  if (!isLinked()) throw new Error('Connect Google Drive first');
-  try { return await refreshToken(); } catch { setLinked(false); throw new Error('Google needs one tap: use Connect Google Drive'); }
+  if (!isLinked()) throw new NeedsTap('Connect Google Drive first');
+  // Unattended work (a retry on resume) must never open Google's window: it would be blocked, or flash a blank page.
+  if (!interactive) throw new NeedsTap();
+  try { return await refreshToken(); } catch (e) { if (!(e instanceof Error && /Finish now|closed|blocked|connection/i.test(e.message))) setLinked(false); throw e; }
 }
 
 async function api(url: string, init: RequestInit, token: string): Promise<Response> {
@@ -114,8 +129,8 @@ export async function makeThumb(file: File, max = 1024): Promise<string | undefi
 export interface Uploaded { id: string; name: string; type: string; size: number; driveId: string; viewUrl: string }
 
 /** Upload one file into the Nexo folder of his Drive. Throws if the token is missing or Drive refuses. */
-export async function uploadToDrive(file: File): Promise<Uploaded> {
-  const token = await driveToken();
+export async function uploadToDrive(file: File, interactive = true): Promise<Uploaded> {
+  const token = await driveToken(interactive);
   const folder = await folderId(token);
   const boundary = `nexo${Math.random().toString(36).slice(2)}`;
   const meta = JSON.stringify({ name: file.name || 'attachment', parents: [folder] });

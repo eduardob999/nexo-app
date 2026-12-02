@@ -4,6 +4,7 @@ import { App } from './App';
 import { isFirebaseConfigured, pauseNetwork, resumeNetwork } from './firebase';
 import { pauseWhenHidden } from './idle';
 import { PreviewApp } from './preview/PreviewApp';
+import { plainFailure } from './failure';
 import { captureInstallPrompt } from './install';
 import { ensureBaseline } from './seen';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
@@ -20,7 +21,11 @@ if (!container) throw new Error('No #root element found in index.html.');
 // Compile-time constant, so the harness and its fixtures vanish from a production build.
 const previewing = import.meta.env.DEV && window.location.hash.startsWith('#/preview');
 
-/** A screen that throws used to leave a blank page with no clue why. Show the message instead. */
+/**
+ * A screen that throws used to show "This screen failed: Firebase: Error (auth/...)" or a blank page, which reads
+ * as if his data were gone. Say what is true: nothing is lost, files wait on the phone, and one tap reloads.
+ * The technical text stays available under "Details" for when it is needed.
+ */
 class Guard extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
@@ -29,12 +34,16 @@ class Guard extends Component<{ children: ReactNode }, { error: Error | null }> 
     if (!this.state.error) return this.props.children;
     return (
       <main className="screen center">
-        <p className="notice">This screen failed: {this.state.error.message}</p>
+        <p className="notice"><strong>{plainFailure(this.state.error.message)}</strong><br />Your cards, replies and any photos waiting to upload are safe on this phone.</p>
         <button type="button" className="chip-btn" onClick={() => { window.location.hash = '#/'; window.location.reload(); }}>Reload</button>
+        <details className="fail-details"><summary>Details</summary><code>{this.state.error.message}</code></details>
       </main>
     );
   }
 }
+
+// A failed background promise (a lapsed Google token, a dropped connection) must not take a screen down.
+window.addEventListener('unhandledrejection', (e) => { console.warn('[unhandled]', e.reason); e.preventDefault(); });
 
 createRoot(container).render(<StrictMode><Guard>{previewing ? <PreviewApp /> : <App />}</Guard></StrictMode>);
 

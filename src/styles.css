@@ -942,3 +942,10 @@ a.icon-btn { color: inherit; text-decoration: none; }
   .fude-twin.open > .fude-text, .fude-twin.open > .fude-edit { max-height: 70vh; margin-top: 12px; }
   .fude-twin.open > textarea.fude-text, .fude-rewrite textarea.fude-text { height: 70vh; }
 }
+
+/* Files saved on the phone that have not reached their card yet. Calm, not an error. */
+.pending-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--edge); font-size: 14px; }
+.pending-bar > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.pending-bar span { opacity: .75; font-size: 13px; }
+.fail-details { margin-top: 12px; max-width: 90vw; font-size: 12px; opacity: .7; }
+.fail-details code { display: block; margin-top: 6px; overflow-wrap: anywhere; }

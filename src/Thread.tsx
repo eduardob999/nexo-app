@@ -81,10 +81,12 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
     setBusy(`Uploading ${files.length} file${files.length > 1 ? 's' : ''}`);
     onAttach(files).then((done) => {
       setBusy('Attached');
-      // The upload alone tells Nexo nothing, so it goes out as a reply, together with anything typed in the box.
+      // Each file announces itself on the card once it has arrived (it may be minutes later if Google needs a tap).
+      // What he typed goes now, together with the links of any file that has already arrived.
       const links = (done ?? []).map((d) => `${d.name}: ${d.url}`).join('\n');
       const typed = text.trim();
-      onReply([typed, links ? `Attached:\n${links}` : ''].filter(Boolean).join('\n\n'));
+      const msg = [typed, links ? `Attached:\n${links}` : ''].filter(Boolean).join('\n\n');
+      if (msg) onReply(msg);
       setText('');
     }, (e: unknown) => { setBusy(e instanceof Error ? e.message : 'Upload failed'); setDrive(driveReady()); });
   };

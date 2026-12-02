@@ -1,0 +1,29 @@
+import { useEffect, useState } from 'react';
+import { sendPending, startPendingWatch, watchPending, type PendingState } from './pending';
+import { flash } from './toast';
+
+/**
+ * Files that have not reached their card yet. They are kept on the phone, so this is a reassurance and a retry
+ * button, not an error: nothing is lost while it shows. It is the only place a Google window is opened for
+ * them, from the tap on "Finish now", because that is the one moment the phone allows it.
+ */
+export function PendingUploads() {
+  const [s, setS] = useState<PendingState>({ count: 0, busy: false, error: '', needsTap: false });
+  useEffect(() => watchPending(setS), []);
+  useEffect(() => startPendingWatch(), []);
+  return <PendingBar s={s} onFinish={() => { void sendPending(true).then((r) => { if (r.waiting === 0) flash('Sent'); }); }} />;
+}
+
+export function PendingBar({ s, onFinish }: { s: PendingState; onFinish: () => void }) {
+  if (s.count === 0) return null;
+  const n = `${s.count} file${s.count > 1 ? 's' : ''}`;
+  return (
+    <div className="pending-bar" role="status">
+      <div>
+        <strong>{s.busy ? `Sending ${n}` : `${n} saved on this phone, not sent yet`}</strong>
+        <span>{s.error ? s.error : s.needsTap ? 'Google needs one tap to send them. A blank page may flash for a second; it closes by itself.' : 'They will go as soon as there is a connection.'}</span>
+      </div>
+      <button className="chip-btn small" disabled={s.busy} onClick={onFinish}>Finish now</button>
+    </div>
+  );
+}

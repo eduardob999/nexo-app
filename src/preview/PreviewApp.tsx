@@ -1,3 +1,4 @@
+import { PendingBar } from '../PendingUploads';
 import { AddSheet } from '../AddSheet';
 import { ShareSheet } from '../ShareSheet';
 import { Browse } from '../Browse';
@@ -118,6 +119,10 @@ export function PreviewApp() {
     { date: '2026-11-07', kind: 'light', wellbeing: 4, performance: null },
     { date: '2026-11-08', kind: 'full', wellbeing: null, performance: null },
   ];
+  if (which.startsWith('pending')) {
+    const s = { count: 2, busy: false, error: which.includes('err') ? 'The Google window was closed before it finished. Your files are saved, tap Finish now to try again.' : '', needsTap: !which.includes('err') };
+    return <><PendingBar s={s} onFinish={() => {}} /><main className="screen"><p className="notice">Today</p></main></>;
+  }
   if (which.startsWith('sky-')) {
     // sky-<HHMM>-<weather>-<MMDD>-<mode>: the live background at that time, with the Kaji screen over it.
     const [, hhmm = '1200', w = 'clear', md = '1120', mode = 'subtle'] = which.split('-');

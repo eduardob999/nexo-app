@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { addAlloc, addMarketItem, addReceipt, attachFile, deleteReceipt, editAlloc, logPurchase, repeatAlloc, seedAllocMonth, toggleAlloc, undoPurchase, watchAllocations, watchMarket, watchReceiptFiles, watchReceipts } from './cards';
-import { makeThumb, uploadToDrive } from './drive';
+import { addAlloc, addMarketItem, addReceipt, deleteReceipt, editAlloc, logPurchase, repeatAlloc, seedAllocMonth, toggleAlloc, undoPurchase, watchAllocations, watchMarket, watchReceiptFiles, watchReceipts } from './cards';
+import { queueFiles } from './pending';
 import { Money } from './Money';
 import { PAYDAYS } from './money';
 import { dismissAlloc, restoreAlloc } from './moneystore';
@@ -25,6 +25,6 @@ export function OwnerMoney({ uid }: { uid: string }) {
       watchPhotos={(id, on) => watchReceiptFiles(uid, id, on)}
       onDismiss={(a, sc) => { void dismissAlloc(uid, a, sc); flash(sc === 'month' ? `${a.label} dismissed for this month` : `${a.label} dismissed for good`); }}
       onRestore={(a) => { void restoreAlloc(uid, a); flash(`${a.label} restored`); }}
-      onAttachReceipt={async (r, files) => { for (const f of files) { const thumb = await makeThumb(f); const up = await uploadToDrive(f); await attachFile(uid, { receiptId: r.id }, up, thumb); } flash('Photo attached'); }} />
+      onAttachReceipt={async (r, files) => { const q = await queueFiles(uid, files, { target: { receiptId: r.id } }); flash(q.waiting > 0 ? 'Saved on this phone, sending' : 'Photo attached'); }} />
   );
 }
