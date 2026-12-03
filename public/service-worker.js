@@ -29,6 +29,19 @@ function scoped(path) {
 const INDEX_URL = scoped('index.html');
 
 /**
+ * Two pages share this worker: Nexo (index.html) and Fude on its own (fude.html). Each navigation is stored and
+ * answered offline under its own page. Before, every navigation was stored as index.html, so after opening Fude once
+ * Nexo opened offline as Fude.
+ */
+const FUDE_URL = scoped('fude.html');
+function pageKey(request) {
+  const url = new URL(request.url);
+  url.search = '';
+  url.hash = '';
+  return url.toString() === FUDE_URL ? FUDE_URL : INDEX_URL;
+}
+
+/**
  * A cached copy carrying only the headers that describe the content.
  *
  * Storing a response exactly as it arrived means storing the origin's transport
@@ -152,12 +165,12 @@ async function handleNavigation(event) {
       // soon as respondWith settles, and a fire-and-forget put is a cache entry
       // that sometimes exists. That matters more since `forCache` started
       // reading the whole body before writing it.
-      event.waitUntil(store(INDEX_URL, response.clone()));
+      event.waitUntil(store(pageKey(request), response.clone()));
     }
 
     return response;
   } catch {
-    const cached = (await caches.match(INDEX_URL)) ?? (await caches.match(request));
+    const cached = await caches.match(pageKey(request));
 
     if (cached) return cached;
 

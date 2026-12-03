@@ -18,6 +18,8 @@ const base = process.env['VITE_BASE_PATH'] ?? './';
 const SHELL_ASSETS = [
   'index.html',
   'manifest.webmanifest',
+  'fude.html',
+  'fude.webmanifest',
   'icons/icon-192.png',
   'icons/badge-96.png',
   'icons/icon-512.png',
