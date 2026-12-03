@@ -9,11 +9,11 @@ import { atHm, dayStart, DAY, MIN } from './time';
 /** Invented data for the dev preview and render checks: a Friday evening, three weeks of history, two people. */
 export const NOW = Date.parse('2026-11-20T18:05:00+09:00');
 const A: Member = { uid: 'a', name: 'Eduardo', lang: 'en', role: 'owner' };
-const B: Member = { uid: 'b', name: 'Carla', lang: 'en', role: 'member' };
+const B: Member = { uid: 'b', name: 'Mia', lang: 'en', role: 'member' };
 
 export function kajiFixture(now = NOW): { data: KajiData; actions: KajiActions } {
   const members = [A, B];
-  // Carla's real uid is B here; the kitchen sink as it lives in the app (added there, weekly), so the preview shows it riding on the dinner wash
+  // Mia's real uid is B here; the kitchen sink as it lives in the app (added there, weekly), so the preview shows it riding on the dinner wash
   const SEED = migrateTasks([...REAL_SEED, { id: 'clean-kitchen-sink-7d1', names: { en: 'Clean kitchen sink', es: 'Clean kitchen sink', ja: 'Clean kitchen sink' }, icon: '🚰', category: 'kitchen' as const,
     freq: { times: 1, perDays: 7 }, mode: 'measured' as const, priorMinutes: 15, active: true }]).map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === CARLA_UID ? 'b' : u)) } : t));
   const log: LogEvent[] = [];
@@ -35,15 +35,15 @@ export function kajiFixture(now = NOW): { data: KajiData; actions: KajiActions }
   const survey = { a: { cena: 2, platos: 4, 'bano-profundo': 5, poceta: 4 }, b: { cena: 3, platos: 2, 'bano-profundo': 2, poceta: 2 } };
   const estimates = Object.fromEntries(SEED.map((t) => [t.id, estimateFor(t, log, survey, members)]));
   const busy: Record<string, Interval[]> = {
-    a: [{ start: atHm(dayStart(now) + DAY, '11:00'), end: atHm(dayStart(now) + DAY, '13:00'), place: '園山大弓場' }, { start: atHm(dayStart(now) + 3 * DAY, '10:00'), end: atHm(dayStart(now) + 3 * DAY, '19:00'), place: 'Uji campus' }],
+    a: [{ start: atHm(dayStart(now) + DAY, '11:00'), end: atHm(dayStart(now) + DAY, '13:00'), place: '園山大弓場' }, { start: atHm(dayStart(now) + 3 * DAY, '10:00'), end: atHm(dayStart(now) + 3 * DAY, '19:00'), place: 'North campus' }],
     b: [{ start: atHm(dayStart(now) + 2 * DAY, '17:00'), end: atHm(dayStart(now) + 2 * DAY, '21:00'), label: 'Class' }],
   };
-  // Carla pressed Go out at 17:35, so the Today screen shows both states and dinner is planned for one
+  // Mia pressed Go out at 17:35, so the Today screen shows both states and dinner is planned for one
   const presence = { b: { until: now + 3 * 3_600_000, out: true, at: now - 30 * MIN } };
   const away = { b: presence.b.until };
   const out = plan({ now, horizonDays: 7, tasks: SEED, members, estimates, log, busy, existing: [], settings: DEFAULT_SETTINGS, presence, awayUntil: away });
   const data: KajiData = {
-    hid: 'h', me: 'a', house: { name: 'Casa', members: { a: 'owner', b: 'member' }, createdAt: now - 30 * DAY, names: { a: 'Eduardo', b: 'Carla' } },
+    hid: 'h', me: 'a', house: { name: 'Casa', members: { a: 'owner', b: 'member' }, createdAt: now - 30 * DAY, names: { a: 'Eduardo', b: 'Mia' } },
     members, tasks: SEED, log, survey, settings: DEFAULT_SETTINGS, away, presence, busy, plan: out.items, unplaced: out.unplaced, swaps: [], estimates, now,
   };
   const noop = async () => {};
@@ -56,8 +56,8 @@ export function housingFixture(): import('./housing').HAny[] {
   const steps = SEED_STEPS.map((s) => (s.n <= 2 ? { ...s, status: 'done' as const } : s.n === 3 ? { ...s, status: 'doing' as const, note: 'UR first: no key money or agent fee' } : s));
   const docs = SEED_DOCS.map((d, i) => (i === 0 || i === 1 || i === 5 ? { ...d, done: true } : d));
   return [SEED_BRIEF, ...steps, ...docs,
-    { ...blankListing('housing-listing-a', 'a', 1), name: 'Maison Obaku 203', url: 'https://suumo.jp/chintai/jnc_000000000/', area: 'Obaku, Uji', stations: 'Keihan Obaku 6 min, JR Obaku 8 min', rent: '55000', mgmt: '3000', deposit: '1m', keyMoney: '1m', agentFee: '60500', firstMonth: '', guarantor: '29000', insurance: '', keyExchange: '16500', cohab: 'yes' as const, status: 'viewing' as const, viewing: '2027-01-23' },
-    { ...blankListing('housing-listing-b', 'b', 2), name: 'UR Momoyama', url: 'https://www.ur-net.go.jp/chintai/', area: 'Fushimi', stations: 'Keihan Momoyama-Minamiguchi 9 min, JR Momoyama 7 min', rent: '61000', mgmt: '2500', deposit: '2m', keyMoney: '0', agentFee: '0', firstMonth: '63500', guarantor: '0', insurance: '15000', keyExchange: '0', cohab: 'ask' as const, status: 'idea' as const },
+    { ...blankListing('housing-listing-a', 'a', 1), name: 'Maison Northgate 203', url: 'https://suumo.jp/chintai/jnc_000000000/', area: 'Northgate, Hillside', stations: 'the train Northgate 6 min, JR Northgate 8 min', rent: '55000', mgmt: '3000', deposit: '1m', keyMoney: '1m', agentFee: '60500', firstMonth: '', guarantor: '29000', insurance: '', keyExchange: '16500', cohab: 'yes' as const, status: 'viewing' as const, viewing: '2027-01-23' },
+    { ...blankListing('housing-listing-b', 'b', 2), name: 'UR Momoyama', url: 'https://www.ur-net.go.jp/chintai/', area: 'Riverside', stations: 'the train Momoyama-Minamiguchi 9 min, JR Momoyama 7 min', rent: '61000', mgmt: '2500', deposit: '2m', keyMoney: '0', agentFee: '0', firstMonth: '63500', guarantor: '0', insurance: '15000', keyExchange: '0', cohab: 'ask' as const, status: 'idea' as const },
     { part: 'source' as const, id: 'housing-source-1', url: 'https://www.ur-net.go.jp/chintai/', text: 'UR rental: no key money, no agent fee, no renewal fee, no guarantor needed.', note: 'Why UR is worth a look', at: Date.parse('2026-11-24T10:00:00+09:00'), by: 'b' },
   ];
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { optionRows } from './tripOptions';
 
-const o = (leave: string, extra = {}) => ({ leave, arrive: '18:00', txt: 'Keihan', ...extra });
+const o = (leave: string, extra = {}) => ({ leave, arrive: '18:00', txt: 'the train', ...extra });
 
 describe('train options on a ticket', () => {
   it('marks the ones before the planned train earlier and the ones after later', () => {
@@ -25,12 +25,12 @@ import { chosen, effective, optionId, stepLines } from './tripOptions';
 import type { PlanSide, TrainOption } from './types';
 
 const itin = (id: string, start: string, board: string, arrive: string, extra: Partial<TrainOption> = {}): TrainOption => ({
-  id, leave: start, start, arrive, txt: 'Keihan', ...extra,
+  id, leave: start, start, arrive, txt: 'the train', ...extra,
   steps: [
-    { kind: 'bike', from: 'Uji campus, lab', to: '黄檗', start, end: board, min: 10, txt: 'Bike from the lab to 黄檗 and park' },
-    { kind: 'train', from: '黄檗', to: '中書島', board, alight: '17:07', line: '京阪宇治線', toward: '中書島', platform: '1' },
-    { kind: 'change', at: '中書島', wait_min: 4, from_platform: '1', to_platform: null },
-    { kind: 'train', from: '中書島', to: '祇園四条', board: '17:11', alight: arrive, line: '京阪本線 特急', toward: '出町柳', platform: null },
+    { kind: 'bike', from: 'North campus, lab', to: '北駅', start, end: board, min: 10, txt: 'Bike from the lab to 北駅 and park' },
+    { kind: 'train', from: '北駅', to: '川口', board, alight: '17:07', line: '支線', toward: '川口', platform: '1' },
+    { kind: 'change', at: '川口', wait_min: 4, from_platform: '1', to_platform: null },
+    { kind: 'train', from: '川口', to: '中央四条', board: '17:11', alight: arrive, line: '本線 特急', toward: '北橋', platform: null },
   ],
 });
 const side: PlanSide = { options: [itin('a', '16:38', '16:48', '17:23'), itin('b', '16:49', '16:59', '17:25', { pick: true }), itin('c', '17:01', '17:11', '17:39')] };

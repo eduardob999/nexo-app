@@ -11,7 +11,7 @@ import { atHm, dayKey, dayStart, DAY, MIN } from './time';
 /** The 2026-11-21 requests (cards nmwqfutv81rj, nmwqg4nn1ztp): rack next morning, a wash per meal, home or away, rebalancing, karma. */
 const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === CARLA_UID ? 'b' : u)) } : t));
 const A: Member = { uid: 'a', name: 'Eduardo', lang: 'en', role: 'owner' };
-const B: Member = { uid: 'b', name: 'Carla', lang: 'en', role: 'member' };
+const B: Member = { uid: 'b', name: 'Mia', lang: 'en', role: 'member' };
 const NOW = Date.parse('2026-11-20T12:00:00+09:00');   // a Friday, after lunch
 const day = (n: number) => dayStart(NOW) + n * DAY;
 const at = (n: number, hm: string) => atHm(day(n), hm);
@@ -131,7 +131,7 @@ describe('4. the plan rebalances when it breaks', () => {
     expect(planBreaks(input({ existing: items }))).toEqual([]);
     const later = items.filter((i) => i.start > NOW + S.freezeMin * MIN);
     const mopA = later.find((i) => i.uid === 'a' && i.taskId !== 'platos')!;
-    // a Carla-only chore handed to him
+    // a Mia-only chore handed to him
     const ropa = later.find((i) => i.taskId === 'ropa')!;
     expect(planBreaks(input({ existing: items.map((i) => (i.id === ropa.id ? { ...i, uid: 'a' } : i)) }))).toContain('who');
     // he goes out over one of his chores

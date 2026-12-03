@@ -57,7 +57,7 @@ describe('priorityLabel and calendarLabel', () => {
 
 describe('placeUrl', () => {
   it('searches Google Maps for a named place', () => {
-    expect(placeUrl('Kyoto University Uji campus')).toBe('https://www.google.com/maps/search/?api=1&query=Kyoto%20University%20Uji%20campus');
+    expect(placeUrl('Example University North campus')).toBe('https://www.google.com/maps/search/?api=1&query=Example%20University%20North%20campus');
   });
   it('keeps a link that is already one', () => {
     expect(placeUrl(' https://maps.app.goo.gl/abc ')).toBe('https://maps.app.goo.gl/abc');

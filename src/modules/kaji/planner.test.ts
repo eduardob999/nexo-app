@@ -7,10 +7,10 @@ import { burdenOf, weightOf } from './burden';
 import { applySwaps, bundleSplit, candidateSlots, findCollisions, nexoPick, plan, swapItem, type PlanInput } from './planner';
 import { atHm, dayKey, dayStart, DAY, MIN } from './time';
 
-/** The seed with Carla's real uid replaced by the test's B, so her chores can be planned here. */
+/** The seed with Mia's real uid replaced by the test's B, so her chores can be planned here. */
 const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === CARLA_UID ? 'b' : u)) } : t));
 const A: Member = { uid: 'a', name: 'Eduardo', lang: 'es', role: 'owner' };
-const B: Member = { uid: 'b', name: 'Carla', lang: 'en', role: 'member' };
+const B: Member = { uid: 'b', name: 'Mia', lang: 'en', role: 'member' };
 const NOW = Date.parse('2026-11-20T12:00:00+09:00');   // a Friday
 const day = (n: number) => dayStart(NOW) + n * DAY;
 const ev = (n: number, from: string, to: string, extra: Partial<Interval> = {}): Interval => ({ start: atHm(day(n), from), end: atHm(day(n), to), ...extra });
@@ -21,7 +21,7 @@ function input(over: Partial<PlanInput> = {}): PlanInput {
 
 describe('planner hard rules', () => {
   it('never overlaps a calendar event, with its buffer, for either person', () => {
-    const busy = { a: [ev(0, '17:00', '20:00', { place: 'Yoshida campus' }), ev(1, '10:00', '18:00'), ev(2, '09:00', '22:00')], b: [ev(0, '18:00', '21:00'), ev(3, '17:30', '21:30'), ev(4, '14:00', '23:00')] };
+    const busy = { a: [ev(0, '17:00', '20:00', { place: 'Main campus campus' }), ev(1, '10:00', '18:00'), ev(2, '09:00', '22:00')], b: [ev(0, '18:00', '21:00'), ev(3, '17:30', '21:30'), ev(4, '14:00', '23:00')] };
     const out = plan(input({ busy }));
     expect(out.items.length).toBeGreaterThan(20);
     expect(findCollisions(out.items, busy, S.bufferMin)).toEqual([]);
@@ -216,7 +216,7 @@ function overlapsHm(it: PlannedItem, d: number, from: string, to: string): boole
   return it.start < atHm(d, to) && atHm(d, from) < it.end;
 }
 
-describe('Carla-only chores', () => {
+describe('Mia-only chores', () => {
   const burden = (items: PlannedItem[], uid: string, tasks = SEED) =>
     items.filter((i) => i.uid === uid && i.start < NOW + 7 * DAY).reduce((s, i) => {
       const t = tasks.find((x) => x.id === i.taskId)!;
@@ -366,7 +366,7 @@ describe('bundled chores', () => {
     const first = plan(input({ tasks: tasks() }));
     const d = dayKey(first.items.find((i) => i.with)!.start);
     const n = Math.round((Date.parse(d + 'T00:00:00+09:00') - dayStart(NOW)) / DAY);
-    const out = plan(input({ tasks: tasks(), busy: { a: [ev(n, '18:00', '21:30', { place: 'Gion' })], b: [ev(n, '18:00', '21:30', { place: 'Gion' })] } }));
+    const out = plan(input({ tasks: tasks(), busy: { a: [ev(n, '18:00', '21:30', { place: 'Old Town' })], b: [ev(n, '18:00', '21:30', { place: 'Old Town' })] } }));
     expect(dinnerWash(out.items, d)).toBeUndefined();
     const own = out.items.filter((i) => i.taskId === sink.id);
     expect(own.length).toBe(1);

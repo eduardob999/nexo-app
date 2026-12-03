@@ -314,19 +314,19 @@ export function summary(lang: Lang, type: ActionType, args: GuestActionArgs[Acti
 // ---------------------------------------------------------------------------------------------------- preview fixtures
 
 /** Invented asks for the preview harness, relative to `now`. 'off' is tonight's truth (the switch is off); 'on' shows every result state. */
-export function previewActions(variant: 'off' | 'on', now: number, me = 'b', name = 'Carla'): ActionAsk[] {
+export function previewActions(variant: 'off' | 'on', now: number, me = 'b', name = 'Mia'): ActionAsk[] {
   const H = 3_600_000;
   const day = (n: number, hm: string) => atHm(dayStart(now) + n * DAY, hm);
   const base = (id: string, at: number, type: ActionType, args: GuestActionArgs[ActionType]): ActionAsk =>
     ({ id, kind: 'action', v: 1, action: { type, args }, text: '', by: me, byName: name, at, source: 'guest-tap', state: 'new' });
   if (variant === 'off') {
-    const a = base('gapv1', now - 20 * 60_000, 'calendar.shared.add', { title: 'Cena con Aya y Ken', start: day(2, '19:30'), end: day(2, '21:30'), place: 'Karasuma' });
+    const a = base('gapv1', now - 20 * 60_000, 'calendar.shared.add', { title: 'Cena con Aya y Ken', start: day(2, '19:30'), end: day(2, '21:30'), place: 'the station' });
     return [{ ...a, result: { ok: false, at: now - 19 * 60_000, code: 'disabled', message: 'Waiting for Eduardo to switch this on.', undoable: false, waiting: true } }];
   }
   const ok = (code: string, at: number) => ({ ok: true, at, code, message: '', undoable: true });
   return [
     { ...base('gapv2', now - 2 * 60_000, 'reminder.forHim', { title: 'Llamar a la inmobiliaria', at: day(1, '10:00') }), state: 'new' },
-    { ...base('gapv3', now - 40 * 60_000, 'calendar.shared.add', { title: 'Cena con Aya y Ken', start: day(2, '19:30'), end: day(2, '21:30'), place: 'Karasuma' }), state: 'done', result: { ...ok('ok.calendar.shared.add', now - 39 * 60_000), cardId: 'n-ga-gapv3', eventId: 'ga0' } },
+    { ...base('gapv3', now - 40 * 60_000, 'calendar.shared.add', { title: 'Cena con Aya y Ken', start: day(2, '19:30'), end: day(2, '21:30'), place: 'the station' }), state: 'done', result: { ...ok('ok.calendar.shared.add', now - 39 * 60_000), cardId: 'n-ga-gapv3', eventId: 'ga0' } },
     { ...base('gapv4', now - 3 * H, 'money.split.request', { amountYen: 6400, what: 'Gas de noviembre', payer: me, owes: 'a' }), state: 'done', result: ok('ok.money.split.request', now - 3 * H + 60_000) },
     { ...base('gapv5', now - 5 * H, 'list.addMany', { listId: 'l1', items: ['Leche', 'Huevos', 'Tofu', 'Cebollas'] }), state: 'done', undo: { requestedAt: now - 4 * H }, result: { ok: true, at: now - 4 * H + 60_000, code: 'undone', message: '', undoable: false, undoneAt: now - 4 * H + 60_000 } },
     { ...base('gapv6', now - 26 * H, 'plan.trip.propose', { place: 'Kanazawa', from: day(-2, '09:00'), to: day(-1, '09:00') }), state: 'done', result: { ok: false, at: now - 26 * H + 60_000, code: 'bad_time', message: '', undoable: false } },

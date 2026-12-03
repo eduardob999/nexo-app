@@ -3,11 +3,11 @@ import { SEED } from './catalog';
 import { historyLine, learnedLine , activityDays } from './history';
 import { isDone, recentDone } from './view';
 
-const M = [{ uid: 'a', name: 'Eduardo' }, { uid: 'b', name: 'Carla' }];
+const M = [{ uid: 'a', name: 'Eduardo' }, { uid: 'b', name: 'Mia' }];
 
 describe('history lines', () => {
   it('reads an edit, an add and a settings change in English', () => {
-    expect(historyLine({ by: 'b', what: 'edit platos', at: 1 }, SEED, M, 'en')).toBe('Carla edited 🍽️ Wash the dishes');
+    expect(historyLine({ by: 'b', what: 'edit platos', at: 1 }, SEED, M, 'en')).toBe('Mia edited 🍽️ Wash the dishes');
     expect(historyLine({ by: 'a', what: 'add platos', at: 1 }, SEED, M, 'en')).toBe('Eduardo added 🍽️ Wash the dishes');
     expect(historyLine({ by: 'a', what: 'settings', at: 1 }, SEED, M, 'en')).toBe('Eduardo changed the settings');
   });

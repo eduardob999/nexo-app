@@ -166,13 +166,13 @@ describe('learning from moves', () => {
   });
 });
 
-describe('Carla-only laundry in stored households', () => {
+describe('Mia-only laundry in stored households', () => {
   const stored = (id: string, extra: Partial<(typeof REAL_SEED)[number]> = {}) => {
     const { who: _w, ...rest } = REAL_SEED.find((x) => x.id === id)!;
     void _w;
     return { ...rest, ...extra };
   };
-  it('gives sorting and hanging to Carla when no one has chosen who may do them', () => {
+  it('gives sorting and hanging to Mia when no one has chosen who may do them', () => {
     for (const id of ['ropa', 'guindar']) expect(migrateTasks([stored(id)])[0]!.who).toEqual([CARLA_UID]);
   });
   it('leaves a choice made in the app alone: a list, or an empty list meaning everyone', () => {

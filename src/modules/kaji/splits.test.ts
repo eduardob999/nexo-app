@@ -50,6 +50,6 @@ describe('splitCopy', () => {
   it('has the three languages and falls back to English', () => {
     expect(splitCopy('es').confirm).toBe('Confirmar');
     expect(splitCopy('ja').confirm).toBe('確認');
-    expect(splitCopy('fr').line('Eduardo', 'Carla', '¥3,480', 'Dinner')).toBe('Eduardo owes Carla ¥3,480 for Dinner');
+    expect(splitCopy('fr').line('Eduardo', 'Mia', '¥3,480', 'Dinner')).toBe('Eduardo owes Mia ¥3,480 for Dinner');
   });
 });

@@ -18,8 +18,8 @@ describe('guest action forms, same limits as the applier', () => {
   it('calendar: a start time is required, the end defaults to one hour, the end must follow the start, place optional', () => {
     const r = check('calendar.shared.add', { title: 'Dinner', date: '2026-12-06', time: '19:00' }, ctx);
     expect(r).toEqual({ ok: true, args: { title: 'Dinner', start: Date.parse('2026-12-06T19:00:00+09:00'), end: Date.parse('2026-12-06T20:00:00+09:00') } });
-    const p = check('calendar.shared.add', { title: 'Dinner', date: '2026-12-06', time: '19:00', endTime: '21:30', place: ' Karasuma ' }, ctx);
-    expect(p.ok && p.args).toMatchObject({ end: Date.parse('2026-12-06T21:30:00+09:00'), place: 'Karasuma' });
+    const p = check('calendar.shared.add', { title: 'Dinner', date: '2026-12-06', time: '19:00', endTime: '21:30', place: ' the station ' }, ctx);
+    expect(p.ok && p.args).toMatchObject({ end: Date.parse('2026-12-06T21:30:00+09:00'), place: 'the station' });
     expect(fail(check('calendar.shared.add', { title: 'Dinner', date: '2026-12-06' }, ctx))?.code).toBe('need_time');
     expect(fail(check('calendar.shared.add', { title: 'Dinner', date: '2026-12-06', time: '19:00', endTime: '18:00' }, ctx))?.code).toBe('end_before');
     expect(fail(check('calendar.shared.add', { title: 'Dinner', date: '2026-12-06', time: '25:00' }, ctx))?.code).toBe('need_time');
@@ -74,7 +74,7 @@ describe('the ask document', () => {
   it('is exactly the CONTRACT 5.2 envelope, with an id the applier accepts', () => {
     const id = newActionId(NOW, () => 0.5);
     expect(id).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
-    const a = buildAsk('house.task.add', { title: 'x', day: '2026-12-05' }, { uid: 'b', name: 'Carla' }, 'x · Sat 5 Dec', NOW, id);
+    const a = buildAsk('house.task.add', { title: 'x', day: '2026-12-05' }, { uid: 'b', name: 'Mia' }, 'x · Sat 5 Dec', NOW, id);
     expect(Object.keys(a).sort()).toEqual(['action', 'at', 'by', 'byName', 'id', 'kind', 'source', 'state', 'text', 'v']);
     expect(a).toMatchObject({ id, kind: 'action', v: 1, source: 'guest-tap', state: 'new', by: 'b', at: NOW, action: { type: 'house.task.add', args: { title: 'x', day: '2026-12-05' } } });
     expect(Object.keys(a.action).sort()).toEqual(['args', 'type']);
@@ -137,7 +137,7 @@ describe('words', () => {
     for (const l of ['en', 'es', 'ja'] as const) for (const v of Object.values(COPY[l])) expect(v).not.toMatch(/—/);
   });
   it('a summary from the typed args, in the language', () => {
-    expect(summary('en', 'money.split.request', { amountYen: 6400, what: 'Gas', payer: 'b', owes: 'a' }, { a: 'Eduardo', b: 'Carla' })).toBe('Eduardo owes Carla ¥6,400 · Gas');
+    expect(summary('en', 'money.split.request', { amountYen: 6400, what: 'Gas', payer: 'b', owes: 'a' }, { a: 'Eduardo', b: 'Mia' })).toBe('Eduardo owes Mia ¥6,400 · Gas');
     expect(summary('es', 'list.addMany', { listId: 'l', items: ['a', 'b', 'c', 'd', 'e'] })).toBe('a, b, c +2');
     expect(summary('en', 'house.task.add', { title: 'Fridge', day: '2026-12-05' })).toBe('Fridge · Sat 5 Dec');
   });

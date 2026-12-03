@@ -7,9 +7,9 @@ const c = (id: string, extra: Partial<Card> = {}): Card => ({ id, status: 'open'
 
 describe('suggestWake', () => {
   it('allows the travel lead before a physical place and the home lead before an online one', () => {
-    const lab = suggestWake([c('a', { title: 'Lab', due: '2026-11-05T09:30', place: 'Uji campus' })], now);
+    const lab = suggestWake([c('a', { title: 'Lab', due: '2026-11-05T09:30', place: 'North campus' })], now);
     expect([clock(lab.minutes), lab.basis, lab.lead]).toEqual(['07:30', 'travel', 90]);
-    const early = suggestWake([c('a', { due: '2026-11-05T08:30', place: 'Uji campus' })], now);
+    const early = suggestWake([c('a', { due: '2026-11-05T08:30', place: 'North campus' })], now);
     expect(clock(early.minutes)).toBe('07:00');
     const online = suggestWake([c('a', { due: '2026-11-05T08:30', place: 'Online' })], now);
     expect([clock(online.minutes), online.basis]).toEqual(['07:30', 'home']);
@@ -17,21 +17,21 @@ describe('suggestWake', () => {
   it('uses a trip leave time and never goes before 04:00', () => {
     const trip = c('t', { due: '2026-11-05T10:00', plan: { out: { leave: '06:10' } } });
     expect(clock(suggestWake([trip], now).minutes)).toBe('04:40');
-    expect(clock(suggestWake([c('a', { due: '2026-11-05T04:30', place: 'Gion' })], now).minutes)).toBe('04:00');
+    expect(clock(suggestWake([c('a', { due: '2026-11-05T04:30', place: 'Old Town' })], now).minutes)).toBe('04:00');
   });
   it('ignores done cards, other days and date-only cards and falls back to the usual time', () => {
     const r = suggestWake([c('a', { status: 'done', due: '2026-11-05T06:00' }), c('b', { due: '2026-11-06T06:00' }), c('d', { due: '2026-11-05' })], now);
     expect([clock(r.minutes), r.basis, r.first]).toEqual(['07:30', 'usual', undefined]);
   });
   it('follows the learned numbers', () => {
-    const r = suggestWake([c('a', { due: '2026-11-05T08:30', place: 'Uji campus' })], now, { ...DEFAULT_PREFS, leadTravel: 60 });
+    const r = suggestWake([c('a', { due: '2026-11-05T08:30', place: 'North campus' })], now, { ...DEFAULT_PREFS, leadTravel: 60 });
     expect(clock(r.minutes)).toBe('07:30');
   });
 });
 
 describe('needsTravel', () => {
   it('is false for no place, Anywhere and Online, true otherwise', () => {
-    expect([needsTravel(c('a')), needsTravel(c('a', { place: 'Anywhere' })), needsTravel(c('a', { place: 'Online (Zoom)' })), needsTravel(c('a', { place: 'Gion' })), needsTravel(c('a', { trip: true }))]).toEqual([false, false, false, true, true]);
+    expect([needsTravel(c('a')), needsTravel(c('a', { place: 'Anywhere' })), needsTravel(c('a', { place: 'Online (Zoom)' })), needsTravel(c('a', { place: 'Old Town' })), needsTravel(c('a', { trip: true }))]).toEqual([false, false, false, true, true]);
   });
 });
 

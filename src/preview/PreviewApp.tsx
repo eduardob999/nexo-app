@@ -66,7 +66,7 @@ const FIXTURES: Card[] = [
   { id: 'u', status: 'open', for: 'you', type: 'TASK', prio: 'high', title: 'Confirm the lab visit time with the supervisor', ask: 'Do you want Thursday 10:00 or Friday 14:00 for the visit?' },
   { id: 'b', status: 'open', for: 'you', type: 'TASK', title: 'Reply to the housing office about the lease form', due: '2026-11-01', entryCount: 2, last: { by: 'nexo', text: 'Draft ready, waiting for your approval.', ts: '2026-11-01T09:00:00+09:00' } },
   { id: 'c', status: 'open', for: 'you', type: 'TASK', title: 'Seminar 15:00, Building 3 room 204', due: '2026-11-02T15:00:00+09:00', place: 'Building 3, room 204', entryCount: 1 },
-  { id: 'p1', status: 'open', for: 'you', type: 'TRIP', title: 'Trip to the dojo Sat 7 Nov: leave 08:50', due: '2026-11-07T08:50:00+09:00', bring: [{ t: 'uniform' }, { t: 'water' }], place: 'Gion' },
+  { id: 'p1', status: 'open', for: 'you', type: 'TRIP', title: 'Trip to the studio Sat 7 Nov: leave 08:50', due: '2026-11-07T08:50:00+09:00', bring: [{ t: 'uniform' }, { t: 'water' }], place: 'Old Town' },
   { id: 'p2', status: 'open', for: 'you', type: 'TASK', title: 'Bicycle registration Thu 5 Nov 11:00', due: '2026-11-05T11:00:00+09:00', prio: 'high', bring: [{ t: 'ID card' }] },
   { id: 'i1', status: 'open', for: 'you', type: 'INFO', title: 'Lecture, room A', due: '2026-11-04T10:30:00+09:00' },
   { id: 'i2', status: 'open', for: 'you', type: 'INFO', title: 'Lab cleaning day, nothing to bring', due: '2026-11-02T18:00:00+09:00' },
@@ -74,7 +74,7 @@ const FIXTURES: Card[] = [
   { id: 'mt', status: 'open', for: 'you', type: 'MEETING', title: 'Group meeting, room 301', due: '2026-11-03T14:00:00+09:00' },
   { id: 'h', status: 'open', for: 'you', type: 'HOLIDAY', title: 'Holiday: Culture Day', due: '2026-11-02T00:00:00+09:00' },
   { id: 'f', status: 'open', for: 'nexo', title: 'Check the bank notice', due: '2026-11-02' },
-  { id: 'g', status: 'open', for: 'you', type: 'TASK', title: 'Send Carla the commuter pass steps' },
+  { id: 'g', status: 'open', for: 'you', type: 'TASK', title: 'Send Mia the commuter pass steps' },
 ];
 
 const ENTRIES: Entry[] = [
@@ -88,7 +88,7 @@ const DRAFTS: Draft[] = [
   { id: 'd2', status: 'drafted', copiedAt: '2026-11-01T10:00:00+09:00', to: ['events@example.org'], subject: 'Re: Thank you for the invitation', text: 'Thank you very much for the invitation. I look forward to the seminar on Monday afternoon.' },
   { id: 'd4', status: 'drafted', to: ['friend@example.org'], subject: 'Re: Saturday', text: 'See you Saturday.', sendRequestedAt: new Date(Date.now() - 4 * 60_000).toISOString() },
   { id: 'd5', status: 'sent', to: ['friend@example.org'], subject: 'Re: Dinner', text: 'x', sentAt: new Date(Date.now() - 3600_000).toISOString(), sentBy: 'nexo' },
-  { id: 'd6', status: 'drafted', to: ['dojo@example.org'], subject: 'Re: Shift on Tuesday', text: 'I can take the Tuesday shift.', revise: { text: 'mention that I arrive at 18:15', at: new Date(Date.now() - 6 * 60_000).toISOString(), by: 'eduardo' } },
+  { id: 'd6', status: 'drafted', to: ['studio@example.org'], subject: 'Re: Shift on Tuesday', text: 'I can take the Tuesday shift.', revise: { text: 'mention that I arrive at 18:15', at: new Date(Date.now() - 6 * 60_000).toISOString(), by: 'eduardo' } },
   { id: 'd7', linkedNote: 'b', status: 'drafted', to: ['housing@example.org'], subject: 'Re: Signed lease form', text: 'Dear Tanaka-san,\n\nPlease find the signed lease form and a copy of my residence card attached.', attachments: [
     { id: 'f1', name: 'lease-page1.jpg', type: 'image/jpeg', driveId: 'x1', viewUrl: 'https://example.org/1' },
     { id: 'f2', name: 'lease-page2.jpg', type: 'image/jpeg', driveId: 'x2', viewUrl: 'https://example.org/2' },
@@ -99,12 +99,12 @@ const DRAFTS: Draft[] = [
 
 const INFO: TodayInfo = {
   updated: new Date(Date.now() - 40 * 60_000).toISOString(),
-  weather: { place: 'Uji', now: { temp: 12, text: 'partly cloudy' }, days: [
+  weather: { place: 'Hillside', now: { temp: 12, text: 'partly cloudy' }, days: [
     { date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' }), text: 'heavy drizzle', min: 12, max: 19, rain: 64, sunset: '17:00' },
     { date: new Date(Date.now() + 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' }), text: 'rain', min: 14, max: 22, rain: 75 }] },
-  transit: [{ line: '京阪宇治線', status: '平常運転', ok: true }, { line: '京阪本線', status: '遅延 15分', ok: false }],
+  transit: [{ line: '支線', status: '平常運転', ok: true }, { line: '本線', status: '遅延 15分', ok: false }],
   nextFree: { start: new Date(Date.now() + 16 * 86_400_000).toISOString().slice(0, 10), name: 'November Festival', kind: 'university', lab: 'confirm' },
-  birthdays: [{ name: 'Carla', date: new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10) }],
+  birthdays: [{ name: 'Mia', date: new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10) }],
 };
 
 const WORKING: NexoStatus = {
@@ -174,13 +174,13 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Sky state={st} dark={dark} mode={mode === 'full' ? 'full' : 'subtle'} still /><KajiView data={data} actions={actions} lang="en" onLang={() => {}} link="" tab="today" /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which.startsWith('guest')) {
-    // guest-<tab>-<lang>: the app a household member gets, as Carla.
+    // guest-<tab>-<lang>: the app a household member gets, as Mia.
     const fx = kajiFixture();
     const data = { ...fx.data, me: 'b' };
     const [, tab = 'today', lang = 'es'] = which.split('-');
     const lists = { lists: [{ id: 'l0', title: 'Daiso', at: 0, by: 'a' }, { id: 'l1', title: 'Compras', at: 1, by: 'a' }], items: [{ id: 'd1', listId: 'l0', text: 'El coagulante para el aceite', done: false, by: 'a', at: 1, price: 110 }, { id: 'i1', listId: 'l1', text: 'Leche', done: false, by: 'a', at: 1 }, { id: 'i2', listId: 'l1', text: 'Arroz', done: true, by: 'b', at: 0, doneAt: 5 }] };
     const ledger = [{ id: 'm1', at: Date.parse('2026-11-18T12:00:00+09:00'), by: 'a', paidBy: 'a', amount: 4280, text: 'Supermercado', kind: 'expense' as const }];
-    const asks = [{ id: 'q1', kind: 'plan' as const, text: 'Cena en Karasuma el sábado 28', when: 1, by: 'b', byName: 'Carla', at: 1, state: 'sent' as const }, { id: 'q3', kind: 'call' as const, text: 'I marked that I made the dinner but it did not update', by: 'b', byName: 'Carla', at: 0, state: 'done' as const, answer: 'Nexo here. It is fixed: a finished chore now shows at once.' }];
+    const asks = [{ id: 'q1', kind: 'plan' as const, text: 'Cena en la estación el sábado 28', when: 1, by: 'b', byName: 'Mia', at: 1, state: 'sent' as const }, { id: 'q3', kind: 'call' as const, text: 'I marked that I made the dinner but it did not update', by: 'b', byName: 'Mia', at: 0, state: 'done' as const, answer: 'Nexo here. It is fixed: a finished chore now shows at once.' }];
     return <GuestView data={data} actions={fx.actions} lang={lang as 'en' | 'es' | 'ja'} onLang={() => {}} link="" tab={tab as 'today'} onSignOut={() => {}} previewLists={lists} previewLedger={ledger} previewAsks={asks} previewHousing={housingFixture()} />;
   }
   if (which.startsWith('kaji')) {
@@ -188,7 +188,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const member = which.includes('member');
     const data = member ? { ...fx.data, me: 'b' } : fx.data;
     const actions = fx.actions;
-    const previewAsks = member ? [{ id: 'q1', kind: 'plan' as const, text: 'Cena en Karasuma el sábado 28', when: 1, by: 'b', byName: 'Carla', at: 1, state: 'sent' as const }, { id: 'q2', kind: 'question' as const, text: 'A qué hora es tu clase el jueves', by: 'b', byName: 'Carla', at: 0, state: 'done' as const }] : undefined;
+    const previewAsks = member ? [{ id: 'q1', kind: 'plan' as const, text: 'Cena en la estación el sábado 28', when: 1, by: 'b', byName: 'Mia', at: 1, state: 'sent' as const }, { id: 'q2', kind: 'question' as const, text: 'A qué hora es tu clase el jueves', by: 'b', byName: 'Mia', at: 0, state: 'done' as const }] : undefined;
     const tab = (which.split('-')[1] ?? 'today') as 'today' | 'week' | 'history' | 'balance' | 'chores' | 'lists' | 'money' | 'house' | 'more';
     const previewLedger = [{ id: 'm1', at: Date.parse('2026-11-18T12:00:00+09:00'), by: 'a', paidBy: 'a', amount: 4280, text: 'Supermercado', kind: 'expense' as const }, { id: 'm2', at: Date.parse('2026-11-16T12:00:00+09:00'), by: 'b', paidBy: 'b', amount: 1980, text: 'Detergente y esponjas', kind: 'expense' as const }, { id: 'm3', at: Date.parse('2026-11-12T12:00:00+09:00'), by: 'b', paidBy: 'b', amount: 2500, text: 'Prestado a Eduardo', kind: 'expense' as const, split: { a: 1 } }];
     const previewLists = { lists: [{ id: 'l0', title: 'Daiso', at: 0, by: 'a' }, { id: 'l1', title: 'Compras', at: 1, by: 'a' }, { id: 'l2', title: 'Trips', at: 2, by: 'b' }], items: [
@@ -199,12 +199,12 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><KajiView data={data} actions={actions} lang={lang} onLang={() => {}} link="https://example.test/#/kaji/join-h" tab={tab} previewLists={previewLists} previewLedger={previewLedger} previewHousing={housingFixture()} {...(previewAsks ? { previewAsks } : {})} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which.startsWith('fude-flow-')) {
-    // fude-flow-<step>: the assignment flow at that step, with the fixtures of a half-finished 高橋 report.
+    // fude-flow-<step>: the assignment flow at that step, with the fixtures of a half-finished 小林 report.
     const step = Number(which.slice('fude-flow-'.length)) || 1;
-    const ME = '# ME\n\n## The block\n\nME. Eduardo Bogado, master\'s student, Bioinformatics Center (Mamitsuka laboratory), Kyoto University. My research predicts properties of chemical compounds with DFT and machine learning.\n\n## Language rule for Japanese output\n\nKeep in Latin letters what Japanese scientific writing leaves in English.\n';
+    const ME = '# ME\n\n## The block\n\nME. Alex Rivera, master\'s student, Data Science Center (Mori laboratory), Example University. My research predicts properties of materials with simulation and machine learning.\n\n## Language rule for Japanese output\n\nKeep in Latin letters what Japanese scientific writing leaves in English.\n';
     const text = '【Lecture Content】\n\nThe lecture covered extracellular vesicles (EVs), tiny membrane-bound particles released by cells. He then explained that drying a sample can distort the particles, whereas freezing them in liquid shows a state closer to the real one, and light-based measurements cannot detect every particle.\n\n【Discussion】\n\nI found the lecture eye-opening because it showed that a promising effect is only one part of developing a treatment, and 12 studies were mentioned.';
     const revised = text.replace('He then explained', 'The lecturer then explained').replace('drying a sample can distort the particles, whereas freezing them in liquid shows a state closer to the real one, and light-based measurements cannot detect every particle', 'a dried sample can look different from the real particles, while a frozen one looks closer to the real state, and counting with light misses the smallest particles');
-    const fdoc = { id: 'fdflow', title: 'Submit 高橋 report (11 Nov lecture) in KULMS by Tue 17 Nov 17:00', profile: 'report-en', cardId: 'n-asg', due: '2026-11-17T17:00:00+09:00', createdAt: '2026-11-16T01:00:00Z', updatedAt: '2026-11-16T02:00:00Z',
+    const fdoc = { id: 'fdflow', title: 'Submit 小林 report (11 Nov lecture) in KULMS by Tue 17 Nov 17:00', profile: 'report-en', cardId: 'n-asg', due: '2026-11-17T17:00:00+09:00', createdAt: '2026-11-16T01:00:00Z', updatedAt: '2026-11-16T02:00:00Z',
       text: step >= 5 ? text : '', ...(step === 6 ? { editRequest: { status: 'ready', text, instructions: '1. Call the teacher the lecturer instead of he\n2. Make the drying sentence easier to follow\n3. Add a sentence about funding', result: revised, items: [{ n: 1, instruction: 'Call the teacher the lecturer instead of he', status: 'applied', note: 'Changed in one place.' }, { n: 2, instruction: 'Make the drying sentence easier to follow', status: 'applied', note: 'Rewrote it in two linked clauses.' }, { n: 3, instruction: 'Add a sentence about funding', status: 'needs', note: 'The text and facts say nothing about funding.' }] } } : {}),
       ...(step === 9 ? { compareRequest: { status: 'ready', english: text, a: '細胞外小胞（EV）は、細胞が放出する脂質膜粒子である。', b: '細胞外小胞（EV）とは、細胞が放出する膜に包まれた微小な粒子である。', result: { summary: 'B is more faithful: it keeps both the membrane and the small size.', items: [{ n: 1, english: 'tiny membrane-bound particles', a: '脂質膜粒子', b: '膜に包まれた微小な粒子', pick: 'b', kind: 'omission', note: 'A drops the word tiny.' }], merged: '細胞外小胞（EV）とは、細胞が放出する膜に包まれた微小な粒子である。' } } } : {}), requirements: 'Due Tue 17 Nov 17:00 JST, no resubmission, max 10 points. Write it following 「レポート作成について」 and submit in KULMS.\n\nRequirements:\n1. 【講義内容】 summary of the lecture\n2. 【考察】 your own thoughts\n3. About 1000 Japanese characters',
       flow: { step, v: 2, lectureLanguage: 'ja', ...(step === 7 ? { naturalized: revised.replace('12 studies', '14 studies').replace('【Discussion】', '— 【Discussion】') } : {}), sources: { gmail: true, drive: true, mailspring: false, past: true }, ...(step >= 3 ? { contextItems: [{ id: 'c1', source: 'gmail', title: 'Nov 11 slide photos', from: 'me', date: '11 Nov', text: 'Slide 今日の内容: 細胞外小胞（EV）とは / EVの治療応用について', on: true, why: 'his own notes' }, { id: 'c2', source: 'drive', title: '20261111_104300.jpg', text: 'Bulk analysis NGS qPCR MS', on: false }] } : {}), ...(step >= 5 ? { research: 'EVs: exosomes 30-150 nm; sources: Buschmann 2021.' } : {}), ...(step === 11 ? { feedback: [{ id: 'fb1', at: '2026-11-24T05:10:00Z', step: 7, kind: 'idea', text: 'Replace the naturalize prompt: send the original text with an example, ask where it feels unnatural, check the changes against the constraints, then apply them.' }] } : {}) },
@@ -218,16 +218,16 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const arr = (f: (h: number) => number) => Array.from({ length: 24 }, (_, h) => f(h));
     const info = {
       updated: '2026-11-09T13:44:04+09:00',
-      weather: { place: 'Uji', now: { temp: 14, text: 'cloudy' }, days: [
+      weather: { place: 'Hillside', now: { temp: 14, text: 'cloudy' }, days: [
         { date: '2026-11-09', text: 'drizzle', min: 10, max: 14, rain: 80, sunrise: '06:24', sunset: '16:56', h: { feels: arr((h) => (h < 12 ? 9 : 13)), pop: arr((h) => (h >= 16 && h <= 18 ? 80 : 10)), wind: arr(() => 8), uv: arr(() => 1) } },
         { date: '2026-11-10', text: 'cloudy', min: 8, max: 15, rain: 20, sunrise: '06:25', sunset: '16:55', h: { feels: arr(() => 9), pop: arr(() => 10), wind: arr(() => 6), uv: arr(() => 2) } }] },
       alerts: [{ kind: 'jma', level: 'advisory', text: '大雨注意報' }],
-      transit: [{ line: '京阪宇治線', status: '遅延', ok: false }],
+      transit: [{ line: '支線', status: '遅延', ok: false }],
     };
     const cs = [
       { id: 'q', status: 'open', for: 'you', type: 'ASSIGNMENT', title: 'Quiz exercise sheet, KULMS', due: '2026-11-09T15:30:00+09:00', prio: 'high' },
       { id: 'l', status: 'open', for: 'you', type: 'ASSIGNMENT', title: 'Submit L21 文型・練習 in KULMS', due: '2026-11-09T23:59:00+09:00', prio: 'high' },
-      { id: 'y', status: 'open', for: 'you', type: 'ASSIGNMENT', title: 'Yamashita report in KULMS', due: '2026-11-10T17:00:00+09:00', prio: 'high' },
+      { id: 'y', status: 'open', for: 'you', type: 'ASSIGNMENT', title: 'Kimura report in KULMS', due: '2026-11-10T17:00:00+09:00', prio: 'high' },
     ] as Card[];
     return (<><Today cards={cs} now={n9} onFude={() => {}} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} info={info as never} /><TabBar current="today" draftCount={0} /></>);
   }
@@ -246,15 +246,15 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     if (which === 'homework-read' || which === 'homework-proposal') {
       return (<><Homework sets={[which === 'homework-read' ? fresh : withProposal]} openId="c" thumbs={{ p1: page('#e9e5fb'), p2: page('#fdf1d6') }} onPhotos={async () => {}} onRead={() => {}} onConfirm={() => {}} onDiscard={() => {}} onCreate={() => {}} onAddItem={() => {}} onAnswer={() => {}} /><TabBar current="browse" draftCount={0} /></>);
     }
-    return (<><Homework sets={sets} {...(which === 'homework-open' ? { openId: 'a' } : {})} thumbs={{ p1: page('#e9e5fb'), p2: page('#fdf1d6') }} onPhotos={async (_s, files) => { (window as unknown as { __photos?: number }).__photos = files.length; }} onCreate={() => {}} onAddItem={() => {}} onAnswer={(_s, i, t) => { ((window as unknown as { __saves?: [string, string][] }).__saves ??= []).push([i.n, t]); }} onCheck={() => {}} onContext={() => {}} exports={[{ id: 'x1', format: 'pdf', name: 'L21_文型_練習.pdf', mime: 'application/pdf', size: 104580, version: 2, instructions: ['Question text with each answer, English headings', 'Put my name at the top'], at: '2026-11-09T07:40:00Z', data: btoa('%PDF-1.4 test'), spec: { title: 'L21 文型・練習', subtitle: 'Eduardo Bogado', blocks: [{ type: 'heading', text: 'Answers' }, { type: 'qa', n: '1', question: '私は＿＿＿が好きです。', answer: '音楽' }, { type: 'qa', n: '2', question: '（　）に行きます。', options: ['①学校を', '②学校に'], answer: '②学校に' }, { type: 'qa', n: '3', question: '昨日は＿＿＿。', answer: '' }, { type: 'note', text: 'Question 3 is still to do.' }] } }]} onExport={(_s, f, t, id) => { ((window as unknown as { __exp?: unknown[] }).__exp ??= []).push([f, t, id]); }} chat={[{ id: 'm1', by: 'you', text: 'Why は and not が?', ts: '2026-11-09T07:00:00Z', n: '1' }, { id: 'm2', by: 'tutor', text: 'は marks the topic you are talking about; が marks the thing that likes or does. Try making your own sentence with 好き.', ts: '2026-11-09T07:00:05Z', n: '1' }]} onChat={(_s, t) => { ((window as unknown as { __chat?: string[] }).__chat ??= []).push(t); }} /><TabBar current="browse" draftCount={0} /></>);
+    return (<><Homework sets={sets} {...(which === 'homework-open' ? { openId: 'a' } : {})} thumbs={{ p1: page('#e9e5fb'), p2: page('#fdf1d6') }} onPhotos={async (_s, files) => { (window as unknown as { __photos?: number }).__photos = files.length; }} onCreate={() => {}} onAddItem={() => {}} onAnswer={(_s, i, t) => { ((window as unknown as { __saves?: [string, string][] }).__saves ??= []).push([i.n, t]); }} onCheck={() => {}} onContext={() => {}} exports={[{ id: 'x1', format: 'pdf', name: 'L21_文型_練習.pdf', mime: 'application/pdf', size: 104580, version: 2, instructions: ['Question text with each answer, English headings', 'Put my name at the top'], at: '2026-11-09T07:40:00Z', data: btoa('%PDF-1.4 test'), spec: { title: 'L21 文型・練習', subtitle: 'Alex Rivera', blocks: [{ type: 'heading', text: 'Answers' }, { type: 'qa', n: '1', question: '私は＿＿＿が好きです。', answer: '音楽' }, { type: 'qa', n: '2', question: '（　）に行きます。', options: ['①学校を', '②学校に'], answer: '②学校に' }, { type: 'qa', n: '3', question: '昨日は＿＿＿。', answer: '' }, { type: 'note', text: 'Question 3 is still to do.' }] } }]} onExport={(_s, f, t, id) => { ((window as unknown as { __exp?: unknown[] }).__exp ??= []).push([f, t, id]); }} chat={[{ id: 'm1', by: 'you', text: 'Why は and not が?', ts: '2026-11-09T07:00:00Z', n: '1' }, { id: 'm2', by: 'tutor', text: 'は marks the topic you are talking about; が marks the thing that likes or does. Try making your own sentence with 好き.', ts: '2026-11-09T07:00:05Z', n: '1' }]} onChat={(_s, t) => { ((window as unknown as { __chat?: string[] }).__chat ??= []).push(t); }} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which === 'fude-changes' || which === 'fude-doc' || which === 'fude-list' || which === 'fude-suggest' || which === 'fude-rewrite' || which === 'fude-translate') {
-    const docs = [{ id: 'fdx', title: 'Yamashita report', profile: 'report-en', ...(which === 'fude-suggest' || which === 'fude-rewrite' ? { mode: 'suggest' } : {}), ...(which === 'fude-changes' ? { mode: 'suggest', base: 'Today I learned how a small enzyme rise is judged. The rise was 7.9 percent, small, but the check was done twice. A smaller step does not remove an observed concern.' } : {}), ...(which === 'fude-translate' ? { facts: 'DJ-1 hydrolyses cPGA.', requirements: '1) Summary. 2) Relate it to your own research.', assignmentCheck: { status: 'ready', text: 'x', items: [{ req: 'Part 1: summary of newly learned findings', status: 'met', evidence: 'The lecture by Prof. Matsuda focused on how to determine', gap: '' }, { req: 'Part 1: techniques', status: 'partial', evidence: 'In a Phos-tag SDS-PAGE experiment', gap: 'Phos-tag is named but not explained.' }, { req: 'Part 2: relate to your own research', status: 'missing', evidence: '', gap: 'The text never mentions your research.' }] }, translationDraft: 'PINK1はミトコンドリアに蓄積する。肝酵素の上昇は小さい。', translationCheck: { status: 'ready', english: 'x', japanese: 'PINK1はミトコンドリアに蓄積する。肝酵素の上昇は小さい。', items: [{ find: '蓄積する', en: 'accumulates', kind: 'hedge', msg: 'The English hedges; the Japanese is definite.', fix: '蓄積しうる' }, { find: '', en: 'whereas it is degraded in healthy mitochondria', kind: 'omission', msg: 'The contrast with healthy mitochondria is missing.', fix: '' }] }, translationRequest: { status: 'ready', text: 'Today I learned how a small liver-enzyme rise is judged.', items: [{ kind: 'term', en: 'liver-enzyme rise', ja: '肝酵素の上昇', note: '' }, { kind: 'term', en: 'Phos-tag SDS-PAGE', ja: 'Phos-tag SDS-PAGE', note: 'keep in Latin letters' }, { kind: 'name', en: 'Watanabe et al.', ja: '', note: 'keep the Latin spelling' }, { kind: 'nuance', en: 'fits the mutant being unable', ja: '', note: 'consistent with, not proof' }] } } : {}), ...(which === 'fude-rewrite' ? { selectionRequest: { status: 'ready', mode: 'rewrite', text: 'A smaller step does not remove an observed concern', fix: 'A smaller step does not make an observed concern go away', msg: 'Plainer verb.' } } : {}), due: '2026-11-10T17:00:00+09:00', createdAt: '2026-11-09T01:00:00Z', updatedAt: '2026-11-09T02:00:00Z',
+    const docs = [{ id: 'fdx', title: 'Kimura report', profile: 'report-en', ...(which === 'fude-suggest' || which === 'fude-rewrite' ? { mode: 'suggest' } : {}), ...(which === 'fude-changes' ? { mode: 'suggest', base: 'Today I learned how a small enzyme rise is judged. The rise was 7.9 percent, small, but the check was done twice. A smaller step does not remove an observed concern.' } : {}), ...(which === 'fude-translate' ? { facts: 'DJ-1 hydrolyses cPGA.', requirements: '1) Summary. 2) Relate it to your own research.', assignmentCheck: { status: 'ready', text: 'x', items: [{ req: 'Part 1: summary of newly learned findings', status: 'met', evidence: 'The lecture by Prof. Kondo focused on how to determine', gap: '' }, { req: 'Part 1: techniques', status: 'partial', evidence: 'In a Phos-tag SDS-PAGE experiment', gap: 'Phos-tag is named but not explained.' }, { req: 'Part 2: relate to your own research', status: 'missing', evidence: '', gap: 'The text never mentions your research.' }] }, translationDraft: 'PINK1はミトコンドリアに蓄積する。肝酵素の上昇は小さい。', translationCheck: { status: 'ready', english: 'x', japanese: 'PINK1はミトコンドリアに蓄積する。肝酵素の上昇は小さい。', items: [{ find: '蓄積する', en: 'accumulates', kind: 'hedge', msg: 'The English hedges; the Japanese is definite.', fix: '蓄積しうる' }, { find: '', en: 'whereas it is degraded in healthy mitochondria', kind: 'omission', msg: 'The contrast with healthy mitochondria is missing.', fix: '' }] }, translationRequest: { status: 'ready', text: 'Today I learned how a small liver-enzyme rise is judged.', items: [{ kind: 'term', en: 'liver-enzyme rise', ja: '肝酵素の上昇', note: '' }, { kind: 'term', en: 'Phos-tag SDS-PAGE', ja: 'Phos-tag SDS-PAGE', note: 'keep in Latin letters' }, { kind: 'name', en: 'Watanabe et al.', ja: '', note: 'keep the Latin spelling' }, { kind: 'nuance', en: 'fits the mutant being unable', ja: '', note: 'consistent with, not proof' }] } } : {}), ...(which === 'fude-rewrite' ? { selectionRequest: { status: 'ready', mode: 'rewrite', text: 'A smaller step does not remove an observed concern', fix: 'A smaller step does not make an observed concern go away', msg: 'Plainer verb.' } } : {}), due: '2026-11-10T17:00:00+09:00', createdAt: '2026-11-09T01:00:00Z', updatedAt: '2026-11-09T02:00:00Z',
       text: 'Today I learned how a small liver-enzyme rise is judged. The rise was 7.9 percent — small, but I performed the check twice. A smaller step does not remove an observed concern, so the team investigates.' }] as never;
     return (<><Homework sets={[]} docs={docs} {...(which === 'fude-changes' || which === 'fude-doc' || which === 'fude-suggest' || which === 'fude-rewrite' || which === 'fude-translate' ? { openId: 'fdx' } : {})} onCreate={() => {}} onAddItem={() => {}} onAnswer={() => {}} onCreateDoc={() => {}} onSaveDoc={() => {}} onModeDoc={() => {}} onFactsDoc={() => {}} onRequirements={() => {}} onAssignmentCheck={() => {}} onClearAssignmentCheck={() => {}} onTranslate={() => {}} onClearTranslate={() => {}} onSaveTranslation={() => {}} onCheckTranslation={() => {}} onClearTranslationCheck={() => {}} onReviewDoc={(_d, _p, a) => { ((window as unknown as { __rev?: boolean[] }).__rev ??= []).push(a === true); }} onBase={(_d, b) => { ((window as unknown as { __base?: unknown[] }).__base ??= []).push(b); }} onNoteStatus={() => {}} onSelection={(_d, m, t, q) => { ((window as unknown as { __sel?: unknown[] }).__sel ??= []).push([m, t, q]); }} onClearSelection={() => {}} notes={[{ id: 'n1', find: 'I performed the check', kind: 'rule', msg: 'A claim about what you did: only if you confirmed it.', fix: '', status: 'open' }, { id: 'n2', find: 'A smaller step does not', kind: 'grammar', msg: 'Sentence starts oddly.', fix: 'A smaller step will not', status: 'open' }]} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which === 'fude-widget') {
-    const card = { ...(FIXTURES[2] as Card), type: 'ASSIGNMENT', title: 'Submit the Yamashita report in KULMS', due: '2026-11-10T17:00:00+09:00', ask: undefined } as unknown as Card;
+    const card = { ...(FIXTURES[2] as Card), type: 'ASSIGNMENT', title: 'Submit the Kimura report in KULMS', due: '2026-11-10T17:00:00+09:00', ask: undefined } as unknown as Card;
     return <Thread card={card} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} widget={<FudeCardWidget uid="preview" card={card} />} />;
   }
   if (which === 'rest') {
@@ -270,14 +270,14 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Today cards={[]} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><RestSheet rec={fakeRest[2] as RestRec} ask="performance" onSave={() => {}} onClose={() => {}} /></>);
   }
   if (which === 'sleep') {
-    return (<><SleepScreen recs={fakeNights()} cards={[{ id: 'e', status: 'open', for: 'you', title: 'Lecture, room A', due: '2026-11-06T09:00:00+09:00', place: 'Yoshida campus' }]} now={new Date('2026-11-05T21:10:00+09:00')} /><TabBar current="browse" draftCount={0} /></>);
+    return (<><SleepScreen recs={fakeNights()} cards={[{ id: 'e', status: 'open', for: 'you', title: 'Lecture, room A', due: '2026-11-06T09:00:00+09:00', place: 'Main campus campus' }]} now={new Date('2026-11-05T21:10:00+09:00')} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which.startsWith('sleep-card')) {
     const nights = fakeNights();
     const nowS = new Date(which === 'sleep-card-morning' ? '2026-11-06T07:10:00+09:00' : (which === 'sleep-card-asleep' || which === 'sleep-card-edit') ? '2026-11-06T00:05:00+09:00' : '2026-11-05T22:10:00+09:00');
     const open = { night: '2026-11-05', bed: isoLocal(new Date('2026-11-05T23:44:31+09:00')), wake: null, rating: null, factors: {}, note: '' } as SleepRec;
     const recs = which === 'sleep-card-evening' ? nights : [...nights, open];
-    const cs: Card[] = [{ id: 'e', status: 'open', for: 'you', title: 'Lecture, room A', due: '2026-11-06T09:00:00+09:00', place: 'Yoshida campus' }];
+    const cs: Card[] = [{ id: 'e', status: 'open', for: 'you', title: 'Lecture, room A', due: '2026-11-06T09:00:00+09:00', place: 'Main campus campus' }];
     return (<><main className="screen"><header className="top"><div><span className="kicker">THURSDAY 5 NOVEMBER</span><h1>Today</h1></div></header>
       <WakeSuggestion cards={cs} now={nowS} sleep={recs} onGoToBed={() => {}} onUndoBed={() => {}} onImUp={() => {}} onRate={() => {}} onEditTimes={() => {}} startOpen={which === 'sleep-card-edit' ? 'edit' : undefined} /></main><TabBar current="today" draftCount={0} /></>);
   }
@@ -288,7 +288,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const n = new Date('2026-11-02T12:00:00+09:00');
     const at = (min: number) => new Date(n.getTime() + min * 60_000).toISOString();
     const cs: Card[] = [
-      { id: 'i1', status: 'open', for: 'you', type: 'CLASS', title: 'Online Japanese class with Handa sensei', due: at(8), place: 'Zoom', last: { by: 'nexo', text: 'Join here: https://us02web.zoom.us/j/81234567890?pwd=abc', ts: at(-600) } },
+      { id: 'i1', status: 'open', for: 'you', type: 'CLASS', title: 'Online Japanese class with Ono sensei', due: at(8), place: 'Zoom', last: { by: 'nexo', text: 'Join here: https://us02web.zoom.us/j/81234567890?pwd=abc', ts: at(-600) } },
       { id: 'i2', status: 'open', for: 'you', type: 'MEETING', title: 'Lab meeting', due: at(-3), place: 'Building 3, room 204' },
       { id: 'i3', status: 'open', for: 'you', type: 'TASK', title: 'Reply to the housing office about the lease form', due: '2026-11-02' },
       FIXTURES[0] as Card,
@@ -327,11 +327,11 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return <Chat msgs={msgs} onBack={() => {}} onSend={() => {}} />;
   }
   if (which === 'wakeq') {
-    return <WakeSuggestion cards={[]} now={new Date('2026-11-05T08:10:00+09:00')} wake={{ prefs: { n: 4 }, log: { '2026-11-05': { minutes: 450, basis: 'travel', lead: 90, first: 'Lab meeting with Mamitsuka-sensei' } } }} onAnswer={() => {}} />;
+    return <WakeSuggestion cards={[]} now={new Date('2026-11-05T08:10:00+09:00')} wake={{ prefs: { n: 4 }, log: { '2026-11-05': { minutes: 450, basis: 'travel', lead: 90, first: 'Lab meeting with Mori-sensei' } } }} onAnswer={() => {}} />;
   }
   if (which === 'alarm') {
     const evening = new Date('2026-11-04T21:00:00+09:00');
-    const cs: Card[] = [{ id: 'x', status: 'open', for: 'you', title: 'Lab meeting with Mamitsuka-sensei', due: '2026-11-05T09:30', place: 'Uji campus' }];
+    const cs: Card[] = [{ id: 'x', status: 'open', for: 'you', title: 'Lab meeting with Mori-sensei', due: '2026-11-05T09:30', place: 'North campus' }];
     return <WakeSuggestion cards={cs} now={evening} wake={{ prefs: { leadTravel: 75, n: 4 } }} />;
   }
   if (which === 'upcoming') {
@@ -345,7 +345,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Money onAdd={() => {}} onToggle={() => {}} onEdit={() => {}} onRepeat={() => {}} onSeed={() => {}} allocations={[
       { id: '1', label: 'Groceries', amount: 35000, done: true, month, tag: 'home' },
       { id: '2', label: 'Rent and utilities', amount: 20000, done: true, month },
-      { id: '3', label: 'Carla (debt)', amount: 5500, done: false, month, tag: 'Carla' },
+      { id: '3', label: 'Mia (debt)', amount: 5500, done: false, month, tag: 'Mia' },
       { id: '4', label: 'Motorcycle lessons', amount: 11000, done: false, month, recurring: false },
       { id: '6', label: 'Cantina', amount: 4000, done: false, month },
       { id: '7', label: 'Gym', amount: 3000, done: false, month, dismissed: 'forever', recurring: false },
@@ -363,18 +363,18 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       { id: 'd', text: 'Buy a thicker coat before December.', tags: [], ts: '2026-10-30T10:00:00Z' }]} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which === 'trips' || which === 'trips-journey' || which === 'trips-b') {
-    const trip: Card = { id: 't1', status: 'open', for: 'you', type: 'TRIP', trip: true, title: 'Trip to the dojo Sat 7 Nov: leave 08:50', due: '2026-11-03T08:50:00+09:00', place: 'Gion',
-      plan: { from: 'Home', to: 'The dojo', why: 'Guide shift, ends about 11:00 (end time assumed).',
-        out: { leave: '08:50', from: 'Home (Uji)', arrive: '09:45', to: 'The dojo, behind the shrine', options: [{ leave: '08:19', arrive: '08:49', txt: '京阪宇治線, change at 中書島, 京阪本線特急' }, { leave: '08:31', arrive: '09:00', txt: '京阪宇治線, change at 中書島, 京阪本線特急' }, { leave: '08:43', arrive: '09:13', txt: '京阪宇治線, change at 中書島, 京阪本線特急', pick: true }, { leave: '08:55', arrive: '09:25', txt: '京阪宇治線, change at 中書島, 京阪本線特急' }, { leave: '09:07', arrive: '09:38', txt: '京阪宇治線, change at 中書島, 京阪本線特急', late: true }], legs: [{ t: '08:50', txt: 'Keihan Uji line, change at Chushojima to an express', dur: 'about 45 min' }, { t: '09:45', txt: 'Gion-Shijo, exit 6, walk about 8 min' }] },
-        back: { leave: '11:00', arrive: 'about 12:00', txt: 'Keihan back to Uji.', options: [{ leave: '10:54', arrive: '11:24', txt: '京阪本線特急, change at 中書島, 京阪宇治線' }, { leave: '11:06', arrive: '11:36', txt: '京阪本線特急, change at 中書島, 京阪宇治線', pick: true }, { leave: '11:18', arrive: '11:48', txt: '京阪本線特急, change at 中書島, 京阪宇治線' }] }, know: ['Arrive 15 min before the start.'], est: 'Trains and walk are estimates.' } };
-    const mk = (id: string, start: string, board: string, arrive: string, extra: Partial<TrainOption> = {}): TrainOption => ({ id, start, leave: start, arrive, txt: `Keihan from 黄檗 ${board}`, ...extra, steps: ([
-      { kind: 'bike', from: 'Uji campus, lab', to: '黄檗', start, end: board, min: 10, txt: 'Bike from the lab to 黄檗 and park' },
-      { kind: 'train', from: '黄檗', to: '中書島', board, alight: '17:07', line: '京阪宇治線', toward: '中書島', platform: '1' },
-      { kind: 'change', at: '中書島', wait_min: 4, from_platform: '1', to_platform: '2' },
-      { kind: 'train', from: '中書島', to: '祇園四条', board: '17:11', alight: arrive, line: '京阪本線 特急', toward: '出町柳', platform: null },
-      { kind: 'walk', from: '祇園四条', to: 'the dojo', min: 8, txt: 'Walk about 8 min to the dojo, exit 6' }] as TripStep[]) });
-    const journeys: Card = { id: 't0', status: 'open', for: 'you', type: 'TRIP', trip: true, title: 'Trip to the dojo: leave the lab 16:49', due: '2026-11-03T16:49:00+09:00', place: 'Gion',
-      plan: { from: 'Uji campus (lab)', to: 'The dojo', why: 'Guide shift 18:00.', out: { arrive: '17:25', to: '祇園四条', options: [mk('a', '16:38', '16:48', '17:23'), mk('b', '16:49', '16:59', '17:25', { pick: true }), mk('c', '17:01', '17:11', '17:39', { late: true })], ...(which === 'trips-b' ? { selected: 'a' } : {}) },
+    const trip: Card = { id: 't1', status: 'open', for: 'you', type: 'TRIP', trip: true, title: 'Trip to the studio Sat 7 Nov: leave 08:50', due: '2026-11-03T08:50:00+09:00', place: 'Old Town',
+      plan: { from: 'Home', to: 'The studio', why: 'Guide shift, ends about 11:00 (end time assumed).',
+        out: { leave: '08:50', from: 'Home', arrive: '09:45', to: 'The studio, behind the shrine', options: [{ leave: '08:19', arrive: '08:49', txt: '支線, change at 川口, 本線特急' }, { leave: '08:31', arrive: '09:00', txt: '支線, change at 川口, 本線特急' }, { leave: '08:43', arrive: '09:13', txt: '支線, change at 川口, 本線特急', pick: true }, { leave: '08:55', arrive: '09:25', txt: '支線, change at 川口, 本線特急' }, { leave: '09:07', arrive: '09:38', txt: '支線, change at 川口, 本線特急', late: true }], legs: [{ t: '08:50', txt: 'the train Hillside line, change at Chushojima to an express', dur: 'about 45 min' }, { t: '09:45', txt: 'Old Town-Shijo, exit 6, walk about 8 min' }] },
+        back: { leave: '11:00', arrive: 'about 12:00', txt: 'the train back home.', options: [{ leave: '10:54', arrive: '11:24', txt: '本線特急, change at 川口, 支線' }, { leave: '11:06', arrive: '11:36', txt: '本線特急, change at 川口, 支線', pick: true }, { leave: '11:18', arrive: '11:48', txt: '本線特急, change at 川口, 支線' }] }, know: ['Arrive 15 min before the start.'], est: 'Trains and walk are estimates.' } };
+    const mk = (id: string, start: string, board: string, arrive: string, extra: Partial<TrainOption> = {}): TrainOption => ({ id, start, leave: start, arrive, txt: `the train from 北駅 ${board}`, ...extra, steps: ([
+      { kind: 'bike', from: 'North campus, lab', to: '北駅', start, end: board, min: 10, txt: 'Bike from the lab to 北駅 and park' },
+      { kind: 'train', from: '北駅', to: '川口', board, alight: '17:07', line: '支線', toward: '川口', platform: '1' },
+      { kind: 'change', at: '川口', wait_min: 4, from_platform: '1', to_platform: '2' },
+      { kind: 'train', from: '川口', to: '中央四条', board: '17:11', alight: arrive, line: '本線 特急', toward: '北橋', platform: null },
+      { kind: 'walk', from: '中央四条', to: 'the studio', min: 8, txt: 'Walk about 8 min to the studio, exit 6' }] as TripStep[]) });
+    const journeys: Card = { id: 't0', status: 'open', for: 'you', type: 'TRIP', trip: true, title: 'Trip to the studio: leave the lab 16:49', due: '2026-11-03T16:49:00+09:00', place: 'Old Town',
+      plan: { from: 'North campus (lab)', to: 'The studio', why: 'Guide shift 18:00.', out: { arrive: '17:25', to: '中央四条', options: [mk('a', '16:38', '16:48', '17:23'), mk('b', '16:49', '16:59', '17:25', { pick: true }), mk('c', '17:01', '17:11', '17:39', { late: true })], ...(which === 'trips-b' ? { selected: 'a' } : {}) },
         back: { options: [mk('r1', '18:46', '18:56', '19:21'), mk('r2', '19:01', '19:11', '19:32', { pick: true })] }, know: ['Arrive 15 min before the start.'], est: 'Lab times are the train time minus about 10 min.' } };
     return (<><Trips cards={which === 'trips-journey' || which === 'trips-b' ? [journeys] : [trip, { ...trip, id: 't2', title: 'Later trip', due: '2026-11-20T10:00:00+09:00' }]} now={NOW} done={[{ ...trip, id: 'p1', status: 'done', title: 'Trip to Osaka for the visa office', due: '2026-10-28T09:00:00+09:00' }]} /><TabBar current="browse" draftCount={0} /></>);
   }
@@ -386,7 +386,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       onAdd={() => {}} onArchive={() => {}} onClearDone={() => {}} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which.startsWith('money-splits')) {
-    // Owner's Shared money with two splits Carla asked for (one dated last month) and one malformed: Confirm adds a line here.
+    // Owner's Shared money with two splits Mia asked for (one dated last month) and one malformed: Confirm adds a line here.
     const fx = kajiFixture();
     const now = Date.now();
     const splits = [
@@ -434,15 +434,15 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'drafts-ja') {
     // A Japanese draft carries its English below the copyable text (nmx6zjri8dzd); the second one was edited after it was translated.
     const ds: Draft[] = [
-      { id: 'j1', status: 'drafted', to: ['office@example.jp'], subject: 'Re: 書類の件', text: '山本様\n\nご連絡ありがとうございます。月曜日の午前中に書類を持参いたします。\nよろしくお願いいたします。', translation: 'Dear Yamamoto-san,\n\nThank you for your message. I will bring the documents on Monday morning.\nBest regards.' },
-      { id: 'j2', status: 'drafted', to: ['dojo@example.jp'], subject: 'Re: 土曜日', text: '承知しました。土曜日に伺います。', translation: 'Understood.', translationOutdated: true, editedAt: new Date(Date.now() - 600_000).toISOString(), editedBy: 'eduardo' },
+      { id: 'j1', status: 'drafted', to: ['office@example.jp'], subject: 'Re: 書類の件', text: '佐藤様\n\nご連絡ありがとうございます。月曜日の午前中に書類を持参いたします。\nよろしくお願いいたします。', translation: 'Dear Sato-san,\n\nThank you for your message. I will bring the documents on Monday morning.\nBest regards.' },
+      { id: 'j2', status: 'drafted', to: ['studio@example.jp'], subject: 'Re: 土曜日', text: '承知しました。土曜日に伺います。', translation: 'Understood.', translationOutdated: true, editedAt: new Date(Date.now() - 600_000).toISOString(), editedBy: 'eduardo' },
     ];
     return (<><Drafts drafts={ds} cards={[]} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} /><TabBar current="drafts" draftCount={2} /></>);
   }
   if (which === 'drafts-meta') {
     const ds: Draft[] = [
-      { id: 'x1', status: 'drafted', contact: '075-123-4567 (Dr Nakata clinic)', subject: 'Call about the appointment', text: 'Hello, I would like to move my appointment to Friday.', editedAt: new Date(Date.now() - 3_600_000).toISOString(), revisedAt: new Date(Date.now() - 7_200_000).toISOString() },
-      { id: 'x2', status: 'needs-info', topic: 'Reply about the dojo shift', need: 'which Saturday you can cover', answeredAt: new Date(Date.now() - 1_800_000).toISOString() },
+      { id: 'x1', status: 'drafted', contact: '075-123-4567 (Dr Ishii clinic)', subject: 'Call about the appointment', text: 'Hello, I would like to move my appointment to Friday.', editedAt: new Date(Date.now() - 3_600_000).toISOString(), revisedAt: new Date(Date.now() - 7_200_000).toISOString() },
+      { id: 'x2', status: 'needs-info', topic: 'Reply about the studio shift', need: 'which Saturday you can cover', answeredAt: new Date(Date.now() - 1_800_000).toISOString() },
       { id: 'x3', status: 'sent', to: ['a@example.org'], subject: 'Re: Old thing', text: 'x', sentAt: '2026-10-20T10:00:00+09:00', sentBy: 'nexo' },
     ];
     return (<><Drafts drafts={ds} cards={[]} onDetach={() => {}} onAttachExisting={() => {}} onUpload={async () => {}} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} /><TabBar current="drafts" draftCount={2} /></>);
@@ -450,7 +450,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'nexolane') {
     const mk = (id: string, title: string, last: string, extra: Partial<Card> = {}): Card => ({ id, status: 'open', for: 'nexo', title, last: { by: 'nexo', text: last, ts: '2026-11-02T10:00:00+09:00' }, ...extra });
     const lane: Card[] = [
-      mk('n1', 'Which dojo shift do you want to swap?', 'Shall I offer Tuesday or Saturday?'),
+      mk('n1', 'Which studio shift do you want to swap?', 'Shall I offer Tuesday or Saturday?'),
       mk('n2', 'Look up the carrier for the lens parcel', 'Checking the carrier site now'),
       mk('n3', 'Bicycle registration paperwork', 'Booked. Nothing is needed from you.'),
       mk('n4', 'Library fine', 'Waiting for the office to confirm', { due: '2026-11-20' }),
@@ -471,7 +471,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Search cards={FIXTURES} now={NOW} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
   }
   if (which === 'receipt') {
-    const receipt = { id: 'sandi', amount: 1459, cat: 'food', vendor: 'サンディ 黄檗店', ts: '2026-11-05T18:42:00+09:00', subtotal: 1351, taxTotal: 108, paid: 10000, change: 8541, files: [{ id: 'p1', name: 'receipt.jpg', thumb: PHOTO }],
+    const receipt = { id: 'sandi', amount: 1459, cat: 'food', vendor: 'サンディ 北駅店', ts: '2026-11-05T18:42:00+09:00', subtotal: 1351, taxTotal: 108, paid: 10000, change: 8541, files: [{ id: 'p1', name: 'receipt.jpg', thumb: PHOTO }],
       lines: [
         { name: '袋代', amount: 10, tax: 10 },
         { name: 'プリマロースハム', qty: 3, unit: 139, amount: 417, tax: 8, item: 'Jamón' },

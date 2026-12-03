@@ -131,7 +131,7 @@ describe('incoming', () => {
     expect(isEasyToMiss(c('x', { title: 'Seminar', due: at(5) }))).toBe(true);
     expect(isEasyToMiss(c('x', { title: 'Bank', due: at(5), last: { by: 'nexo', text: 'Link https://us02web.zoom.us/j/123', ts: '' } }))).toBe(true);
     expect(isEasyToMiss(c('x', { title: 'Bank', due: at(5), place: 'meet.google.com/abc' }))).toBe(true);
-    expect(isEasyToMiss(c('x', { title: 'Dentist', due: at(5), place: 'Uji' }))).toBe(false);
+    expect(isEasyToMiss(c('x', { title: 'Dentist', due: at(5), place: 'Hillside' }))).toBe(false);
     expect(isEasyToMiss(c('x', { title: 'Recall the form', due: at(5) }))).toBe(false);
   });
   it('minutesToStart rounds up before and down after', () => {
@@ -158,7 +158,7 @@ describe('incoming', () => {
   });
   it('extracts the first https meeting link and words the countdown', () => {
     expect(meetingLink(c('x', { place: 'Room 3', last: { by: 'nexo', text: 'Join: https://us02web.zoom.us/j/99?pwd=a), ok', ts: '' } }))).toBe('https://us02web.zoom.us/j/99?pwd=a');
-    expect(meetingLink(c('x', { place: 'Uji' }))).toBeNull();
+    expect(meetingLink(c('x', { place: 'Hillside' }))).toBeNull();
     expect([countdownText(12), countdownText(0), countdownText(-3)]).toEqual(['in 12 min', 'starting now', 'started 3 min ago']);
   });
 });

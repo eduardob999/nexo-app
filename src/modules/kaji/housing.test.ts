@@ -111,7 +111,7 @@ describe('housing: seed and progress', () => {
   });
   it('writes a Nexo request under the asks limit, naming the step', () => {
     for (const s of SEED_STEPS) {
-      const r = helpRequest(s, 'Carla');
+      const r = helpRequest(s, 'Mia');
       expect(r.length).toBeLessThanOrEqual(400);
       expect(r).toContain(`step ${s.n}`);
     }
@@ -130,7 +130,7 @@ describe('housing: seed and progress', () => {
 
 describe('housing: asking Nexo about one listing', () => {
   it('names the listing and the question', () => {
-    expect(listingAsk({ name: 'Tofukuji A', url: 'https://suumo.jp/x', area: '' }, ' Is cohabiting allowed? ', 'Carla'))
-      .toBe('Housing listing Tofukuji A https://suumo.jp/x: Is cohabiting allowed? (asked by Carla)');
+    expect(listingAsk({ name: 'Tofukuji A', url: 'https://suumo.jp/x', area: '' }, ' Is cohabiting allowed? ', 'Mia'))
+      .toBe('Housing listing Tofukuji A https://suumo.jp/x: Is cohabiting allowed? (asked by Mia)');
   });
 });

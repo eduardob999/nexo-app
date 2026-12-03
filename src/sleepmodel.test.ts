@@ -146,10 +146,10 @@ describe('planSleep', () => {
     expect(p.reason).toContain('Starting from 7 h 30');
   });
   it('wakes for the first timed event with the learned lead', () => {
-    const p = planSleep({ recs: [], cards: [card({ due: '2026-11-06T09:00', place: 'Uji campus' })], now, prefs: DEFAULT_PREFS });
+    const p = planSleep({ recs: [], cards: [card({ due: '2026-11-06T09:00', place: 'North campus' })], now, prefs: DEFAULT_PREFS });
     expect(p.wakeAt).toEqual(L(2026, 11, 6, 7, 30));
     expect(p.basis).toBe('travel');
-    const early = planSleep({ recs: [], cards: [card({ due: '2026-11-06T08:00', place: 'Uji campus' })], now, prefs: DEFAULT_PREFS });
+    const early = planSleep({ recs: [], cards: [card({ due: '2026-11-06T08:00', place: 'North campus' })], now, prefs: DEFAULT_PREFS });
     expect(early.wakeAt).toEqual(L(2026, 11, 6, 6, 30));
     expect(early.bedAt).toEqual(L(2026, 11, 5, 22, 45));
   });

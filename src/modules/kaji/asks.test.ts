@@ -4,7 +4,7 @@ import { KINDS, problem, whenFrom } from './asks';
 describe('requests', () => {
   it('needs a day for a reminder and a plan, and not for a question', () => {
     expect(problem('remind', 'the dentist', null)).toBe('when');
-    expect(problem('plan', 'dinner at Karasuma', null)).toBe('when');
+    expect(problem('plan', 'dinner at the station', null)).toBe('when');
     expect(problem('question', 'what time is the class', null)).toBeNull();
     expect(problem('other', 'can we skip the market', null)).toBeNull();
   });

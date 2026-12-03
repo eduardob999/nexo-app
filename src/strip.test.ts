@@ -4,13 +4,13 @@ import { buildStrip, freeToday, type TodayInfo } from './strip';
 const NOW = new Date('2026-11-04T08:00:00+09:00');
 const INFO: TodayInfo = {
   updated: '2026-11-04T07:02:22+09:00',
-  weather: { place: 'Uji', now: { temp: 12, text: 'partly cloudy' }, days: [
+  weather: { place: 'Hillside', now: { temp: 12, text: 'partly cloudy' }, days: [
     { date: '2026-11-04', text: 'heavy drizzle', min: 12, max: 19, rain: 64, sunset: '17:00' },
     { date: '2026-11-05', text: 'rain', min: 14, max: 22, rain: 75 }] },
-  transit: [{ line: '京阪宇治線', status: '平常運転', ok: true }, { line: '京阪本線', status: '遅延', ok: false }],
+  transit: [{ line: '支線', status: '平常運転', ok: true }, { line: '本線', status: '遅延', ok: false }],
   holidays: [{ date: '2026-11-23', name: '勤労感謝の日' }],
   nextFree: { start: '2026-11-20', end: '2026-11-20', name: 'November Festival', kind: 'university', lab: 'confirm' },
-  birthdays: [{ name: 'Carla', date: '2026-11-10' }, { name: 'Far', date: '2026-12-25' }],
+  birthdays: [{ name: 'Mia', date: '2026-11-10' }, { name: 'Far', date: '2026-12-25' }],
   events: [{ title: 'Talk', date: '2026-11-06', url: 'https://example.org/x', place: 'CB-215' }, { title: 'Bad', url: 'javascript:alert(1)' }],
 };
 
@@ -29,7 +29,7 @@ describe('buildStrip', () => {
   });
   it('names only the lines in trouble and puts the count in the head', () => {
     const s = buildStrip(INFO, NOW);
-    expect(s?.trains).toEqual({ normal: false, bad: [{ line: '京阪本線', status: '遅延' }] });
+    expect(s?.trains).toEqual({ normal: false, bad: [{ line: '本線', status: '遅延' }] });
     expect(s?.head).toContain('1 line disrupted');
   });
   it('says Trains normal when none is in trouble', () => {
@@ -41,7 +41,7 @@ describe('buildStrip', () => {
     expect(d[0]?.when).toContain('in 16 days');
     expect(d[0]?.when).toContain('lab: confirm');
     expect(d.some((x) => x.kind === 'holiday')).toBe(true);
-    expect(d.filter((x) => x.kind === 'birthday').map((x) => x.text)).toEqual(['Carla’s birthday']);
+    expect(d.filter((x) => x.kind === 'birthday').map((x) => x.text)).toEqual(['Mia’s birthday']);
   });
   it('makes only https event urls into links', () => {
     const e = buildStrip(INFO, NOW)?.events ?? [];
@@ -69,12 +69,12 @@ describe('strip alerts and gear', () => {
     updated: '2026-11-04T07:02:22+09:00',
     weather: { days: [{ date: '2026-11-04', min: 9, max: 15, sunset: '17:00', h: { feels: flat(11), pop, wind: flat(5), uv: flat(1) } }] },
     alerts: [{ kind: 'jma', level: 'advisory', text: '大雨注意報' }, { kind: 'jma', level: 'warning', text: '暴風警報' }],
-    transit: [{ line: '京阪本線', status: '遅延', ok: false }],
+    transit: [{ line: '本線', status: '遅延', ok: false }],
   };
   it('lists warnings worst first, with disrupted lines and a count in the header', () => {
     const s = buildStrip(WX, NOW);
     expect(s?.alerts[0]).toEqual({ level: 'high', text: '暴風警報' });
-    expect(s?.alerts.map((a) => a.text)).toContain('京阪本線: 遅延');
+    expect(s?.alerts.map((a) => a.text)).toContain('本線: 遅延');
     expect(s?.head[0]).toBe('4 alerts'); // two JMA, one line, rain at 10h
   });
   it('warns that rain is about to start', () => {
