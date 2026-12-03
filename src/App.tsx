@@ -288,7 +288,13 @@ function OwnerApp() {
   if (user === null) {
     return <SignIn error={error} onSignIn={() => { signInWithGoogle().catch((e: unknown) => setError(describeAuthError(e))); }} />;
   }
-  const done = (c: Card) => { void markDone(user.uid, c.id, pendingDraftsOf(c.id, drafts)); flash('Marked done'); };
+  const done = (c: Card) => {
+    const discarding = pendingDraftsOf(c.id, drafts);
+    void markDone(user.uid, c.id, discarding);
+    // Undo is offered only when Done is fully reversible: reopening does not bring back drafts it discarded.
+    if (discarding.length) flash('Marked done, its unsent drafts discarded');
+    else flash('Marked done', 'ok', { label: 'Undo', run: () => { void reopenCard(user.uid, c.id); flash('Reopened'); } });
+  };
   const later = (c: Card) => { void markLater(user.uid, c); flash('Moved one day on'); };
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
@@ -321,7 +327,11 @@ function OwnerApp() {
       ) : tab === 'sleep' ? (
         <SleepScreen recs={sleep} cards={cards} now={new Date()} wake={wake} rest={rest}
           restActions={{
-            onMark: (d, k) => { void markRestDay(user.uid, d, k); flash(k === 'full' ? 'Full rest day. Enjoy it.' : 'Light rest day noted'); },
+            onMark: (d, k) => {
+              const fresh = !rest.some((r) => r.date === d);   // undoing a re-mark would delete the rating already given
+              void markRestDay(user.uid, d, k);
+              flash(k === 'full' ? 'Full rest day. Enjoy it.' : 'Light rest day noted', 'ok', fresh ? { label: 'Undo', run: () => { void undoRestDay(user.uid, d); flash('Rest day removed'); } } : undefined);
+            },
             onUndo: (d) => { void undoRestDay(user.uid, d); flash('Rest day removed'); },
             onRate: (d, p) => { void rateRest(user.uid, d, p); flash('Rest saved'); },
           }} />

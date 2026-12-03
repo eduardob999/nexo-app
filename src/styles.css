@@ -403,7 +403,13 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 
 /* new marker and toast */
 .new-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: 2px; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--eco-bottom-clearance); max-width: min(92vw, 420px); padding: 12px 18px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 15px; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--eco-bottom-clearance); width: max-content; max-width: min(92vw, 420px); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 60; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 12px 18px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.25); touch-action: pan-y; user-select: none; animation: toast-in var(--eco-dur-in) var(--eco-ease); }
+.toast.has-action { padding: 4px 4px 4px 18px; }
+.toast-text { flex: 1 1 auto; }
+.toast-action { flex: none; min-height: 44px; min-width: 64px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: var(--accent-tint); font: inherit; font-weight: 700; letter-spacing: .01em; text-decoration: underline; text-underline-offset: 3px; }
+.toast.warn .toast-action { color: var(--bg); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(var(--eco-shift-reveal)); } }
 .toast.warn { background: var(--now); color: var(--bg); }
 
 /* health pill and quiet badges */

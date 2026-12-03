@@ -28,6 +28,9 @@ import { Chat } from '../Chat';
 import type { ChatMsg } from '../chatlogic';
 import { Today } from '../Today';
 import { TabBar } from '../TabBar';
+import { ToastHost } from '../Toast';
+import { flash } from '../toast';
+import { useEffect } from 'react';
 import type { Card, Draft, Entry, NexoStatus, TrainOption, TripStep } from '../types';
 import type { EditRequest } from '../modules/fude/edits';
 import type { TodayInfo } from '../strip';
@@ -438,6 +441,9 @@ export function PreviewApp() {
     const pic = new File(['x'], 'IMG_2041.jpg', { type: 'image/jpeg' });
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><ShareSheet shared={{ text: 'Menu https://example.org/menu', files: [pic, pic] }} cards={FIXTURES} busy="" onNew={() => {}} onAttach={() => {}} onClose={() => {}} /></>);
   }
+  if (which === 'toast') {
+    return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><ToastHost /><ToastFire /><TabBar current="today" draftCount={0} /></>);
+  }
   if (which === 'add') {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><AddSheet onAdd={() => {}} onClose={() => {}} /></>);
   }
@@ -466,4 +472,13 @@ function NexoShell({ status }: { status: NexoStatus }) {
 function SleepFeedbackPreview() {
   const rec: SleepRec = { night: '2026-11-05', bed: isoLocal(new Date('2026-11-05T23:44:31+09:00')), wake: isoLocal(new Date('2026-11-06T07:12:00+09:00')), rating: 4, factors: { screen: true, caffeine: true }, note: '' };
   return <SleepFeedback rec={rec} wakeLog={{ minutes: 430, basis: 'travel', lead: 90 }} onSave={() => {}} onClose={() => {}} />;
+}
+
+/** Two toasts on mount: an Undo after Done, and a plain one above it. */
+function ToastFire() {
+  useEffect(() => {
+    const id = window.setTimeout(() => { flash('Marked done', 'ok', { label: 'Undo', run: () => { (window as unknown as { __undo?: number }).__undo = 1; flash('Reopened'); } }); flash('Copied'); }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+  return null;
 }
