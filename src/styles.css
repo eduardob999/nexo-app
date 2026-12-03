@@ -971,3 +971,5 @@ a.icon-btn { color: inherit; text-decoration: none; }
 /* The Add sheet's text is an overlay on a highlighted mirror, so the ring goes on the field around both, rounded. */
 .eco .add-input:focus-visible { outline: none; }
 .eco .field:has(> .add-input:focus-visible) { outline: var(--eco-focus-width) solid var(--eco-brand); outline-offset: 4px; border-radius: 12px; }
+/* Controls flush against a clipped container (the Call Nexo pill, a relay row) draw the ring inside their own box. */
+.eco :where(.call, .mail-seg, .relay-head):focus-visible { outline-offset: calc(-1 * var(--eco-focus-width)); }

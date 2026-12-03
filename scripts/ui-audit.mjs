@@ -199,6 +199,7 @@ try {
   if (!wanted || wanted.has('today')) {
     const { ctx, page } = await open({ ...VIEWPORTS[2] }, '');
     const noRing = new Set();
+    const clippedRing = new Set();
     let visited = 0;
     for (let i = 0; i < 60; i += 1) {
       await page.keyboard.press('Tab');
@@ -207,15 +208,26 @@ try {
         if (!el || el === document.body) return null;
         const s = getComputedStyle(el);
         const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || /\d+px \d+px 0px [1-9]/.test(s.boxShadow);
-        return { ring, what: `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.textContent ?? '').trim().slice(0, 18)}"` };
+        // A ring drawn outside the box is cut off by an ancestor that clips its overflow.
+        const reach = Math.max(0, parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset));
+        const b = el.getBoundingClientRect();
+        let clipped = false;
+        for (let n = el.parentElement; n && n !== document.body && reach > 0; n = n.parentElement) {
+          const o = getComputedStyle(n);
+          if (!/hidden|clip|auto|scroll/.test(o.overflowX + o.overflowY)) continue;
+          const p = n.getBoundingClientRect();
+          if (b.left - reach < p.left - 0.5 || b.right + reach > p.right + 0.5 || b.top - reach < p.top - 0.5 || b.bottom + reach > p.bottom + 0.5) { clipped = true; break; }
+        }
+        return { ring, clipped, what: `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.textContent ?? '').trim().slice(0, 18)}"` };
       });
       if (!r) continue;
       visited += 1;
       if (!r.ring) noRing.add(r.what);
+      else if (r.clipped) clippedRing.add(r.what);
       if (i === 3) await page.screenshot({ path: resolve(OUT, 'today-focus-1440-light.png') });
     }
-    if (noRing.size) failures += 1;
-    report.push({ screen: 'today', vp: 'tab walk', visited, noRing: [...noRing] });
+    if (noRing.size || clippedRing.size) failures += 1;
+    report.push({ screen: 'today', vp: 'tab walk', visited, noRing: [...noRing], clippedRing: [...clippedRing] });
     await ctx.close();
   }
 
@@ -234,7 +246,7 @@ try {
 
 for (const r of report) {
   const lines = [];
-  for (const k of ['overflow', 'taps', 'small', 'faint', 'keyboard', 'noRing', 'errors']) if (r[k]?.length) lines.push(`    ${k}: ${r[k].slice(0, 6).join(' | ')}${r[k].length > 6 ? ` (+${r[k].length - 6})` : ''}`);
+  for (const k of ['overflow', 'taps', 'small', 'faint', 'keyboard', 'noRing', 'clippedRing', 'errors']) if (r[k]?.length) lines.push(`    ${k}: ${r[k].slice(0, 6).join(' | ')}${r[k].length > 6 ? ` (+${r[k].length - 6})` : ''}`);
   if (r.hscroll) lines.push('    PAGE SCROLLS SIDEWAYS');
   if (r.visited !== undefined) lines.push(`    tab stops visited: ${r.visited}`);
   console.log(`${r.screen} @ ${r.vp}${lines.length ? '\n' + lines.join('\n') : ': clean'}`);
