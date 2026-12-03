@@ -1,3 +1,5 @@
+/* Ecosystem tokens first, so every rule below can override them (and the Fude page gets them too). */
+@import './eco/tokens.css';
 /* Tokens first, so a theme is one block. The look comes from the Claude Design canvas. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --ink: #15171b; --muted: #5f646c; --line: #ecefe8; --edge: #e6e8e1;

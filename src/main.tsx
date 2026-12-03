@@ -1,4 +1,3 @@
-import './eco/tokens.css';
 import { Component, lazy, StrictMode, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
