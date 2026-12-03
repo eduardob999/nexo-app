@@ -1,19 +1,18 @@
-import { useEffect, useState } from 'react';
-import { KINDS, problem, whenFrom, type Ask, type AskKind } from './asks';
+import { useState } from 'react';
+import { KINDS, problem, whenFrom, type Ask, type AskKind, type StoredAsk } from './asks';
 import { t } from './i18n';
 import type { Lang } from './model';
-import { watchAsks } from './store';
 import type { KajiActions, KajiData } from './ui';
 import { TimeField } from '../../TimeField';
 
-/** The request button for the other person: pick a kind, write a line, send. It becomes a card on the owner's board. */
-export function AskButton({ data, lang, actions, preview }: { data: KajiData; lang: Lang; actions: KajiActions; preview?: Ask[] }) {
+/** The request button for the other person: pick a kind, write a line, send. It becomes a card on the owner's board.
+ * `asks` comes from the one listener TodayScreen holds; the typed guest actions in it are shown by DoItNow, not here. */
+export function AskButton({ data, lang, actions, asks: all }: { data: KajiData; lang: Lang; actions: KajiActions; asks: StoredAsk[] }) {
   const owner = data.members.find((m) => data.house.members[m.uid] === 'owner');
   const [open, setOpen] = useState(false);
   const [calling, setCalling] = useState(false);
-  const [asks, setAsks] = useState<Ask[]>(preview ?? []);
-  useEffect(() => (preview ? undefined : watchAsks(data.hid, data.me, setAsks)), [data.hid, data.me, preview]);
   if (!owner || owner.uid === data.me) return null;
+  const asks = all.filter((a): a is Ask => a.kind !== 'action');
   return (
     <>
       <div className="panel kaji-ask">

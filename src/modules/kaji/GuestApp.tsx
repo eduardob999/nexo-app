@@ -35,6 +35,11 @@ const NAV: { id: Tab; d: string }[] = [
 ];
 const LABEL: Record<Tab, string> = { today: 'today', week: 'week', lists: 'lists', money: 'money', house: 'house', more: 'more' };
 
+/** Preview only: `#/preview/guest-today-es-on` shows every guest-action result; without `-on`, the switched-off state. */
+function actionVariant(): 'off' | 'on' {
+  return window.location.hash.split('-')[3] === 'on' ? 'on' : 'off';
+}
+
 function greeting(name: string, now: number): string {
   const h = new Date(now + 9 * 3_600_000).getUTCHours();
   const g = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
@@ -57,7 +62,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, p
     <>
       <main className="screen kaji guest">
         <header className="top"><div><span className="kicker">{data.house.name.toUpperCase()} · {dateLine}</span><h1>{greeting(me?.name ?? '', data.now)}</h1></div></header>
-        {tab === 'today' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks } : {})} /> : null}
+        {tab === 'today' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks, actionPreview: actionVariant(), ...(previewLists ? { previewLists: previewLists.lists } : {}) } : {})} /> : null}
         {tab === 'week' ? <WeekScreen data={data} lang={lang} actions={actions} /> : null}
         {tab === 'lists' ? <ListsScreen data={data} lang={lang} {...(previewLists ? { preview: previewLists } : {})} /> : null}
         {tab === 'money' ? <MoneyTab data={data} lang={lang} {...(previewLedger ? { preview: previewLedger } : {})} /> : null}

@@ -229,8 +229,18 @@ export function watchHistory(hid: string, on: (h: HistoryEntry[]) => void, limit
 }
 
 // ---- requests from the other person to the owner (become cards on his board; nothing happens until he answers)
-export function watchAsks(hid: string, uid: string, on: (a: import('./asks').Ask[]) => void): () => void {
-  return onSnapshot(query(sub(hid, 'asks'), where('by', '==', uid)), (s) => on(s.docs.map((d) => d.data() as import('./asks').Ask).sort((a, b) => b.at - a.at)), () => on([]));
+export function watchAsks(hid: string, uid: string, on: (a: import('./asks').StoredAsk[]) => void): () => void {
+  return onSnapshot(query(sub(hid, 'asks'), where('by', '==', uid)), (s) => on(s.docs.map((d) => d.data() as import('./asks').StoredAsk).sort((a, b) => b.at - a.at)), () => on([]));
+}
+
+// ---- guest actions (CONTRACT 5): written by her tap, applied by the backend (relaunch/guest_actions.py), never by a model
+/** The ask under its own id, so a retry of the same tap writes the same document and the applier never sees it twice. */
+export function sendAction(hid: string, a: import('./actions').ActionAsk): Promise<void> {
+  return setDoc(doc(sub(hid, 'asks'), a.id), clean(a));
+}
+/** Undo (or cancel, if it was never applied): the applier runs the stored inverse once. `state: 'new'` is what makes the service look again. */
+export function requestUndo(hid: string, id: string, now = Date.now()): Promise<void> {
+  return updateDoc(doc(sub(hid, 'asks'), id), { undo: { requestedAt: now }, state: 'new' });
 }
 export function sendAsk(hid: string, a: Omit<import('./asks').Ask, 'id' | 'state' | 'at'>): Promise<void> {
   const id = newId();

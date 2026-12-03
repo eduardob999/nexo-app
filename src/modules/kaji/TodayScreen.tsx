@@ -3,6 +3,10 @@ import { askRates, maturity, drifted, shouldAsk } from './adapt';
 import { t } from './i18n';
 import type { Lang, LogEvent, PlannedItem, TaskType } from './model';
 import { AskButton } from './AskSheet';
+import { DoItNow } from './ActionSheet';
+import { isActionAsk, previewActions, type ActionAsk } from './actions';
+import type { StoredAsk } from './asks';
+import { requestUndo, sendAction, watchAsks, type KList } from './store';
 import { HowLongSheet, KindSheet, LogSheet, RateSheet } from './Sheets';
 import { customTask, eventFromTimer, isOpenTimer, startOpenTimer, type Kind } from './quicklog';
 import { DismissSheet, RescheduleSheet } from './MoveSheets';
@@ -15,7 +19,9 @@ import { latestSwap, memberColor, recentDone, swapButtonState, taskName, todayFo
 
 type Flow = { step: 'minutes'; task: TaskType; item: PlannedItem | null; start?: number; est?: number } | { step: 'rate'; task: TaskType; item: PlannedItem | null; minutes: number; start?: number } | { step: 'log' } | { step: 'kind'; start: number; end: number } | { step: 'later'; task: TaskType; event: LogEvent; minutes?: number } | { step: 'reschedule'; task: TaskType; item: PlannedItem } | { step: 'dismiss'; task: TaskType; item: PlannedItem } | null;
 
-export function TodayScreen({ data, actions, lang, rand = Math.random, askPreview }: { data: KajiData; actions: KajiActions; lang: Lang; rand?: () => number; askPreview?: import('./asks').Ask[] }) {
+/** `askPreview` marks the preview harness: asks are invented and nothing is written. `actionPreview` picks which invented guest actions
+ * show ('off' is tonight's truth: the backend switch is off). */
+export function TodayScreen({ data, actions, lang, rand = Math.random, askPreview, actionPreview = 'off', previewLists }: { data: KajiData; actions: KajiActions; lang: Lang; rand?: () => number; askPreview?: StoredAsk[]; actionPreview?: 'off' | 'on'; previewLists?: KList[] }) {
   const [running, setRunning] = useState<Running | null>(() => loadTimer());
   const [tick, setTick] = useState(() => Date.now());
   const [flow, setFlow] = useState<Flow>(null);
@@ -23,6 +29,34 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   const [sendingSwap, setSendingSwap] = useState<string | null>(null);
   const [swapErr, setSwapErr] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
+  const owner = data.members.find((m) => data.house.members[m.uid] === 'owner');
+  const guest = !!owner && owner.uid !== data.me;
+  const [asks, setAsks] = useState<StoredAsk[]>(() => (askPreview ? [...previewActions(actionPreview, Date.now(), data.me, data.members.find((m) => m.uid === data.me)?.name), ...askPreview] : []));
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+  // One listener on her own asks, for the request list and the actions both; none at all for the owner.
+  useEffect(() => (askPreview || !guest ? undefined : watchAsks(data.hid, data.me, setAsks)), [askPreview, guest, data.hid, data.me]);
+  const actionAsks = asks.filter(isActionAsk).sort((a, b) => b.at - a.at);
+  const sendAct = async (a: ActionAsk) => {
+    setPendingIds((s) => new Set(s).add(a.id));
+    const done = () => setPendingIds((s) => { const n = new Set(s); n.delete(a.id); return n; });
+    if (askPreview) {
+      // Preview only: play the server's part with invented timing, so the renders show each step. Nothing is written.
+      setAsks((xs) => [a, ...xs]);
+      window.setTimeout(done, 500);
+      window.setTimeout(() => setAsks((xs) => xs.map((x) => (x.id === a.id && isActionAsk(x) ? { ...x, result: actionPreview === 'off' ? { ok: false, at: Date.now(), code: 'disabled', message: '', undoable: false, waiting: true } : { ok: true, at: Date.now(), code: `ok.${a.action.type}`, message: '', undoable: true } } : x))), 1500);
+      return;
+    }
+    try { await sendAction(data.hid, a); } finally { done(); }
+  };
+  const undoAct = async (id: string) => {
+    if (askPreview) {
+      const now = Date.now();
+      setAsks((xs) => xs.map((x) => (x.id === id && isActionAsk(x) ? { ...x, undo: { requestedAt: now }, state: 'new' } : x)));
+      window.setTimeout(() => setAsks((xs) => xs.map((x) => (x.id === id && isActionAsk(x) ? { ...x, result: x.result?.ok && !x.result.waiting ? { ok: true, at: Date.now(), code: 'undone', message: '', undoable: false, undoneAt: Date.now() } : { ok: false, at: Date.now(), code: 'nothing_to_undo', message: '', undoable: false } } : x))), 1200);
+      return;
+    }
+    await requestUndo(data.hid, id);
+  };
   useEffect(() => {
     if (!running) return undefined;
     const i = window.setInterval(() => setTick(Date.now()), 1000);
@@ -126,7 +160,8 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
         </div>
       ))}
       {swapErr ? <p className="notice" role="alert">{t(lang, 'swapFailed')}</p> : null}
-      <AskButton data={data} lang={lang} actions={actions} {...(askPreview ? { preview: askPreview } : {})} />
+      <AskButton data={data} lang={lang} actions={actions} asks={asks} />
+      {guest && owner ? <DoItNow data={data} lang={lang} owner={owner.name} asks={actionAsks} pending={pendingIds} send={sendAct} undo={undoAct} {...(previewLists ? { previewLists } : {})} /> : null}
       <h2 className="group-title">{t(lang, 'yourChores')}</h2>
       {mine.length === 0 ? (
         <div className="panel kaji-empty"><b>{t(lang, 'nothingToday')}</b><p className="mut">{t(lang, 'nothingTodayHelp')}</p></div>

@@ -6,6 +6,8 @@ import type { Lang } from './model';
  */
 /** `call` is her Call Nexo button: Nexo answers it directly, and the answer comes back on the same document. */
 export type AskKind = 'remind' | 'plan' | 'question' | 'other' | 'call';
+/** What the asks collection holds: the requests above, and the typed guest actions (actions.ts). */
+export type StoredAsk = Ask | import('./actions').ActionAsk;
 export interface Ask { id: string; kind: AskKind; text: string; when?: number | null; by: string; byName: string; at: number; state: 'new' | 'sent' | 'done'; cardId?: string; answer?: string; answeredAt?: number }
 
 export const KINDS: { id: AskKind; icon: string; needsWhen: boolean; label: Record<Lang, string>; hint: Record<Lang, string> }[] = [
