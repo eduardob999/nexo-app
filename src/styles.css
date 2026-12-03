@@ -514,6 +514,11 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .d-opts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .d-sends { margin: 0; font-size: 14px; font-weight: 600; }
 .d-warn { margin: 0; font-size: 14px; color: var(--muted); }
+/* The English of a Japanese draft (nmx6zjri8dzd): a rule and a label keep it from reading as part of the copyable text. */
+.d-tr { margin: 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--muted); }
+.d-tr-lbl { display: block; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.d-tr-text { margin: 4px 0 0; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.d-tr.old .d-tr-text { opacity: .6; }
 /* Live edits on a draft (nmwx1kxvbox9): the list box sits under the text, the proposal is set apart until he takes it. */
 .d-modify { display: grid; gap: 8px; }
 .d-proposal { display: grid; gap: 8px; padding: 10px; border: 1px dashed var(--muted); border-radius: 12px; }

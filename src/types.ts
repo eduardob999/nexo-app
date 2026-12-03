@@ -83,6 +83,11 @@ export interface Draft {
   subject?: string;
   to?: string[];
   text?: string;
+  /** English translation of a Japanese draft, for him to read; never copied or sent (card nmx6zjri8dzd). */
+  translation?: string;
+  /** He edited the text after the translation was written, so it describes the earlier text. */
+  translationOutdated?: boolean;
+  translatedAt?: string;
   attachments?: DraftAttachment[];
   need?: string;
   copiedAt?: string;

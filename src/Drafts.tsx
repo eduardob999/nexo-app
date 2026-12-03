@@ -147,6 +147,21 @@ function Attachments({ draft, card, watchPics, onAttachExisting, onDetach, onUpl
   );
 }
 
+/**
+ * Card nmx6zjri8dzd, his words (2026-12-03): "when drafting a message in japanese include the translation to english (don't include
+ * it as the copyable message)". It renders apart from the draft body, under its own label; Copy, Send and Edit read `draft.text` only.
+ */
+function Translation({ draft }: { draft: Draft }) {
+  if (!draft.translation) return null;
+  const old = Boolean(draft.translationOutdated);
+  return (
+    <section className={`d-tr${old ? ' old' : ''}`} aria-label="English translation">
+      <span className="d-tr-lbl">{old ? 'English translation of the earlier text, not updated after your edit' : 'English translation · for you to read, not copied or sent'}</span>
+      <p className="d-tr-text">{draft.translation}</p>
+    </section>
+  );
+}
+
 /** The revised text with what changed marked in place, so he reads the result and the changes together. */
 function MarkedText({ text, hunks }: { text: string; hunks: Hunk[] }) {
   const out: React.ReactNode[] = [];
@@ -307,6 +322,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
       ) : (
         <>
           <div className="draft-body">{body}</div>
+          <Translation draft={draft} />
           {revising || !onAskEdits || !watchEdits || !onClearEdits ? null : <ModifyBox draft={draft} onAskEdits={onAskEdits} watchEdits={watchEdits} onClearEdits={onClearEdits} onEdit={onEdit} />}
           <Attachments {...attachProps} />
           {nAtt > 0 ? <p className="d-sends">{attachmentLabel(nAtt)}</p> : mentionsAttachment(body) ? <p className="d-warn">The text mentions an attachment but none is attached.</p> : null}

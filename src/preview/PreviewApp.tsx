@@ -380,6 +380,14 @@ export function PreviewApp() {
         window.setTimeout(() => subs.get(d.id)?.({ status: 'ready', text: d.text ?? '', instructions: list, at, result: `${d.text ?? ''} Thank you again for organising it.`, items: [{ n: 1, instruction: list.slice(0, 60), status: 'applied', note: 'Added a closing thanks.' }] }), 1000); }}
       onClearEdits={(id) => subs.get(id)?.(null)} /><TabBar current="drafts" draftCount={2} /></>);
   }
+  if (which === 'drafts-ja') {
+    // A Japanese draft carries its English below the copyable text (nmx6zjri8dzd); the second one was edited after it was translated.
+    const ds: Draft[] = [
+      { id: 'j1', status: 'drafted', to: ['office@example.jp'], subject: 'Re: 書類の件', text: '山本様\n\nご連絡ありがとうございます。月曜日の午前中に書類を持参いたします。\nよろしくお願いいたします。', translation: 'Dear Yamamoto-san,\n\nThank you for your message. I will bring the documents on Monday morning.\nBest regards.' },
+      { id: 'j2', status: 'drafted', to: ['dojo@example.jp'], subject: 'Re: 土曜日', text: '承知しました。土曜日に伺います。', translation: 'Understood.', translationOutdated: true, editedAt: new Date(Date.now() - 600_000).toISOString(), editedBy: 'eduardo' },
+    ];
+    return (<><Drafts drafts={ds} cards={[]} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} /><TabBar current="drafts" draftCount={2} /></>);
+  }
   if (which === 'drafts-meta') {
     const ds: Draft[] = [
       { id: 'x1', status: 'drafted', contact: '075-123-4567 (Dr Nakata clinic)', subject: 'Call about the appointment', text: 'Hello, I would like to move my appointment to Friday.', editedAt: new Date(Date.now() - 3_600_000).toISOString(), revisedAt: new Date(Date.now() - 7_200_000).toISOString() },
