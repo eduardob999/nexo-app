@@ -35,6 +35,7 @@ import { Upcoming } from './Upcoming';
 import { Today } from './Today';
 import type { Card, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
 import { useRoute } from './useHash';
+import { takeAddFlag } from './eco/launch';
 
 /**
  * Screens that are not Today, a card or the tab bar load on first use, so the first paint of Today carries less code.
@@ -168,6 +169,15 @@ function OwnerApp() {
     void completeRedirectSignIn();
     return watchAuthState(setUser);
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    // The "New card" home-screen shortcut (manifest) opens the Add sheet once.
+    const { add, url } = takeAddFlag(window.location);
+    if (!add) return;
+    window.history.replaceState(null, '', url);
+    setAdding(true);
+  }, [user]);
 
   useEffect(() => {
     if (!user || !isShareLoad(window.location.search)) return;

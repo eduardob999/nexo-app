@@ -1,0 +1,43 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseHash } from '../useHash';
+import { takeAddFlag } from './launch';
+
+const root = resolve(import.meta.dirname, '../..');
+
+describe('New card shortcut', () => {
+  it('opens the Add sheet once and clears the flag', () => {
+    expect(takeAddFlag({ pathname: '/nexo-app/', search: '?add=1', hash: '' })).toEqual({ add: true, url: '/nexo-app/' });
+    expect(takeAddFlag({ pathname: '/nexo-app/', search: '?add=1&x=2', hash: '#/' })).toEqual({ add: true, url: '/nexo-app/?x=2#/' });
+    expect(takeAddFlag({ pathname: '/nexo-app/', search: '', hash: '#/drafts' }).add).toBe(false);
+  });
+});
+
+describe('manifests', () => {
+  const nexo = JSON.parse(readFileSync(resolve(root, 'public/manifest.webmanifest'), 'utf8'));
+  const fude = JSON.parse(readFileSync(resolve(root, 'public/fude.webmanifest'), 'utf8'));
+  it('use the page ground colour (--bg) for the status bar and splash', () => {
+    expect(nexo.theme_color).toBe('#f3f4f1');
+    expect(nexo.background_color).toBe('#f3f4f1');
+    const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+    expect(html).toContain('content="#f3f4f1" media="(prefers-color-scheme: light)"');
+    expect(html).toContain('content="#0f1114" media="(prefers-color-scheme: dark)"');
+    expect(fude.theme_color).toBe('#0f1114');
+  });
+  it('carry the required install fields', () => {
+    for (const m of [nexo, fude]) {
+      for (const k of ['name', 'short_name', 'start_url', 'scope', 'display', 'icons']) expect(m[k], k).toBeTruthy();
+      expect(m.icons.some((i: { sizes: string }) => i.sizes === '512x512')).toBe(true);
+    }
+  });
+  it('has shortcuts for New card, Today and Fude that route to the right screen', () => {
+    const by = Object.fromEntries(nexo.shortcuts.map((s: { name: string; url: string }) => [s.name, s.url]));
+    expect(Object.keys(by)).toEqual(['New card', 'Today', 'Fude']);
+    const u = (x: string) => new URL(x, 'https://eduardob999.github.io/nexo-app/');
+    expect(takeAddFlag(u(by['New card'])).add).toBe(true);
+    expect(parseHash(u(by.Today).hash)).toEqual({ name: 'today' });
+    expect(parseHash(u(by.Fude).hash)).toEqual({ name: 'homework' });
+    for (const s of nexo.shortcuts) for (const i of s.icons) expect(readFileSync(resolve(root, 'public', i.src)).length).toBeGreaterThan(0);
+  });
+});
