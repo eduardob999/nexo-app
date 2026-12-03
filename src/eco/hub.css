@@ -1,0 +1,31 @@
+/* N2: the ecosystem surface in Nexo. Eco grammar (tile, edge, tabular numbers) in Nexo's own skin. */
+.eco-tile.eco-hub-tile {
+  margin: 12px 0 4px; border-radius: 18px; background: var(--surface); color: var(--ink);
+  border-block-color: var(--edge); border-inline-end-color: var(--edge); padding: 14px 14px 14px 16px; gap: 12px;
+}
+.eco-tile.eco-hub-tile.browse { margin: 16px 0 0; }
+.eco-hub-text { display: grid; gap: 2px; min-width: 0; }
+.eco-hub-text .eco-tile__headline { font-weight: 600; overflow-wrap: anywhere; }
+.eco-hub-side { display: flex; align-items: center; gap: 12px; }
+.eco-hub-count { display: grid; justify-items: center; line-height: 1; }
+.eco-hub-count small { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.eco-hub-go {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px;
+  background: var(--eco-tile-c); color: #fff; font-weight: 600; font-size: 15px;
+}
+/* Greyed, not faded: muted ink keeps every pair above AA, unlike an opacity drop. */
+.eco-tile.eco-hub-tile[data-stale] { opacity: 1; border-inline-start-color: var(--edge); }
+.eco-hub-tile[data-stale] .eco-tile__kicker,
+.eco-hub-tile[data-stale] .eco-tile__headline,
+.eco-hub-tile[data-stale] .eco-tile__big { color: var(--muted); }
+.eco-hub-tile[data-stale] .eco-hub-go { background: var(--muted); }
+.eco-hub-row b { display: block; }
+.eco-hub-row { border-inline-start: 4px solid var(--eco-tile-c, var(--edge)); }
+.eco-hub-row[data-app='kanjiba'] { --eco-tile-c: var(--eco-app-kanjiba); }
+.eco-hub-row[data-app='gre'] { --eco-tile-c: var(--eco-app-gre); }
+.eco-hub-row[data-app='portfolio'] { --eco-tile-c: var(--eco-app-portfolio); }
+.eco-hub-open { color: var(--muted); font-size: 14px; font-weight: 600; }
+@media (max-width: 360px) { .eco-hub-tile .eco-tile__big { font-size: 32px; } }
+/* The dark app colours are light tints: dark text on them keeps the Study pill above AA. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .eco-hub-go { color: #0f1114; } }
+:root[data-theme='dark'] .eco-hub-go { color: #0f1114; }

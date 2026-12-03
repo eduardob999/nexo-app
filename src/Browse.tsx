@@ -4,6 +4,8 @@ import type { Settings } from './settings';
 import { Secrets } from './Secrets';
 import { Notifications } from './Notifications';
 import { MODULES } from './modules/registry';
+import { useEco, ecoView } from './eco/useEco';
+import { EcoRow, EcoTile } from './eco/EcoTile';
 
 interface Props { uid?: string; nexoCount: number; draftCount: number; settings: Settings; onSettings: (s: Settings) => void; onSleep?: (until: Date) => void }
 
@@ -19,14 +21,28 @@ const ITEMS = [
 /** Todoist's Browse: everything that is not an hourly decision, one tap away. */
 export function Browse({ uid, nexoCount, draftCount, settings, onSettings, onSleep }: Props) {
   const { state: installState, install } = useInstall();
+  const { docs, now } = useEco(uid);
+  const inside = MODULES.filter((m) => !m.external);
+  const apps = MODULES.filter((m) => m.external);
   return (
     <main className="screen">
       <header className="top"><div><span className="kicker">EVERYTHING ELSE</span><h1>Browse</h1></div></header>
       <ul className="browse panel">
-        {[...ITEMS, ...MODULES.map((m) => ({ id: m.id, label: m.name, hint: m.hint, href: `#/${m.route}` }))].map((i) => (
+        {[...ITEMS, ...inside.map((m) => ({ id: m.id, label: m.name, hint: m.hint, href: `#/${m.route}` }))].map((i) => (
           <li key={i.id}>
             <a className="browse-row" href={i.href}><span><b>{i.label}</b><small>{i.hint}</small></span>{i.id === 'nexo' && nexoCount > 0 ? <i className="badge flat">{nexoCount}</i> : null}</a>
           </li>
+        ))}
+      </ul>
+      <h2 className="group-title">Apps</h2>
+      {apps.map((m) => {
+        const x = m.external!;
+        const doc = x.app === 'kanjiba' || x.app === 'gre' ? docs[x.app] : undefined;
+        return doc ? <EcoTile key={m.id} v={ecoView(doc, now)} where="browse" /> : null;
+      })}
+      <ul className="browse panel eco-apps">
+        {apps.filter((m) => { const a = m.external!.app; return !((a === 'kanjiba' || a === 'gre') && docs[a]); }).map((m) => (
+          <li key={m.id}><EcoRow app={m.external!.app} hint={m.hint} href={m.external!.href} /></li>
         ))}
       </ul>
       {installState !== 'installed' ? (

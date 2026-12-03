@@ -1,3 +1,5 @@
+import type { EcoAppId } from '../eco/contract';
+
 /**
  * The contract between a module and a host. A module is a folder under src/modules/<id>/ that
  *  - exports a manifest (id, name, where it lives in the URL, which Firestore collections and which background
@@ -15,6 +17,11 @@ export interface ModuleManifest {
   route: string;
   collections: string[];
   services?: string[];
+  /**
+   * An app of the ecosystem that lives at its own address rather than inside Nexo. Browse lists it under Apps and links
+   * out; `href` is empty when the app has no address (GRE Quant runs only on his computer).
+   */
+  external?: { href: string; app: EcoAppId };
 }
 
 export interface ModuleProps {

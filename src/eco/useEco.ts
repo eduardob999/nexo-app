@@ -1,0 +1,145 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase';
+import { dueAt, ECO_APPS, ECO_STALE_MS, isEcoSummary, type EcoSummary } from './contract';
+
+/**
+ * The ecosystem summaries (CONTRACT 3.4): one onSnapshot on users/{uid}/eco, at most 3 small docs, for the owner.
+ * The listener is shared by every screen that asks for it and kept for the session, so switching tabs costs no read.
+ * Counts are re-derived from memory on a 60 s clock; nothing polls.
+ */
+
+export type EcoDocs = Partial<Record<EcoSummary['app'], EcoSummary>>;
+/** Starts a listener for uid and returns its stop function. Replaced by tests and the preview harness. */
+export type EcoSource = (uid: string, onDocs: (docs: EcoDocs) => void) => () => void;
+
+/** Keeps only valid docs, keyed by their own app field. */
+export function pickDocs(raw: { id: string; data: unknown }[]): EcoDocs {
+  const out: EcoDocs = {};
+  for (const r of raw) if (isEcoSummary(r.data) && r.data.app === r.id) out[r.data.app] = r.data;
+  return out;
+}
+
+const firestoreSource: EcoSource = (uid, onDocs) => onSnapshot(collection(db, 'users', uid, 'eco'),
+  (snap) => onDocs(pickDocs(snap.docs.map((d) => ({ id: d.id, data: d.data() })))),
+  () => onDocs({}));
+
+let source: EcoSource = firestoreSource;
+/** Set only by the preview harness: the uid used when no one is signed in. Always null in the app. */
+let previewUid: string | null = null;
+let cur: { uid: string; stop: () => void; docs: EcoDocs } | null = null;
+const subs = new Set<() => void>();
+const EMPTY: EcoDocs = {};
+
+/** For tests and the preview harness only: where docs come from. Resets the shared listener. */
+export function setEcoSource(s: EcoSource | null, uidWhenSignedOut: string | null = null): void {
+  cur?.stop();
+  cur = null;
+  source = s ?? firestoreSource;
+  previewUid = s ? uidWhenSignedOut : null;
+}
+
+/** Starts the one shared listener for uid (idempotent). Exported for the test that asserts a single listener. */
+export function ensureEco(uid: string): void {
+  if (cur?.uid === uid) return;
+  cur?.stop();
+  const c: { uid: string; stop: () => void; docs: EcoDocs } = { uid, stop: () => {}, docs: EMPTY };
+  cur = c;
+  c.stop = source(uid, (docs) => {
+    if (cur !== c) return;
+    c.docs = docs;
+    subs.forEach((f) => f());
+  });
+}
+
+/** The docs the shared listener holds for uid right now. */
+export function ecoDocsFor(uid: string): EcoDocs {
+  return cur?.uid === uid ? cur.docs : EMPTY;
+}
+
+/** The owner's summaries. Pass no uid (signed out, guest) and nothing is read. */
+export function useEco(signedIn: string | undefined | null): { docs: EcoDocs; now: number } {
+  const uid = signedIn || previewUid;
+  useEffect(() => { if (uid) ensureEco(uid); }, [uid]);
+  const docs = useSyncExternalStore(
+    (f) => { subs.add(f); return () => { subs.delete(f); }; },
+    () => (uid && cur?.uid === uid ? cur.docs : EMPTY),
+    () => EMPTY,
+  );
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return { docs, now };
+}
+
+/** Everything the tile shows, from the doc and the clock alone. */
+export interface EcoView {
+  app: EcoSummary['app'];
+  name: string;
+  due: number;
+  /** Only when the doc was written today (Tokyo), since the app paces new items per day. */
+  newToday: number | null;
+  doneToday: number;
+  sessionToday: boolean;
+  /** Consecutive days, only while it is still alive (last answer today or yesterday). */
+  streak: number;
+  stale: boolean;
+  /** "Tue 2 Dec 14:20", shown when stale. */
+  asOf: string;
+  headline: string;
+  href: string;
+  label: string;
+}
+
+const tokyoDay = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' });
+
+export function asOfLabel(ms: number): string {
+  const d = new Date(ms);
+  const day = d.toLocaleDateString('en-GB', { timeZone: 'Asia/Tokyo', weekday: 'short', day: 'numeric', month: 'short' });
+  const t = d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false });
+  return `${day.replace(',', '')} ${t}`;
+}
+
+/** The deep link, with ?from=nexo so the app shows its "Back to Nexo" chip (CONTRACT 3.3). */
+export function withFromNexo(href: string): string {
+  try {
+    const u = new URL(href);
+    u.searchParams.set('from', 'nexo');
+    return u.toString();
+  } catch { return href; }
+}
+
+export function ecoView(s: EcoSummary, now: number): EcoView {
+  const today = tokyoDay(now);
+  const writtenToday = tokyoDay(s.updatedAt) === today;
+  const lastDay = s.lastAnswerAt != null ? tokyoDay(s.lastAnswerAt) : '';
+  const sessionToday = lastDay === today;
+  const alive = sessionToday || lastDay === tokyoDay(now - 86_400_000);
+  return {
+    app: s.app,
+    name: ECO_APPS[s.app].name,
+    due: Math.max(0, dueAt(s, now)),
+    newToday: writtenToday ? s.newToday : null,
+    doneToday: sessionToday && writtenToday ? s.doneToday : 0,
+    sessionToday,
+    streak: alive ? s.streakDays : 0,
+    stale: now - s.updatedAt > ECO_STALE_MS,
+    asOf: asOfLabel(s.updatedAt),
+    headline: s.headline.slice(0, 80),
+    href: withFromNexo(s.primary.href),
+    label: 'Study',
+  };
+}
+
+/** The line under the app name: what the big number does not already say. Facts derived now, never the stored headline. */
+export function ecoLine(v: EcoView): string {
+  if (v.stale) return `as of ${v.asOf}`;
+  const parts = [v.newToday ? `${v.newToday} new` : '', v.doneToday ? `${v.doneToday} done today` : '',
+    v.streak > 1 ? `${v.streak}-day streak` : ''].filter(Boolean);
+  return parts.join(' · ') || (v.due ? 'Ready for a round' : 'Nothing due');
+}
+
+/** Today shows the tile only when there is something to study or a session happened today. */
+export const showOnToday = (v: EcoView) => v.due > 0 || v.sessionToday;

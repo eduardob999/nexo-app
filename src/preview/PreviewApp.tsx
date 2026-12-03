@@ -34,6 +34,29 @@ import { useEffect } from 'react';
 import type { Card, Draft, Entry, NexoStatus, TrainOption, TripStep } from '../types';
 import type { EditRequest } from '../modules/fude/edits';
 import type { TodayInfo } from '../strip';
+import { setEcoSource, type EcoDocs } from '../eco/useEco';
+import { ECO_ORIGIN, type EcoSummary } from '../eco/contract';
+
+/** Invented Kanjiba summaries, relative to the real clock (the tile counts from Date.now()). Never read from Firestore. */
+function ecoFixture(mode: string): EcoDocs {
+  if (mode !== 'fresh' && mode !== 'stale') return {};
+  const t = Date.now();
+  const at = mode === 'fresh' ? t - 20 * 60_000 : t - 3 * 86_400_000;
+  const doc: EcoSummary = {
+    v: 1, app: 'kanjiba', updatedAt: at, appVersion: '2.4.0', dueNow: 31, dueSchedule: [{ at: at + 3_600_000, n: 3 }, { at: t + 3_600_000, n: 5 }],
+    newToday: 12, doneToday: 18, streakDays: 6, lastAnswerAt: at - 300_000, headline: 'N3 kanji: 34 due, 12 new',
+    primary: { label: 'Study now', href: `${ECO_ORIGIN}/kanji-app/#/study.practice` }, links: [],
+  };
+  return { kanjiba: doc };
+}
+let ecoMode: string | null = null;
+/** Every preview route gets a fixture source, so no preview ever opens a Firestore listener. */
+function applyEcoFixture(mode: string) {
+  if (ecoMode === mode) return;
+  ecoMode = mode;
+  const docs = ecoFixture(mode);
+  setEcoSource((_uid, onDocs) => { onDocs(docs); return () => {}; }, 'preview');
+}
 
 /** Invented cards, so the screens can be rendered without signing in or touching real data. */
 const NOW = new Date('2026-11-02T12:00:00+09:00');
@@ -115,6 +138,13 @@ function fakeNights(): SleepRec[] {
 
 export function PreviewApp() {
   const which = window.location.hash.replace('#/preview', '').replace(/^\//, '');
+  applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent)$/.exec(which)?.[1] ?? 'absent');
+  if (which.startsWith('eco-')) {
+    return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
+  }
+  if (which.startsWith('browse-eco-')) {
+    return (<><Browse uid="preview" nexoCount={1} draftCount={DRAFTS.length} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle' }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+  }
   const card = { ...(FIXTURES[2] as Card), bring: [{ t: 'Signed lease form', got: true }, { t: 'Residence card' }, { t: 'Pen' }], items: [{ id: 'i1', text: 'Ask about the deposit', done: false }], ask: 'Should I send the signed form on Monday, or wait for their reply?', qreplies: ['Send it Monday', 'Wait for their reply', 'Call them first'] };
   const fakeRest: RestRec[] = [
     { date: '2026-10-25', kind: 'full', wellbeing: 5, performance: 4, activities: { sleptIn: true, outside: true } },
