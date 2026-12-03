@@ -954,3 +954,9 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .pending-bar span { opacity: .75; font-size: 13px; }
 .fail-details { margin-top: 12px; max-width: 90vw; font-size: 12px; opacity: .7; }
 .fail-details code { display: block; margin-top: 6px; overflow-wrap: anywhere; }
+
+/* Keyboard (src/viewport.ts). With the keyboard up the tab bar and the FABs give their room to what is being typed;
+   anything pinned to the bottom rides on --eco-keyboard-inset, which is 0 where the layout viewport shrinks by itself. */
+[data-keyboard='open'] .tabs, [data-keyboard='open'] .fab, [data-keyboard='open'] .kaji-fab { display: none; }
+.reply-bar { bottom: var(--eco-keyboard-inset, 0px); }
+.scrim { bottom: var(--eco-keyboard-inset, 0px); }
