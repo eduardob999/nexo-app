@@ -30,7 +30,7 @@ import { UpdateBar } from './UpdateBar';
 import { flash } from './toast';
 import { uploadFailText } from './addfiles';
 import { ShareSheet } from './ShareSheet';
-import { Confirm, doneDecision } from './ui/Confirm';
+import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
 import { Upcoming } from './Upcoming';
 import { Today } from './Today';
@@ -402,7 +402,7 @@ function OwnerApp() {
           }}
           onRecordWake={(d, r) => { void recordWake(user.uid, d, r); }} onAnswerWake={(d, r, f, p) => { void answerWake(user.uid, d, r, f, p); flash('Thanks, noted'); }}
           relays={relays} answeredRelays={answeredRelays} onAnswerRelay={(r, t) => { void answerRelay(user.uid, r, t); }} onCloseRelay={(r) => { void closeRelay(user.uid, r); }}
-          onDone={done} onLater={later} onJoin={(cs) => { void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
+          onDone={done} onLater={later} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
       )}
       </Suspense>
       {tab === 'today' ? (

@@ -58,3 +58,17 @@ export function doneDecision(card: Card, pending: string[], drafts: Draft[]): Do
   const body = `${title} will be marked done and ${pending.length === 1 ? 'the draft' : 'the drafts'} will not be sent. Reopening the card does not bring ${pending.length === 1 ? 'it' : 'them'} back.`;
   return { discarding: pending, confirm: { claim, body } };
 }
+
+/**
+ * Join refused before anything is written when a card in it has an unsent draft. The sync refuses such a join
+ * (relaunch/sync_core.py `_join`, CONTRACT 8) and leaves the board as it was, so writing the joined card here first
+ * would leave a joined card on the phone that Nexo does not have. `pending` is pendingDraftsOf. Returns the message
+ * to show, or null when the join may go ahead.
+ */
+export function joinBlock(cards: Card[], pending: (cardId: string) => string[], drafts: Draft[]): string | null {
+  const held = cards.find((c) => pending(c.id).length > 0);
+  if (!held) return null;
+  const first = drafts.find((d) => d.id === pending(held.id)[0]);
+  const who = first ? draftRecipient(first) : 'its recipient';
+  return `Not joined: ${held.title?.trim() || 'a card'} has an unsent draft to ${who}. Send or discard it first.`;
+}
