@@ -25,7 +25,7 @@ import { chromium } from 'playwright-core';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(process.env.UI_OUT ?? resolve(ROOT, '.ui'));
-const PORT = Number(process.env.UI_PORT ?? 5231);
+const PORT = Number(process.env.UI_PORT ?? 5241);
 const EXECUTABLE = resolve(homedir(), '.cache/ms-playwright/chromium-1148/chrome-linux/chrome');
 const MIN_TAP = 44;
 const MIN_FONT = 12;

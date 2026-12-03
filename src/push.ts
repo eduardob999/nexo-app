@@ -1,10 +1,12 @@
 import { doc, setDoc } from 'firebase/firestore';
-import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { app, db } from './firebase';
 
 /** The public Web Push key of the Firebase project. Public by design, like the rest of the web config. */
 const VAPID = 'BGAZR4eDe4YzKziKe8eyvCamklI1ZnWhp2iZt8ZBnYBU1wuEkaQ8S0Ci0PNxHUkx-cSAT_wTAAnbpcmieCPV6h0';
 const DEVICE_KEY = 'nexo-device-id';
+
+/** firebase/messaging is loaded only when it is needed: after permission was granted, or on the tap that asks for it. */
+const messaging = () => import('firebase/messaging');
 
 export type PushState = 'unsupported' | 'blocked' | 'off' | 'on';
 
@@ -17,14 +19,19 @@ function deviceId(): string {
 }
 
 export async function pushState(): Promise<PushState> {
-  if (!('Notification' in window) || !('serviceWorker' in navigator) || !(await isSupported().catch(() => false))) return 'unsupported';
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return 'unsupported';
   if (Notification.permission === 'denied') return 'blocked';
-  return Notification.permission === 'granted' && localStorage.getItem(`${DEVICE_KEY}-on`) === '1' ? 'on' : 'off';
+  // Until permission is granted the screen only needs to offer the switch; whether push really works is checked on the tap.
+  if (Notification.permission !== 'granted') return 'off';
+  if (!(await messaging().then((m) => m.isSupported()).catch(() => false))) return 'unsupported';
+  return localStorage.getItem(`${DEVICE_KEY}-on`) === '1' ? 'on' : 'off';
 }
 
 /** Ask permission, get this phone's push address and store it where the sync on his computer can find it. Run from a tap. */
 export async function enablePush(uid: string): Promise<PushState> {
-  if ((await pushState()) === 'unsupported') return 'unsupported';
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return 'unsupported';
+  const { getMessaging, getToken, isSupported } = await messaging();
+  if (!(await isSupported().catch(() => false))) return 'unsupported';
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'blocked' : 'off';
   const reg = await navigator.serviceWorker.ready;

@@ -80,6 +80,8 @@ export default defineConfig({
   // step by hand, which is a number that eventually is not.
   define: { __APP_VERSION__: JSON.stringify(`${version}+${new Date().toISOString().slice(5, 16).replace(/[-:T]/g, '')}`) },
   plugins: [react(), serviceWorkerManifest()],
+  // Firestore imports re2js only for Pipelines expressions, which Nexo does not use; see src/eco/re2js-stub.ts.
+  resolve: { alias: { re2js: resolve(import.meta.dirname, 'src/eco/re2js-stub.ts') } },
   // A git worktree links node_modules from the main checkout; let the dev server read the fonts through that link.
   server: { fs: { allow: ['.', realpathSync(resolve(import.meta.dirname, 'node_modules'))] } },
   build: {

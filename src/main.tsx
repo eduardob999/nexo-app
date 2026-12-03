@@ -1,9 +1,8 @@
-import { Component, StrictMode, type ReactNode } from 'react';
+import { Component, lazy, StrictMode, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { isFirebaseConfigured, pauseNetwork, resumeNetwork } from './firebase';
 import { pauseWhenHidden } from './idle';
-import { PreviewApp } from './preview/PreviewApp';
 import { plainFailure } from './failure';
 import { captureInstallPrompt } from './install';
 import { ensureBaseline } from './seen';
@@ -24,6 +23,8 @@ if (!container) throw new Error('No #root element found in index.html.');
 
 // Compile-time constant, so the harness and its fixtures vanish from a production build.
 const previewing = import.meta.env.DEV && window.location.hash.startsWith('#/preview');
+// Imported lazily: a static import made every screen the harness renders part of the production entry chunk.
+const PreviewApp = import.meta.env.DEV ? lazy(() => import('./preview/PreviewApp').then((m) => ({ default: m.PreviewApp }))) : null;
 
 /**
  * A screen that throws used to show "This screen failed: Firebase: Error (auth/...)" or a blank page, which reads
@@ -49,7 +50,7 @@ class Guard extends Component<{ children: ReactNode }, { error: Error | null }> 
 // A failed background promise (a lapsed Google token, a dropped connection) must not take a screen down.
 window.addEventListener('unhandledrejection', (e) => { console.warn('[unhandled]', e.reason); e.preventDefault(); });
 
-createRoot(container).render(<StrictMode><Guard>{previewing ? <PreviewApp /> : <App />}</Guard></StrictMode>);
+createRoot(container).render(<StrictMode><Guard>{previewing && PreviewApp ? <Suspense fallback={null}><PreviewApp /></Suspense> : <App />}</Guard></StrictMode>);
 
 ensureBaseline();
 captureInstallPrompt();

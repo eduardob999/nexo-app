@@ -1,10 +1,9 @@
 declare const __APP_VERSION__: string | undefined;
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import type { User } from 'firebase/auth';
 import { AddSheet } from './AddSheet';
 import type { WakeDoc } from './alarm';
 import type { SleepRec } from './sleepmodel';
-import { SleepScreen } from './SleepScreen';
 import { warmDrive } from './drive';
 import { queueFiles } from './pending';
 import { PendingUploads } from './PendingUploads';
@@ -18,17 +17,11 @@ import { nexoSection } from './nexo';
 import { Notes } from './Notes';
 import { Search } from './Search';
 import { Shelf } from './Shelf';
-import { FudeModule, FudeCardWidget, openForCard } from './modules/fude';
-import { KajiModule } from './modules/kaji';
-import { GuestApp } from './modules/kaji/GuestApp';
 import { useRole } from './role';
 import { applySettings, loadSettings, saveSettings, type Settings } from './settings';
 import { TabBar } from './TabBar';
-import { Browse } from './Browse';
 import { bandOf } from './urgency';
-import { Drafts } from './Drafts';
 import { Thread } from './Thread';
-import { Chat } from './Chat';
 import type { ChatMsg } from './chatlogic';
 import { ToastHost } from './Toast';
 import { Sky } from './sky/Sky';
@@ -38,11 +31,44 @@ import { flash } from './toast';
 import { uploadFailText } from './addfiles';
 import { ShareSheet } from './ShareSheet';
 import { isShareLoad, takeShared, type Shared } from './share';
-import { Trips } from './Trips';
 import { Upcoming } from './Upcoming';
 import { Today } from './Today';
 import type { Card, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
 import { useRoute } from './useHash';
+
+/**
+ * Screens that are not Today, a card or the tab bar load on first use, so the first paint of Today carries less code.
+ * The service worker precaches every chunk, so this works offline. A chunk that fails to load (an old page asking for a
+ * file a newer deploy removed) reloads the page once, which picks up the new build.
+ */
+function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): ComponentType<P> {
+  return lazy(async () => {
+    try {
+      const C = await load();
+      try { sessionStorage.removeItem('nexo:chunk-reload'); } catch { /* ignore */ }
+      return { default: C };
+    } catch (e) {
+      let tried = true;
+      try { tried = sessionStorage.getItem('nexo:chunk-reload') === '1'; sessionStorage.setItem('nexo:chunk-reload', '1'); } catch { /* ignore */ }
+      if (!tried && navigator.onLine) window.location.reload();
+      throw e;
+    }
+  });
+}
+const FudeModule = lazyScreen(() => import('./modules/fude').then((m) => m.FudeModule));
+const FudeCardWidget = lazyScreen(() => import('./modules/fude/CardWidget').then((m) => m.FudeCardWidget));
+const KajiModule = lazyScreen(() => import('./modules/kaji').then((m) => m.KajiModule));
+const GuestApp = lazyScreen(() => import('./modules/kaji/GuestApp').then((m) => m.GuestApp));
+const SleepScreen = lazyScreen(() => import('./SleepScreen').then((m) => m.SleepScreen));
+const Browse = lazyScreen(() => import('./Browse').then((m) => m.Browse));
+const Drafts = lazyScreen(() => import('./Drafts').then((m) => m.Drafts));
+const Chat = lazyScreen(() => import('./Chat').then((m) => m.Chat));
+const Trips = lazyScreen(() => import('./Trips').then((m) => m.Trips));
+const openForCard = (...a: Parameters<typeof import('./modules/fude/api').openForCard>) => import('./modules/fude/api').then((m) => m.openForCard(...a));
+
+function Loading() {
+  return <main className="screen center" aria-busy="true"><p className="notice">Loading</p></main>;
+}
 
 function SignIn({ error, onSignIn }: { error: string; onSignIn: () => void }) {
   return (
@@ -71,7 +97,7 @@ function ThreadView({ uid, card, drafts }: { uid: string; card: Card; drafts: Dr
   useEffect(() => watchFiles(uid, card.id, setPics, (e) => console.warn('[files]', e)), [uid, card.id]);
   return (
     <Thread card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()}
-      widget={(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /> : null}
+      widget={(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}
       onBack={() => { window.location.hash = '#/'; }}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
       onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
@@ -267,7 +293,7 @@ function OwnerApp() {
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
   if (route.name === 'chat') {
-    return <Chat msgs={chat} onBack={() => { window.location.hash = '#/'; }} onSend={(t) => { void sendChat(user.uid, t); }} />;
+    return <Suspense fallback={<Loading />}><Chat msgs={chat} onBack={() => { window.location.hash = '#/'; }} onSend={(t) => { void sendChat(user.uid, t); }} /></Suspense>;
   }
 
   if (route.name === 'card') {
@@ -289,6 +315,7 @@ function OwnerApp() {
       <PendingUploads />
       {sky ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
       {syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : null}
+      <Suspense fallback={<Loading />}>
       {tab === 'notes' ? (
         <Notes memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} />
       ) : tab === 'sleep' ? (
@@ -350,6 +377,7 @@ function OwnerApp() {
           relays={relays} answeredRelays={answeredRelays} onAnswerRelay={(r, t) => { void answerRelay(user.uid, r, t); }} onCloseRelay={(r) => { void closeRelay(user.uid, r); }}
           onDone={done} onLater={later} onJoin={(cs) => { void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
       )}
+      </Suspense>
       {tab === 'today' ? (
         <button className="fab" aria-label="Add a task" onClick={() => setAdding(true)}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -390,6 +418,6 @@ export function App() {
   useEffect(() => watchAuthState((u) => setUid(u ? u.uid : null)), []);
   const role = useRole(uid);
   if (uid && role === 'unknown') return <main className="screen"><p className="empty">…</p></main>;
-  if (uid && role === 'guest') return <GuestApp uid={uid} />;
+  if (uid && role === 'guest') return <Suspense fallback={<Loading />}><GuestApp uid={uid} /></Suspense>;
   return <OwnerApp />;
 }
