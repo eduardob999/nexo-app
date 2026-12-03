@@ -14,7 +14,11 @@ import type { Uploaded } from './drive';
 export interface QueueItem {
   id: string;
   uid: string;
-  target: { cardId?: string; receiptId?: string };
+  /**
+   * Where the file goes. `receiptId` with `guest` is a receipt under a household member's own uid (her Money);
+   * `homeworkSet` is a Fude photo, thumbnailed at `thumbMax` px (default 1600, smaller when the thumb is too big).
+   */
+  target: { cardId?: string; receiptId?: string; guest?: boolean; homeworkSet?: string; thumbMax?: number };
   draftId?: string;
   /** When set, a reply is added to this card once the file has arrived, because the upload alone tells Nexo nothing. */
   announce?: { id: string; for?: string; status?: string; type?: string };
@@ -42,7 +46,7 @@ export class NeedsTap extends Error {
 
 export interface Steps {
   upload(file: File): Promise<Uploaded>;
-  thumb(file: File): Promise<string | undefined>;
+  thumb(file: File, item: QueueItem): Promise<string | undefined>;
   attach(item: QueueItem, up: Uploaded, thumb: string | undefined): Promise<void>;
   announce?(item: QueueItem, up: Uploaded): Promise<void>;
 }
@@ -64,7 +68,7 @@ export async function drain(store: QueueStore, steps: Steps, only?: (i: QueueIte
       const file = new File([item.file], item.name, { type: item.type });
       const up = item.uploaded ?? await steps.upload(file);
       if (!item.uploaded) { item.uploaded = up; await store.put(item); }
-      await steps.attach(item, up, await steps.thumb(file));
+      await steps.attach(item, up, await steps.thumb(file, item));
       if (item.announce && steps.announce) await steps.announce(item, up).catch(() => undefined);
       await store.del(item.id);
       done += 1;
@@ -78,6 +82,36 @@ export async function drain(store: QueueStore, steps: Steps, only?: (i: QueueIte
   }
   const waiting = (await store.all()).length;
   return { done, waiting, needsTap, ...(error ? { error } : {}) };
+}
+
+/** The writers a queued file can end in. Each is the same call the screen used to make inline. */
+export interface Writers {
+  card(uid: string, target: { cardId?: string; receiptId?: string }, up: Uploaded, thumb: string | undefined): Promise<void>;
+  guestReceipt(uid: string, receiptId: string, up: Uploaded, thumb: string | undefined): Promise<void>;
+  homework(uid: string, setId: string, up: Uploaded, thumb: string | undefined): Promise<void>;
+  draft(uid: string, draftId: string, up: Uploaded): Promise<void>;
+}
+
+/** Routes a file to its writer by target. Pure, so each target is tested with injected writers. */
+export function attachWith(w: Writers): Steps['attach'] {
+  return async (item, up, thumb) => {
+    const t = item.target;
+    if (t.homeworkSet) await w.homework(item.uid, t.homeworkSet, up, thumb);
+    else if (t.receiptId && t.guest) await w.guestReceipt(item.uid, t.receiptId, up, thumb);
+    else if (t.cardId || t.receiptId) await w.card(item.uid, { ...(t.cardId ? { cardId: t.cardId } : {}), ...(t.receiptId ? { receiptId: t.receiptId } : {}) }, up, thumb);
+    if (item.draftId) await w.draft(item.uid, item.draftId, up);
+  };
+}
+
+/** A Fude photo keeps a large thumb (it is read by the transcriber), shrunk once if it would not fit in a document. */
+export const FUDE_THUMB_LIMIT = 900_000;
+export function thumbWith(make: (f: File, max?: number) => Promise<string | undefined>): Steps['thumb'] {
+  return async (file, item) => {
+    if (!item.target.homeworkSet) return make(file);
+    const max = item.target.thumbMax ?? 1600;
+    const t = await make(file, max);
+    return t && t.length > FUDE_THUMB_LIMIT ? make(file, Math.min(1200, Math.round(max * 0.75))) : t;
+  };
 }
 
 export function newItemId(): string { return `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`; }

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { makeThumb, uploadToDrive } from '../../drive';
+import { queueFiles } from '../../pending';
+import { PendingUploads } from '../../PendingUploads';
 import type { ModuleProps } from '../types';
 import { newDoc, type FudeDoc, type Note } from './documents';
 import { newSet, type ChatMsg, type ExportRec, type HomeworkSet } from './model';
 import { Homework } from './Screen';
 import type { FlowApi } from './Flow';
-import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, setDocMode, setDocBase, saveFlow, requestEdits, clearEdits, requestCompare, clearCompare, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, savePhoto, watchHomework, watchThumbs } from './store';
+import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, setDocMode, setDocBase, saveFlow, requestEdits, clearEdits, requestCompare, clearCompare, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
 
 export { fudeManifest } from './manifest';
 export { openForCard, openForDraft } from './api';
@@ -63,6 +64,9 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     return watchThumbs(uid, openId, setThumbs);
   }, [uid, openId]);
   return (
+    <>
+    {/* The queued count, here too because the Fude page (fude.html) has no Nexo shell; inside Nexo the shell's bar is the one shown. */}
+    <PendingUploads />
     <Homework flowApi={flowApi} sets={sets} openId={openId} thumbs={thumbs} docs={docs}
       onCreateDoc={(title, profile, due, mode) => { const d = newDoc(title, profile, new Date(), due, mode); void createDocument(uid, d).then(() => { window.location.hash = `#/homework/${d.id}`; }); }}
       onSaveDoc={(d, text) => { void saveDocText(uid, d.id, text, new Date()); }}
@@ -91,17 +95,15 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
       onAddItem={(set, n, prompt) => { void saveItems(uid, set, [{ n, prompt }], new Date()); }}
       onAnswer={(set, item, text) => { void saveAnswer(uid, set.id, item, text, new Date()); }}
       onPhotos={async (set, files) => {
-        for (const f of files) {
-          let thumb = await makeThumb(f, 1600);
-          if (thumb && thumb.length > 900_000) thumb = await makeThumb(f, 1200);
-          const up = await uploadToDrive(f);
-          await savePhoto(uid, set.id, up, thumb, new Date());
-        }
+        // Written to the phone first (uploadqueue.ts), so a lapsed Google token or a bad signal cannot lose a page.
+        const r = await queueFiles(uid, files, { target: { homeworkSet: set.id, thumbMax: 1600 } });
+        if (r.waiting > 0) throw new Error(`Saved on this phone, ${r.needsTap ? 'tap Finish now at the top to send' : 'sending when there is a connection'}. Nothing is lost.`);
       }}
       onRead={(set) => { void requestTranscription(uid, set.id, new Date()); }}
       onConfirm={(set, questions) => { void confirmProposal(uid, set, questions, new Date()); }}
       onDiscard={(set) => { void dismissProposal(uid, set.id); }}
       onCheck={(set, item, mode) => { void requestCheck(uid, set.id, item, mode); }}
       onContext={(set, text) => { void saveContext(uid, set.id, text); }} />
+    </>
   );
 }

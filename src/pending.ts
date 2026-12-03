@@ -1,7 +1,7 @@
 import { addEntry, attachFile, attachToDraft } from './cards';
 import { makeThumb, uploadToDrive } from './drive';
 import type { Card, Draft } from './types';
-import { drain, idbStore, toItems, type DrainResult, type QueueStore, type Steps } from './uploadqueue';
+import { attachWith, drain, idbStore, thumbWith, toItems, type DrainResult, type QueueStore, type Steps } from './uploadqueue';
 
 /**
  * The phone side of the upload queue: where the files wait, and the steps that send them.
@@ -31,11 +31,14 @@ async function refreshCount(): Promise<void> {
 function stepsFor(interactive: boolean): Steps {
   return {
     upload: (f) => uploadToDrive(f, interactive),
-    thumb: (f) => makeThumb(f),
-    attach: async (item, up, thumb) => {
-      if (item.target.cardId || item.target.receiptId) await attachFile(item.uid, item.target, up, thumb);
-      if (item.draftId) await attachToDraft(item.uid, { id: item.draftId } as Draft, up);
-    },
+    thumb: thumbWith(makeThumb),
+    // Guest receipts and Fude photos load their writers on demand, so the queue adds nothing to the first screen.
+    attach: attachWith({
+      card: (uid, target, up, thumb) => attachFile(uid, target, up, thumb),
+      guestReceipt: async (uid, id, up, thumb) => { const { guestMarket } = await import('./moneystore'); await guestMarket.attach(uid, id, up, thumb); },
+      homework: async (uid, setId, up, thumb) => { const { savePhoto } = await import('./modules/fude/store'); await savePhoto(uid, setId, up, thumb, new Date()); },
+      draft: (uid, draftId, up) => attachToDraft(uid, { id: draftId } as Draft, up),
+    }),
     announce: async (item, up) => {
       if (!item.announce) return;
       await addEntry(item.uid, item.announce as Card, `Attached:\n${up.name}: ${up.viewUrl}`);
@@ -74,10 +77,24 @@ export async function queueFiles(
 ): Promise<DrainResult> {
   if (files.length === 0) return { done: 0, waiting: 0, needsTap: false };
   const items = toItems(uid, files, extra);
+  askPersist();
   try { for (const i of items) await queue().put(i); }
   catch { throw new Error('This phone would not keep the file, so it was not saved. Try again.'); }
   await refreshCount();
   return sendPending(true);
+}
+
+let persistAsked = false;
+/**
+ * Ask once per session that the browser never evicts the queue under storage pressure. Chrome grants it to an installed
+ * PWA without a prompt; a refusal changes nothing (the queue still works, it is only evictable). The result is logged.
+ */
+function askPersist(): void {
+  if (persistAsked) return;
+  persistAsked = true;
+  try {
+    void navigator.storage?.persist?.().then((ok) => console.info(`[uploads] persistent storage ${ok ? 'granted' : 'not granted'}`), () => undefined);
+  } catch { /* no StorageManager: nothing to ask */ }
 }
 
 /** Retry on the events that mean the network or the app is back. */

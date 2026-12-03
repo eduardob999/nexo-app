@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { drain, memoryStore, NeedsTap, toItems, type Steps } from './uploadqueue';
+import { attachWith, drain, FUDE_THUMB_LIMIT, memoryStore, NeedsTap, thumbWith, toItems, type QueueItem, type Steps, type Writers } from './uploadqueue';
 import type { Uploaded } from './drive';
 
 const up = (n: string): Uploaded => ({ id: `f${n}`, name: n, type: 'image/jpeg', size: 3, driveId: `d${n}`, viewUrl: `https://x/${n}` });
@@ -82,5 +82,84 @@ describe('upload queue', () => {
     const s = steps();
     await drain(store, s);
     expect(s.attached).toEqual(['1.jpg', '2.jpg', '3.jpg']);
+  });
+});
+
+/** Writers that record where each file went; `failing` makes the named writer throw until it is cleared. */
+function writers(failing: Set<string>) {
+  const log: string[] = [];
+  const go = (k: string, line: string) => { if (failing.has(k)) return Promise.reject(new Error(`${k} write failed`)); log.push(line); return Promise.resolve(); };
+  const w: Writers = {
+    card: (uid, t, u) => go('card', `card ${uid} ${t.cardId ?? ''}${t.receiptId ?? ''} ${u.name}`),
+    guestReceipt: (uid, id, u, th) => go('guestReceipt', `guest ${uid} ${id} ${u.name} ${th ?? '-'}`),
+    homework: (uid, set, u, th) => go('homework', `homework ${uid} ${set} ${u.name} ${th ?? '-'}`),
+    draft: (uid, id, u) => go('draft', `draft ${uid} ${id} ${u.name}`),
+  };
+  return { w, log };
+}
+
+const targets: [string, Parameters<typeof toItems>[2], string, string][] = [
+  ['Fude photo', { target: { homeworkSet: 'hw1', thumbMax: 1600 } }, 'homework', 'homework her hw1 p.jpg t1600'],
+  ['guest receipt', { target: { receiptId: 'r1', guest: true } }, 'guestReceipt', 'guest her r1 p.jpg t-'],
+];
+
+describe.each(targets)('upload queue: %s', (_name, extra, writer, line) => {
+  const thumb = thumbWith(async (_f, max) => (max ? `t${max}` : 't-'));
+  const run = (failing: Set<string>, uploads: string[], failUpload = false) => {
+    const { w, log } = writers(failing);
+    const s: Steps = {
+      upload: async (f) => { if (failUpload) throw new Error('Failed to fetch'); uploads.push(f.name); return up(f.name); },
+      thumb: async (f, i) => { const t = await thumb(f, i); return t === 't-' ? undefined : t; },
+      attach: attachWith(w),
+    };
+    return { s, log };
+  };
+
+  it('keeps the file when the upload fails and sends it to the right writer later', async () => {
+    const store = memoryStore();
+    for (const i of toItems('her', [file('p.jpg')], extra)) await store.put(i);
+    const uploads: string[] = [];
+    expect(await drain(store, run(new Set(), uploads, true).s)).toMatchObject({ done: 0, waiting: 1, error: 'No connection' });
+    const ok = run(new Set(), uploads);
+    expect(await drain(store, ok.s)).toMatchObject({ done: 1, waiting: 0 });
+    expect(ok.log).toEqual([line.replace(' t-', ' -')]);
+  });
+
+  it('keeps the file when the write fails, and the retry does not upload it again', async () => {
+    const store = memoryStore();
+    for (const i of toItems('her', [file('p.jpg')], extra)) await store.put(i);
+    const uploads: string[] = [];
+    const failing = new Set([writer]);
+    const first = await drain(store, run(failing, uploads).s);
+    expect(first).toMatchObject({ done: 0, waiting: 1, error: `${writer} write failed` });
+    expect((await store.all())[0]?.uploaded?.name).toBe('p.jpg');
+    const ok = run(new Set(), uploads);
+    expect(await drain(store, ok.s)).toMatchObject({ done: 1, waiting: 0 });
+    expect(uploads).toEqual(['p.jpg']);
+    expect(ok.log).toEqual([line.replace(' t-', ' -')]);
+  });
+});
+
+describe('routing and thumbs', () => {
+  const item = (target: QueueItem['target'], draftId?: string) => ({ ...toItems('u', [file('a.jpg')], { target, ...(draftId ? { draftId } : {}) })[0] as QueueItem });
+
+  it('sends a guest receipt only to her receipt writer, and his receipts and cards through the card writer', async () => {
+    const { w, log } = writers(new Set());
+    const a = attachWith(w);
+    await a(item({ receiptId: 'r', guest: true }), up('a'), undefined);
+    await a(item({ receiptId: 'r' }), up('b'), undefined);
+    await a(item({ cardId: 'c' }, 'd1'), up('c'), undefined);
+    expect(log).toEqual(['guest u r a -', 'card u r b', 'card u c c', 'draft u d1 c']);
+  });
+
+  it('gives a Fude photo its large thumb, shrinking once when it would not fit', async () => {
+    const big = 'x'.repeat(FUDE_THUMB_LIMIT + 1);
+    const sizes: (number | undefined)[] = [];
+    const t = thumbWith(async (_f, max) => { sizes.push(max); return max === 1600 ? big : 'small'; });
+    expect(await t(file('p.jpg'), item({ homeworkSet: 'h' }))).toBe('small');
+    expect(sizes).toEqual([1600, 1200]);
+    sizes.length = 0;
+    await t(file('r.jpg'), item({ receiptId: 'r', guest: true }));
+    expect(sizes).toEqual([undefined]);
   });
 });

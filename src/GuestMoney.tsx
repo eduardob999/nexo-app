@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { watchAllocations, watchMarket, watchReceiptFiles, watchReceipts } from './cards';
-import { makeThumb, uploadToDrive } from './drive';
 import { Money } from './Money';
+import { queueFiles } from './pending';
+import { PendingUploads } from './PendingUploads';
 import { guestMarket, guestMoney, watchShare } from './moneystore';
 import { watchMyHousehold } from './modules/kaji/store';
 import { flash } from './toast';
@@ -29,6 +30,8 @@ export function GuestMoney({ uid, ownerName = 'Eduardo', embedded }: { uid: stri
   // No document yet means an empty list of her own, not a missing section.
   const mine: Market = { items: market?.items ?? [], log: market?.log ?? [] };
   return (
+    <>
+    <PendingUploads />
     <Money embedded={embedded} allocations={allocs} onAdd={(a) => { void guestMoney.add(uid, a); }} onToggle={(a) => { void guestMoney.toggle(uid, a); }}
       onEdit={(a, c) => { void guestMoney.edit(uid, a, c); }} onRepeat={(a) => { void guestMoney.repeat(uid, a); }} onSeed={onSeed}
       onDismiss={(a, sc) => { void guestMoney.dismiss(uid, a, sc); }} onRestore={(a) => { void guestMoney.restore(uid, a); }}
@@ -36,7 +39,8 @@ export function GuestMoney({ uid, ownerName = 'Eduardo', embedded }: { uid: stri
       onUndo={(id) => { void guestMarket.undo(uid, mine, id); }} onReceipt={(r) => { void guestMarket.addReceipt(uid, r); }}
       onDeleteReceipt={(r) => { void guestMarket.deleteReceipt(uid, r.id); flash('Receipt deleted'); }}
       watchPhotos={(id, on) => watchReceiptFiles(uid, id, on)}
-      onAttachReceipt={async (r, files) => { for (const f of files) { const thumb = await makeThumb(f); const up = await uploadToDrive(f); await guestMarket.attach(uid, r.id, up, thumb); } flash('Photo attached'); }}
+      onAttachReceipt={async (r, files) => { const q = await queueFiles(uid, files, { target: { receiptId: r.id, guest: true } }); flash(q.waiting > 0 ? 'Saved on this phone, sending' : 'Photo attached'); }}
       shared={{ title: `${ownerName}'s market and receipts`, market: share.market, receipts: share.receipts }} />
+    </>
   );
 }

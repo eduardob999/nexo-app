@@ -7,10 +7,22 @@ import { flash } from './toast';
  * button, not an error: nothing is lost while it shows. It is the only place a Google window is opened for
  * them, from the tap on "Finish now", because that is the one moment the phone allows it.
  */
+let lead: symbol | null = null;
+
 export function PendingUploads() {
   const [s, setS] = useState<PendingState>({ count: 0, busy: false, error: '', needsTap: false });
-  useEffect(() => watchPending(setS), []);
-  useEffect(() => startPendingWatch(), []);
+  // Mounted by the Nexo shell and by screens that can queue (Fude, guest Money); only the first one shows and retries.
+  const [me] = useState(() => Symbol('pending'));
+  const [isLead, setLead] = useState(false);
+  useEffect(() => {
+    if (lead) return undefined;
+    lead = me;
+    setLead(true);
+    return () => { if (lead === me) lead = null; };
+  }, [me]);
+  useEffect(() => (isLead ? watchPending(setS) : undefined), [isLead]);
+  useEffect(() => (isLead ? startPendingWatch() : undefined), [isLead]);
+  if (!isLead) return null;
   return <PendingBar s={s} onFinish={() => { void sendPending(true).then((r) => { if (r.waiting === 0) flash('Sent'); }); }} />;
 }
 

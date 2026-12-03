@@ -136,8 +136,13 @@ function fakeNights(): SleepRec[] {
   });
 }
 
-export function PreviewApp() {
-  const which = window.location.hash.replace('#/preview', '').replace(/^\//, '');
+export function PreviewApp({ route }: { route?: string } = {}) {
+  const which = route ?? window.location.hash.replace('#/preview', '').replace(/^\//, '');
+  if (which.endsWith('-queued')) {
+    // Any screen with two files waiting in the upload queue (the bar PendingUploads shows), e.g. homework-open-queued.
+    const s = { count: 2, busy: false, error: '', needsTap: true };
+    return <><PendingBar s={s} onFinish={() => {}} /><PreviewApp route={which.slice(0, -'-queued'.length)} /></>;
+  }
   applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent)$/.exec(which)?.[1] ?? 'absent');
   if (which.startsWith('eco-')) {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
