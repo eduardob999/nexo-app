@@ -1,0 +1,12 @@
+/* Splits she asked for, waiting for him on Shared money (MoneyScreen PendingSplits). */
+.kaji-splits { display: grid; gap: 10px; padding: 14px 16px 16px; }
+.kaji-splits > .kicker { color: var(--accent); }
+.kaji-splits ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.kaji-split { display: grid; gap: 4px; }
+.kaji-split + .kaji-split { border-top: 1px solid var(--line); padding-top: 12px; }
+.kaji-split-line { margin: 0; font-size: 16px; line-height: 1.35; }
+.kaji-split-line b { font-variant-numeric: tabular-nums; }
+.kaji-split-sub { margin: 0; font-size: 13px; line-height: 1.4; }
+.kaji-split-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.kaji-split-actions .copy-main { min-height: 44px; padding: 0 22px; }
+.kaji-split-actions .chip-btn { min-height: 44px; }

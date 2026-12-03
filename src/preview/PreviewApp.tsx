@@ -11,7 +11,7 @@ import { housingFixture, kajiFixture } from '../modules/kaji/fixture';
 import { Drafts } from '../Drafts';
 import { Search } from '../Search';
 import { Money } from '../Money';
-import { MoneyTab } from '../modules/kaji/MoneyScreen';
+import { MoneyScreen, MoneyTab } from '../modules/kaji/MoneyScreen';
 import { Notes } from '../Notes';
 import { Shelf } from '../Shelf';
 import { Trips } from '../Trips';
@@ -384,6 +384,18 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       closed={[{ id: 'P-011', status: 'closed', topic: 'Driving test day logistics' }]}
       resources={[{ id: 'a', kind: 'deck', title: 'Whiteboard, one slide', url: 'https://example.org/deck', note: 'The version for the meeting.' }, { id: 'b', kind: 'file', title: 'Residence card scan', url: '/home/me/docs/card.pdf' }, { id: 'c', kind: 'link', title: 'Old link', url: 'https://example.org', archived: true }]}
       onAdd={() => {}} onArchive={() => {}} onClearDone={() => {}} /><TabBar current="browse" draftCount={0} /></>);
+  }
+  if (which.startsWith('money-splits')) {
+    // Owner's Shared money with two splits Carla asked for (one dated last month) and one malformed: Confirm adds a line here.
+    const fx = kajiFixture();
+    const now = Date.now();
+    const splits = [
+      { id: 'ga-1', kind: 'moneySplit' as const, state: 'pending' as const, amount: 3480, text: 'Dinner at the izakaya', paidBy: 'b', owes: 'a', by: 'b', at: now - 26 * 3_600_000, guestAction: 'x1' },
+      { id: 'ga-2', kind: 'moneySplit' as const, state: 'pending' as const, amount: 1200, text: 'Train tickets to Nara', paidBy: 'a', owes: 'b', by: 'b', at: now - 2 * 3_600_000, guestAction: 'x2' },
+      { id: 'ga-3', kind: 'moneySplit' as const, state: 'pending' as const, amount: 500, text: 'Laundry', paidBy: 'b', owes: 'b', by: 'b', at: now - 3_600_000, guestAction: 'x3' },
+    ];
+    const ledger = [{ id: 'l1', at: now - 50 * 3_600_000, by: 'a', paidBy: 'a', amount: 2400, text: 'Groceries', kind: 'expense' as const }];
+    return (<main className="screen kaji"><MoneyScreen data={fx.data} lang={(which.endsWith('-es') ? 'es' : 'en')} preview={ledger} previewSplits={splits} /></main>);
   }
   if (which === 'money-guest') {
     // A household member's Money (GuestMoney): her own list, his market and household receipts to read.

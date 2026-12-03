@@ -4,12 +4,15 @@ import { OwnerMoney } from '../../OwnerMoney';
 import { t } from './i18n';
 import { balances, monthTotals, parseYen, settleUp, yen, type LedgerEntry } from './ledger';
 import type { Lang } from './model';
-import { addLedger, removeLedger, watchLedger } from './store';
+import { addLedger, confirmSplit, declineSplit, removeLedger, watchLedger, watchPendingSplits } from './store';
+import { ConfirmButton } from '../../ConfirmButton';
+import './splits.css';
+import { confirmable, pendingSplits, splitCopy, splitLedgerLine, type SplitRequest } from './splits';
 import type { KajiData } from './ui';
 import { memberColor } from './view';
 
 /** Splitting costs between the two of them: who paid, who it was for, who owes whom, settling up. */
-export function MoneyTab({ data, lang, preview, mine }: { data: KajiData; lang: Lang; preview?: LedgerEntry[]; mine?: ReactNode }) {
+export function MoneyTab({ data, lang, preview, mine, previewSplits }: { data: KajiData; lang: Lang; preview?: LedgerEntry[]; mine?: ReactNode; previewSplits?: SplitRequest[] }) {
   // The preview has no Firebase, so it only has "mine" when given one.
   const [part, setPart] = useState<'mine' | 'shared'>(preview && !mine ? 'shared' : 'mine');
   const owner = data.house.members[data.me] === 'owner';
@@ -21,15 +24,20 @@ export function MoneyTab({ data, lang, preview, mine }: { data: KajiData; lang: 
         <button role="tab" aria-pressed={part === 'mine'} onClick={() => setPart('mine')} style={{ textTransform: 'none' }}>Mine</button>
         <button role="tab" aria-pressed={part === 'shared'} onClick={() => setPart('shared')} style={{ textTransform: 'none' }}>Shared</button>
       </div>
-      {part === 'mine' ? own : <MoneyScreen data={data} lang={lang} {...(preview ? { preview } : {})} />}
+      {part === 'mine' ? own : <MoneyScreen data={data} lang={lang} {...(preview ? { preview } : {})} {...(previewSplits ? { previewSplits } : {})} />}
     </>
   );
 }
 
-export function MoneyScreen({ data, lang, preview }: { data: KajiData; lang: Lang; preview?: LedgerEntry[] }) {
+export function MoneyScreen({ data, lang, preview, previewSplits }: { data: KajiData; lang: Lang; preview?: LedgerEntry[]; previewSplits?: SplitRequest[] }) {
   const [entries, setEntries] = useState<LedgerEntry[]>(preview ?? []);
   const [adding, setAdding] = useState(false);
   useEffect(() => (preview ? undefined : watchLedger(data.hid, setEntries)), [data.hid, preview]);
+  // Splits she asked for wait here for him. Owner only, pending only, at most 20, and only while this screen is open.
+  const isOwner = data.house.members[data.me] === 'owner';
+  const [splits, setSplits] = useState<SplitRequest[]>(previewSplits ?? []);
+  useEffect(() => (preview || previewSplits || !isOwner ? undefined : watchPendingSplits(data.hid, setSplits)), [data.hid, preview, previewSplits, isOwner]);
+  const [splitBusy, setSplitBusy] = useState('');
   const net = balances(entries, data.members);
   const settle = settleUp(net);
   const name = (uid: string) => data.members.find((m) => m.uid === uid)?.name ?? '?';
@@ -49,6 +57,18 @@ export function MoneyScreen({ data, lang, preview }: { data: KajiData; lang: Lan
           {settle ? <button className="chip-btn" onClick={() => void addLedger(data.hid, { at: Date.now(), by: data.me, paidBy: settle.from, amount: settle.amount, text: t(lang, 'settled'), kind: 'settle', split: { [settle.to]: 1 } })}>{t(lang, 'settleUp')}</button> : null}
         </div>
       </div>
+      {isOwner ? <PendingSplits splits={pendingSplits(splits)} data={data} lang={lang} busy={splitBusy}
+        onConfirm={(r) => {
+          const lineOut = splitLedgerLine(r, data.me);
+          if (preview || previewSplits) { setEntries((cur) => [{ ...lineOut, id: `p-${r.id}` }, ...cur]); setSplits((cur) => cur.filter((x) => x.id !== r.id)); return; }
+          setSplitBusy(r.id);
+          void confirmSplit(data.hid, lineOut, r.id, data.me).finally(() => setSplitBusy(''));
+        }}
+        onDecline={(r) => {
+          if (preview || previewSplits) { setSplits((cur) => cur.filter((x) => x.id !== r.id)); return; }
+          setSplitBusy(r.id);
+          void declineSplit(data.hid, r.id, data.me).finally(() => setSplitBusy(''));
+        }} /> : null}
       <ul className="kaji-list panel">
         {entries.slice(0, 60).map((e) => (
           <li key={e.id} className="kaji-item">
@@ -62,6 +82,35 @@ export function MoneyScreen({ data, lang, preview }: { data: KajiData; lang: Lan
       </ul>
       {adding ? <AddSheet data={data} lang={lang} onClose={() => setAdding(false)} onSave={(e) => { void addLedger(data.hid, e); setAdding(false); }} /> : null}
     </>
+  );
+}
+
+/** Splits she asked for with Do it now, waiting for him: Confirm writes the ledger line, Decline (asks twice) leaves the balance as it is. */
+function PendingSplits({ splits, data, lang, busy, onConfirm, onDecline }: { splits: SplitRequest[]; data: KajiData; lang: Lang; busy: string; onConfirm: (r: SplitRequest) => void; onDecline: (r: SplitRequest) => void }) {
+  if (splits.length === 0) return null;
+  const c = splitCopy(lang);
+  const name = (uid: string) => data.members.find((m) => m.uid === uid)?.name ?? '?';
+  const uids = data.members.map((m) => m.uid);
+  const day = (at: number) => new Date(at + 9 * 3_600_000).toISOString().slice(5, 10);
+  return (
+    <section className="panel kaji-splits" aria-label={c.title}>
+      <span className="kicker">{c.title.toUpperCase()}</span>
+      <ul>
+        {splits.map((r) => {
+          const ok = confirmable(r, uids);
+          return (
+            <li key={r.id} className="kaji-split">
+              <p className="kaji-split-line"><b>{ok ? c.line(name(r.owes), name(r.paidBy), yen(r.amount), r.text) : r.text || '?'}</b></p>
+              <p className="mut kaji-split-sub">{ok ? c.asked(name(r.by), day(r.at)) : c.broken}</p>
+              <div className="kaji-split-actions">
+                {ok ? <button type="button" className="copy-main" disabled={busy === r.id} onClick={() => onConfirm(r)}>{c.confirm}</button> : null}
+                <ConfirmButton label={c.decline} armedLabel={c.declineArmed} className="chip-btn" onConfirm={() => onDecline(r)} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

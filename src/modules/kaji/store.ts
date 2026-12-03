@@ -222,6 +222,24 @@ export async function addLedger(hid: string, e: Omit<LedgerEntry, 'id'>): Promis
 }
 export const removeLedger = (hid: string, id: string) => deleteDoc(doc(sub(hid, 'ledger'), id));
 
+// ---- money splits she asked for (Do it now): pending until one of them confirms here (splits.ts)
+/** Only pending splits, at most 20: one small listener, mounted only while the owner has Shared money open. */
+export function watchPendingSplits(hid: string, on: (r: import('./splits').SplitRequest[]) => void): () => void {
+  return onSnapshot(query(sub(hid, 'requests'), where('kind', '==', 'moneySplit'), where('state', '==', 'pending'), limitTo(20)),
+    (s) => on(s.docs.map((d) => ({ ...(d.data() as import('./splits').SplitRequest), id: d.id }))), () => on([]));
+}
+/** The ledger line (same shape and id scheme as addLedger) and the request marked confirmed, in one batch. */
+export async function confirmSplit(hid: string, line: Omit<LedgerEntry, 'id'>, requestId: string, me: string): Promise<string> {
+  const id = newId();
+  const batch = writeBatch(db);
+  batch.set(doc(sub(hid, 'ledger'), id), clean({ ...line, id }));
+  batch.update(doc(sub(hid, 'requests'), requestId), { state: 'confirmed', ledgerId: id, decidedBy: me, decidedAt: Date.now() });
+  await batch.commit();
+  return id;
+}
+export const declineSplit = (hid: string, requestId: string, me: string) =>
+  updateDoc(doc(sub(hid, 'requests'), requestId), { state: 'declined', decidedBy: me, decidedAt: Date.now() });
+
 // ---- the change history, newest first
 export interface HistoryEntry { id?: string; by: string; what: string; at: number }
 export function watchHistory(hid: string, on: (h: HistoryEntry[]) => void, limit = 40): () => void {
