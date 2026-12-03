@@ -1,0 +1,242 @@
+/**
+ * Renders the preview harness and reports what is broken. Port of Kanjiba's `npm run ui`, cut down to what Nexo needs.
+ *
+ *   npm run ui                          every screen, every viewport, light and dark
+ *   UI_SCREENS=today,thread npm run ui  a subset
+ *   UI_OUT=/some/dir npm run ui         PNGs somewhere other than .ui/
+ *   UI_BASE=http://127.0.0.1:5173 ...   audit a server that is already running instead of starting one
+ *
+ * It starts its own dev server on a fixed port with --strictPort and stops it at the end, so it can never audit a stale
+ * server left over from earlier. Only the preview harness (#/preview/...) is loaded: invented fixtures, never signed in,
+ * never live data.
+ *
+ * Checks, per screen and viewport: horizontal overflow, tap targets under 44 px, text under 12 px, text under WCAG AA
+ * contrast, console errors. Plus three stated simulations: the keyboard (resizes-content, which is Chrome on Android
+ * with interactive-widget=resizes-content, and resizes-visual, which is iOS), a keyboard Tab walk that every focused
+ * control shows a ring, and one reduced-motion render. A simulation is not his phone: the keyboard checks prove the
+ * app's own measurement reacts, not that a real IME behaves.
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = resolve(process.env.UI_OUT ?? resolve(ROOT, '.ui'));
+const PORT = Number(process.env.UI_PORT ?? 5231);
+const EXECUTABLE = resolve(homedir(), '.cache/ms-playwright/chromium-1148/chrome-linux/chrome');
+const MIN_TAP = 44;
+const MIN_FONT = 12;
+const KEYBOARD_FRACTION = 0.5;
+
+const VIEWPORTS = [
+  { name: '390-light', width: 390, height: 844, scheme: 'light' },
+  { name: '390-dark', width: 390, height: 844, scheme: 'dark' },
+  { name: '1440-light', width: 1440, height: 900, scheme: 'light' },
+  { name: '1440-dark', width: 1440, height: 900, scheme: 'dark' },
+];
+
+/** name -> preview route. */
+const SCREENS = {
+  today: '',
+  thread: 'thread',
+  kaji: 'sky-1200-clear-1120-subtle',
+  browse: 'browse',
+  notes: 'notes',
+  drafts: 'drafts',
+  join: 'join',
+  add: 'add',
+  toast: 'toast',
+};
+
+/** Pre-existing findings this package did not introduce are still reported; the run fails only on overflow and console errors. */
+const wanted = process.env.UI_SCREENS ? new Set(process.env.UI_SCREENS.split(',')) : null;
+
+function inspect([minTap, minFont]) {
+  const doc = document.documentElement;
+  const vw = doc.clientWidth;
+  const out = { overflow: [], taps: [], small: [], faint: [] };
+  const channel = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const parse = (s) => { const p = s.match(/[\d.]+/g); return p && p.length >= 3 ? { r: +p[0], g: +p[1], b: +p[2], a: p.length > 3 ? +p[3] : 1 } : null; };
+  const lum = ({ r, g, b }) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
+  const bgOf = (el) => { for (let n = el; n; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c && c.a > 0.95) return c; } return parse(getComputedStyle(document.body).backgroundColor) ?? { r: 255, g: 255, b: 255, a: 1 }; };
+  const ratio = (a, b) => { const [l, d] = lum(a) > lum(b) ? [a, b] : [b, a]; return (lum(l) + 0.05) / (lum(d) + 0.05); };
+  const scrollsX = (el) => { for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) { const o = getComputedStyle(n).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return true; } return false; };
+  const name = (el) => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : ''}`;
+  for (const el of document.querySelectorAll('body *')) {
+    const box = el.getBoundingClientRect();
+    if (box.width === 0 && box.height === 0) continue;
+    const st = getComputedStyle(el);
+    if (st.visibility === 'hidden') continue;
+    if ((box.right > vw + 1 || box.left < -1) && !scrollsX(el)) {
+      const p = el.parentElement?.getBoundingClientRect();
+      if (!p || !(p.right > vw + 1 || p.left < -1)) out.overflow.push(`${name(el)} ${Math.round(box.left)}..${Math.round(box.right)}`);
+    }
+    const interactive = el.matches('button, a[href], input:not([type=hidden]), select, textarea, [role="button"], summary');
+    const inProse = el.tagName === 'A' && [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (interactive && !inProse && (box.height < minTap - 0.5 || box.width < minTap - 0.5)) out.taps.push(`${name(el)} ${Math.round(box.width)}x${Math.round(box.height)} "${(el.textContent ?? '').trim().slice(0, 20)}"`);
+    const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!ownText) continue;
+    const size = parseFloat(st.fontSize);
+    if (size < minFont) out.small.push(`${name(el)} ${size}px`);
+    const fg = parse(st.color);
+    if (fg && !el.closest('[disabled], :disabled, [aria-hidden="true"]')) {
+      const bg = bgOf(el);
+      const r = ratio(over(fg, bg), bg);
+      const w = parseInt(st.fontWeight, 10) || 400;
+      const floor = size >= 24 || (size >= 18.66 && w >= 700) ? 3 : 4.5;
+      if (r < floor) out.faint.push(`${name(el)} ${r.toFixed(2)}:1 "${el.textContent.trim().slice(0, 20)}"`);
+    }
+  }
+  out.hscroll = doc.scrollWidth > vw + 1;
+  return out;
+}
+
+/** With a simulated keyboard up: was it noticed, is the bottom chrome out of the way, is the field still reachable. */
+function keyboardState(selector) {
+  const found = [];
+  const vv = window.visualViewport;
+  const fold = vv ? Math.min(window.innerHeight, Math.round(vv.offsetTop + vv.height)) : window.innerHeight;
+  if (document.documentElement.dataset.keyboard !== 'open') found.push('data-keyboard is not set');
+  for (const sel of ['.tabs', '.fab', '.kaji-fab']) {
+    const el = document.querySelector(sel);
+    if (el && getComputedStyle(el).display !== 'none') found.push(`${sel} still shown`);
+  }
+  const field = document.querySelector(selector);
+  if (!field) return found.concat(`no ${selector}`);
+  const bar = field.closest('.reply-bar, .sheet') ?? field;
+  const b = bar.getBoundingClientRect();
+  if (b.bottom > fold + 1) found.push(`${bar.className.split(' ')[0]} bottom ${Math.round(b.bottom)} is ${Math.round(b.bottom - fold)}px into the keyboard`);
+  if (b.top < 0) found.push(`${bar.className.split(' ')[0]} cut off at the top`);
+  return found;
+}
+
+async function startServer() {
+  if (process.env.UI_BASE) return { base: process.env.UI_BASE, stop: () => {} };
+  const child = spawn(resolve(ROOT, 'node_modules/.bin/vite'), ['--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  const base = `http://127.0.0.1:${PORT}`;
+  await new Promise((ok, fail) => {
+    const t = setTimeout(() => fail(new Error('dev server did not start in 30 s')), 30_000);
+    const seen = (d) => { if (/ready in|Local:/.test(String(d))) { clearTimeout(t); ok(); } };
+    child.stdout.on('data', seen);
+    child.stderr.on('data', (d) => { if (/error/i.test(String(d)) && !/allow list/.test(String(d))) process.stderr.write(d); });
+    child.on('exit', (c) => { clearTimeout(t); fail(new Error(`dev server exited ${c} (port ${PORT} taken?)`)); });
+  });
+  return { base, stop: () => { child.removeAllListeners('exit'); child.kill('SIGTERM'); } };
+}
+
+mkdirSync(OUT, { recursive: true });
+const server = await startServer();
+const browser = await chromium.launch({ executablePath: EXECUTABLE, args: ['--no-sandbox', '--disable-gpu'] });
+let failures = 0;
+const report = [];
+
+async function open(vp, route, { reducedMotion = 'no-preference', before } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: vp.scheme, reducedMotion, deviceScaleFactor: 1, hasTouch: vp.width < 800 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  if (before) await before(page);
+  await page.goto(`${server.base}/#/preview${route ? '/' + route : ''}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(400);
+  return { ctx, page, errors };
+}
+
+try {
+  for (const [screen, route] of Object.entries(SCREENS)) {
+    if (wanted && !wanted.has(screen)) continue;
+    for (const vp of VIEWPORTS) {
+      const { ctx, page, errors } = await open(vp, route);
+      const found = await page.evaluate(inspect, [MIN_TAP, MIN_FONT]);
+      await page.screenshot({ path: resolve(OUT, `${screen}-${vp.name}.png`), fullPage: false });
+      if (found.hscroll || errors.length) failures += 1;
+      report.push({ screen, vp: vp.name, ...found, errors });
+      await ctx.close();
+    }
+  }
+
+  /* Keyboard, both browser behaviours, on the two places he types most: a card's reply bar and the Add sheet. */
+  const kb = [['thread', 'thread', '#reply'], ['add', 'add', '#add-text'], ['notes', 'notes', '#memo-text']];
+  for (const [screen, route, sel] of kb) {
+    if (wanted && !wanted.has(screen)) continue;
+    const vp = VIEWPORTS[0];
+    {
+      const { ctx, page, errors } = await open(vp, route);
+      await page.focus(sel);
+      await page.setViewportSize({ width: vp.width, height: Math.round(vp.height * (1 - KEYBOARD_FRACTION)) });
+      await page.waitForTimeout(300);
+      await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: 'nearest' }), sel);
+      const found = await page.evaluate(keyboardState, sel);
+      await page.screenshot({ path: resolve(OUT, `${screen}-keyboard-390x${Math.round(vp.height * (1 - KEYBOARD_FRACTION))}.png`) });
+      if (found.length || errors.length) failures += 1;
+      report.push({ screen, vp: 'keyboard resizes-content', keyboard: found, errors });
+      await ctx.close();
+    }
+    {
+      const before = (page) => page.addInitScript((f) => {
+        const vv = window.visualViewport; if (!vv) return; let up = false;
+        Object.defineProperty(vv, 'height', { configurable: true, get: () => (up ? window.innerHeight - Math.round(window.innerHeight * f) : window.innerHeight) });
+        window.__kb = () => { up = true; vv.dispatchEvent(new Event('resize')); };
+      }, KEYBOARD_FRACTION);
+      const { ctx, page, errors } = await open(vp, route, { before });
+      await page.focus(sel);
+      await page.evaluate(() => window.__kb?.());
+      await page.waitForTimeout(300);
+      const found = await page.evaluate(keyboardState, sel);
+      await page.screenshot({ path: resolve(OUT, `${screen}-keyboard-ios-390.png`) });
+      if (found.length || errors.length) failures += 1;
+      report.push({ screen, vp: 'keyboard resizes-visual', keyboard: found, errors });
+      await ctx.close();
+    }
+  }
+
+  /* Keyboard Tab walk on Today: every control that takes focus must show a ring. */
+  if (!wanted || wanted.has('today')) {
+    const { ctx, page } = await open({ ...VIEWPORTS[2] }, '');
+    const noRing = new Set();
+    let visited = 0;
+    for (let i = 0; i < 60; i += 1) {
+      await page.keyboard.press('Tab');
+      const r = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return null;
+        const s = getComputedStyle(el);
+        const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || /\d+px \d+px 0px [1-9]/.test(s.boxShadow);
+        return { ring, what: `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.textContent ?? '').trim().slice(0, 18)}"` };
+      });
+      if (!r) continue;
+      visited += 1;
+      if (!r.ring) noRing.add(r.what);
+      if (i === 3) await page.screenshot({ path: resolve(OUT, 'today-focus-1440-light.png') });
+    }
+    if (noRing.size) failures += 1;
+    report.push({ screen: 'today', vp: 'tab walk', visited, noRing: [...noRing] });
+    await ctx.close();
+  }
+
+  /* One reduced-motion render, for anything animated (the toast). */
+  if (!wanted || wanted.has('toast')) {
+    const { ctx, page, errors } = await open(VIEWPORTS[0], 'toast', { reducedMotion: 'reduce' });
+    await page.screenshot({ path: resolve(OUT, 'toast-390-light-reduced.png') });
+    if (errors.length) failures += 1;
+    report.push({ screen: 'toast', vp: 'reduced motion', errors });
+    await ctx.close();
+  }
+} finally {
+  await browser.close();
+  server.stop();
+}
+
+for (const r of report) {
+  const lines = [];
+  for (const k of ['overflow', 'taps', 'small', 'faint', 'keyboard', 'noRing', 'errors']) if (r[k]?.length) lines.push(`    ${k}: ${r[k].slice(0, 6).join(' | ')}${r[k].length > 6 ? ` (+${r[k].length - 6})` : ''}`);
+  if (r.hscroll) lines.push('    PAGE SCROLLS SIDEWAYS');
+  if (r.visited !== undefined) lines.push(`    tab stops visited: ${r.visited}`);
+  console.log(`${r.screen} @ ${r.vp}${lines.length ? '\n' + lines.join('\n') : ': clean'}`);
+}
+console.log(`\nPNGs in ${OUT}. ${failures ? `${failures} blocking problem(s): sideways scroll, console errors, keyboard or focus.` : 'No blocking problems.'}`);
+process.exit(failures ? 1 : 0);

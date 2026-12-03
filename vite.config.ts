@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -80,6 +80,8 @@ export default defineConfig({
   // step by hand, which is a number that eventually is not.
   define: { __APP_VERSION__: JSON.stringify(`${version}+${new Date().toISOString().slice(5, 16).replace(/[-:T]/g, '')}`) },
   plugins: [react(), serviceWorkerManifest()],
+  // A git worktree links node_modules from the main checkout; let the dev server read the fonts through that link.
+  server: { fs: { allow: ['.', realpathSync(resolve(import.meta.dirname, 'node_modules'))] } },
   build: {
     target: 'es2022',
     sourcemap: true,
