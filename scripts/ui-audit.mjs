@@ -49,6 +49,7 @@ const SCREENS = {
   join: 'join',
   add: 'add',
   toast: 'toast',
+  fude: 'fude-doc',
 };
 
 /** Pre-existing findings this package did not introduce are still reported; the run fails only on overflow and console errors. */

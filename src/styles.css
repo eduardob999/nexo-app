@@ -95,7 +95,7 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .row-actions { display: flex; gap: 8px; margin-top: 8px; }
 .chip-btn { height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); font-size: 15px; font-weight: 500; }
 
-.fab { position: fixed; right: 20px; bottom: calc(100px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: 0 8px 20px rgba(59, 78, 255, .35); }
+.fab { position: fixed; right: 20px; bottom: calc(var(--eco-bottom-clearance) + 4px); width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: 0 8px 20px rgba(59, 78, 255, .35); }
 .tabs { position: fixed; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); max-width: 608px; margin: 0 auto; height: 64px; padding: 6px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; background: var(--surface); border: 1px solid var(--edge); border-radius: 32px; box-shadow: 0 10px 28px rgba(21, 23, 27, .12); }
 .tabs button { border: 0; border-radius: 26px; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; font-weight: 500; }
 .tabs button[aria-current='page'] { background: var(--chip); color: var(--ink); font-weight: 600; }
@@ -403,7 +403,7 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 
 /* new marker and toast */
 .new-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: 2px; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); max-width: min(92vw, 420px); padding: 12px 18px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 15px; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--eco-bottom-clearance); max-width: min(92vw, 420px); padding: 12px 18px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 15px; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
 .toast.warn { background: var(--now); color: var(--bg); }
 
 /* health pill and quiet badges */
@@ -547,7 +547,7 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .pickbox { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--accent); }
 .row.picked { background: var(--chip); }
 .top-wrap { position: relative; } .sel-btn { position: absolute; right: 0; top: 22px; }
-.join-bar { position: sticky; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 12px 12px 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--edge); border-radius: 16px; box-shadow: 0 6px 20px rgba(21, 23, 27, .12); }
+.join-bar { position: sticky; bottom: var(--eco-bottom-clearance); z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 12px 12px 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--edge); border-radius: 16px; box-shadow: 0 6px 20px rgba(21, 23, 27, .12); }
 .join-bar span { flex: 1 1 100%; font-size: 14px; color: var(--muted); }
 .att-chips { margin: 14px 8px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .att-chip { display: inline-flex; flex-direction: column; max-width: 100%; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 500; }
@@ -829,7 +829,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji-run { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 16px; margin-bottom: 8px; border: 1px solid var(--accent); } .kaji-run > div { display: grid; flex: 1 1 140px; }
 .kaji-clock { font: 600 22px var(--mono); }
 .kaji-swap { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 8px; }
-.kaji-fab { position: fixed; right: 18px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 28px; border: 0; background: var(--ink); color: var(--bg); font-size: 30px; line-height: 1; box-shadow: 0 6px 18px rgba(21, 23, 27, .28); z-index: 5; }
+.kaji-fab { position: fixed; right: 18px; bottom: var(--eco-bottom-clearance); width: 56px; height: 56px; border-radius: 28px; border: 0; background: var(--ink); color: var(--bg); font-size: 30px; line-height: 1; box-shadow: 0 6px 18px rgba(21, 23, 27, .28); z-index: 5; }
 .kaji-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 14px; font-size: 14px; z-index: 6; }
 .kaji-sheet { max-height: 88vh; overflow-y: auto; } .kaji-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .kaji-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .kaji-chips .chip-btn[aria-pressed='true'] { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); }
@@ -955,8 +955,19 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .fail-details { margin-top: 12px; max-width: 90vw; font-size: 12px; opacity: .7; }
 .fail-details code { display: block; margin-top: 6px; overflow-wrap: anywhere; }
 
+/* Ecosystem tokens (src/eco/tokens.css, a verbatim copy; never edit it, override here). Nexo's accent fills the brand
+   slots. --eco-nav-height is the room the floating tab bar takes (64 px bar + 20 px gap), so --eco-bottom-clearance is
+   the 96 px (+ safe area) the toast, join bar and Kaji FAB used before. :root.eco outranks the tokens' dark-scheme rule. */
+:root.eco { --eco-brand: var(--accent); --eco-brand-ink: var(--accent); --eco-on-brand: var(--on-accent); --eco-nav-height: 84px; }
+:root.eco[data-keyboard='open'] { --eco-nav-height: 0px; }
+.eco :where(.countdown, .call-count, .bcount, .badge, .kaji-clock, .tktimes, .np-time, .time-pick, .money-embed, .fude-counts, .fude-tool-count, .mins output) { font-variant-numeric: tabular-nums; }
+
 /* Keyboard (src/viewport.ts). With the keyboard up the tab bar and the FABs give their room to what is being typed;
    anything pinned to the bottom rides on --eco-keyboard-inset, which is 0 where the layout viewport shrinks by itself. */
 [data-keyboard='open'] .tabs, [data-keyboard='open'] .fab, [data-keyboard='open'] .kaji-fab { display: none; }
 .reply-bar { bottom: var(--eco-keyboard-inset, 0px); }
 .scrim { bottom: var(--eco-keyboard-inset, 0px); }
+
+/* The Add sheet's text is an overlay on a highlighted mirror, so the ring goes on the field around both, rounded. */
+.eco .add-input:focus-visible { outline: none; }
+.eco .field:has(> .add-input:focus-visible) { outline: var(--eco-focus-width) solid var(--eco-brand); outline-offset: 4px; border-radius: 12px; }
