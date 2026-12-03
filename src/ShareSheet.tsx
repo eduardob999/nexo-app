@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Sheet } from './ui/Sheet';
 import type { Card } from './types';
 import { shareSummary, shareTargets, type Shared } from './share';
 
@@ -16,9 +17,8 @@ export function ShareSheet({ shared, cards, busy, onNew, onAttach, onClose }: Pr
   const [q, setQ] = useState('');
   const list = shareTargets(cards, q);
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="sheet share-sheet" role="dialog" aria-label="Share to Nexo" onClick={(e) => e.stopPropagation()}>
-        <div className="grab" />
+    <Sheet label="Share to Nexo" onClose={onClose}>
+      <div className="sheet share-sheet">
         <p className="share-what">Shared: {shareSummary(shared)}</p>
         <button type="button" className="chip-btn share-new" disabled={!!busy} onClick={onNew}>New card with this</button>
         <label className="sr" htmlFor="share-q">Search cards</label>
@@ -37,6 +37,6 @@ export function ShareSheet({ shared, cards, busy, onNew, onAttach, onClose }: Pr
         {busy ? <p className="mut" role="status">{busy}</p> : null}
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>Cancel</button></div>
       </div>
-    </div>
+    </Sheet>
   );
 }

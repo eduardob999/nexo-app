@@ -46,6 +46,10 @@ const nowTime = () => { const d = new Date(); return joinTime(d.getHours(), d.ge
 export function TimeField({ value, label, onChange, bare, nowLabel, clearLabel, cancelLabel = 'Cancel' }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const open = draft !== null;
+  // Inside a modal <dialog> (src/ui/Sheet.tsx) everything outside the dialog is inert and drawn beneath it, so the
+  // picker goes into that dialog; elsewhere into the body as before.
+  const btn = useRef<HTMLButtonElement>(null);
+  const host = (): Element => btn.current?.closest('dialog') ?? document.body;
   useEffect(() => {
     if (!open) return undefined;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDraft(null); };
@@ -57,7 +61,7 @@ export function TimeField({ value, label, onChange, bare, nowLabel, clearLabel, 
   return (
     <span className="time-pick">
       {bare ? null : <small>{label}</small>}
-      <button type="button" className={`time-field ${value ? '' : 'unset'}`} aria-label={`${label} ${value}`.trim()} aria-haspopup="dialog" onClick={() => setDraft(value || nowTime())}>{value || '--:--'}</button>
+      <button ref={btn} type="button" className={`time-field ${value ? '' : 'unset'}`} aria-label={`${label} ${value}`.trim()} aria-haspopup="dialog" onClick={() => setDraft(value || nowTime())}>{value || '--:--'}</button>
       {open ? createPortal(
         // Clicks in a portal still bubble through React to the sheet underneath, which would close it.
         <div className="scrim time-scrim" onClick={(e) => { e.stopPropagation(); setDraft(null); }}>
@@ -79,7 +83,7 @@ export function TimeField({ value, label, onChange, bare, nowLabel, clearLabel, 
               <button type="button" className="send-wide" onClick={() => done(draft)}>OK</button>
             </div>
           </div>
-        </div>, document.body) : null}
+        </div>, host()) : null}
     </span>
   );
 }

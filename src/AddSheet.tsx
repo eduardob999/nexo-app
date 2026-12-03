@@ -1,4 +1,5 @@
 import type React from 'react';
+import { Sheet } from './ui/Sheet';
 import { useEffect, useMemo, useState } from 'react';
 import { connectDrive, driveReady, warmDrive } from './drive';
 import { addPicked, removePicked } from './addfiles';
@@ -68,10 +69,9 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }
     onClose();
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <form className="sheet" role="dialog" aria-label="Add a task" onClick={(e) => e.stopPropagation()}
+    <Sheet label="Add a task" onClose={onClose}>
+      <form className="sheet"
         onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <div className="grab" />
         <div className="field">
           <Mirror text={text} tokens={parsed.tokens} />
           <label className="sr" htmlFor="add-text">New task</label>
@@ -128,6 +128,6 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }
           </button>
         </div>
       </form>
-    </div>
+    </Sheet>
   );
 }

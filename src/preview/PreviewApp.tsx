@@ -1,5 +1,6 @@
 import { PendingBar } from '../PendingUploads';
 import { AddSheet } from '../AddSheet';
+import { SheetPreview } from '../ui/SheetPreview';
 import { ShareSheet } from '../ShareSheet';
 import { Browse } from '../Browse';
 import { KajiView } from '../modules/kaji';
@@ -478,6 +479,11 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   if (which === 'toast') {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><ToastHost /><ToastFire /><TabBar current="today" draftCount={0} /></>);
+  }
+  if (which.startsWith('sheets-')) {
+    // N4: real open/close state for the sheets on <dialog>, and Done with unsent drafts. Card 'b' has two, 'c' gets one.
+    const one: Draft = { id: 'd9', linkedNote: 'c', status: 'drafted', to: ['seminar-office@example.org'], subject: 'Re: Seminar room', text: 'I will be there at 15:00.' };
+    return <SheetPreview which={which} cards={FIXTURES} drafts={[...DRAFTS, one]} now={NOW} />;
   }
   if (which === 'add') {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><AddSheet onAdd={() => {}} onClose={() => {}} /></>);

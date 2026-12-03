@@ -30,6 +30,7 @@ import { UpdateBar } from './UpdateBar';
 import { flash } from './toast';
 import { uploadFailText } from './addfiles';
 import { ShareSheet } from './ShareSheet';
+import { Confirm, doneDecision } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
 import { Upcoming } from './Upcoming';
 import { Today } from './Today';
@@ -123,6 +124,7 @@ function OwnerApp() {
   const [fromCache, setFromCache] = useState(true);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
+  const [confirmDone, setConfirmDone] = useState<{ card: Card; discarding: string[]; claim: string; body: string } | null>(null);
   /** What another app shared in; the picker shows while it is set. `addingShared` is the same thing on its way into a new card. */
   const [shared, setShared] = useState<Shared | null>(null);
   const [addingShared, setAddingShared] = useState<Shared | null>(null);
@@ -299,7 +301,12 @@ function OwnerApp() {
     return <SignIn error={error} onSignIn={() => { signInWithGoogle().catch((e: unknown) => setError(describeAuthError(e))); }} />;
   }
   const done = (c: Card) => {
-    const discarding = pendingDraftsOf(c.id, drafts);
+    const decision = doneDecision(c, pendingDraftsOf(c.id, drafts), drafts);
+    // A card with an unsent draft asks first (N4); the draft is discarded only by an explicit tap on Close and discard.
+    if (decision.confirm) { setConfirmDone({ card: c, discarding: decision.discarding, ...decision.confirm }); return; }
+    finishDone(c, []);
+  };
+  const finishDone = (c: Card, discarding: string[]) => {
     void markDone(user.uid, c.id, discarding);
     // Undo is offered only when Done is fully reversible: reopening does not bring back drafts it discarded.
     if (discarding.length) flash('Marked done, its unsent drafts discarded');
@@ -424,6 +431,8 @@ function OwnerApp() {
           }} />
       ) : null}
       {addingShared ? <AddSheet initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => { if (callNow) flash('Nexo called for this card'); return uploadNewCardFiles(user.uid, id, files); }); }} /> : null}
+      {confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard"
+        onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}
       {adding ? <AddSheet onClose={() => setAdding(false)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => { if (callNow) flash('Nexo called for this card'); return uploadNewCardFiles(user.uid, id, files); }); }} /> : null}
     </>
   );

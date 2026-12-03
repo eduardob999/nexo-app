@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Sheet } from './ui/Sheet';
 import { TimeField } from './TimeField';
 import type { WakeFeedback, WakeRecord } from './alarm';
 import { clock } from './alarm';
@@ -43,9 +44,8 @@ export function SleepFeedback({ rec, wakeLog, onSave, onClose }: Props) {
   const askWake = wakeLog && !wakeLog.feedback;
   const save = () => onSave(rating, Object.fromEntries(FACTORS.map((f) => [f.key, on[f.key] === true])), note.trim(), fb, fixed.fix ?? undefined);
   return (
-    <div className="scrim" onClick={onClose}>
-      <form className="sheet sleep-sheet" role="dialog" aria-label="How did you sleep" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <span className="grab" />
+    <Sheet label="How did you sleep" onClose={onClose}>
+      <form className="sheet sleep-sheet" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <div>
           <b className="sheet-title">How did you sleep?</b>
           <p className="mut sheet-sub">{dur !== null ? `${fmtHours(dur)} asleep. Change the times if they differ.` : 'Check the two times.'}</p>
@@ -82,6 +82,6 @@ export function SleepFeedback({ rec, wakeLog, onSave, onClose }: Props) {
           <button type="submit" className="send-wide">Save</button>
         </div>
       </form>
-    </div>
+    </Sheet>
   );
 }

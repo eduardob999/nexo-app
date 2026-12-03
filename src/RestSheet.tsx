@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Sheet } from './ui/Sheet';
 import { Face } from './SleepFeedback';
 import { ACTIVITIES, type RestAsk, type RestRec } from './restmodel';
 
@@ -28,9 +29,8 @@ export function RestSheet({ rec, ask, onSave, onClose }: Props) {
     onSave(note.trim() === (rec.note ?? '') ? base : { ...base, note: note.trim() });
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <form className="sheet sleep-sheet" role="dialog" aria-label={well ? 'How do you feel after resting' : 'How did the day after go'} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <span className="grab" />
+    <Sheet label={well ? 'How do you feel after resting' : 'How did the day after go'} onClose={onClose}>
+      <form className="sheet sleep-sheet" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <div>
           <b className="sheet-title">{well ? 'How do you feel after resting?' : 'How did today go after resting?'}</b>
           <p className="mut sheet-sub">{well ? `Rest day, ${dayLabel(rec.date)}. Mood, energy, body: one overall feeling.` : `Yesterday, ${dayLabel(rec.date)}, was a rest day. Focus and getting things done today.`}</p>
@@ -55,6 +55,6 @@ export function RestSheet({ rec, ask, onSave, onClose }: Props) {
           <button type="submit" className="send-wide">Save</button>
         </div>
       </form>
-    </div>
+    </Sheet>
   );
 }
