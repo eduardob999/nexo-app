@@ -16,7 +16,7 @@ export function ChangesPanel({ base, text, onBase, onText }: Props) {
   const hunks = useMemo(() => (base === undefined ? [] : diffWords(base, text)), [base, text]);
   if (base === undefined) {
     return (
-      <details className="panel fude-changes">
+      <details className="panel fude-changes hw-context">
         <summary>Changes: not tracking</summary>
         <p className="mut">Save this version as the starting point. The panel then lists every change you and the reviewer make after it, and you can revert any one.</p>
         <button type="button" className="tool-chip" disabled={!text.trim()} onClick={() => onBase(text)}>Track changes from now</button>
@@ -24,7 +24,7 @@ export function ChangesPanel({ base, text, onBase, onText }: Props) {
     );
   }
   return (
-    <details className="panel fude-changes" open={hunks.length > 0}>
+    <details className="panel fude-changes hw-context" open={hunks.length > 0}>
       <summary>{hunks.length ? `Changes: ${hunks.length} (${changedWords(hunks)} words)` : 'Changes: none since the saved version'}</summary>
       <div className="fude-bar">
         <button type="button" className="tool-chip" disabled={!hunks.length} onClick={() => onBase(text)}>Keep all (new starting point)</button>
