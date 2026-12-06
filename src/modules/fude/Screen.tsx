@@ -612,7 +612,8 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
       {flowOn && flowApi && step === 9 && !doc.flow?.skipTranslation ? <JaRequirementBox doc={doc} api={flowApi} ja={doc.translationDraft ?? ''} /> : null}
       {flowOn && flowApi && step === 9 && !doc.flow?.skipTranslation ? <CompareBox doc={doc} api={flowApi} text={text} ja={doc.translationDraft ?? ''} onUseMerged={(m) => onSaveTranslation?.(doc, m)} /> : null}
       {show6 && notes.filter((n) => n.status === 'open').length ? (
-        <ul className="panel fude-notes" aria-label="Reviewer notes">
+        <details className="panel hw-context fude-changes"><summary>Fixes ({notes.filter((n) => n.status === 'open').length})</summary>
+        <ul className="fude-notes" aria-label="Reviewer notes">
           {notes.filter((n) => n.status === 'open').map((n) => (
             <li key={n.id}>
               <p><b>{n.kind === 'fact' ? 'fact check' : n.kind}</b> “{n.find}”</p>
@@ -628,6 +629,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
             </li>
           ))}
         </ul>
+        </details>
       ) : null}
       {show6 && lint.hits.length ? (
         <ul className="panel fude-hits" aria-label="Rule notes">

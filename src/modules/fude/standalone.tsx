@@ -10,6 +10,8 @@ import { isFirebaseConfigured } from '../../firebase';
 import { parseHash } from '../../useHash';
 import { FudeModule } from './index';
 import { markDone } from '../../cards';
+import { registerServiceWorker } from '../../pwa/registerServiceWorker';
+import { UpdateBar } from '../../UpdateBar';
 import '@fontsource/instrument-sans/latin-400.css';
 import '@fontsource/instrument-sans/latin-600.css';
 import '@fontsource/instrument-sans/latin-700.css';
@@ -36,9 +38,11 @@ function Standalone() {
     );
   }
   const r = parseHash(hash);
-  return <FudeModule uid={user.uid} openId={r.name === 'homework' ? r.id : undefined} host={{ markCardDone: (id) => markDone(user.uid, id) }} />;
+  return <><UpdateBar /><FudeModule uid={user.uid} openId={r.name === 'homework' ? r.id : undefined} host={{ markCardDone: (id) => markDone(user.uid, id) }} /></>;
 }
 
 const container = document.getElementById('root');
 if (!container) throw new Error('No #root element found in fude.html.');
 createRoot(container).render(<StrictMode><Standalone /></StrictMode>);
+// Without this, Fude opened on its own never hears that a new version is waiting, and runs the old one.
+registerServiceWorker();
