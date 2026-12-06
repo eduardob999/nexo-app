@@ -342,7 +342,7 @@ function AssignmentPanel({ doc, text, onSaveReq, onCheck, onClear, hideRequest }
   const t = tally(items);
   const outdated = chk?.status === 'ready' && chk.text !== text;
   return (
-    <details className="panel hw-context" open={!!chk || !doc.requirements || hideRequest ? true : undefined}>
+    <details className="panel hw-context" open={!!chk || hideRequest ? true : undefined}>
       <summary>{chk?.status === 'ready' ? `Assignment check: ${t.met} of ${t.total} done` : 'Assignment: check the text does what it asks'}</summary>
       {hideRequest ? null : <textarea className="hw-answer" rows={5} value={req} autoCorrect="off"
         placeholder="Paste the assignment instructions exactly as given (every part, length, language, what to relate it to)."
@@ -367,6 +367,11 @@ function AssignmentPanel({ doc, text, onSaveReq, onCheck, onClear, hideRequest }
       ) : null}
     </details>
   );
+}
+
+/** The Japanese tools are a fold of their own outside the assignment flow, so an English-only document is not pushed down by them. */
+function FoldOutsideFlow({ fold, label, children }: { fold: boolean; label: string; children: React.ReactNode }) {
+  return fold ? <details className="panel hw-context"><summary>{label}</summary>{children}</details> : <>{children}</>;
 }
 
 function TranslateWrap({ on, doc, api, children }: { on: boolean; doc: FudeDoc; api: FlowApi | undefined; children: React.ReactNode }) {
@@ -576,6 +581,15 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
         <span className={lint.over ? 'bad' : lint.under ? 'warn' : ''}>{unit} {b?.unit ?? 'words'}{b ? ` of ${b.min ?? 0}–${b.max ?? '∞'}` : ''}</span>
         <span className={`hw-save ${state}`} aria-live="polite">{state === 'dirty' ? 'Typing…' : state === 'saved' ? 'Saved' : ''}</span>
       </div> : null}
+      {show6 && onReview ? (
+        <div className="fude-review">
+          {doc.review?.status === 'requested' || doc.review?.status === 'working'
+            ? <span className="mut" role="status">Checking your writing…</span>
+            : <button type="button" className="tool-chip" disabled={!text.trim()} onClick={() => onReview(doc, reviewProfile())}>Check my writing</button>}
+          {doc.review?.status === 'error' ? <span className="hw-note" role="alert">{doc.review.message}</span> : null}
+          {doc.review?.status === 'ready' && notes.filter((n) => n.status === 'open').length === 0 ? <span className="mut">{doc.review.message ?? 'No problems found.'}</span> : null}
+        </div>
+      ) : null}
       {onFacts && !flowOn ? (
         <details className="panel hw-context">
           <summary>{doc.facts?.trim() ? 'Facts: claims are checked against this' : 'Facts: add a fact sheet to check claims'}</summary>
@@ -588,17 +602,8 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
       {flowOn && flowApi && show6 ? <EditsBox doc={doc} api={flowApi} text={text} /> : null}
       {onAssignmentCheck && show6 ? <AssignmentPanel hideRequest={flowOn} doc={doc} text={text} onSaveReq={onRequirements} onCheck={() => onAssignmentCheck(doc, text)} onClear={() => onClearAssignmentCheck?.(doc)} /> : null}
       {flowOn && flowApi && show6 ? <SourcesBox doc={doc} api={flowApi} text={text} /> : null}
-      {show6 && onReview ? (
-        <div className="fude-review">
-          {doc.review?.status === 'requested' || doc.review?.status === 'working'
-            ? <span className="mut" role="status">Checking your writing…</span>
-            : <button type="button" className="tool-chip" disabled={!text.trim()} onClick={() => onReview(doc, reviewProfile())}>Check my writing</button>}
-          {doc.review?.status === 'error' ? <span className="hw-note" role="alert">{doc.review.message}</span> : null}
-          {doc.review?.status === 'ready' && notes.filter((n) => n.status === 'open').length === 0 ? <span className="mut">{doc.review.message ?? 'No problems found.'}</span> : null}
-        </div>
-      ) : null}
       {flowOn && flowApi && step === 8 && !doc.flow?.skipTranslation ? <HeaderBox doc={doc} api={flowApi} /> : null}
-      {onTranslate && (!flowOn || step === 8 || step === 9) ? <TranslateWrap on={flowOn && !!flowApi} doc={doc} api={flowApi}><TranslatePanel extra={flowOn && flowApi ? { request: doc.requirements ?? '', jaRule: meJaRule(flowApi.me), context: compileContext(doc.flow), header: headerFor(doc.flow), jaBudget: jaBudgetOf(doc) } : undefined} part={flowOn ? (step === 8 ? 'prompt' : 'check') : 'both'} doc={doc} text={text} onAsk={() => onTranslate(doc, text)} onClear={() => onClearTranslate?.(doc)} onSaveJa={onSaveTranslation} onCheck={onCheckTranslation} onClearCheck={onClearTranslationCheck} /></TranslateWrap> : null}
+      {onTranslate && (!flowOn || step === 8 || step === 9) ? <FoldOutsideFlow fold={!flowOn} label="Translation into Japanese"><TranslateWrap on={flowOn && !!flowApi} doc={doc} api={flowApi}><TranslatePanel extra={flowOn && flowApi ? { request: doc.requirements ?? '', jaRule: meJaRule(flowApi.me), context: compileContext(doc.flow), header: headerFor(doc.flow), jaBudget: jaBudgetOf(doc) } : undefined} part={flowOn ? (step === 8 ? 'prompt' : 'check') : 'both'} doc={doc} text={text} onAsk={() => onTranslate(doc, text)} onClear={() => onClearTranslate?.(doc)} onSaveJa={onSaveTranslation} onCheck={onCheckTranslation} onClearCheck={onClearTranslationCheck} /></TranslateWrap></FoldOutsideFlow> : null}
       {flowOn && flowApi && step === 9 && !doc.flow?.skipTranslation ? <JaRequirementBox doc={doc} api={flowApi} ja={doc.translationDraft ?? ''} /> : null}
       {flowOn && flowApi && step === 9 && !doc.flow?.skipTranslation ? <CompareBox doc={doc} api={flowApi} text={text} ja={doc.translationDraft ?? ''} onUseMerged={(m) => onSaveTranslation?.(doc, m)} /> : null}
       {show6 && notes.filter((n) => n.status === 'open').length ? (
