@@ -134,6 +134,15 @@ describe('incoming', () => {
     expect(isEasyToMiss(c('x', { title: 'Dentist', due: at(5), place: 'Hillside' }))).toBe(false);
     expect(isEasyToMiss(c('x', { title: 'Recall the form', due: at(5) }))).toBe(false);
   });
+  it('an alarm card is its own band, above everything, until it is done', () => {
+    const alarm = c('mail', { title: 'Mail from Mamitsuka-sensei', alarm: true, prio: 'normal', due: '2027-03-01' });
+    expect(bandOf(alarm, now)).toBe('alarm');
+    expect(bandOf(c('x', { alarm: true, status: 'done' }), now)).not.toBe('alarm');
+    const urgent = c('u', { title: 'Urgent', prio: 'high' });
+    const inc = cls(5);
+    const order = sortQueue([urgent, inc, alarm], now).map((x) => x.id);
+    expect(order[0]).toBe('mail');
+  });
   it('minutesToStart rounds up before and down after', () => {
     expect(minutesToStart(cls(8), now)).toBe(8);
     expect(minutesToStart(cls(0), now)).toBe(0);

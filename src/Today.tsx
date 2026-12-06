@@ -56,11 +56,11 @@ interface Props {
 }
 
 const BAND_LABEL: Record<Band, string> = {
-  incoming: 'Incoming', assignment: 'Assignments', qa: 'Questions and answers', urgent: 'Urgent', overdue: 'Overdue', today: 'Today', prep: 'Preparation', other: 'Later',
+  alarm: 'Alarm', incoming: 'Incoming', assignment: 'Assignments', qa: 'Questions and answers', urgent: 'Urgent', overdue: 'Overdue', today: 'Today', prep: 'Preparation', other: 'Later',
 };
 /** Today shows five groups. Nexo's own lane has no date rules of its own, so it also shows the rest. */
 const HEALTH_LABEL = { ok: 'online', late: 'late', offline: 'OFFLINE', blocked: 'BLOCKED', asleep: 'asleep' } as const;
-const YOU_BANDS: Band[] = ['incoming', 'assignment', 'qa', 'urgent', 'overdue', 'today', 'prep'];
+const YOU_BANDS: Band[] = ['alarm', 'incoming', 'assignment', 'qa', 'urgent', 'overdue', 'today', 'prep'];
 const NEXO_BANDS: Band[] = [...YOU_BANDS, 'other'];
 
 function CalendarIcon() {
@@ -188,14 +188,16 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
 export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
   const mine = sortQueue(cards.filter((c) => (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
-  const groups = wanted.map((b) => ({ band: b, items: mine.filter((c) => bandOf(c, now) === b) })).filter((g) => g.items.length > 0);
+  // A mail from his supervisor sits directly under the title, above the panels, so nothing is above it (his word, 2026-12-06).
+  const alarms = lane === 'you' ? mine.filter((c) => bandOf(c, now) === 'alarm') : [];
+  const groups = wanted.filter((b) => b !== 'alarm' || lane !== 'you').map((b) => ({ band: b, items: mine.filter((c) => bandOf(c, now) === b) })).filter((g) => g.items.length > 0);
   const [calledAt, setCalledAt] = useState(0);
   const [mail, setMail] = useState(() => { try { return localStorage.getItem('nexo.callMail') === '1'; } catch { return false; } });
   const toggleMail = (v: boolean) => { setMail(v); try { localStorage.setItem('nexo.callMail', v ? '1' : '0'); } catch { /* private mode */ } };
   const press = () => { setCalledAt(Date.now()); onCallNexo(mail); };
   const titles = new Map(cards.map((c) => [c.id, c.title ?? c.id]));
   const sections = lane === 'nexo' ? SECTION_ORDER.map((k) => ({ key: k, items: mine.filter((c) => nexoSection(c, now) === k) })).filter((g) => g.items.length > 0) : [];
-  const count = lane === 'nexo' ? mine.length : groups.reduce((n, g) => n + g.items.length, 0);
+  const count = lane === 'nexo' ? mine.length : groups.reduce((n, g) => n + g.items.length, 0) + alarms.length;
   const stamp = now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
   const holiday = lane === 'you' ? todayHoliday(cards, now) : undefined;
   const [selecting, setSelecting] = useState(false);
@@ -235,6 +237,14 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, 
           </a>
         </div>
       </header>
+      {alarms.length > 0 ? (
+        <section className="panel alarm-panel" aria-label="Alarm">
+          <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>
+          <ul className="rows">
+            {alarms.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
+          </ul>
+        </section>
+      ) : null}
       {nexo?.sleepUntil && Date.parse(nexo.sleepUntil) > now.getTime() ? (
         <section className="nexo-panel asleep" aria-live="polite">
           <p className="np-head">Nexo is asleep until {untilLabel(new Date(nexo.sleepUntil), now)}</p>
@@ -263,7 +273,7 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, 
             </section>
           ))}
         </div>
-      ) : lane === 'nexo' ? <p className="empty">Nexo has nothing open.</p> : groups.length === 0 ? <p className="empty">{lane === 'you' ? 'Nothing needs you.' : 'Nexo has nothing open.'}</p> : (
+      ) : lane === 'nexo' ? <p className="empty">Nexo has nothing open.</p> : groups.length === 0 ? (alarms.length > 0 ? null : <p className="empty">{lane === 'you' ? 'Nothing needs you.' : 'Nexo has nothing open.'}</p>) : (
         <div className="panel">
           {groups.map((g) => (
             <section key={g.band}>

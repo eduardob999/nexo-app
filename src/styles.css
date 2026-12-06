@@ -60,6 +60,7 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; font-weight: 700; lett
 .band-title { margin: 0; padding: 18px 18px 8px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .band-title span { opacity: .7; font-family: var(--mono); font-weight: 500; margin-left: 4px; }
 section + section .band-title { border-top: 1px solid var(--line); padding-top: 16px; }
+.band-title.band-alarm { color: var(--urgent); }
 .band-title.band-incoming { color: var(--accent); }
 .band-title.band-assignment { color: var(--assign); }
 .band-title.band-qa { color: var(--accent); }
@@ -75,6 +76,9 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .row.band-incoming { --ring: var(--accent); --tint: var(--accent-tint); --meta: var(--accent); background: var(--accent-tint); border-left: 4px solid var(--accent); padding-left: 14px; }
 .countdown { font-weight: 700; color: var(--accent); }
 .join-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; margin-top: 6px; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px; text-decoration: none; }
+.row.band-alarm { --ring: var(--urgent); --tint: var(--urgent-tint); --meta: var(--urgent); background: var(--urgent-tint); border-left: 6px solid var(--urgent); padding-left: 12px; }
+.row.band-alarm .ring { background: var(--tint); border-width: 3px; }
+.row.band-alarm .title { font-weight: 700; }
 .row.band-assignment { --ring: var(--assign); --tint: var(--assign-tint); --meta: var(--assign); }
 .row.band-qa { --ring: var(--accent); --meta: var(--accent); }
 .row.band-urgent { --ring: var(--urgent); --tint: var(--urgent-tint); --meta: var(--urgent); }

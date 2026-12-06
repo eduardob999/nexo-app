@@ -62,6 +62,7 @@ function applyEcoFixture(mode: string) {
 /** Invented cards, so the screens can be rendered without signing in or touching real data. */
 const NOW = new Date('2026-11-02T12:00:00+09:00');
 const FIXTURES: Card[] = [
+  { id: 'al', status: 'open', for: 'you', type: 'TASK', prio: 'high', alarm: true, title: 'Supervisor asks for the meeting summary before Monday', due: '2026-11-02T21:00:00+09:00', entryCount: 1, last: { by: 'nexo', text: 'His mail arrived at 16:02. A reply draft is on the Drafts tab.', ts: '2026-11-02T16:05:00+09:00' } },
   { id: 'a', status: 'open', for: 'you', type: 'ASSIGNMENT', title: 'Report for the polymer chemistry course', due: '2026-11-19T12:00:00+09:00', entryCount: 3, last: { by: 'nexo', text: 'Submit inline in the course site.', ts: '2026-11-01T10:00:00+09:00' } },
   { id: 'u', status: 'open', for: 'you', type: 'TASK', prio: 'high', title: 'Confirm the lab visit time with the supervisor', ask: 'Do you want Thursday 10:00 or Friday 14:00 for the visit?' },
   { id: 'b', status: 'open', for: 'you', type: 'TASK', title: 'Reply to the housing office about the lease form', due: '2026-11-01', entryCount: 2, last: { by: 'nexo', text: 'Draft ready, waiting for your approval.', ts: '2026-11-01T09:00:00+09:00' } },

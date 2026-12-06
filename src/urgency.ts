@@ -1,7 +1,7 @@
 import { isHis } from './nexo';
 import type { Card } from './types';
 
-export type Band = 'incoming' | 'assignment' | 'qa' | 'urgent' | 'overdue' | 'today' | 'prep' | 'other';
+export type Band = 'alarm' | 'incoming' | 'assignment' | 'qa' | 'urgent' | 'overdue' | 'today' | 'prep' | 'other';
 
 const DAY = 86_400_000;
 /** How far ahead each kind of card is allowed to appear under Preparation. */
@@ -40,6 +40,7 @@ function isNotice(card: Card): boolean {
  * lives in Upcoming and Search.
  */
 export function bandOf(card: Card, now: Date): Band {
+  if (card.alarm === true && card.status !== 'done' && !card.deleted) return 'alarm';
   if (isIncoming(card, now)) return 'incoming';
   if (card.type === 'ASSIGNMENT') return 'assignment';
   if (isQA(card)) return 'qa';
@@ -62,7 +63,7 @@ export function bandOf(card: Card, now: Date): Band {
   return days <= horizon ? 'prep' : 'other';
 }
 
-const ORDER: Record<Band, number> = { incoming: 0, assignment: 1, qa: 2, urgent: 3, overdue: 4, today: 5, prep: 6, other: 7 };
+const ORDER: Record<Band, number> = { alarm: -1, incoming: 0, assignment: 1, qa: 2, urgent: 3, overdue: 4, today: 5, prep: 6, other: 7 };
 
 /** A question Nexo put to him, or an answer he asked for: both are highly relevant, so they are pinned on Today at any date. */
 export function isQA(card: Card): boolean {
@@ -143,7 +144,7 @@ export function onTodayBoard(card: Card, now: Date): boolean {
   // His move is made and Nexo owes the next one: the card stays off his board until Nexo answers (his words, 2026-11-11).
   if (card.for === 'nexo' && card.last?.by === 'eduardo') return false;
   const band = bandOf(card, now);
-  return card.for === 'nexo' && (band === 'urgent' || band === 'today' || band === 'incoming');
+  return card.for === 'nexo' && (band === 'alarm' || band === 'urgent' || band === 'today' || band === 'incoming');
 }
 
 const INCOMING_BEFORE_MIN = 15;
