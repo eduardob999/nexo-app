@@ -67,6 +67,9 @@ export interface FudeDoc {
   translationCheck?: TranslationCheck;
   /** A saved version to compare against: the Changes panel shows what differs from it, and he can revert any change. */
   base?: string;
+  /** Outside the assignment flow: his rewrite in his own words (second box beside the draft), and the text it replaced. */
+  rewrite?: string;
+  beforeRewrite?: string;
   review?: { status: 'requested' | 'working' | 'ready' | 'error'; message?: string; count?: number; at?: string };
   createdAt: string;
   updatedAt: string;

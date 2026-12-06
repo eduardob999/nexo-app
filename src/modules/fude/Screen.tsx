@@ -499,8 +499,13 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
   const [step, setStep] = useState(() => (flowOn ? (doc.flow?.submittedAt ? LAST_STEP : doc.flow?.step ? clampStep(storedStep(doc.flow)) : firstOpenStep(doc)) : 6));
   const goStep = (n: number, pass?: boolean) => { setStep(n); window.scrollTo(0, 0); const passed = pass && step < n ? [...new Set([...(doc.flow?.passed ?? []), step])] : undefined; flowApi?.save(doc, { step: n, v: 2, ...(passed ? { passed } : {}) }); };
   const show6 = !flowOn || step === 6;
-  const [twinOpen, setTwinOpen] = useState(() => !!doc.flow?.rewrite?.trim());
-  const twin = flowOn && show6 && twinOpen;
+  // The rewrite box works on every document: inside the assignment flow it saves under `flow`, outside it on the document itself.
+  const rwSaved = (flowOn ? doc.flow?.rewrite : doc.rewrite) ?? '';
+  const rwBefore = flowOn ? doc.flow?.beforeRewrite : doc.beforeRewrite;
+  const saveRw = (patch: { rewrite?: string; beforeRewrite?: string }) => { if (flowOn) flowApi?.save(doc, patch); else flowApi?.rewrite?.(doc, patch); };
+  const rwOn = !!flowApi && (flowOn || !!flowApi.rewrite);
+  const [twinOpen, setTwinOpen] = useState(() => !!rwSaved.trim());
+  const twin = rwOn && show6 && twinOpen;
   const replaceAll = (t: string) => { setText(t); saver.current?.change(t); saver.current?.blur(); };
   return (
     <main className={`screen hw${flowOn ? ' flow' : ''}${twin ? ' twin-open' : ''}`}>
@@ -523,7 +528,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
         onAcceptAll={() => { const r = acceptAll(text, notes); if (r.applied.length) { setText(r.text); saver.current?.change(r.text); saver.current?.blur(); r.applied.forEach((n) => onNote?.(doc, n, 'accepted')); } }}
         onRejectAll={() => notes.filter((n) => n.status === 'open').forEach((n) => onNote?.(doc, n, 'dismissed'))} /> : null}
       {show6 && onBase ? <ChangesPanel base={doc.base} text={text} onBase={(b) => onBase(doc, b)} onText={(t) => { setText(t); saver.current?.change(t); saver.current?.blur(); }} /> : null}
-      {flowOn && show6 && !twinOpen ? <div className="fude-review"><button type="button" className="tool-chip" aria-expanded={false} onClick={() => setTwinOpen(true)}>Rewrite in my own words</button></div> : null}
+      {rwOn && show6 && !twinOpen ? <div className="fude-review"><button type="button" className="tool-chip" aria-expanded={false} onClick={() => setTwinOpen(true)}>Rewrite in my own words</button></div> : null}
       <div className={twin ? 'fude-twin open' : 'fude-twin'}>
       {show6 && suggest ? (
         <div className="fude-edit">
@@ -564,10 +569,10 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
         onCompositionEnd={(e) => { saver.current?.compositionEnd(e.currentTarget.value); if (live) auto.current?.compositionEnd(e.currentTarget.value); }}
         onBlur={() => saver.current?.blur()} />
       ) : null}
-      {twin && flowApi ? <RewriteBox saved={doc.flow?.rewrite ?? ''} before={doc.flow?.beforeRewrite} text={text}
+      {twin ? <RewriteBox saved={rwSaved} before={rwBefore} text={text}
         count={(t) => { const c = lintText(t, profile, doc.budget ?? profile.budget); return `${(doc.budget ?? profile.budget)?.unit === 'chars' ? c.chars : c.words} ${c.budget?.unit ?? 'words'}`; }}
-        onSave={(t) => flowApi.save(doc, { rewrite: t })}
-        onUse={(r) => { flowApi.save(doc, { beforeRewrite: text, rewrite: r }); replaceAll(r); }}
+        onSave={(t) => saveRw({ rewrite: t })}
+        onUse={(r) => { saveRw({ beforeRewrite: text, rewrite: r }); replaceAll(r); }}
         onRestore={(earlier) => replaceAll(earlier)} onClose={() => setTwinOpen(false)} /> : null}
       </div>
       {show6 && (doc.cardId || (doc.draftId && onSendBack) ? (

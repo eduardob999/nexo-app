@@ -252,6 +252,11 @@ export function saveFlow(uid: string, id: string, patch: Record<string, unknown>
   return updateDoc(dref(uid, id), out);
 }
 
+/** The rewrite box outside the assignment flow: top-level fields, because writing under `flow` would turn the document into an assignment. */
+export function saveRewrite(uid: string, id: string, patch: { rewrite?: string; beforeRewrite?: string }): Promise<void> {
+  return updateDoc(dref(uid, id), patch);
+}
+
 /** Ask the helper to look for context in the chosen sources. The sources and the hint travel with the request. */
 export function requestContext(uid: string, id: string, sources: ContextSources, hint: string): Promise<void> {
   return updateDoc(dref(uid, id), { contextRequest: { status: 'requested', sources, ...(hint.trim() ? { hint: hint.trim() } : {}) }, 'flow.sources': sources });

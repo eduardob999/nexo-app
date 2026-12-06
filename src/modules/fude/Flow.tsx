@@ -13,6 +13,8 @@ export interface FlowApi {
   /** ME.md as mirrored by the helper; empty until it arrives. */
   me: string;
   save: (doc: FudeDoc, patch: Record<string, unknown>) => void;
+  /** Outside the assignment flow: save the rewrite box (rewrite, beforeRewrite) on the document itself, so it does not become an assignment. */
+  rewrite?: (doc: FudeDoc, patch: { rewrite?: string; beforeRewrite?: string }) => void;
   facts: (doc: FudeDoc, facts: string) => void;
   requirements: (doc: FudeDoc, text: string) => void;
   askContext: (doc: FudeDoc, sources: ContextSources, hint: string) => void;
