@@ -126,7 +126,7 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
         </span>
         <span className="mut">{plan.reason}</span>
       </p>
-      {onGoToBed ? <button className="copy-main big" onClick={onGoToBed}>Screens off, bed in 1 hour</button> : null}
+      {onGoToBed ? <button className="copy-main big" onClick={onGoToBed}>Go to bed</button> : null}
     </section>
   );
 }
