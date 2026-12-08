@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownInputNeeds, ownInputTitle, missingOwnInput, DEFAULT_HEADER, headerFor, jaBudgetOf, LECTURE_STYLE, GENERAL_STYLE, styleFor, submitLang, decodeText, chosenContext, compileContext, currentStep, LAST_STEP, STEPS, SUBMIT_STEP, draftPrompt, factSheet, firstOpenStep, meBlock, meJaRule, researchPrompt, stepDone, type FlowDoc, type ContextItem } from './flow';
+import { compactResearch, ownInputNeeds, ownInputTitle, missingOwnInput, DEFAULT_HEADER, headerFor, jaBudgetOf, LECTURE_STYLE, GENERAL_STYLE, styleFor, submitLang, decodeText, chosenContext, compileContext, currentStep, LAST_STEP, STEPS, SUBMIT_STEP, draftPrompt, factSheet, firstOpenStep, meBlock, meJaRule, researchPrompt, stepDone, type FlowDoc, type ContextItem } from './flow';
 
 const item = (o: Partial<ContextItem>): ContextItem => ({ id: 'a', source: 'gmail', title: 'Nov 11 notes', text: 'x', on: true, ...o });
 const base: FlowDoc = { title: '高橋 report', text: '' };
@@ -30,6 +30,32 @@ describe('context', () => {
     const s = factSheet({ contextItems: [item({ text: 'notes' })], research: 'found' });
     expect(s.indexOf('CONTEXT')).toBeLessThan(s.indexOf('RESEARCH'));
     expect(factSheet(undefined)).toBe('');
+  });
+});
+
+describe('compactResearch', () => {
+  const answer = [
+    'I must write a university report. DO THIS, IN ORDER ... (the prompt echoed back)',
+    '## 1. Requirements', 'long line-by-line check '.repeat(50),
+    '## 2. Verification of your material', 'CORRECT: x [1][2]', '### Verification conclusion', 'Two items are WRONG: the figure and the date. [3]',
+    '## 3. Background', 'a lot of background '.repeat(50),
+    '## 4. Compact fact sheet', '- [R1] Sawai is in Osaka.[4]', '- [R3] The accelerated test is 40°C/75% RH.[5][6]', '',
+    'Citations:', '[1] Source one https://example.org/a', '[2] Source two https://example.org/b',
+  ].join('\n');
+  it('keeps the verdict and the fact sheet, and drops the echo, the long checks, the citation numbers and the source list', () => {
+    const c = compactResearch(answer);
+    expect(c).toContain('Two items are WRONG');
+    expect(c).toContain('- [R1] Sawai is in Osaka.');
+    expect(c).not.toContain('Osaka.[4]');
+    expect(c).not.toContain('example.org');
+    expect(c).not.toContain('line-by-line');
+    expect(c).not.toContain('prompt echoed');
+    expect(c).not.toContain('a lot of background');
+    expect(c.length).toBeLessThan(answer.length / 3);
+  });
+  it('falls back to the answer without the echo when there is no fact sheet', () => {
+    const c = compactResearch('echo\n## 1. Findings\nSome facts.[1]\n[1] Src https://x.org');
+    expect(c).toBe('## 1. Findings\nSome facts.');
   });
 });
 

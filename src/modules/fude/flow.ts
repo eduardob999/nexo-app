@@ -252,10 +252,42 @@ export function researchPrompt(i: PromptInput): string {
   );
 }
 
+
+/**
+ * A research answer pasted from Perplexity can run to 80,000 characters: its own copy of the prompt, a long line-by-line check,
+ * the background, a fact sheet and a list of a hundred and ninety sources. A draft prompt needs the verdict and the fact sheet, so this
+ * keeps those two sections, drops the citation numbers and the source list, and falls back to the answer without the echo when the
+ * headings are not there. The full text stays on the document.
+ */
+export function compactResearch(raw: string): string {
+  const text = (raw ?? '').replace(/\r/g, '');
+  const section = (re: RegExp, level: '##' | '###'): string => {
+    const m = re.exec(text);
+    if (!m) return '';
+    const rest = text.slice(m.index);
+    const next = rest.slice(m[0].length).search(level === '##' ? /\n## / : /\n##+ /);
+    return next < 0 ? rest : rest.slice(0, m[0].length + next);
+  };
+  const sheet = section(/^#{2,3} .*fact sheet.*$/im, '##');
+  const verdict = section(/^#{2,3} .*verification conclusion.*$/im, '###');
+  let out = [verdict, sheet].filter(Boolean).join('\n\n');
+  if (!out) {
+    const first = text.search(/^## /m);
+    out = first >= 0 ? text.slice(first) : text;
+  }
+  return out
+    .split('\n')
+    .filter((l) => !/^\[\d+\]\s.*https?:\/\//.test(l.trim()) && !/^Citations:?\s*$/i.test(l.trim()))
+    .join('\n')
+    .replace(/(?:\[\d+\])+/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /** The prompt for a first draft in any general model. Facts out, prose out, claims in: it may only use the sheet. */
 export function draftPrompt(i: PromptInput): string {
   const material = (i.contextBrief ?? i.context).trim();
-  const sheet = [material ? `FROM MY MATERIAL\n${material}` : '', (i.research ?? '').trim() ? `FROM RESEARCH\n${(i.research ?? '').trim()}` : ''].filter(Boolean).join(hr);
+  const sheet = [material ? `FROM MY MATERIAL\n${material}` : '', (i.research ?? '').trim() ? `FROM RESEARCH\n${compactResearch(i.research ?? '')}` : ''].filter(Boolean).join(hr);
   return (
     'Write a first draft of a university report from the facts below. Work only from them: if a requirement needs a fact that is not here, write NEED: and say what is missing instead of inventing it.' + hr +
     `${i.me.trim()}` + hr +
