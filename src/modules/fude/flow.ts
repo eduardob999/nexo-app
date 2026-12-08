@@ -187,7 +187,7 @@ export interface PromptInput {
   title: string;
   request: string;
   context: string;
-  /** The context with long transcripts replaced by their outline, for a chat box with a small input limit. */
+  /** The context with long transcripts replaced by their outline, for the research and draft prompts that go to a chat box. */
   contextBrief?: string;
   research?: string;
   /** The standing description of him (report-system/prompts/ME.md, the block). */
@@ -254,7 +254,8 @@ export function researchPrompt(i: PromptInput): string {
 
 /** The prompt for a first draft in any general model. Facts out, prose out, claims in: it may only use the sheet. */
 export function draftPrompt(i: PromptInput): string {
-  const sheet = [i.context.trim() ? `FROM MY MATERIAL\n${i.context.trim()}` : '', (i.research ?? '').trim() ? `FROM RESEARCH\n${(i.research ?? '').trim()}` : ''].filter(Boolean).join(hr);
+  const material = (i.contextBrief ?? i.context).trim();
+  const sheet = [material ? `FROM MY MATERIAL\n${material}` : '', (i.research ?? '').trim() ? `FROM RESEARCH\n${(i.research ?? '').trim()}` : ''].filter(Boolean).join(hr);
   return (
     'Write a first draft of a university report from the facts below. Work only from them: if a requirement needs a fact that is not here, write NEED: and say what is missing instead of inventing it.' + hr +
     `${i.me.trim()}` + hr +

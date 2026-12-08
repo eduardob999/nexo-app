@@ -22,6 +22,8 @@ describe('context', () => {
     const base = { title: 'T', request: 'R', context: compileContext(f), contextBrief: compileContext(f, true), me: 'ME' };
     expect(researchPrompt(base)).toContain('SHORT OUTLINE');
     expect(researchPrompt(base)).not.toContain('FULL TRANSCRIPT TEXT');
+    expect(draftPrompt(base)).toContain('SHORT OUTLINE');
+    expect(draftPrompt(base)).not.toContain('FULL TRANSCRIPT TEXT');
     expect(researchPrompt({ title: 'T', request: 'R', context: compileContext(f), me: 'ME' })).toContain('FULL TRANSCRIPT TEXT');
   });
   it('builds the fact sheet from context then research', () => {
