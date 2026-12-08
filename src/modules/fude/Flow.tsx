@@ -245,7 +245,7 @@ export function ContextStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
 }
 
 const promptInput = (doc: FudeDoc, me: string) => ({
-  title: doc.title, request: doc.requirements ?? '', context: compileContext(doc.flow), research: doc.flow?.research ?? '',
+  title: doc.title, request: doc.requirements ?? '', context: compileContext(doc.flow), contextBrief: compileContext(doc.flow, true), research: doc.flow?.research ?? '',
   me: meBlock(me), due: dueText(doc.due), budget: doc.budget,
   style: doc.flow?.style, opinion: doc.flow?.opinion, submitLang: submitLang(doc.flow), jaBudget: jaBudgetOf(doc), ownNeeds: ownInputNeeds(doc.requirements),
 });

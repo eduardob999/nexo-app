@@ -13,6 +13,17 @@ describe('context', () => {
   it('labels each piece with its source', () => {
     expect(compileContext({ contextItems: [item({ text: 'hello', from: 'me', date: '11 Nov' })] })).toBe('[Gmail: Nov 11 notes, me, 11 Nov]\nhello');
   });
+  it('the research prompt carries the outline of a long transcript, the draft prompt the whole text', () => {
+    const f = { contextItems: [item({ text: 'FULL TRANSCRIPT TEXT', brief: 'SHORT OUTLINE' })] };
+    expect(compileContext(f)).toContain('FULL TRANSCRIPT TEXT');
+    expect(compileContext(f, true)).toContain('SHORT OUTLINE');
+    expect(compileContext(f, true)).not.toContain('FULL TRANSCRIPT TEXT');
+    expect(compileContext({ contextItems: [item({ text: 'plain' })] }, true)).toContain('plain');
+    const base = { title: 'T', request: 'R', context: compileContext(f), contextBrief: compileContext(f, true), me: 'ME' };
+    expect(researchPrompt(base)).toContain('SHORT OUTLINE');
+    expect(researchPrompt(base)).not.toContain('FULL TRANSCRIPT TEXT');
+    expect(researchPrompt({ title: 'T', request: 'R', context: compileContext(f), me: 'ME' })).toContain('FULL TRANSCRIPT TEXT');
+  });
   it('builds the fact sheet from context then research', () => {
     const s = factSheet({ contextItems: [item({ text: 'notes' })], research: 'found' });
     expect(s.indexOf('CONTEXT')).toBeLessThan(s.indexOf('RESEARCH'));

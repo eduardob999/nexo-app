@@ -25,7 +25,7 @@ export const LAST_STEP = STEPS.length;
 export const SUBMIT_STEP = 10;
 
 export type ContextSource = 'gmail' | 'drive' | 'mailspring' | 'past' | 'paste' | 'file';
-export interface ContextItem { id: string; source: ContextSource; title: string; from?: string; date?: string; text: string; on: boolean; why?: string; /** The helper could not read this attachment: it is never ticked and the screen says so. */ unread?: boolean }
+export interface ContextItem { id: string; source: ContextSource; title: string; from?: string; date?: string; text: string; on: boolean; why?: string; /** The helper could not read this attachment: it is never ticked and the screen says so. */ unread?: boolean; /** An outline of a long transcript: the research prompt carries it instead of the whole text, which stays here and in the draft prompt. */ brief?: string }
 export interface ContextSources { gmail: boolean; drive: boolean; mailspring: boolean; past: boolean }
 export const DEFAULT_SOURCES: ContextSources = { gmail: true, drive: true, mailspring: false, past: true };
 export const SOURCE_LABEL: Record<ContextSource, string> = { gmail: 'Gmail', drive: 'Drive', mailspring: 'Mailspring', past: 'Earlier work', paste: 'Pasted', file: 'File' };
@@ -117,8 +117,8 @@ export const currentStep = (d: FlowDoc): number => (d.flow?.submittedAt ? LAST_S
 export const chosenContext = (f: Flow | undefined): ContextItem[] => (f?.contextItems ?? []).filter((i) => i.on && i.text.trim());
 
 /** The context he ticked, as one block with a header per item, so a model can tell where each piece came from. */
-export function compileContext(f: Flow | undefined): string {
-  return chosenContext(f).map((i) => `[${SOURCE_LABEL[i.source]}: ${i.title}${i.from ? `, ${i.from}` : ''}${i.date ? `, ${i.date}` : ''}]\n${i.text.trim()}`).join('\n\n');
+export function compileContext(f: Flow | undefined, brief = false): string {
+  return chosenContext(f).map((i) => `[${SOURCE_LABEL[i.source]}: ${i.title}${i.from ? `, ${i.from}` : ''}${i.date ? `, ${i.date}` : ''}${brief && i.brief?.trim() ? ', outline of the transcript' : ''}]\n${(brief && i.brief?.trim()) || i.text.trim()}`).join('\n\n');
 }
 
 /** The fact sheet the reviewer checks claims against: the context he chose, then the research answer. */
@@ -187,6 +187,8 @@ export interface PromptInput {
   title: string;
   request: string;
   context: string;
+  /** The context with long transcripts replaced by their outline, for a chat box with a small input limit. */
+  contextBrief?: string;
   research?: string;
   /** The standing description of him (report-system/prompts/ME.md, the block). */
   me: string;
@@ -240,7 +242,7 @@ export function researchPrompt(i: PromptInput): string {
     'I must write a university report. Help me with the research only: do not write the report.' + hr +
     `${i.me.trim()}` + hr +
     `ASSIGNMENT: ${i.title}${i.due ? ` (due ${i.due})` : ''}\nThe instructions and requirements, verbatim:\n${i.request.trim()}` + hr +
-    (i.context.trim() ? `WHAT I ALREADY HAVE (my notes, transcript and mail; treat recognition errors in a transcript as likely)\n${i.context.trim()}` + hr : '') +
+    ((i.contextBrief ?? i.context).trim() ? `WHAT I ALREADY HAVE (my notes, transcript and mail; treat recognition errors in a transcript as likely)\n${(i.contextBrief ?? i.context).trim()}` + hr : '') +
     'DO THIS, IN ORDER\n' +
     '1. List each requirement of the assignment as a numbered line and say what evidence or knowledge answering it needs.\n' +
     '2. For every factual claim in my material that a report would rely on (names, dates, numbers, papers, mechanisms), verify it against primary sources and mark it CORRECT, IMPRECISE, WRONG or CANNOT VERIFY, with the source and a corrected wording.\n' +
