@@ -33,6 +33,17 @@ describe('context', () => {
   });
 });
 
+describe('opinion with no notes', () => {
+  it('asks for a provisional discussion with a CONFIRM list instead of stopping at NEED', () => {
+    const p = draftPrompt({ title: 'T', request: '【考察】 your own opinion about the lecture', context: 'facts', me: 'ME' });
+    expect(p).toContain('provisional');
+    expect(p).toContain('CONFIRM');
+    expect(p).not.toContain('write NEED: and ask me for it');
+    const q = draftPrompt({ title: 'T', request: 'r', context: 'facts', me: 'ME', ownNeeds: ['Your own opinion'] });
+    expect(q).toContain('Write these parts anyway');
+  });
+});
+
 describe('compactResearch', () => {
   const answer = [
     'I must write a university report. DO THIS, IN ORDER ... (the prompt echoed back)',
