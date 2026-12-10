@@ -15,7 +15,7 @@ import { Relays } from './Relays';
 import { RestCheckin } from './RestCheckin';
 import type { RestRec } from './restmodel';
 import type { Card, NexoStatus, Relay, TodayInfo } from './types';
-import { bandOf, countdownText, dueText, meetingLink, minutesToStart, onTodayBoard, sortQueue, type Band } from './urgency';
+import { bandOf, countdownText, dueText, meetingLink, minutesToStart, onTodayBoard, sortQueue, type Band, isGetReady } from './urgency';
 
 interface Props {
   cards: Card[];
@@ -192,7 +192,15 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, 
   // (2026-12-06), then whatever is about to start (2026-12-10).
   const isAlarm = (b: Band) => b === 'alarm' || b === 'incoming';
   const alarms = lane === 'you' ? mine.filter((c) => isAlarm(bandOf(c, now))) : [];
-  const groups = wanted.filter((b) => !isAlarm(b) || lane !== 'you').map((b) => ({ band: b, items: mine.filter((c) => bandOf(c, now) === b) })).filter((g) => g.items.length > 0);
+  const groups = wanted.filter((b) => !isAlarm(b) || lane !== 'you').flatMap((b): { key: string; band: Band; label: string; items: Card[] }[] => {
+    const items = mine.filter((c) => bandOf(c, now) === b);
+    if (b !== 'prep') return [{ key: b as string, band: b, label: BAND_LABEL[b], items }];
+    // Preparation in two levels: what to get ready now, then the rest of what is coming.
+    return [
+      { key: 'ready', band: b, label: 'Get ready', items: items.filter((c) => isGetReady(c, now)) },
+      { key: 'later-prep', band: b, label: 'Coming up', items: items.filter((c) => !isGetReady(c, now)) },
+    ];
+  }).filter((g) => g.items.length > 0);
   const [calledAt, setCalledAt] = useState(0);
   const [mail, setMail] = useState(() => { try { return localStorage.getItem('nexo.callMail') === '1'; } catch { return false; } });
   const toggleMail = (v: boolean) => { setMail(v); try { localStorage.setItem('nexo.callMail', v ? '1' : '0'); } catch { /* private mode */ } };
@@ -278,8 +286,8 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, 
       ) : lane === 'nexo' ? <p className="empty">Nexo has nothing open.</p> : groups.length === 0 ? (alarms.length > 0 ? null : <p className="empty">{lane === 'you' ? 'Nothing needs you.' : 'Nexo has nothing open.'}</p>) : (
         <div className="panel">
           {groups.map((g) => (
-            <section key={g.band}>
-              <h2 className={`band-title band-${g.band}`}>{BAND_LABEL[g.band]} <span>{g.items.length}</span></h2>
+            <section key={g.key}>
+              <h2 className={`band-title band-${g.key === 'later-prep' ? 'other' : g.band}`}>{g.label} <span>{g.items.length}</span></h2>
               <ul className="rows">
                 {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
               </ul>

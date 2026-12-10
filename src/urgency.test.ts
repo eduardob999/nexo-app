@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandOf, isQA, countdownText, isEasyToMiss, isIncoming, meetingLink, minutesToStart, onTodayBoard, postpone, sortQueue } from './urgency';
+import { bandOf, isQA, countdownText, isEasyToMiss, isIncoming, meetingLink, minutesToStart, onTodayBoard, postpone, sortQueue, isGetReady } from './urgency';
 import type { Card } from './types';
 
 const now = new Date('2026-11-02T12:00:00+09:00');
@@ -190,5 +190,19 @@ describe('isQA after he replies', () => {
   it('takes an ANSWER card off his list once he has written last, and pins it again when Nexo answers', () => {
     expect(isQA({ ...base, type: 'ANSWER', last: { by: 'eduardo', text: 'what time?', ts: '2026-11-09T01:00:00Z' } } as Card)).toBe(false);
     expect(isQA({ ...base, type: 'ANSWER', last: { by: 'nexo', text: '10:00', ts: '2026-11-09T01:05:00Z' } } as Card)).toBe(true);
+  });
+});
+
+describe('Preparation in two levels', () => {
+  it('puts the next day first', () => {
+    expect(isGetReady(c('a', { due: '2026-11-03', type: 'TASK' }), now)).toBe(true);
+    expect(isGetReady(c('b', { due: '2026-11-04', type: 'TASK' }), now)).toBe(false);
+  });
+  it('brings an important or unprepared thing forward', () => {
+    expect(isGetReady(c('h', { due: '2026-11-07', prio: 'high' }), now)).toBe(true);
+    expect(isGetReady(c('l', { due: '2026-11-12', lead: 14 }), now)).toBe(true);
+    expect(isGetReady(c('t', { due: '2026-11-05', type: 'TRIP', bring: [{ t: 'ID' }] }), now)).toBe(true);
+    expect(isGetReady(c('u', { due: '2026-11-06', type: 'TRIP', bring: [{ t: 'ID' }] }), now)).toBe(false);
+    expect(isGetReady(c('v', { due: '2026-11-05', type: 'TRIP', bring: [{ t: 'ID', got: true }] }), now)).toBe(false);
   });
 });

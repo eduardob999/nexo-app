@@ -212,3 +212,19 @@ export function countdownText(mins: number): string {
   if (mins === 0) return 'starting now';
   return `started ${-mins} min ago`;
 }
+
+/** How many days ahead something still unpacked or unticked already counts as getting ready. */
+const READY_DAYS = 3;
+
+/**
+ * Splits Preparation in two (his words, 2026-12-10): what is for the next day, plus anything further off that is important
+ * and needs getting ready: marked high, given its own lead time, or with something still to bring or tick within three days.
+ */
+export function isGetReady(card: Card, now: Date): boolean {
+  const due = card.due ? parseDue(card.due) : null;
+  if (!due || Number.isNaN(due.getTime())) return false;
+  const days = Math.floor((startOfDay(due) - startOfDay(now)) / DAY);
+  if (days <= 1 || card.prio === 'high' || (card.lead ?? 0) > 0) return true;
+  const open = (card.bring ?? []).some((b) => !b.got) || (card.items ?? []).some((i) => !i.done && !i.deleted);
+  return days <= READY_DAYS && open;
+}
