@@ -50,6 +50,7 @@ const SCREENS = {
   add: 'add',
   toast: 'toast',
   fude: 'fude-doc',
+  incoming: 'incoming',
 };
 
 /** Pre-existing findings this package did not introduce are still reported; the run fails only on overflow and console errors. */

@@ -188,9 +188,11 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
 export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
   const mine = sortQueue(cards.filter((c) => (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
-  // A mail from his supervisor sits directly under the title, above the panels, so nothing is above it (his word, 2026-12-06).
-  const alarms = lane === 'you' ? mine.filter((c) => bandOf(c, now) === 'alarm') : [];
-  const groups = wanted.filter((b) => b !== 'alarm' || lane !== 'you').map((b) => ({ band: b, items: mine.filter((c) => bandOf(c, now) === b) })).filter((g) => g.items.length > 0);
+  // Alarms sit directly under the title, above the panels, so nothing is above them: a mail from his supervisor
+  // (2026-12-06), then whatever is about to start (2026-12-10).
+  const isAlarm = (b: Band) => b === 'alarm' || b === 'incoming';
+  const alarms = lane === 'you' ? mine.filter((c) => isAlarm(bandOf(c, now))) : [];
+  const groups = wanted.filter((b) => !isAlarm(b) || lane !== 'you').map((b) => ({ band: b, items: mine.filter((c) => bandOf(c, now) === b) })).filter((g) => g.items.length > 0);
   const [calledAt, setCalledAt] = useState(0);
   const [mail, setMail] = useState(() => { try { return localStorage.getItem('nexo.callMail') === '1'; } catch { return false; } });
   const toggleMail = (v: boolean) => { setMail(v); try { localStorage.setItem('nexo.callMail', v ? '1' : '0'); } catch { /* private mode */ } };

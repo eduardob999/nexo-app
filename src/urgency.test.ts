@@ -149,11 +149,11 @@ describe('incoming', () => {
     expect(minutesToStart(cls(-3), now)).toBe(-3);
     expect(minutesToStart(c('x', { due: '2026-11-02' }), now)).toBeNull();
   });
-  it('isIncoming covers 15 minutes before to 10 after, open cards only', () => {
-    expect(isIncoming(cls(15), now)).toBe(true);
-    expect(isIncoming(cls(16), now)).toBe(false);
-    expect(isIncoming(cls(-9), now)).toBe(true);
-    expect(isIncoming(cls(-10), now)).toBe(false);
+  it('isIncoming covers an hour before to 15 minutes after, open cards only', () => {
+    expect(isIncoming(cls(60), now)).toBe(true);
+    expect(isIncoming(cls(61), now)).toBe(false);
+    expect(isIncoming(cls(-14), now)).toBe(true);
+    expect(isIncoming(cls(-15), now)).toBe(false);
     expect(isIncoming(cls(5, { status: 'done' }), now)).toBe(false);
     expect(isIncoming(cls(5, { incoming: false }), now)).toBe(false);
     expect(isIncoming(c('x', { title: 'Buy milk', due: at(5) }), now)).toBe(false);
@@ -163,7 +163,14 @@ describe('incoming', () => {
     const asg = c('asg', { type: 'ASSIGNMENT', due: '2026-11-03' });
     expect(bandOf(inc, now)).toBe('incoming');
     expect(sortQueue([asg, inc], now).map((x) => x.id)).toEqual(['k', 'asg']);
-    expect(bandOf(cls(30), now)).toBe('today');
+    expect(bandOf(cls(90), now)).toBe('today');
+  });
+  it('counts what happens at a time: trips, deadlines and calendar tasks, never a question', () => {
+    expect(isEasyToMiss(c('x', { type: 'TRIP', title: 'a', due: at(5) }))).toBe(true);
+    expect(isEasyToMiss(c('x', { type: 'ASSIGNMENT', title: 'a', due: at(5) }))).toBe(true);
+    expect(isEasyToMiss(c('x', { type: 'TASK', title: 'a', due: at(5), calEvent: [{ eventId: 'e' }] }))).toBe(true);
+    expect(isEasyToMiss(c('x', { type: 'TASK', title: 'a', due: at(5), calEvent: [] }))).toBe(false);
+    expect(isEasyToMiss(c('x', { type: 'QUESTION', title: 'Call?', due: at(5) }))).toBe(false);
   });
   it('extracts the first https meeting link and words the countdown', () => {
     expect(meetingLink(c('x', { place: 'Room 3', last: { by: 'nexo', text: 'Join: https://us02web.zoom.us/j/99?pwd=a), ok', ts: '' } }))).toBe('https://us02web.zoom.us/j/99?pwd=a');

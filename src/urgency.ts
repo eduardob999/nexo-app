@@ -147,9 +147,9 @@ export function onTodayBoard(card: Card, now: Date): boolean {
   return card.for === 'nexo' && (band === 'alarm' || band === 'urgent' || band === 'today' || band === 'incoming');
 }
 
-const INCOMING_BEFORE_MIN = 15;
-const INCOMING_AFTER_MIN = 10;
-const EASY_TYPES = ['CLASS', 'MEETING', 'CALL'];
+const INCOMING_BEFORE_MIN = 60;
+const INCOMING_AFTER_MIN = 15;
+const EASY_TYPES = ['CLASS', 'MEETING', 'CALL', 'TRIP', 'ASSIGNMENT'];
 const EASY_WORDS = /\b(zoom|teams|meet|online|webinar|class|lecture|seminar|call)\b|授業|講義|ミーティング|オンライン|面談|ゼミ/i;
 const LINK_HOSTS = /(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com)/i;
 const LINK_URL = /https?:\/\/(?:[\w-]+\.)*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com)[^\s)\]>"'<]*/i;
@@ -175,12 +175,15 @@ export function meetingLink(card: Card): string | null {
   return null;
 }
 
-/** Whether missing this one would be easy: an online class or call. His own flag wins either way. */
+/** Whether it happens at its time: a class, call, trip, deadline or a task on the calendar. His own flag wins either way. */
 export function isEasyToMiss(card: Card): boolean {
   if (card.incoming === false) return false;
   if (card.incoming === true) return true;
   if (!startTime(card)) return false;
-  if (EASY_TYPES.includes((card.type ?? '').toUpperCase())) return true;
+  const tag = (card.type ?? '').toUpperCase();
+  if (['QUESTION', 'ANSWER', 'TRIP CHECK'].includes(tag)) return false;
+  if (EASY_TYPES.includes(tag)) return true;
+  if (tag === 'TASK' && (Boolean(card.calEvent && (!Array.isArray(card.calEvent) || card.calEvent.length)) || ['yes', 'queued', 'ics'].includes(card.cal ?? ''))) return true;
   if (EASY_WORDS.test([card.title, card.place, card.ask].filter(Boolean).join(' '))) return true;
   return linkTexts(card).some((t) => LINK_HOSTS.test(t));
 }
@@ -194,7 +197,7 @@ export function minutesToStart(card: Card, now: Date): number | null {
   return mins === 0 ? 0 : mins;
 }
 
-/** Open, easy to miss, and from 15 minutes before the start until 10 minutes after it. */
+/** Open, happening at a time, and from an hour before the start until 15 minutes after it. Shown as an alarm. */
 export function isIncoming(card: Card, now: Date): boolean {
   if (card.status !== 'open' || card.deleted || !isEasyToMiss(card)) return false;
   const start = startTime(card);

@@ -25,7 +25,7 @@ export function Notifications({ uid }: { uid: string }) {
             : state === 'off' ? <button className="chip-btn small" onClick={turnOn}>Turn on</button> : null}
         </div>
         <p className="mut" role="status">{busy || WORDS[state]}</p>
-        <p className="mut">Questions, answers, urgent cards, assignments due soon, and when Nexo stops working. Quiet between 23:00 and 07:00.</p>
+        <p className="mut">Alarms for classes and anything about to start, questions, answers, urgent cards, assignments due soon, and when Nexo stops working. Quiet between 23:00 and 07:00.</p>
       </div>
     </>
   );

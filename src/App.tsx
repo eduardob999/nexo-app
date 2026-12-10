@@ -410,7 +410,7 @@ function OwnerApp() {
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       ) : null}
-      <TabBar todayCount={cards.filter((c) => c.for === 'you' && ['alarm', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length}
+      <TabBar todayCount={cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length}
         browseCount={cards.filter((c) => c.for === 'nexo' && ['nexo', 'close'].includes(nexoSection(c, new Date()))).length + answeredRelays.length} current={tab === 'nexo' || tab === 'search' || tab === 'shelf' || tab === 'trips' || tab === 'notes' || tab === 'sleep' || tab === 'homework' ? 'browse' : tab} draftCount={drafts.filter((d) => d.status !== 'sent').length} />
       {shared && !addingShared ? (
         <ShareSheet shared={shared} cards={cards} busy={shareBusy} onClose={() => setShared(null)}
