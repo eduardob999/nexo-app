@@ -16,6 +16,8 @@ export function roleOf(uid: string, hid: string | null | undefined, house: House
 }
 
 const KEY = (uid: string) => `nexo-role:${uid}`;
+/** The last role this device resolved for uid, without a read. 'unknown' when it never resolved one. */
+export function cachedRole(uid: string): Role { return cached(uid); }
 function cached(uid: string): Role {
   try { const v = window.localStorage.getItem(KEY(uid)); return v === 'guest' || v === 'owner' ? v : 'unknown'; } catch { return 'unknown'; }
 }

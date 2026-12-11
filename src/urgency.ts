@@ -155,7 +155,7 @@ const LINK_HOSTS = /(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.l
 const LINK_URL = /https?:\/\/(?:[\w-]+\.)*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com)[^\s)\]>"'<]*/i;
 
 /** The start of a card with a real clock time, or null for no due, a date only, or midnight. */
-function startTime(card: Card): Date | null {
+export function startTime(card: Card): Date | null {
   const m = /T(\d\d):(\d\d)/.exec(card.due ?? '');
   if (!m || (m[1] === '00' && m[2] === '00')) return null;
   const d = new Date(card.due as string);

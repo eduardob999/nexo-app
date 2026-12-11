@@ -1,17 +1,22 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { dueAt, ECO_APPS, ECO_STALE_MS, isEcoSummary, type EcoSummary } from './contract';
+import { dueAt, ECO_APPS, ECO_STALE_MS, isEcoStudyPlan, isEcoSummary, type EcoSummary } from './contract';
+import type { NexoStudyPlan } from './plan';
 
 /**
- * The ecosystem summaries (CONTRACT 3.4): one onSnapshot on users/{uid}/eco, at most 3 small docs, for the owner.
+ * The ecosystem summaries (CONTRACT 3.4): one onSnapshot on users/{uid}/eco, a few small docs, for the owner.
+ * The same listener carries the study plan doc (`eco/plan`, CONTRACT 10.5), which Nexo itself writes.
  * The listener is shared by every screen that asks for it and kept for the session, so switching tabs costs no read.
  * Counts are re-derived from memory on a 60 s clock; nothing polls.
  */
 
 export type EcoDocs = Partial<Record<EcoSummary['app'], EcoSummary>>;
 /** Starts a listener for uid and returns its stop function. Replaced by tests and the preview harness. */
-export type EcoSource = (uid: string, onDocs: (docs: EcoDocs) => void) => () => void;
+/** `plan` is the stored plan, null when there is none, or undefined when it is not known (a source without plans, an error). */
+export type EcoSource = (uid: string, onDocs: (docs: EcoDocs, plan?: NexoStudyPlan | null) => void) => () => void;
+/** Writes the plan doc. Replaced by tests and the preview harness, which never touch Firestore. */
+export type PlanWriter = (uid: string, plan: NexoStudyPlan) => Promise<void>;
 
 /** Keeps only valid docs, keyed by their own app field. */
 export function pickDocs(raw: { id: string; data: unknown }[]): EcoDocs {
@@ -20,58 +25,90 @@ export function pickDocs(raw: { id: string; data: unknown }[]): EcoDocs {
   return out;
 }
 
+/** The plan doc among the raw docs, if it is valid. */
+export function pickPlan(raw: { id: string; data: unknown }[]): NexoStudyPlan | null {
+  const r = raw.find((x) => x.id === 'plan');
+  return r && isEcoStudyPlan(r.data) ? r.data as NexoStudyPlan : null;
+}
+
 const firestoreSource: EcoSource = (uid, onDocs) => onSnapshot(collection(db, 'users', uid, 'eco'),
-  (snap) => onDocs(pickDocs(snap.docs.map((d) => ({ id: d.id, data: d.data() })))),
-  () => onDocs({}));
+  (snap) => {
+    const raw = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+    onDocs(pickDocs(raw), pickPlan(raw));
+  },
+  // An error leaves the plan unknown (undefined), so nothing is written over a plan that could not be read.
+  () => onDocs({}, undefined));
+
+const firestoreWriter: PlanWriter = (uid, plan) => setDoc(doc(db, 'users', uid, 'eco', 'plan'), plan);
+
+/** `loaded`: the stored plan is known, so a write may replace it. */
+export interface EcoSnap { docs: EcoDocs; plan: NexoStudyPlan | null; loaded: boolean }
 
 let source: EcoSource = firestoreSource;
+let writer: PlanWriter = firestoreWriter;
 /** Set only by the preview harness: the uid used when no one is signed in. Always null in the app. */
 let previewUid: string | null = null;
-let cur: { uid: string; stop: () => void; docs: EcoDocs } | null = null;
+let cur: { uid: string; stop: () => void; snap: EcoSnap } | null = null;
 const subs = new Set<() => void>();
 const EMPTY: EcoDocs = {};
+const NONE: EcoSnap = { docs: EMPTY, plan: null, loaded: false };
 
-/** For tests and the preview harness only: where docs come from. Resets the shared listener. */
-export function setEcoSource(s: EcoSource | null, uidWhenSignedOut: string | null = null): void {
+/**
+ * For tests and the preview harness only: where docs come from and where the plan goes. Resets the shared listener.
+ * With a replacement source and no writer, a written plan is only fed back to the screen, as if the listener saw it.
+ */
+export function setEcoSource(s: EcoSource | null, uidWhenSignedOut: string | null = null, w: PlanWriter | null = null): void {
   cur?.stop();
   cur = null;
   source = s ?? firestoreSource;
+  writer = w ?? (s ? memoryWriter : firestoreWriter);
   previewUid = s ? uidWhenSignedOut : null;
+}
+
+const memoryWriter: PlanWriter = async (uid, plan) => {
+  if (cur?.uid !== uid) return;
+  cur.snap = { ...cur.snap, plan };
+  subs.forEach((f) => f());
+};
+
+/** Writes the plan doc for uid. The listener then brings it back like any other change. */
+export function writePlan(uid: string, plan: NexoStudyPlan): Promise<void> {
+  return writer(uid, plan);
 }
 
 /** Starts the one shared listener for uid (idempotent). Exported for the test that asserts a single listener. */
 export function ensureEco(uid: string): void {
   if (cur?.uid === uid) return;
   cur?.stop();
-  const c: { uid: string; stop: () => void; docs: EcoDocs } = { uid, stop: () => {}, docs: EMPTY };
+  const c: { uid: string; stop: () => void; snap: EcoSnap } = { uid, stop: () => {}, snap: NONE };
   cur = c;
-  c.stop = source(uid, (docs) => {
+  c.stop = source(uid, (docs, plan) => {
     if (cur !== c) return;
-    c.docs = docs;
+    c.snap = { docs, plan: plan ?? null, loaded: plan !== undefined };
     subs.forEach((f) => f());
   });
 }
 
 /** The docs the shared listener holds for uid right now. */
 export function ecoDocsFor(uid: string): EcoDocs {
-  return cur?.uid === uid ? cur.docs : EMPTY;
+  return cur?.uid === uid ? cur.snap.docs : EMPTY;
 }
 
-/** The owner's summaries. Pass no uid (signed out, guest) and nothing is read. */
-export function useEco(signedIn: string | undefined | null): { docs: EcoDocs; now: number } {
+/** The owner's summaries and the stored plan. Pass no uid (signed out, guest) and nothing is read. */
+export function useEco(signedIn: string | undefined | null): { docs: EcoDocs; plan: NexoStudyPlan | null; loaded: boolean; now: number; uid: string | null } {
   const uid = signedIn || previewUid;
   useEffect(() => { if (uid) ensureEco(uid); }, [uid]);
-  const docs = useSyncExternalStore(
+  const snap = useSyncExternalStore(
     (f) => { subs.add(f); return () => { subs.delete(f); }; },
-    () => (uid && cur?.uid === uid ? cur.docs : EMPTY),
-    () => EMPTY,
+    () => (uid && cur?.uid === uid ? cur.snap : NONE),
+    () => NONE,
   );
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
-  return { docs, now };
+  return { docs: snap.docs, plan: snap.plan, loaded: snap.loaded, now, uid: uid || null };
 }
 
 /** Everything the tile shows, from the doc and the clock alone. */

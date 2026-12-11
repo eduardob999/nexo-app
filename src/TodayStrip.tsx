@@ -1,15 +1,6 @@
 import { buildStrip, jstDay, type Free, type TodayInfo } from './strip';
 import type { Card } from './types';
-import { auth } from './firebase';
-import { ecoView, showOnToday, useEco } from './eco/useEco';
-import { EcoTile } from './eco/EcoTile';
-
-/** The Kanjiba tile under the header: shown when items are due or a session happened today, hidden with no doc. */
-function EcoToday() {
-  const { docs, now } = useEco(auth.currentUser?.uid);
-  const v = docs.kanjiba ? ecoView(docs.kanjiba, now) : null;
-  return v && showOnToday(v) ? <EcoTile v={v} where="today" /> : null;
-}
+import { StudyBlock } from './eco/Study';
 
 const BIKE = /bike|bicycle|cycle|自転車/i;
 
@@ -32,11 +23,11 @@ export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null |
   const td = jstDay(now);
   const bike = cards.some((c) => c.status !== 'done' && !!c.due && c.due.slice(0, 10) === td && BIKE.test(`${c.title ?? ''} ${c.place ?? ''}`));
   const s = buildStrip(info, now, { bike });
-  if (!s) return <EcoToday />;
+  if (!s) return <StudyBlock cards={cards} />;
   const hasRows = s.weather || s.trains || s.days.length || s.events.length;
   return (
     <>
-      <EcoToday />
+      <StudyBlock cards={cards} />
       {s.banner ? <Banner x={s.banner} /> : null}
       {s.alerts.length ? (
         <div className="strip-alerts" role="alert">

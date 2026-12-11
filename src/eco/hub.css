@@ -29,3 +29,44 @@
 /* The dark app colours are light tints: dark text on them keeps the Study pill above AA. */
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .eco-hub-go { color: #0f1114; } }
 :root[data-theme='dark'] .eco-hub-go { color: #0f1114; }
+
+/* Study block on Today (CONTRACT 10.5): one row per app, Nexo sets the minutes. JLPT has no shared token yet. */
+:root { --eco-app-jlpt: #1d7556; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --eco-app-jlpt: #6fcfa2; } }
+:root[data-theme='dark'] { --eco-app-jlpt: #6fcfa2; }
+.eco-tile[data-app='jlpt'], .eco-hub-row[data-app='jlpt'] { --eco-tile-c: var(--eco-app-jlpt); }
+
+.study { margin: 12px 0 4px; padding: 12px 14px 6px; border-radius: 18px; background: var(--surface); border: 1px solid var(--edge); }
+.study-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.study-title { display: grid; gap: 2px; min-width: 0; }
+.study-title .kicker { text-transform: uppercase; }
+.study-sub { font-weight: 600; font-size: 15px; color: var(--ink); }
+.seg.study-seg button { padding: 0 8px; height: 44px; min-width: 48px; text-transform: none; font-variant-numeric: tabular-nums; }
+.study-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.study-row {
+  --eco-tile-c: var(--eco-app-kanjiba);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 10px 12px;
+  border-top: 1px solid var(--line); border-inline-start: 4px solid var(--eco-tile-c);
+}
+.study-row[data-app='jlpt'] { --eco-tile-c: var(--eco-app-jlpt); }
+.study-text { display: grid; gap: 2px; min-width: 0; }
+.study-name { font-weight: 700; font-size: 16px; color: var(--eco-tile-c); }
+.study-text small { color: var(--muted); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.study-nb { white-space: nowrap; }
+.study-side { display: flex; align-items: center; gap: 8px; flex: none; }
+.study-count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.study-count b { color: var(--ink); font-size: 20px; }
+.study-go {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px;
+  background: var(--eco-tile-c); color: #fff; font-weight: 600; font-size: 15px; text-decoration: none;
+}
+.study-row[data-met] .study-go { background: var(--chip); color: var(--ink); }
+.study-row[data-stale] { border-inline-start-color: var(--edge); }
+.study-row[data-stale] .study-name, .study-row[data-stale] .study-count b { color: var(--muted); }
+.study-row[data-stale] .study-go { background: var(--muted); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .study-go { color: #0f1114; } }
+:root[data-theme='dark'] .study-go { color: #0f1114; }
+:root[data-theme='dark'] .study-row[data-met] .study-go { color: var(--ink); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .study-row[data-met] .study-go { color: var(--ink); } }
+.study-done { margin: 12px 0 4px; padding: 12px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--edge); color: var(--ink); }
+.study-done span { color: var(--muted); }

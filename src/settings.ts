@@ -4,10 +4,15 @@ export interface Settings {
   start: 'today' | 'upcoming';
   /** The live background: off, a faint sky, or the full one. */
   sky: 'off' | 'subtle' | 'full';
+  /** Study minutes per day, the default for the plan Nexo sends to Kanjiba and JLPT (CONTRACT 10.5). */
+  study: number;
 }
 
+/** The choices for the default study minutes per day. */
+export const STUDY_PER_DAY = [10, 20, 30, 45, 60] as const;
+
 const KEY = 'nexo-settings';
-const DEFAULTS: Settings = { theme: 'auto', compact: false, start: 'today', sky: 'subtle' };
+const DEFAULTS: Settings = { theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 };
 
 /** Per-device display preferences only. Storage can be blocked or empty, so every access is guarded. */
 export function loadSettings(): Settings {
@@ -20,6 +25,7 @@ export function loadSettings(): Settings {
       compact: p.compact === true,
       start: p.start === 'upcoming' ? 'upcoming' : 'today',
       sky: p.sky === 'off' || p.sky === 'full' ? p.sky : 'subtle',
+      study: typeof p.study === 'number' && p.study >= 5 && p.study <= 240 ? Math.round(p.study) : 30,
     };
   } catch {
     return { ...DEFAULTS };

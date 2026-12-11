@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ECO_ORIGIN, type EcoSummary } from './contract';
-import { ecoDocsFor, ecoView, ensureEco, pickDocs, setEcoSource, showOnToday, withFromNexo, type EcoDocs } from './useEco';
+import { ecoDocsFor, ecoView, ensureEco, pickDocs, pickPlan, setEcoSource, showOnToday, withFromNexo, writePlan, type EcoDocs } from './useEco';
+import { buildStudyPlan } from './plan';
 
 const H = 3_600_000;
 // 2026-12-04 10:00 JST
@@ -81,5 +82,24 @@ describe('the shared listener', () => {
     ensureEco('u2');
     expect(calls).toEqual(['u1', 'u2']);
     expect(stops).toBe(1);
+  });
+});
+
+describe('the plan doc on the same listener', () => {
+  it('picks a valid plan by its id and leaves it out of the summaries', () => {
+    const plan = buildStudyPlan({}, [], { minutesPerDay: 30 }, NOW);
+    const raw = [{ id: 'kanjiba', data: doc() }, { id: 'plan', data: plan }];
+    expect(pickPlan(raw)).toEqual(plan);
+    expect(pickDocs(raw)).toEqual({ kanjiba: doc() });
+    expect(pickPlan([{ id: 'plan', data: { v: 1, kind: 'other' } }])).toBeNull();
+    expect(pickPlan([])).toBeNull();
+  });
+
+  it('sends a written plan to the writer it was given, never to Firestore under a test source', async () => {
+    const written: string[] = [];
+    setEcoSource((_uid, onDocs) => { onDocs({}, null); return () => {}; }, null, async (uid) => { written.push(uid); });
+    ensureEco('u1');
+    await writePlan('u1', buildStudyPlan({}, [], { minutesPerDay: 30 }, NOW));
+    expect(written).toEqual(['u1']);
   });
 });

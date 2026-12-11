@@ -40,6 +40,7 @@ import { ECO_ORIGIN, type EcoSummary } from '../eco/contract';
 
 /** Invented Kanjiba summaries, relative to the real clock (the tile counts from Date.now()). Never read from Firestore. */
 function ecoFixture(mode: string): EcoDocs {
+  if (mode.startsWith('study-')) return studyFixture(mode);
   if (mode !== 'fresh' && mode !== 'stale') return {};
   const t = Date.now();
   const at = mode === 'fresh' ? t - 20 * 60_000 : t - 3 * 86_400_000;
@@ -50,13 +51,29 @@ function ecoFixture(mode: string): EcoDocs {
   };
   return { kanjiba: doc };
 }
+/** The Study block's states: a backlog in the buffer with a JLPT section due, both targets met, and no summaries. */
+function studyFixture(mode: string): EcoDocs {
+  if (mode === 'study-none') return {};
+  const t = Date.now();
+  const base = (app: 'kanjiba' | 'jlpt', over: Record<string, unknown>): EcoSummary => ({
+    v: 1, app, updatedAt: t - 25 * 60_000, appVersion: '1.0.0', dueNow: 0, dueSchedule: [], newToday: 0, doneToday: 0, streakDays: 3,
+    lastAnswerAt: t - 30 * 60_000, headline: '', links: [],
+    primary: { label: 'Study', href: `${ECO_ORIGIN}/${app === 'jlpt' ? 'jlpt-app' : 'kanji-app'}/#/` }, ...over,
+  } as EcoSummary);
+  const done = mode === 'study-done';
+  return {
+    kanjiba: base('kanjiba', { dueNow: done ? 0 : 180, buffered: 4212, bufferClearBy: '2027-03-14', todayTarget: 90, todayDone: done ? 92 : 34,
+      doneToday: done ? 92 : 34, headline: 'N3: 180 due, 4,212 in buffer' }),
+    jlpt: base('jlpt', { dueNow: done ? 0 : 1, todayTarget: 1, todayDone: done ? 1 : 0, headline: 'Next: N3 grammar, section 7 of 24' }),
+  };
+}
 let ecoMode: string | null = null;
 /** Every preview route gets a fixture source, so no preview ever opens a Firestore listener. */
 function applyEcoFixture(mode: string) {
   if (ecoMode === mode) return;
   ecoMode = mode;
   const docs = ecoFixture(mode);
-  setEcoSource((_uid, onDocs) => { onDocs(docs); return () => {}; }, 'preview');
+  setEcoSource((_uid, onDocs) => { onDocs(docs, null); return () => {}; }, 'preview');
 }
 
 /** Invented cards, so the screens can be rendered without signing in or touching real data. */
@@ -145,12 +162,12 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const s = { count: 2, busy: false, error: '', needsTap: true };
     return <><PendingBar s={s} onFinish={() => {}} /><PreviewApp route={which.slice(0, -'-queued'.length)} /></>;
   }
-  applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent)$/.exec(which)?.[1] ?? 'absent');
+  applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none)$/.exec(which)?.[1] ?? 'absent');
   if (which.startsWith('eco-')) {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which.startsWith('browse-eco-')) {
-    return (<><Browse uid="preview" nexoCount={1} draftCount={DRAFTS.length} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle' }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+    return (<><Browse uid="preview" nexoCount={1} draftCount={DRAFTS.length} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
   }
   const card = { ...(FIXTURES[2] as Card), bring: [{ t: 'Signed lease form', got: true }, { t: 'Residence card' }, { t: 'Pen' }], items: [{ id: 'i1', text: 'Ask about the deposit', done: false }], ask: 'Should I send the signed form on Monday, or wait for their reply?', qreplies: ['Send it Monday', 'Wait for their reply', 'Call them first'] };
   const fakeRest: RestRec[] = [
@@ -339,7 +356,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Upcoming cards={FIXTURES} now={NOW} onDone={() => {}} /><TabBar current="upcoming" draftCount={DRAFTS.length} /></>);
   }
   if (which === 'browse') {
-    return (<><Browse uid="preview" nexoCount={1} draftCount={DRAFTS.length} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle' }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+    return (<><Browse uid="preview" nexoCount={1} draftCount={DRAFTS.length} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
   }
   if (which === 'money') {
     const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' }).slice(0, 7);

@@ -1,6 +1,6 @@
 import { useInstall } from './install';
 import { sleepOptions, untilLabel } from './sleep';
-import type { Settings } from './settings';
+import { STUDY_PER_DAY, type Settings } from './settings';
 import { Secrets } from './Secrets';
 import { Notifications } from './Notifications';
 import { MODULES } from './modules/registry';
@@ -37,11 +37,11 @@ export function Browse({ uid, nexoCount, draftCount, settings, onSettings, onSle
       <h2 className="group-title">Apps</h2>
       {apps.map((m) => {
         const x = m.external!;
-        const doc = x.app === 'kanjiba' || x.app === 'gre' ? docs[x.app] : undefined;
+        const doc = x.app === 'kanjiba' || x.app === 'gre' || x.app === 'jlpt' ? docs[x.app] : undefined;
         return doc ? <EcoTile key={m.id} v={ecoView(doc, now)} where="browse" /> : null;
       })}
       <ul className="browse panel eco-apps">
-        {apps.filter((m) => { const a = m.external!.app; return !((a === 'kanjiba' || a === 'gre') && docs[a]); }).map((m) => (
+        {apps.filter((m) => { const a = m.external!.app; return !((a === 'kanjiba' || a === 'gre' || a === 'jlpt') && docs[a]); }).map((m) => (
           <li key={m.id}><EcoRow app={m.external!.app} hint={m.hint} href={m.external!.href} /></li>
         ))}
       </ul>
@@ -105,6 +105,13 @@ export function Browse({ uid, nexoCount, draftCount, settings, onSettings, onSle
           <div className="seg" role="group" aria-label="Start screen">
             {(['today', 'upcoming'] as const).map((t) => (
               <button key={t} aria-pressed={settings.start === t} onClick={() => onSettings({ ...settings, start: t })}>{t}</button>
+            ))}
+          </div>
+        </div>
+        <div className="setting"><span>Study min</span>
+          <div className="seg" role="group" aria-label="Study minutes per day">
+            {STUDY_PER_DAY.map((m) => (
+              <button key={m} aria-pressed={settings.study === m} onClick={() => onSettings({ ...settings, study: m })}>{m}</button>
             ))}
           </div>
         </div>
