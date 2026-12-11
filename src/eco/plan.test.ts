@@ -22,7 +22,7 @@ describe('buildStudyPlan: the split', () => {
   it('gives JLPT one 15 min section when it has something due and Kanjiba the rest at six a minute', () => {
     const p = buildStudyPlan({ kanjiba: summary('kanjiba'), jlpt: summary('jlpt', { dueNow: 1 }) }, [], S, NOW);
     expect(p).toMatchObject({ v: 1, kind: 'plan', day: '2026-12-11', minutes: 30, chosen: null });
-    expect(p.apps.jlpt).toMatchObject({ minutes: 15, maxItems: 1, note: '15 min · 1 section' });
+    expect(p.apps.jlpt).toMatchObject({ minutes: 15, maxItems: 45, maxNew: 0, note: '15 min · 45 questions' });
     expect(p.apps.kanjiba).toMatchObject({ minutes: 15, maxItems: 90, maxNew: 15, note: '15 min · 90 questions · up to 15 new' });
   });
 
@@ -167,12 +167,15 @@ describe('the Study block view', () => {
     const v = studyView(docs, plan, NOW);
     expect(v.allDone).toBe(false);
     expect(v.slot).toBe('09:00 to 09:30');
-    expect(v.rows.map((r) => [r.app, r.done, r.target])).toEqual([['kanjiba', 40, 90], ['jlpt', 0, 1]]);
+    expect(v.rows.map((r) => [r.app, r.done, r.target])).toEqual([['kanjiba', 40, 90], ['jlpt', 0, 45]]);
     expect(v.rows[0]?.lines).toEqual(['4,212 in buffer · clear by 14 Mar', '15 min · 90 questions · reviews only']);
     expect(v.rows[0]?.href).toBe(`${ECO_ORIGIN}/kanji-app/?from=nexo#/study.practice`);
     expect(v.rows[1]?.href).toBe(`${ECO_ORIGIN}/jlpt-app/?from=nexo#/today`);
-    const done = { kanjiba: { ...docs.kanjiba, todayDone: 90 }, jlpt: summary('jlpt', { dueNow: 0, todayTarget: 1, todayDone: 1 }) };
+    const done = { kanjiba: { ...docs.kanjiba, todayDone: 90 }, jlpt: summary('jlpt', { dueNow: 0, todayTarget: 45, todayDone: 45 }) };
     expect(studyView(done, plan, NOW).allDone).toBe(true);
+    // A JLPT summary from yesterday shows today's planned target, not yesterday's.
+    const old = studyView({ ...docs, jlpt: summary('jlpt', { updatedAt: NOW - 24 * H, todayTarget: 1, todayDone: 1 }) }, plan, NOW);
+    expect(old.rows[1]).toMatchObject({ done: 0, target: 45 });
     const stale = studyView({ kanjiba: summary('kanjiba', { updatedAt: NOW - 49 * H }) }, plan, NOW);
     expect(stale.rows[0]?.stale).toBe(true);
     expect(stale.rows[0]?.lines[0]).toBe('as of Wed 9 Dec 08:00');

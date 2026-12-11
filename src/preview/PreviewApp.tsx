@@ -64,7 +64,7 @@ function studyFixture(mode: string): EcoDocs {
   return {
     kanjiba: base('kanjiba', { dueNow: done ? 0 : 180, buffered: 4212, bufferClearBy: '2027-03-14', todayTarget: 90, todayDone: done ? 92 : 34,
       doneToday: done ? 92 : 34, headline: 'N3: 180 due, 4,212 in buffer' }),
-    jlpt: base('jlpt', { dueNow: done ? 0 : 1, todayTarget: 1, todayDone: done ? 1 : 0, headline: 'Next: N3 grammar, section 7 of 24' }),
+    jlpt: base('jlpt', { dueNow: done ? 0 : 33, todayTarget: 45, todayDone: done ? 45 : 12, headline: done ? 'Dojo 45/45 questions today · 160 this week' : 'Dojo 12/45 questions today · 127 this week' }),
   };
 }
 let ecoMode: string | null = null;

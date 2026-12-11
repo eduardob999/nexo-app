@@ -102,7 +102,7 @@ export const ecoPlanPath = (uid: string) => ['users', uid, 'eco', 'plan'] as con
 export interface EcoAppPlan {
   /** Minutes budgeted today. 0 = rest day for this app. */
   minutes: number;
-  /** Cap on questions today (reviews + new). Kanjiba obeys it; JLPT reads it as sections when unit = 'section'. */
+  /** Cap on questions today (reviews + new). Kanjiba obeys it; JLPT reads it as Dojo questions (its target). */
   maxItems: number;
   /** Cap on new material today. 0 while a backlog buffer is draining. */
   maxNew: number;

@@ -28,7 +28,9 @@ export type StudySummaries = Partial<Record<EcoSummary['app'], EcoSummary & EcoS
 export const STUDY_DEFAULT_MINUTES = 30;
 /** The choices the Today control offers. 0 is a rest day. */
 export const STUDY_CHOICES = [10, 30, 60, 0] as const;
+/** JLPT's daily block: Dojo questions at three a minute (CONTRACT 10.5). */
 export const JLPT_SECTION_MINUTES = 15;
+export const JLPT_QUESTIONS_PER_MINUTE = 3;
 /** Kanjiba keeps at least this many minutes before a JLPT section is added to a short day. */
 const KANJIBA_FLOOR = 10;
 export const QUESTIONS_PER_MINUTE = 6;
@@ -110,7 +112,7 @@ function kanjibaNote(minutes: number, maxItems: number, maxNew: number): string 
 }
 
 /**
- * Builds today's plan. JLPT gets one workbook section when its summary has something due (or when it has no summary
+ * Builds today's plan. JLPT gets 15 minutes of Dojo questions when its summary has something due (or when it has no summary
  * yet, since the app is known), and keeps it for the rest of the day once given. Kanjiba gets the rest at six questions
  * a minute, with no new items while its backlog buffer holds anything. A short day goes to Kanjiba alone.
  * `prev` is the stored plan: a slot it already gave today is kept while it is still ahead and still free.
@@ -146,7 +148,8 @@ export function buildStudyPlan(summaries: StudySummaries, todayTimedCards: Busy[
     ? { minutes: kMin, maxItems, maxNew, slot: slot ? { start: slot.start, end: split } : null, focus: null, note: kanjibaNote(kMin, maxItems, maxNew) }
     : restPlan();
   const jlpt: EcoAppPlan = jMin > 0
-    ? { minutes: jMin, maxItems: 1, maxNew: 1, slot: slot ? { start: split, end: slot.end } : null, focus: null, note: `${jMin} min · 1 section` }
+    ? { minutes: jMin, maxItems: jMin * JLPT_QUESTIONS_PER_MINUTE, maxNew: 0, slot: slot ? { start: split, end: slot.end } : null, focus: null,
+      note: `${jMin} min · ${jMin * JLPT_QUESTIONS_PER_MINUTE} questions` }
     : { ...restPlan(), note: j ? 'Nothing due today' : 'Rest day' };
   return { ...base, apps: { kanjiba, jlpt } };
 }
@@ -191,10 +194,14 @@ export function bufferLine(s: EcoSummaryExtras | undefined): string {
   return `${n.toLocaleString('en-US')} in buffer${when}`;
 }
 
-/** Done and target for one app today: the summary's own numbers when it reports them, else answers today and the plan. */
+/**
+ * Done and target for one app today. The target is the summary's own when it was written today, else the plan's: a
+ * summary from an earlier day carries that day's target.
+ */
 export function progress(s: (EcoSummary & EcoSummaryExtras) | undefined, plan: EcoAppPlan | null, now: number): { done: number; target: number } {
-  const target = s?.todayTarget ?? plan?.maxItems ?? 0;
   const fresh = s && tokyoDay(s.updatedAt) === tokyoDay(now);
+  const own = fresh ? s.todayTarget ?? null : null;
+  const target = own ?? plan?.maxItems ?? s?.todayTarget ?? 0;
   const done = fresh ? (s.todayDone ?? (s.lastAnswerAt != null && tokyoDay(s.lastAnswerAt) === tokyoDay(now) ? s.doneToday : 0)) : 0;
   return { done, target };
 }
