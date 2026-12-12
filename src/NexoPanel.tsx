@@ -46,7 +46,9 @@ export function NexoPanel({ status, calledAt, titles, now: fixedNow }: Props) {
         </section>
       );
     }
-    if (calledAt > 0 && sinceCall < 120_000) {
+    const ended = status?.lastEndedAt ? Date.parse(status.lastEndedAt) : NaN;
+    const ranSincePress = !Number.isNaN(ended) && calledAt > 0 && ended >= calledAt - 5_000;
+    if (calledAt > 0 && sinceCall < 120_000 && !ranSincePress) {
       return (
         <section className="nexo-panel warn" aria-live="polite">
           <p className="np-head">The call has not reached the loop</p>
@@ -54,7 +56,6 @@ export function NexoPanel({ status, calledAt, titles, now: fixedNow }: Props) {
         </section>
       );
     }
-    const ended = status?.lastEndedAt ? Date.parse(status.lastEndedAt) : NaN;
     if (!Number.isNaN(ended) && status?.lastOutcome === 'failed' && now - ended < 60 * 60_000) {
       return (
         <section className="nexo-panel warn">
