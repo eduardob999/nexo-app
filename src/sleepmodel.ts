@@ -30,6 +30,7 @@ export const PRIOR_HOURS = 7.5;
 export const MIN_HOURS = 6;
 export const MAX_HOURS = 9.5;
 export const WIND_DOWN_MIN = 30;
+const LATEST_BED_HOUR = 23;
 export const MAX_PAYBACK_MIN = 45;
 export const PRIOR_FALL_MIN = 15;
 const MAX_DEBT_H = 5;
@@ -268,6 +269,10 @@ export function planSleep({ recs, cards, now, prefs }: PlanInput): SleepPlan {
   const wakeAt = new Date(wakeDay.getFullYear(), wakeDay.getMonth(), wakeDay.getDate(), 0, wakeMin);
   const bedAt = new Date(wakeAt.getTime() - (Math.round(need.hours * 60) + payback + fall) * 60_000);
   bedAt.setMinutes(Math.floor(bedAt.getMinutes() / 5) * 5, 0, 0);
+  // His limit: in bed by 23:00 at the latest, however late the morning starts.
+  const latest = parseKey(forNight);
+  latest.setHours(LATEST_BED_HOUR, 0, 0, 0);
+  if (bedAt > latest) bedAt.setTime(latest.getTime());
   const windDownAt = new Date(bedAt.getTime() - WIND_DOWN_MIN * 60_000);
 
   const confidence: Confidence = need.n < 3 ? 'low' : need.n < 8 ? 'medium' : 'high';

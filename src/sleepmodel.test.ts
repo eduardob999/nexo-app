@@ -140,8 +140,8 @@ describe('planSleep', () => {
     expect(p.forNight).toBe('2026-11-05');
     expect(p.wakeAt).toEqual(L(2026, 11, 6, 7, 30));
     expect(p.needHours).toBe(7.5);
-    expect(p.bedAt).toEqual(L(2026, 11, 5, 23, 45));
-    expect(p.windDownAt).toEqual(L(2026, 11, 5, 23, 15));
+    expect(p.bedAt).toEqual(L(2026, 11, 5, 23, 0));
+    expect(p.windDownAt).toEqual(L(2026, 11, 5, 22, 30));
     expect(p.confidence).toBe('low');
     expect(p.reason).toContain('Starting from 7 h 30');
   });

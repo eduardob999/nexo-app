@@ -684,6 +684,12 @@ export function watchSleep(uid: string, on: (recs: SleepRec[]) => void, onError:
   return onSnapshot(q, (snap) => on(snap.docs.map((d) => d.data() as SleepRec)), onError);
 }
 
+/** One count per screen opened, a document per local day. The weekly report reads them (PM/nexo/usage.py). */
+export function countScreen(uid: string, screen: string, now = new Date()) {
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return setDoc(doc(db, ...root(uid), 'meta', `usage-${day}`), { screens: { [screen]: increment(1) } }, { merge: true });
+}
+
 /** Pressed when going to bed: the bedtime recorded is `now`. The night is the date of the bedtime from 12:00 on, else the day before. */
 export function goToBed(uid: string, now: Date): Promise<string> {
   const bedAt = new Date(now.getTime());
