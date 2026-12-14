@@ -1,7 +1,8 @@
 import { applyFeedback, type WakeDoc, type WakeFeedback, type WakePrefs, type WakeRecord } from './alarm';
-import { arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocs, increment, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
+import { arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocs, increment, limit, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { checklistLines } from './checklistlines';
+import type { Ask, AskMode } from './asklogic';
 import type { DraftAttachment, Alloc, Market, Receipt, Card, CardFile, Draft, Entry, NexoStatus, Memo, Relay, Resource, TodayInfo } from './types';
 import { postpone, todayYmd } from './urgency';
 import { onlyDone } from './shelf';
@@ -639,6 +640,27 @@ export function watchChat(uid: string, onMsgs: (m: ChatMsg[]) => void, onError: 
 export function sendChat(uid: string, text: string, files: ChatFile[] = []): Promise<void> {
   const id = String(Date.now());
   return setDoc(doc(db, ...root(uid), 'chat', id), { by: 'you', text, ts: new Date().toISOString(), status: 'new', ...(files.length ? { files } : {}) });
+}
+
+// ---- Ask: deep search ----------------------------------------------------------------------------
+
+/** His searches, newest first. The engine writes progress and the answer back into the same document. */
+export function watchAsks(uid: string, onAsks: (a: Ask[]) => void, onError: (e: Error) => void): () => void {
+  const q = query(collection(db, ...root(uid), 'searches'), orderBy('ts', 'desc'), limit(40));
+  return onSnapshot(q, (snap) => onAsks(snap.docs.map((d) => ({ ...(d.data() as Omit<Ask, 'id'>), id: d.id }))), onError);
+}
+
+/** Ask a question. `parent` makes it a follow-up, so the engine reads it against the earlier answer. */
+export function startAsk(uid: string, question: string, mode: AskMode, parent?: Ask): Promise<void> {
+  const id = String(Date.now());
+  return setDoc(doc(db, ...root(uid), 'searches', id), {
+    question, mode, status: 'new', ts: new Date().toISOString(),
+    ...(parent?.answer ? { parent: { id: parent.id, question: parent.question, answer: parent.answer } } : {}),
+  });
+}
+
+export function deleteAsk(uid: string, id: string): Promise<void> {
+  return deleteDoc(doc(db, ...root(uid), 'searches', id));
 }
 
 // ---- deletes -------------------------------------------------------------------------------------
