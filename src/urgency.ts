@@ -42,7 +42,6 @@ function isNotice(card: Card): boolean {
 export function bandOf(card: Card, now: Date): Band {
   const ready = !!card.ready && card.status !== 'done';
   if (card.alarm === true && !ready && card.status !== 'done' && !card.deleted) return 'alarm';
-  // The clock still wins: what is about to start is shown as such even when he is ready for it.
   if (isIncoming(card, now)) return 'incoming';
   if (card.type === 'ASSIGNMENT') return 'assignment';
   if (ready) return 'progress';
@@ -203,7 +202,7 @@ export function minutesToStart(card: Card, now: Date): number | null {
 
 /** Open, happening at a time, and from an hour before the start until 15 minutes after it. Shown as an alarm. */
 export function isIncoming(card: Card, now: Date): boolean {
-  if (card.status !== 'open' || card.deleted || !isEasyToMiss(card)) return false;
+  if (card.status !== 'open' || card.deleted || card.ready || !isEasyToMiss(card)) return false;
   const start = startTime(card);
   if (!start) return false;
   const t = now.getTime() - start.getTime();

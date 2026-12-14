@@ -232,3 +232,12 @@ describe('ready', () => {
     expect(onTodayBoard(done, now)).toBe(false);
   });
 });
+
+describe('ready and about to start', () => {
+  it('is not an alarm once he is ready', () => {
+    const now = new Date('2026-12-14T13:40:00+09:00');
+    const card: Card = { id: 'x', status: 'open', for: 'you', type: 'TASK', due: '2026-12-14T14:00:00+09:00', incoming: true };
+    expect(bandOf(card, now)).toBe('incoming');
+    expect(bandOf({ ...card, ready: { at: now.toISOString() } }, now)).toBe('progress');
+  });
+});
