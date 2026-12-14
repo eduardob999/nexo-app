@@ -8,7 +8,7 @@ import { onlyDone } from './shelf';
 import type { RestRec } from './restmodel';
 import type { EditRequest } from './modules/fude/edits';
 import { mergeById } from './trips';
-import { sortChat, type ChatMsg } from './chatlogic';
+import { sortChat, type ChatFile, type ChatMsg } from './chatlogic';
 import { bedDate, isoLocal, nightKey, planDoc, wakeDate, type SleepPlan, type SleepRec } from './sleepmodel';
 
 const root = (uid: string) => ['users', uid] as const;
@@ -636,9 +636,9 @@ export function watchChat(uid: string, onMsgs: (m: ChatMsg[]) => void, onError: 
 }
 
 /** One message from him. Firestore queues the write offline, so this resolves when it is saved or synced. */
-export function sendChat(uid: string, text: string): Promise<void> {
+export function sendChat(uid: string, text: string, files: ChatFile[] = []): Promise<void> {
   const id = String(Date.now());
-  return setDoc(doc(db, ...root(uid), 'chat', id), { by: 'you', text, ts: new Date().toISOString(), status: 'new' });
+  return setDoc(doc(db, ...root(uid), 'chat', id), { by: 'you', text, ts: new Date().toISOString(), status: 'new', ...(files.length ? { files } : {}) });
 }
 
 // ---- deletes -------------------------------------------------------------------------------------

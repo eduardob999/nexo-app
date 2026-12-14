@@ -342,7 +342,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       { id: '2', by: 'nexo', text: 'Two things: the bicycle registration at 11:00 (bring your ID card) and the lab seminar at 15:00 in Building 3, room 204.', ts: at(1), route: 'answer' },
       { id: '3', by: 'you', text: 'Add a task: buy stamps, and move the seminar prep to tomorrow', ts: at(3), status: 'done' },
       { id: '4', by: 'nexo', text: 'Done. Details: https://example.org/stamps', ts: at(4), route: 'act', did: ['Added card: Buy stamps', 'Moved Seminar prep to Fri 6 Nov'] },
-      { id: '5', by: 'you', text: 'When do I need to leave tomorrow?', ts: at(6), status: 'working' },
+      { id: '5', by: 'you', text: 'When do I need to leave tomorrow?', ts: at(6), status: 'working', note: 'Checking Google Calendar' },
     ];
     return <Chat msgs={msgs} onBack={() => {}} onSend={() => {}} />;
   }

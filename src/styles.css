@@ -991,3 +991,5 @@ a.icon-btn { color: inherit; text-decoration: none; }
 /* Controls flush against a clipped container (the Call Nexo pill, a relay row) draw the ring inside their own box. */
 .eco :where(.call, .mail-seg, .relay-head):focus-visible { outline-offset: calc(-1 * var(--eco-focus-width)); }
 .row-actions { flex-wrap: wrap; } .row-actions .chip-btn { white-space: nowrap; }
+
+.chat-attach { flex: none; color: var(--muted); cursor: pointer; }

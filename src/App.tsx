@@ -339,7 +339,7 @@ function OwnerApp() {
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
   if (route.name === 'chat') {
-    return <Suspense fallback={<Loading />}><Chat msgs={chat} onBack={() => { window.location.hash = '#/'; }} onSend={(t) => { void sendChat(user.uid, t); }} /></Suspense>;
+    return <Suspense fallback={<Loading />}><Chat msgs={chat} onBack={() => { window.location.hash = '#/'; }} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense>;
   }
 
   if (route.name === 'card') {
