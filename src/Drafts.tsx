@@ -1,4 +1,5 @@
 import { ConfirmButton } from './ConfirmButton';
+import { knownAddresses, Recipients, type Lists } from './Recipients';
 import { useState } from 'react';
 import { useEffect, useMemo } from 'react';
 import { diffWords, type Hunk } from './modules/fude/diff';
@@ -26,6 +27,7 @@ interface Props {
   /** Uploads to Drive, puts the files on the linked card and attaches them to the draft. */
   onUpload?: ((draft: Draft, files: File[]) => Promise<void>) | undefined;
   nexo?: NexoStatus | null | undefined;
+  onRecipients?: ((draft: Draft, lists: Lists) => void) | undefined;
   /** The Fude helper's live edits: ask with his list, watch the answer, drop it. */
   onAskEdits?: ((draft: Draft, list: string) => Promise<void>) | undefined;
   watchEdits?: ((draftId: string, on: (r: EditRequest | null) => void) => () => void) | undefined;
@@ -235,7 +237,7 @@ function ModifyBox({ draft, onAskEdits, watchEdits, onClearEdits, onEdit }: { dr
   );
 }
 
-function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevise, onAnswer, cards, watchPics, onAttachExisting, onDetach, onUpload, onAskEdits, watchEdits, onClearEdits }: { draft: Draft } & Omit<Props, 'drafts'>) {
+function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevise, onAnswer, cards, watchPics, onAttachExisting, onDetach, onUpload, onAskEdits, watchEdits, onClearEdits, onRecipients, known }: { draft: Draft; known: string[] } & Omit<Props, 'drafts'>) {
   const card = cards?.find((c) => c.id === draft.linkedNote);
   const attachProps = { draft, card, watchPics, onAttachExisting, onDetach, onUpload };
   const nAtt = (draft.attachments ?? []).length;
@@ -276,6 +278,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
         </div>
         {flash || draft.copiedAt ? <span className="pill-ok">COPIED</span> : null}
       </div>
+      {onRecipients ? <Recipients draft={draft} known={known} onSave={(l) => onRecipients(draft, l)} /> : null}
       {draft.editedAt ? <p className="d-sends">Edited by you {dayHm(draft.editedAt)}</p> : null}
       {draft.revisedAt && !revising ? <p className="d-sends">Revised by Nexo {dayHm(draft.revisedAt)}</p> : null}
       {draft.status === 'needs-info' && draft.answeredAt ? <p className="d-sends">You answered {dayHm(draft.answeredAt)}, Nexo redrafts it next</p> : null}
@@ -333,7 +336,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
               {armed ? 'Tap again to send' : 'Send'}
             </button>
           )}
-          {armed ? <p className="send-confirm">{to ? `To ${to}` : 'No address on this draft'}{draft.subject ? ` · ${draft.subject}` : ''}</p> : null}
+          {armed ? <p className="send-confirm">{to ? `To ${to}` : 'No address on this draft'}{draft.cc?.length ? ` · Cc ${draft.cc.join(', ')}` : ''}{draft.bcc?.length ? ` · Bcc ${draft.bcc.join(', ')}` : ''}{draft.subject ? ` · ${draft.subject}` : ''}</p> : null}
           <div className="draft-actions">
             <button className="copy-main alt" onClick={copy}>{flash || draft.copiedAt ? 'Copy again' : 'Copy'}</button>
             <button className="chip-btn" onClick={() => onSent(draft.id)}>I sent it</button>
@@ -352,9 +355,10 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
   );
 }
 
-export function Drafts({ drafts, onCopied, onSent, onDiscard, onSend, onEdit, onRevise, onAnswer, onMailCheck, nexo, cards, watchPics, onAttachExisting, onDetach, onUpload, onAskEdits, watchEdits, onClearEdits }: Props) {
+export function Drafts({ drafts, onCopied, onSent, onDiscard, onSend, onEdit, onRevise, onAnswer, onMailCheck, nexo, cards, watchPics, onAttachExisting, onDetach, onUpload, onAskEdits, watchEdits, onClearEdits, onRecipients }: Props) {
   const [asked, setAsked] = useState(0);
   const pending = Boolean(nexo?.mailCheckSince) || Date.now() - asked < 60_000;
+  const known = knownAddresses(drafts);
   const waiting = drafts.filter((d) => d.status !== 'sent');
   const dayAgo = Date.now() - 24 * 3600_000;
   const sent = drafts.filter((d) => d.status === 'sent' && Date.parse(d.sentAt ?? '') > dayAgo);
@@ -377,7 +381,7 @@ export function Drafts({ drafts, onCopied, onSent, onDiscard, onSend, onEdit, on
       ) : null}
       {waiting.length === 0 ? <p className="empty">No drafts waiting.</p> : null}
       <ul className="drafts">
-        {waiting.map((d) => <DraftCard key={d.id} draft={d} onCopied={onCopied} onSent={onSent} onDiscard={onDiscard} onSend={onSend} onEdit={onEdit} onRevise={onRevise} onAnswer={onAnswer} cards={cards} watchPics={watchPics} onAttachExisting={onAttachExisting} onDetach={onDetach} onUpload={onUpload} onAskEdits={onAskEdits} watchEdits={watchEdits} onClearEdits={onClearEdits} />)}
+        {waiting.map((d) => <DraftCard key={d.id} draft={d} onCopied={onCopied} onSent={onSent} onDiscard={onDiscard} onSend={onSend} onEdit={onEdit} onRevise={onRevise} onAnswer={onAnswer} cards={cards} watchPics={watchPics} onAttachExisting={onAttachExisting} onDetach={onDetach} onUpload={onUpload} onAskEdits={onAskEdits} watchEdits={watchEdits} onClearEdits={onClearEdits} onRecipients={onRecipients} known={known} />)}
         {sent.map((d) => <SentLine key={d.id} draft={d} />)}
       </ul>
       {earlier.length > 0 ? (

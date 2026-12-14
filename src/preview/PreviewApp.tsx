@@ -102,7 +102,7 @@ const ENTRIES: Entry[] = [
 ];
 const svgThumb = (c: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/><rect x="20" y="14" width="56" height="44" fill="#fff" opacity=".8"/></svg>`)}`;
 const DRAFTS: Draft[] = [
-  { id: 'd1', linkedNote: 'b', status: 'drafted', to: ['housing@example.org'], subject: 'Re: Lease form for the winter term', text: 'Dear Tanaka-san,\n\nThank you for the reminder. I will bring the signed lease form and a copy of my residence card to the office on Monday morning. Please let me know if anything else is needed.' },
+  { id: 'd1', linkedNote: 'b', status: 'drafted', to: ['housing@example.org'], cc: ['a.very.long.address.example@dept.example.org'], subject: 'Re: Lease form for the winter term', text: 'Dear Tanaka-san,\n\nThank you for the reminder. I will bring the signed lease form and a copy of my residence card to the office on Monday morning. Please let me know if anything else is needed.' },
   { id: 'd2', status: 'drafted', copiedAt: '2026-11-01T10:00:00+09:00', to: ['events@example.org'], subject: 'Re: Thank you for the invitation', text: 'Thank you very much for the invitation. I look forward to the seminar on Monday afternoon.' },
   { id: 'd4', status: 'drafted', to: ['friend@example.org'], subject: 'Re: Saturday', text: 'See you Saturday.', sendRequestedAt: new Date(Date.now() - 4 * 60_000).toISOString() },
   { id: 'd5', status: 'sent', to: ['friend@example.org'], subject: 'Re: Dinner', text: 'x', sentAt: new Date(Date.now() - 3600_000).toISOString(), sentBy: 'nexo' },
@@ -521,7 +521,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'drafts') {
     return (
       <>
-        <Drafts drafts={DRAFTS} cards={FIXTURES} onDetach={() => {}} onAttachExisting={() => {}} onUpload={async () => {}} watchPics={(_id, on) => { on([{ id: 'f1', thumb: svgThumb('#4a7') }, { id: 'f2', thumb: svgThumb('#57a') }]); return () => {}; }} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} onMailCheck={() => {}} />
+        <Drafts drafts={DRAFTS} cards={FIXTURES} onDetach={() => {}} onAttachExisting={() => {}} onUpload={async () => {}} watchPics={(_id, on) => { on([{ id: 'f1', thumb: svgThumb('#4a7') }, { id: 'f2', thumb: svgThumb('#57a') }]); return () => {}; }} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} onMailCheck={() => {}} onRecipients={() => {}} />
         <TabBar current="drafts" draftCount={DRAFTS.length} />
       </>
     );

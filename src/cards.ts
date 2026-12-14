@@ -292,6 +292,14 @@ export function detachFromDraft(uid: string, draft: Draft, fileId: string): Prom
   return batch.commit();
 }
 
+/** Replace To, Cc and Bcc on a draft. */
+export function setRecipients(uid: string, draft: Draft, lists: { to: string[]; cc: string[]; bcc: string[] }): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(draftRef(uid, draft.id), { ...lists });
+  intent(batch, uid, { type: 'draft', action: 'recipients', draftId: draft.id, ...lists });
+  return batch.commit();
+}
+
 /** He supplies the missing detail on a needs-info draft; Nexo redrafts with it. */
 export function answerDraft(uid: string, draft: Draft, detail: string): Promise<void> {
   const batch = writeBatch(db);
