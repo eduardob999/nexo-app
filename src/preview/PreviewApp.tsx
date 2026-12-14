@@ -164,7 +164,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none)$/.exec(which)?.[1] ?? 'absent');
   if (which.startsWith('eco-')) {
-    return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
+    return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which.startsWith('browse-eco-')) {
     return (<><Browse uid="preview" nexoCount={1} draftCount={DRAFTS.length} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
@@ -530,7 +530,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   return (
     <>
-      <Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} withDraft={new Set(['b'])} waiting={3} info={INFO}
+      <Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onCallNexo={() => {}} withDraft={new Set(['b'])} waiting={3} info={INFO}
         relays={[{ id: 'P-016', target: 'Perplexity', mode: 'Pro Search', status: 'open', topic: 'Visa renewal: which documents and where', prompt: 'P-016\n\nWhat documents does a status extension need in Kyoto?' }]} />
       <TabBar current="today" draftCount={DRAFTS.length} />
     </>

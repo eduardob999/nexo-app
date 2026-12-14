@@ -1,7 +1,7 @@
 import { isHis } from './nexo';
 import type { Card } from './types';
 
-export type Band = 'alarm' | 'incoming' | 'assignment' | 'qa' | 'urgent' | 'overdue' | 'today' | 'prep' | 'other';
+export type Band = 'alarm' | 'incoming' | 'assignment' | 'qa' | 'urgent' | 'overdue' | 'today' | 'progress' | 'progress' | 'prep' | 'other';
 
 const DAY = 86_400_000;
 /** How far ahead each kind of card is allowed to appear under Preparation. */
@@ -40,9 +40,12 @@ function isNotice(card: Card): boolean {
  * lives in Upcoming and Search.
  */
 export function bandOf(card: Card, now: Date): Band {
-  if (card.alarm === true && card.status !== 'done' && !card.deleted) return 'alarm';
+  const ready = !!card.ready && card.status !== 'done';
+  if (card.alarm === true && !ready && card.status !== 'done' && !card.deleted) return 'alarm';
+  // The clock still wins: what is about to start is shown as such even when he is ready for it.
   if (isIncoming(card, now)) return 'incoming';
   if (card.type === 'ASSIGNMENT') return 'assignment';
+  if (ready) return 'progress';
   if (isQA(card)) return 'qa';
   const due = card.due ? parseDue(card.due) : null;
   const valid = due !== null && !Number.isNaN(due.getTime());
@@ -63,7 +66,7 @@ export function bandOf(card: Card, now: Date): Band {
   return days <= horizon ? 'prep' : 'other';
 }
 
-const ORDER: Record<Band, number> = { alarm: -1, incoming: 0, assignment: 1, qa: 2, urgent: 3, overdue: 4, today: 5, prep: 6, other: 7 };
+const ORDER: Record<Band, number> = { alarm: -1, incoming: 0, assignment: 1, qa: 2, urgent: 3, overdue: 4, today: 5, progress: 6, prep: 7, other: 8 };
 
 /** A question Nexo put to him, or an answer he asked for: both are highly relevant, so they are pinned on Today at any date. */
 export function isQA(card: Card): boolean {
@@ -140,6 +143,7 @@ export function postpone(due: string | null | undefined, now: Date): string {
  * does not make it vanish from the day.
  */
 export function onTodayBoard(card: Card, now: Date): boolean {
+  if (readyExpired(card, now)) return false;
   if (card.for === 'you' || isHis(card) || isQA(card)) return true;
   // His move is made and Nexo owes the next one: the card stays off his board until Nexo answers (his words, 2026-11-11).
   if (card.for === 'nexo' && card.last?.by === 'eduardo') return false;
@@ -227,4 +231,32 @@ export function isGetReady(card: Card, now: Date): boolean {
   if (days <= 1 || card.prio === 'high' || (card.lead ?? 0) > 0) return true;
   const open = (card.bring ?? []).some((b) => !b.got) || (card.items ?? []).some((i) => !i.done && !i.deleted);
   return days <= READY_DAYS && open;
+}
+
+/**
+ * When a card he marked Ready should leave by itself: the end of its hour window or last day, the deadline
+ * time, one hour after the start of a calendar event with no end, or the end of the day. An assignment has
+ * none, because it stays on his board until it is submitted.
+ */
+export function readyUntil(card: Card, now: Date): string | undefined {
+  if (card.type === 'ASSIGNMENT') return undefined;
+  const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+  const due = card.due ? parseDue(card.due) : null;
+  if (!due || Number.isNaN(due.getTime())) return endOfDay(now).toISOString();
+  const raw = String(card.dueEnd ?? '');
+  const hm = windowEnd(raw);
+  const lastDay = /^\d{4}-\d\d-\d\d/.test(raw) ? parseDue(raw.slice(0, 10)) : null;
+  let end: Date;
+  if (lastDay && !hm) end = endOfDay(lastDay);
+  else if (hm) {
+    const day = lastDay ?? due;
+    end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Number(hm.slice(0, 2)), Number(hm.slice(3, 5)));
+  } else if ((card.due as string).length <= 10) end = endOfDay(due);
+  else end = new Date(due.getTime() + (card.calEvent ? 3600_000 : 0));
+  return (end.getTime() > now.getTime() ? end : endOfDay(now)).toISOString();
+}
+
+export function readyExpired(card: Card, now: Date): boolean {
+  const until = card.ready?.until;
+  return card.status !== 'done' && card.type !== 'ASSIGNMENT' && !!until && new Date(until).getTime() <= now.getTime();
 }

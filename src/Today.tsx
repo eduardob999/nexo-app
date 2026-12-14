@@ -1,3 +1,4 @@
+import { DISCARD_REASONS } from './cards.ts';
 import { useState } from 'react';
 import { cardTags, holidayLine, placeLabel, placeUrl, ringClass, tagKey } from './cardmeta';
 import { isHis, nexoSection, SECTION_LABEL, SECTION_ORDER } from './nexo';
@@ -25,6 +26,8 @@ interface Props {
   onFude?: ((card: Card) => void) | undefined;
   onDone: (card: Card) => void;
   onLater: (card: Card) => void;
+  onReady?: ((card: Card) => void) | undefined;
+  onDiscard?: ((card: Card, reason: string) => void) | undefined;
   /** Join the picked cards into one. Nothing is deleted: the originals are closed and point at the new card. */
   onJoin?: ((cards: Card[]) => void) | undefined;
   onCallNexo: (mail?: boolean) => void;
@@ -57,11 +60,11 @@ interface Props {
 }
 
 const BAND_LABEL: Record<Band, string> = {
-  alarm: 'Alarm', incoming: 'Incoming', assignment: 'Assignments', qa: 'Questions and answers', urgent: 'Urgent', overdue: 'Overdue', today: 'Today', prep: 'Preparation', other: 'Later',
+  alarm: 'Alarm', incoming: 'Incoming', assignment: 'Assignments', qa: 'Questions and answers', urgent: 'Urgent', overdue: 'Overdue', today: 'Today', progress: 'In progress', prep: 'Preparation', other: 'Later',
 };
 /** Today shows five groups. Nexo's own lane has no date rules of its own, so it also shows the rest. */
 const HEALTH_LABEL = { ok: 'online', late: 'late', offline: 'OFFLINE', blocked: 'BLOCKED', asleep: 'asleep' } as const;
-const YOU_BANDS: Band[] = ['alarm', 'incoming', 'assignment', 'qa', 'urgent', 'overdue', 'today', 'prep'];
+const YOU_BANDS: Band[] = ['alarm', 'incoming', 'assignment', 'qa', 'urgent', 'overdue', 'today', 'progress', 'prep'];
 const NEXO_BANDS: Band[] = [...YOU_BANDS, 'other'];
 
 function CalendarIcon() {
@@ -128,8 +131,9 @@ function PrepDetail({ card }: { card: Card }) {
   );
 }
 
-function Row({ onFude, card, now, onDone, onLater, hasDraft, closeable = false, pick = NOPICK }: { onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; hasDraft: boolean; closeable?: boolean; pick?: PickProps }) {
+function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, hasDraft, closeable = false, pick = NOPICK }: { onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; onReady?: Props['onReady']; onDiscard?: Props['onDiscard']; hasDraft: boolean; closeable?: boolean; pick?: PickProps }) {
   const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState(false);
   const band = bandOf(card, now);
   const title = card.title ?? card.id;
   const mins = band === 'incoming' ? minutesToStart(card, now) : null;
@@ -148,6 +152,7 @@ function Row({ onFude, card, now, onDone, onLater, hasDraft, closeable = false, 
           <span className="row-title">{isNewCard(card) ? <i className="new-dot" aria-label="New message from Nexo" /> : null}{title}</span>
           <span className="row-meta">
             {cardTags(card).map((t) => <span key={t} className={`tagchip tag-${tagKey(t)}`}>{t}</span>)}
+            {card.ready ? <span className="tagchip tag-progress">In progress</span> : null}
             {mins !== null ? <span className="countdown">{countdownText(mins)}</span> : null}
             {heat ? <span className={`heat-chip heat-${heat.level}${approaching ? ' big' : ''}`}>{heat.label}</span> : null}
             <CalendarIcon />{dueText(card, now)}
@@ -174,6 +179,14 @@ function Row({ onFude, card, now, onDone, onLater, hasDraft, closeable = false, 
           <div className="row-actions">
             <a className="chip-btn link" href={`#/card/${card.id}`}>Open</a>
             <button className="chip-btn" onClick={() => onLater(card)}>Later</button>
+            {onReady ? <button className="chip-btn" onClick={() => { setOpen(false); onReady(card); }}>{card.ready ? 'Not ready' : 'Ready'}</button> : null}
+            {onDiscard ? <button className="chip-btn" aria-expanded={why} onClick={() => setWhy(!why)}>Discard</button> : null}
+          </div>
+        ) : null}
+        {open && why && onDiscard ? (
+          <div className="row-actions" role="group" aria-label="Why discard it">
+            <span className="mut">Why?</span>
+            {DISCARD_REASONS.map((r) => <button key={r} className="chip-btn" onClick={() => onDiscard(card, r)}>{r}</button>)}
           </div>
         ) : null}
       </div>
@@ -186,7 +199,7 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
   return cards.find((c) => c.type === 'HOLIDAY' && (c.due ?? '').slice(0, 10) === k);
 }
 
-export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
+export function Today({ onFude, cards, now, fromCache, onDone, onLater, onReady, onDiscard, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
   const mine = sortQueue(cards.filter((c) => (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
   // Alarms sit directly under the title, above the panels, so nothing is above them: a mail from his supervisor
@@ -252,7 +265,7 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, 
         <section className="panel alarm-panel" aria-label="Alarm">
           <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>
           <ul className="rows">
-            {alarms.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
+            {alarms.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
           </ul>
         </section>
       ) : null}
@@ -279,7 +292,7 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, 
             <section key={g.key}>
               <h2 className={`band-title sec-${g.key}`}>{SECTION_LABEL[g.key]} <span>{g.items.length}</span></h2>
               <ul className="rows">
-                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} hasDraft={withDraft?.has(c.id) ?? false} closeable={g.key === 'close'} pick={pickFor(c)} />)}
+                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} hasDraft={withDraft?.has(c.id) ?? false} closeable={g.key === 'close'} pick={pickFor(c)} />)}
               </ul>
             </section>
           ))}
@@ -290,7 +303,7 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, 
             <section key={g.key}>
               <h2 className={`band-title band-${g.key === 'later-prep' ? 'other' : g.band}`}>{g.label} <span>{g.items.length}</span></h2>
               <ul className="rows">
-                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
+                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
               </ul>
             </section>
           ))}

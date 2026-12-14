@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandOf, isQA, countdownText, isEasyToMiss, isIncoming, meetingLink, minutesToStart, onTodayBoard, postpone, sortQueue, isGetReady } from './urgency';
+import { bandOf, isQA, countdownText, isEasyToMiss, isIncoming, meetingLink, minutesToStart, onTodayBoard, postpone, sortQueue, isGetReady, readyUntil, readyExpired } from './urgency';
 import type { Card } from './types';
 
 const now = new Date('2026-11-02T12:00:00+09:00');
@@ -204,5 +204,31 @@ describe('Preparation in two levels', () => {
     expect(isGetReady(c('t', { due: '2026-11-05', type: 'TRIP', bring: [{ t: 'ID' }] }), now)).toBe(true);
     expect(isGetReady(c('u', { due: '2026-11-06', type: 'TRIP', bring: [{ t: 'ID' }] }), now)).toBe(false);
     expect(isGetReady(c('v', { due: '2026-11-05', type: 'TRIP', bring: [{ t: 'ID', got: true }] }), now)).toBe(false);
+  });
+});
+
+describe('ready', () => {
+  const now = new Date('2026-12-14T13:00:00+09:00');
+  const c = (x: Partial<Card>): Card => ({ id: 'r', status: 'open', for: 'you', type: 'TASK', prio: 'high', due: '2026-12-14', ...x });
+
+  it('leaves the high bands, and an assignment keeps its own', () => {
+    expect(bandOf(c({ ready: { at: now.toISOString() } }), now)).toBe('progress');
+    expect(bandOf(c({ alarm: true, ready: { at: now.toISOString() } }), now)).toBe('progress');
+    expect(bandOf(c({ type: 'ASSIGNMENT', ready: { at: now.toISOString() } }), now)).toBe('assignment');
+  });
+
+  it('ends at the deadline, the end of the window, or the end of the day', () => {
+    const at = (x: Partial<Card>) => new Date(readyUntil(c(x), now) as string).getTime();
+    expect(at({ due: '2026-12-14T17:00:00+09:00' })).toBe(new Date('2026-12-14T17:00:00+09:00').getTime());
+    expect(at({ due: '2026-12-16' })).toBe(new Date(2026, 11, 16, 23, 59, 59).getTime());
+    expect(at({ due: '2026-12-01' })).toBe(new Date(2026, 11, 14, 23, 59, 59).getTime());
+    expect(at({ due: '2026-12-14', dueEnd: '2026-12-18' })).toBe(new Date(2026, 11, 18, 23, 59, 59).getTime());
+    expect(readyUntil(c({ type: 'ASSIGNMENT' }), now)).toBeUndefined();
+  });
+
+  it('is gone from Today once its time has passed', () => {
+    const done = c({ ready: { at: now.toISOString(), until: '2026-12-14T12:00:00+09:00' } });
+    expect(readyExpired(done, now)).toBe(true);
+    expect(onTodayBoard(done, now)).toBe(false);
   });
 });

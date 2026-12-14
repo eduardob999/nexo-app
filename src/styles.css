@@ -276,6 +276,7 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .qchip:active { background: var(--chip); }
 .thread { padding-bottom: calc(300px + env(safe-area-inset-bottom)); }
 .tagchip { padding: 1px 7px; border-radius: 6px; background: var(--chip); color: var(--muted); font: 600 11px/18px var(--mono); letter-spacing: .04em; }
+.tagchip.tag-progress { background: var(--tg-class-t); color: var(--tg-class); }
 .tagchip.tag-task { background: var(--tg-task-t); color: var(--tg-task); } .tagchip.tag-info { background: var(--tg-info-t); color: var(--tg-info); } .tagchip.tag-question { background: var(--tg-question-t); color: var(--tg-question); } .tagchip.tag-answer { background: var(--tg-answer-t); color: var(--tg-answer); } .tagchip.tag-assignment { background: var(--tg-assignment-t); color: var(--tg-assignment); } .tagchip.tag-trip { background: var(--tg-trip-t); color: var(--tg-trip); } .tagchip.tag-holiday { background: var(--tg-holiday-t); color: var(--tg-holiday); } .tagchip.tag-nexo { background: var(--tg-nexo-t); color: var(--tg-nexo); } .tagchip.tag-meeting { background: var(--tg-meeting-t); color: var(--tg-meeting); } .tagchip.tag-class { background: var(--tg-class-t); color: var(--tg-class); } 
 /* the Done ring takes the tag colour; a TASK keeps its band colour (ringClass in cardmeta.ts adds no class for it) */
 .row.tag-info { --ring: var(--tg-info); --tint: var(--tg-info-t); } .row.tag-question { --ring: var(--tg-question); --tint: var(--tg-question-t); } .row.tag-answer { --ring: var(--tg-answer); --tint: var(--tg-answer-t); } .row.tag-assignment { --ring: var(--tg-assignment); --tint: var(--tg-assignment-t); } .row.tag-trip { --ring: var(--tg-trip); --tint: var(--tg-trip-t); } .row.tag-holiday { --ring: var(--tg-holiday); --tint: var(--tg-holiday-t); } .row.tag-nexo { --ring: var(--tg-nexo); --tint: var(--tg-nexo-t); } .row.tag-meeting { --ring: var(--tg-meeting); --tint: var(--tg-meeting-t); } .row.tag-class { --ring: var(--tg-class); --tint: var(--tg-class-t); } 
@@ -989,3 +990,4 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .eco .field:has(> .add-input:focus-visible) { outline: var(--eco-focus-width) solid var(--eco-brand); outline-offset: 4px; border-radius: 12px; }
 /* Controls flush against a clipped container (the Call Nexo pill, a relay row) draw the ring inside their own box. */
 .eco :where(.call, .mail-seg, .relay-head):focus-visible { outline-offset: calc(-1 * var(--eco-focus-width)); }
+.row-actions { flex-wrap: wrap; } .row-actions .chip-btn { white-space: nowrap; }

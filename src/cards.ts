@@ -118,6 +118,29 @@ export function markLater(uid: string, card: Card): Promise<void> {
   return batch.commit();
 }
 
+export const DISCARD_REASONS = ['Not needed', 'Not interested', 'Duplicate', 'Out of date', 'Can\u2019t make it', 'Nexo got it wrong'];
+
+/** Ready on, or off again with `null`. */
+export function markReady(uid: string, id: string, ready: { at: string; until?: string } | null): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, ...root(uid), 'cards', id), { ready: ready ?? deleteField() });
+  intent(batch, uid, { type: 'ready', cardId: id, ready });
+  return batch.commit();
+}
+
+/** Close a card he does not want, with his reason; its unsent drafts go with it, as with Done. */
+export function discardCard(uid: string, id: string, reason: string, unsentDrafts: string[] = []): Promise<void> {
+  const batch = writeBatch(db);
+  const at = new Date().toISOString();
+  batch.update(doc(db, ...root(uid), 'cards', id), { status: 'done', doneAt: at, discarded: { at, reason } });
+  for (const d of unsentDrafts) {
+    batch.update(draftRef(uid, d), { status: 'discarded', discardedAt: at });
+    intent(batch, uid, { type: 'draft', draftId: d, action: 'discarded' });
+  }
+  intent(batch, uid, { type: 'discard', cardId: id, reason, at });
+  return batch.commit();
+}
+
 /** A fresh card id, so a caller can attach files to a card it is about to create. */
 export function newCardId(now = new Date()): string {
   return `n${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 5)}`;

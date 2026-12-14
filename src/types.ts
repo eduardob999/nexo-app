@@ -33,6 +33,10 @@ export interface Card {
   trip?: boolean;
   /** Set on a card that mirrors a relay thread (a P- or G- card); it carries no type tag. */
   relay?: string;
+  /** He pressed Ready: in progress, off the high bands, and closed by itself after `until` (never for an assignment). */
+  ready?: { at: string; until?: string } | null;
+  /** He pressed Discard: the card is done and Nexo reads why. */
+  discarded?: { at: string; reason: string };
   /** Set when he reopens a finished card. */
   reopenedAt?: string;
   doneAt?: string;
