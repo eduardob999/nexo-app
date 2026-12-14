@@ -17,7 +17,7 @@ export function ChoresScreen({ data, actions, lang }: { data: KajiData; actions:
   const [edit, setEdit] = useState<{ task: TaskType; isNew: boolean } | null>(null);
   const [survey, setSurvey] = useState(false);
   const mine = data.survey[data.me] ?? {};
-  const unanswered = data.tasks.filter((x) => x.active && mine[x.id] === undefined).length;
+  const unanswered = data.tasks.filter((x) => x.active && !x.once && mine[x.id] === undefined).length;
   return (
     <>
       <div className="panel kaji-chorebar">
@@ -25,7 +25,7 @@ export function ChoresScreen({ data, actions, lang }: { data: KajiData; actions:
         <button className="chip-btn" onClick={() => setSurvey(true)}>{t(lang, 'baseline')}{unanswered ? ` (${unanswered})` : ''}</button>
       </div>
       <ul className="kaji-list panel">
-        {data.tasks.map((x) => (
+        {data.tasks.filter((x) => !x.once).map((x) => (
           <li key={x.id} className={`kaji-item ${x.active ? '' : 'kaji-dim'}`}>
             <i className="kaji-bar" style={{ background: CATEGORY_COLOR[x.category] }} />
             <span className="kaji-ic">{x.icon}</span>
@@ -99,7 +99,7 @@ function EditSheet({ lang, data, task, isNew, onSave, onClose }: { lang: Lang; d
 /** One tap per chore: how much do you mind it. Saved once, refined by the ratings afterwards. */
 function Survey({ lang, data, onSave, onClose }: { lang: Lang; data: KajiData; onSave: (a: Record<string, number>) => void; onClose: () => void }) {
   const [a, setA] = useState<Record<string, number>>(data.survey[data.me] ?? {});
-  const list = data.tasks.filter((x) => x.active);
+  const list = data.tasks.filter((x) => x.active && !x.once);
   return (
     <div className="scrim" onClick={onClose}>
       <div className="sheet kaji-sheet kaji-edit" role="dialog" aria-label={t(lang, 'baseline')} onClick={(e) => e.stopPropagation()}>

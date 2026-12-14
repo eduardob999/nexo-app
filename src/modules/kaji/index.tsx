@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ModuleProps } from '../types';
 import { estimateFor } from './adapt';
+import { suggestFor } from './board';
 import { migrateTasks } from './catalog';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
@@ -111,10 +112,16 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
     return () => window.clearTimeout(handle);
   }, [hid, house, tasks, members, estimates, log, busy, settings, away, awayDocs, swaps, notToday, slot, uid]);
 
+  const forBonus = useRef({ log, tasks, members, plan: computed.items });
+  forBonus.current = { log, tasks, members, plan: computed.items };
+
   const actions = useMemo<KajiActions | null>(() => {
     if (!hid) return null;
     return {
-      logDone: async (taskId, minutes, r, o) => { await logEvent(hid, { taskId, uid, kind: 'done', at: Date.now(), minutes, planned: o?.planned ?? false, ...(o?.start !== undefined ? { start: o.start } : {}), ...(o?.custom ? { custom: o.custom.slice(0, 80) } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.dislike ? { dislike: r.dislike } : {}), ...(r.enjoyment ? { enjoyment: r.enjoyment } : {}), ...(r.note?.trim() ? { note: r.note.trim().slice(0, 500) } : {}) });
+      logDone: async (taskId, minutes, r, o) => {
+        const f = forBonus.current;
+        const bonus = suggestFor(taskId, Date.now(), f.log, f.tasks, f.members, f.plan)?.uid === uid;
+        await logEvent(hid, { ...(bonus ? { bonus } : {}), taskId, uid, kind: 'done', at: Date.now(), minutes, planned: o?.planned ?? false, ...(o?.start !== undefined ? { start: o.start } : {}), ...(o?.custom ? { custom: o.custom.slice(0, 80) } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.dislike ? { dislike: r.dislike } : {}), ...(r.enjoyment ? { enjoyment: r.enjoyment } : {}), ...(r.note?.trim() ? { note: r.note.trim().slice(0, 500) } : {}) });
         // a bundled chore done in the same go is logged as done by the same person, so its frequency and the balance stay right
         for (const w of o?.with ?? []) await logEvent(hid, { taskId: w.taskId, uid, kind: 'done', at: Date.now(), minutes: w.minutes, planned: true, ...(o?.start !== undefined ? { start: o.start } : {}) });
       },

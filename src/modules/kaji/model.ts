@@ -61,6 +61,8 @@ export interface TaskType {
   /** Replaces the learned difficulty when set. */
   weightOverride?: number;
   active: boolean;
+  /** A one-off put on the day board for this day (YYYY-MM-DD); gone from the board once logged. */
+  once?: string;
 }
 
 export interface Member { uid: string; name: string; lang: Lang; role: 'owner' | 'member'; awayUntil?: string; share?: number }
@@ -87,6 +89,8 @@ export interface LogEvent {
   /** If part was done by someone else: [uid, minutes] pairs, this event's own minutes included. */
   split?: { uid: string; minutes: number }[];
   note?: string;
+  /** Done by the person the day board suggested: counts extra (Settings.pickBonus). */
+  bonus?: boolean;
   /** A one-off chore that is not in the catalog (taskId is "custom"): its name. */
   custom?: string;
   /** rescheduled / dismissed: when the chore was planned to start, where it went, and why. A dismissal always has a reason. */
@@ -116,6 +120,8 @@ export interface Settings {
   quiet: { from: string; to: string };
   /** Data questions: a person's spot-check rate floor. */
   askFloor: number;
+  /** Extra share of burden credited for doing the chore suggested to you. */
+  pickBonus?: number;
   /** When each of the three meals is eaten (breakfast, lunch, dinner). A person out of home across the middle of one eats it out. */
   meals?: { from: string; to: string }[];
   /** "Go out" with no return time: assumed back after this many minutes, unless "Back home" is pressed first. */
@@ -132,7 +138,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   windowDays: 28, burdenA: 0.6, burdenB: 0.2, bufferMin: 15, freezeMin: 120,
   slot: { from: '17:30', to: '21:30' }, lunch: { from: '12:15', to: '13:00' },
-  sleep: { from: '23:30', to: '07:00' }, quiet: { from: '22:30', to: '07:30' }, askFloor: 0.1,
+  sleep: { from: '23:30', to: '07:00' }, quiet: { from: '22:30', to: '07:30' }, askFloor: 0.1, pickBonus: 0.2,
   // Assumptions, 2026-11-22, to be corrected on More or by him: meal times, a four-hour outing, and the karma he proposed (50%, doubling
   // inside 14 days). The doubling cap (5, so at most 32 times) and the 3 tama tolerance are not his numbers.
   meals: [{ from: '07:00', to: '08:30' }, { from: '12:15', to: '13:00' }, { from: '19:00', to: '20:00' }],

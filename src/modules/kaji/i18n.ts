@@ -3,7 +3,7 @@ import type { Category, Lang } from './model';
 type Dict = Record<string, string>;
 const en: Dict = {
   kaji: 'Kaji', kajiSub: 'Housework, shared fairly',
-  today: 'Today', week: 'Week', balance: 'Balance', chores: 'Chores', more: 'More',
+  today: 'Today', week: 'Board', balance: 'Balance', chores: 'Chores', more: 'More',
   create: 'Create our household', join: 'Join', householdName: 'Household name', yourName: 'Your name', language: 'Language',
   setupAbout: 'Kaji splits the housework by how much each of you minds it, not only by minutes. Everything is editable.',
   inviteTitle: 'Invite the other person', inviteAbout: 'Type the Google address they sign in with. They open Nexo and tap Join.', invite: 'Invite', invited: 'Invited',
@@ -23,6 +23,7 @@ const en: Dict = {
   modeFixed: 'Fixed window (not timed)', modeMeasured: 'Timed', priorMinutes: 'Minutes (first guess)', windowFrom: 'From', windowTo: 'To', active: 'Active', withDinnerWash: 'Done with the after-dinner wash', withWord: 'with',
   allowed: 'Who can do it', everyone: 'Anyone', weightOverride: 'Fixed weight (tama)', history: 'Changes', historyTab: 'History', settings: 'Settings',
   share: 'Share of the work', buffer: 'Space around events (min)', freeze: 'Chores this close never move (min)', slot: 'Daily chore time', quiet: 'Quiet hours', burden: 'How much a chore you mind counts',
+  illDo: 'I will do it', addTask: 'Add a task', addTaskName: 'What needs doing?', usually: 'usually does it', usuallyDay: 'usually does it this day', fairShare: 'fair share', bonusNote: 'Doing the one suggested to you counts {p}% extra.', forDay: 'Day',
   adhoc: 'Not scheduled, logged when done', tidy: 'Tidy up',
   lists: 'Lists', newList: 'New list', addItem: 'Add an item, or paste several lines', clearDone: 'Clear done', noLists: 'No lists yet. Start with one of these.', listsAbout: 'Shared by both of you. Edits show up for the other person as they happen. Add a price after an item ("pan 250") and a bought item can go straight to Money.', toBuy: 'To buy', unpriced: 'without a price', boughtTitle: 'Bought. Add it to Money?', boughtAbout: 'Paid by you, split between both of you.', addToMoney: 'Add to Money', notNow: 'Not now', inMoney: 'in Money', suggestedLists: 'Start a list',
   house: 'House', money: 'Money', owesYou: 'owes you', youOwe: 'you owe', allEven: 'All even', addExpense: 'Add expense', settleUp: 'Settle up', paidBy: 'Paid by', forWho: 'For', forBoth: 'Both', forOnly: 'Only', what: 'What for', amount: 'Amount (yen)', thisMonth: 'This month', spent: 'spent', settled: 'Settled', youPaid: 'you paid', theyPaid: 'paid', deleteEntry: 'Delete', moneyAbout: 'Shared by both of you. Balances come from the entries, so deleting one fixes everything.',

@@ -62,7 +62,8 @@ export function balance(log: LogEvent[], tasks: TaskType[], estimates: Record<st
       const own = dislikeOf(ev, p.uid, est);
       row.weight += w;
       row.minutes += p.minutes;
-      row.burden += burdenOf(w, own, s);
+      // the bonus for doing what was suggested to you (the day board) goes to whoever logged it
+      row.burden += burdenOf(w, own, s) * (ev.bonus && p.uid === ev.uid ? 1 + (s.pickBonus ?? 0.2) : 1);
       for (const other of members) {
         if (other.uid === p.uid) continue;
         const theirs = est?.dislike[other.uid] ?? 3;
