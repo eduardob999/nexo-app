@@ -14,7 +14,7 @@ export interface Question { n: string; prompt: string; type?: ItemKind | undefin
 
 export interface ChatMsg { id: string; by: 'you' | 'tutor'; text: string; ts: string; n?: string; deep?: boolean }
 
-export interface ExportBlock { type: 'heading' | 'para' | 'note' | 'qa'; text?: string; n?: string; question?: string; answer?: string; options?: string[] }
+export interface ExportBlock { type: 'heading' | 'para' | 'note' | 'qa'; text?: string; n?: string; label?: string; question?: string; answer?: string; options?: string[] }
 export interface ExportSpec { title: string; subtitle?: string; blocks: ExportBlock[] }
 export interface ExportRec { id: string; format: 'pdf' | 'docx' | 'md'; name: string; mime: string; size: number; version: number; instructions: string[]; spec: ExportSpec; data: string; at: string }
 

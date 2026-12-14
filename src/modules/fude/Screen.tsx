@@ -125,7 +125,7 @@ function ExportPanel({ set, exports, onExport }: { set: HomeworkSet; exports: Ex
               <h3>{latest.spec.title}</h3>
               {latest.spec.subtitle ? <p className="mut">{latest.spec.subtitle}</p> : null}
               {latest.spec.blocks.map((b, i) => b.type === 'heading' ? <h4 key={i}>{b.text}</h4>
-                : b.type === 'qa' ? <div key={i} className="hw-exp-qa"><b>{b.n}. {b.question}</b>{(b.options ?? []).map((o) => <span key={o} className="mut">{o}</span>)}<span>{b.answer?.trim() ? b.answer : <i className="mut">(no answer)</i>}</span></div>
+                : b.type === 'qa' ? <div key={i} className="hw-exp-qa"><b>{(b.label ?? b.n) ? `${b.label ?? b.n}. ` : ''}{b.question}</b>{(b.options ?? []).map((o) => <span key={o} className="mut">{o}</span>)}<span>{b.answer?.trim() ? b.answer : <i className="mut">(no answer)</i>}</span></div>
                   : <p key={i} className={b.type === 'note' ? 'mut' : ''}>{b.text}</p>)}
             </div>
             {latest.instructions.length ? <p className="mut hw-exp-ins">Instructions so far: {latest.instructions.map((t, i) => `${i + 1}. ${t}`).join('  ')}</p> : null}
