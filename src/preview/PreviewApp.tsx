@@ -292,12 +292,14 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   if (which.startsWith('sleep-card')) {
     const nights = fakeNights();
-    const nowS = new Date(which === 'sleep-card-morning' ? '2026-11-06T07:10:00+09:00' : (which === 'sleep-card-asleep' || which === 'sleep-card-edit') ? '2026-11-06T00:05:00+09:00' : '2026-11-05T22:10:00+09:00');
+    const missedState = which === 'sleep-card-missed' || which === 'sleep-card-missed-add';
+    const nowS = missedState ? new Date('2026-11-06T10:30:00+09:00') : new Date(which === 'sleep-card-morning' ? '2026-11-06T07:10:00+09:00' : (which === 'sleep-card-asleep' || which === 'sleep-card-edit') ? '2026-11-06T00:05:00+09:00' : '2026-11-05T22:10:00+09:00');
     const open = { night: '2026-11-05', bed: isoLocal(new Date('2026-11-05T23:44:31+09:00')), wake: null, rating: null, factors: {}, note: '' } as SleepRec;
-    const recs = which === 'sleep-card-evening' ? nights : [...nights, open];
+    // Missed: last night (11-05) and 11-03 have no record, as when Go to bed was never pressed.
+    const recs = missedState ? nights.filter((r) => r.night !== '2026-11-05' && r.night !== '2026-11-03') : which === 'sleep-card-evening' ? nights : [...nights, open];
     const cs: Card[] = [{ id: 'e', status: 'open', for: 'you', title: 'Lecture, room A', due: '2026-11-06T09:00:00+09:00', place: 'Main campus campus' }];
     return (<><main className="screen"><header className="top"><div><span className="kicker">THURSDAY 5 NOVEMBER</span><h1>Today</h1></div></header>
-      <WakeSuggestion cards={cs} now={nowS} sleep={recs} onGoToBed={() => {}} onUndoBed={() => {}} onImUp={() => {}} onRate={() => {}} onEditTimes={() => {}} startOpen={which === 'sleep-card-edit' ? 'edit' : undefined} /></main><TabBar current="today" draftCount={0} /></>);
+      <WakeSuggestion cards={cs} now={nowS} sleep={recs} onGoToBed={() => {}} onUndoBed={() => {}} onImUp={() => {}} onRate={() => {}} onEditTimes={() => {}} onAddNight={() => {}} startOpen={which === 'sleep-card-edit' ? 'edit' : which === 'sleep-card-missed-add' ? 'add' : undefined} /></main><TabBar current="today" draftCount={0} /></>);
   }
   if (which === 'sleep-feedback') {
     return (<><Today cards={[]} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><SleepFeedbackPreview /></>);

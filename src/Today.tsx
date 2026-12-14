@@ -51,6 +51,7 @@ interface Props {
     onGoToBed: () => void; onUndoBed: (night: string) => void; onImUp: (night: string) => void;
     onRate: (night: string, rating: number | null, factors: Record<string, boolean | number>, note: string) => void;
     onEditTimes: (night: string, times: { bed?: [number, number]; wake?: [number, number] | null }) => void;
+    onAddNight?: (night: string, bed: [number, number], wake: [number, number], rating: number | null, factors: Record<string, boolean | number>, note: string) => void;
     onPlan: (plan: SleepPlan) => void;
   } | undefined;
 }
@@ -266,7 +267,7 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onJoin, 
       {lane === 'you' ? <Relays relays={relays} onAnswer={onAnswerRelay} onClose={onCloseRelay} /> : <Relays mode="answered" relays={answeredRelays} onAnswer={onAnswerRelay} onClose={onCloseRelay} />}
       {lane === 'you' ? <TodayStrip info={info} now={now} cards={cards} /> : null}
       {lane === 'you' ? <SunArc now={now.getTime()} next={nextTimed(cards, now.getTime())} /> : null}
-      {lane === 'you' ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onPlan={sleepActions?.onPlan} /> : null}
+      {lane === 'you' ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
       {lane === 'you' && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}
       {/* Card nmw9woh8bpsx: closest combini, station, toilet, pharmacy. Its own button, nothing runs until pressed. */}
       {lane === 'you' ? <Nearby /> : null}

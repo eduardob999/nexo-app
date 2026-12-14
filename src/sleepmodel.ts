@@ -298,6 +298,7 @@ export function planDoc(p: SleepPlan): { forNight: string; bedtime: string; wind
 export type SleepPhase =
   | { kind: 'asleep'; rec: SleepRec }
   | { kind: 'rate'; rec: SleepRec }
+  | { kind: 'missed'; night: string }
   | { kind: 'evening' }
   | { kind: 'none' };
 
@@ -316,7 +317,26 @@ export function phaseOf(recs: SleepRec[], now: Date): SleepPhase {
     if (since >= 0 && since < 18 * 3_600_000) return { kind: 'rate', rec: latest };
   }
   if (now.getHours() >= 18 || now.getHours() < 5) return { kind: 'evening' };
+  // His report, 2026-12-14: "sometimes when I wake up there is no button to register my sleep". Without a Go to bed press
+  // there was no record, so the day fell through to 'none' and the card vanished. A missing last night is now asked for.
+  const last = lastNight(now);
+  if (missedNights(recs, now).includes(last)) return { kind: 'missed', night: last };
   return { kind: 'none' };
+}
+
+/** The most recent night that has ended: before 05:00 the current one is still going, and from 12:00 tonight's key is today. */
+export function lastNight(now: Date): string {
+  const k = nightKey(now);
+  return now.getHours() < 5 || now.getHours() >= 12 ? addDays(k, -1) : k;
+}
+
+/** Nights of the last `days` with no record at all, newest first, so one he forgot to start can be filled in afterwards. */
+export function missedNights(recs: SleepRec[], now: Date, days = 7): string[] {
+  const have = new Set(recs.map((r) => r.night));
+  const out: string[] = [];
+  const last = lastNight(now);
+  for (let i = 0; i < days; i++) { const n = addDays(last, -i); if (!have.has(n)) out.push(n); }
+  return out;
 }
 
 /** Whether the open record should show "I'm up" rather than "Good night": from 04:00, or more than 3 hours after the bedtime. */

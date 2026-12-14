@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { clock, fullPrefs, suggestWake, ymd, type WakeDoc, type WakeFeedback, type WakePrefs, type WakeRecord } from './alarm';
 import { SleepFeedback } from './SleepFeedback';
 import { TimeField } from './TimeField';
-import { fmtHours, hhmm, isMorning, phaseOf, planDoc, planSleep, durationHours, type SleepPlan, type SleepRec } from './sleepmodel';
+import { bedDate, fmtHours, hhmm, isMorning, isoLocal, missedNights, parseKey, phaseOf, wakeDate, planDoc, planSleep, durationHours, type SleepPlan, type SleepRec } from './sleepmodel';
 import type { Card } from './types';
 
 interface Props {
@@ -17,9 +17,10 @@ interface Props {
   onImUp?: ((night: string) => void) | undefined;
   onRate?: ((night: string, rating: number | null, factors: Record<string, boolean | number>, note: string) => void) | undefined;
   onEditTimes?: ((night: string, times: { bed?: [number, number]; wake?: [number, number] | null }) => void) | undefined;
+  onAddNight?: ((night: string, bed: [number, number], wake: [number, number], rating: number | null, factors: Record<string, boolean | number>, note: string) => void) | undefined;
   onPlan?: ((plan: SleepPlan) => void) | undefined;
-  /** Preview only: open the feedback sheet or the time editor at once. */
-  startOpen?: 'feedback' | 'edit' | undefined;
+  /** Preview only: open the feedback sheet, the time editor or the late-entry sheet at once. */
+  startOpen?: 'feedback' | 'edit' | 'add' | undefined;
 }
 
 const WHY = { travel: 'to get ready and travel', home: 'to get ready', usual: '' } as const;
@@ -42,7 +43,7 @@ function EditTimes({ rec, onSave, onClose }: { rec: SleepRec; onSave: (t: { bed:
  * The sleep card on Today. Evening: the plan for tonight and a Go to bed button. After the button: Good night, and in the
  * morning I'm up, which opens the one feedback sheet. Without a record it keeps the old wake-up suggestion for tomorrow.
  */
-export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [], onGoToBed, onUndoBed, onImUp, onRate, onEditTimes, onPlan, startOpen }: Props) {
+export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [], onGoToBed, onUndoBed, onImUp, onRate, onEditTimes, onAddNight, onPlan, startOpen }: Props) {
   const prefs = fullPrefs(wake?.prefs);
   // After midnight the night still belongs to yesterday, so the wake it plans for is today's.
   const tomorrow = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() < 12 ? 0 : 1)));
@@ -53,6 +54,9 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
   const saved = wake?.log?.[tomorrow];
   const [sheet, setSheet] = useState(startOpen === 'feedback');
   const [editing, setEditing] = useState(startOpen === 'edit');
+  const missed = missedNights(sleep, now);
+  // The night being filled in after the fact. His ask, 2026-12-14: record every night even when he forgot to start it.
+  const [adding, setAdding] = useState<string | null>(startOpen === 'add' ? (missed[0] ?? null) : null);
 
   const plan = useMemo(() => planSleep({ recs: sleep, cards, now, prefs }), [sleep, cards, now.getHours(), now.getDate(), wake?.prefs?.usual, wake?.prefs?.leadTravel, wake?.prefs?.leadHome]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -75,6 +79,34 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
 
   const edit = (r: SleepRec) => (editing && onEditTimes ? <EditTimes rec={r} onSave={(t) => onEditTimes(r.night, t)} onClose={() => setEditing(false)} /> : null);
   const editLink = () => (onEditTimes && !editing ? <button className="linkish" onClick={() => setEditing(true)}>Edit times</button> : null);
+
+  const nightLabel = (n: string) => parseKey(n).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  // The normal sheet, opened on a record that does not exist yet: the plan's times as a starting guess, saved in one write.
+  const addSheet = () => {
+    if (!adding || !onAddNight) return null;
+    const b: [number, number] = [plan.bedAt.getHours(), plan.bedAt.getMinutes()];
+    const w: [number, number] = [plan.wakeAt.getHours(), plan.wakeAt.getMinutes()];
+    const draft: SleepRec = { night: adding, bed: isoLocal(bedDate(adding, ...b)), wake: isoLocal(wakeDate(adding, ...w)), rating: null };
+    return <SleepFeedback key={adding} rec={draft} onClose={() => setAdding(null)} onSave={(rating, f, n, _fb, times) => { onAddNight(adding, times?.bed ?? b, times?.wake ?? w, rating, f, n); setAdding(null); }} />;
+  };
+  // Earlier nights with no record, as small links, so a missed one stays fillable for a week.
+  const earlier = (skip: string | null) => {
+    const ns = missed.filter((n) => n !== skip).slice(0, 3);
+    if (!onAddNight || ns.length === 0) return null;
+    return <div className="sleep-links"><span className="mut">Not recorded:</span>{ns.map((n) => <button key={n} className="linkish" onClick={() => setAdding(n)}>{nightLabel(n)}</button>)}</div>;
+  };
+
+  if (phase.kind === 'missed') {
+    return (
+      <section className="wake sleepcard" aria-label="Record last night">
+        <span className="kicker">LAST NIGHT</span>
+        <p className="wake-q">Last night was not recorded.<span className="mut"> Enter when you slept and woke, and how rested you feel.</span></p>
+        {onAddNight ? <button className="copy-main big" onClick={() => setAdding(phase.night)}>Record last night</button> : null}
+        {earlier(phase.night)}
+        {addSheet()}
+      </section>
+    );
+  }
 
   if (phase.kind === 'asleep') {
     const r = phase.rec;
@@ -127,6 +159,8 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
         <span className="mut">{plan.reason}</span>
       </p>
       {onGoToBed ? <button className="copy-main big" onClick={onGoToBed}>Go to bed</button> : null}
+      {earlier(null)}
+      {addSheet()}
     </section>
   );
 }

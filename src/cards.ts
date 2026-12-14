@@ -718,6 +718,11 @@ export function rateSleep(uid: string, night: string, rating: number | null, fac
   return setDoc(sleepDoc(uid, night), { rating, factors, note, updatedAt: serverTimestamp() }, { merge: true });
 }
 
+/** A night he forgot to record, written afterwards with its times and rating. The `night` field is what watchSleep orders by. */
+export function addNight(uid: string, night: string, bed: [number, number], wake: [number, number], rating: number | null, factors: Record<string, boolean | number>, note: string): Promise<void> {
+  return setDoc(sleepDoc(uid, night), { night, bed: isoLocal(bedDate(night, bed[0], bed[1])), wake: isoLocal(wakeDate(night, wake[0], wake[1])), rating, factors, note, source: 'nexo-app-late', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
+}
+
 /** Fix a forgotten bedtime or wake time. Times are clock values on the night's own dates. */
 export function editSleep(uid: string, night: string, times: { bed?: [number, number]; wake?: [number, number] | null }): Promise<void> {
   const data: Record<string, unknown> = { updatedAt: serverTimestamp() };

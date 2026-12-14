@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PREFS } from './alarm';
-import { addDays, axisPos, bars, bedDate, durationHours, factorEffects, fallAsleepMinutes, fixTimes, fmtHours, isoLocal, isWeekendNight, learnedUsualWake, neededHours, nightKey, paybackMinutes, phaseOf, planSleep, sleepDebt, sleepStats, isMorning, type SleepRec } from './sleepmodel';
+import { addDays, axisPos, bars, bedDate, durationHours, factorEffects, fallAsleepMinutes, fixTimes, fmtHours, isoLocal, isWeekendNight, learnedUsualWake, neededHours, nightKey, paybackMinutes, phaseOf, lastNight, missedNights, planSleep, sleepDebt, sleepStats, isMorning, type SleepRec } from './sleepmodel';
 import type { Card } from './types';
 
 const L = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo - 1, d, h, mi);
@@ -180,7 +180,7 @@ describe('planSleep', () => {
 describe('phaseOf', () => {
   it('is evening from 18:00 with nothing recorded and none before', () => {
     expect(phaseOf([], L(2026, 11, 5, 19, 0)).kind).toBe('evening');
-    expect(phaseOf([], L(2026, 11, 5, 10, 0)).kind).toBe('none');
+    expect(phaseOf([], L(2026, 11, 5, 10, 0)).kind).toBe('missed');
   });
   it('is asleep while a bedtime has no wake, then asks for the rating once he is up', () => {
     const open = rec('2026-11-05', null);
@@ -189,6 +189,17 @@ describe('phaseOf', () => {
     const up = rec('2026-11-05', 8);
     expect(phaseOf([up], L(2026, 11, 6, 7, 30)).kind).toBe('rate');
     expect(phaseOf([{ ...up, rating: 4 }], L(2026, 11, 6, 7, 30)).kind).toBe('none');
+  });
+  it('asks for a night he forgot to record, at any hour of the day', () => {
+    // 2026-12-14: no Go to bed press left no record, and the card disappeared all day.
+    const p = phaseOf([rec('2026-11-03', 8)], L(2026, 11, 5, 10, 0));
+    expect(p).toEqual({ kind: 'missed', night: '2026-11-04' });
+    expect(phaseOf([], L(2026, 11, 5, 16, 0))).toEqual({ kind: 'missed', night: '2026-11-04' });
+    expect(phaseOf([{ ...rec('2026-11-04', 8), rating: 4 }], L(2026, 11, 5, 10, 0)).kind).toBe('none');
+    expect(lastNight(L(2026, 11, 5, 3, 0))).toBe('2026-11-03');
+    expect(lastNight(L(2026, 11, 5, 9, 0))).toBe('2026-11-04');
+    expect(lastNight(L(2026, 11, 5, 20, 0))).toBe('2026-11-04');
+    expect(missedNights([rec('2026-11-03', 8)], L(2026, 11, 5, 10, 0), 4)).toEqual(['2026-11-04', '2026-11-02', '2026-11-01']);
   });
   it('forgets an open record from more than a day ago', () => {
     expect(phaseOf([rec('2026-11-03', null)], L(2026, 11, 5, 19, 0)).kind).toBe('evening');
