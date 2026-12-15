@@ -77,9 +77,13 @@ export function watchCard(uid: string, id: string, on: (c: Card | null) => void)
   }, () => on(null));
 }
 
-/** The "call Nexo" button: the listener on the loop's machine turns this write into a tick. */
+/**
+ * The "call Nexo" button: the listener on the loop's machine turns this write into a tick. Merged, because the
+ * same document holds the alarm's learned prefs and log, which a plain overwrite erased on every press. A full
+ * call has no lane marker, so the one a lane call left is deleted here rather than by the overwrite.
+ */
 export function callNexo(uid: string): Promise<void> {
-  return setDoc(doc(db, ...root(uid), 'meta', 'wake'), { at: serverTimestamp() });
+  return setDoc(doc(db, ...root(uid), 'meta', 'wake'), { at: serverTimestamp(), lane: deleteField(), cardId: deleteField() }, { merge: true });
 }
 
 /**
@@ -183,7 +187,8 @@ export function addCard(uid: string, text: string, forWho: 'you' | 'nexo', due?:
   intent(batch, uid, { type: 'add', cardId: id, text, for: forWho, due: when, ts, entryId, prio, ...(items.length ? { items: items.map(({ id: iid, text: t }) => ({ id: iid, text: t })) } : {}) });
   // "Add and call Nexo": the wake goes in the same batch as the card, marked as a lane call so the loop answers
   // his unanswered cards only (no mail check, no calendar sweep) instead of running a full tick.
-  if (callNow) batch.set(doc(db, ...root(uid), 'meta', 'wake'), { at: serverTimestamp(), lane: true, cardId: id });
+  // Merged: the alarm's prefs and log live on the same document and were wiped by every press.
+  if (callNow) batch.set(doc(db, ...root(uid), 'meta', 'wake'), { at: serverTimestamp(), lane: true, cardId: id }, { merge: true });
   return batch.commit();
 }
 
