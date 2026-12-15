@@ -81,6 +81,26 @@ export interface Entry {
   ts: string;
 }
 
+/**
+ * "Call Nexo" pressed inside a card (nmxo90hic4u9). The responder on his PC (PM relaunch/cardcall.py) answers it at
+ * once with only this card in view and writes progress and the answer back here; the answer is also a card entry.
+ */
+export interface CardCall {
+  id: string;
+  cardId: string;
+  ts: string;
+  status: 'new' | 'working' | 'done' | 'error';
+  /** His entry sent with the press, when he typed one. */
+  entryId?: string;
+  text?: string;
+  /** What Nexo is doing while it works ("Searching the web"). */
+  note?: string;
+  reply?: string;
+  /** Where the answer sits in the card's thread, so the card stops showing it from here once the entry arrives. */
+  replyIndex?: number;
+  error?: string;
+}
+
 /** A file attached to a draft: the same record a card keeps in `files`. The picture is in the linked card's files subcollection. */
 export interface DraftAttachment { id: string; name: string; type?: string; size?: number; driveId: string; viewUrl?: string }
 

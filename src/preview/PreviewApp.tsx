@@ -31,8 +31,8 @@ import { Today } from '../Today';
 import { TabBar } from '../TabBar';
 import { ToastHost } from '../Toast';
 import { flash } from '../toast';
-import { useEffect } from 'react';
-import type { Card, Draft, Entry, NexoStatus, TrainOption, TripStep } from '../types';
+import { useEffect, useState } from 'react';
+import type { Card, CardCall, Draft, Entry, NexoStatus, TrainOption, TripStep } from '../types';
 import type { EditRequest } from '../modules/fude/edits';
 import type { TodayInfo } from '../strip';
 import { setEcoSource, type EcoDocs } from '../eco/useEco';
@@ -153,6 +153,24 @@ function fakeNights(): SleepRec[] {
     const bed = bedDate(night, h, m);
     return { night, bed: isoLocal(bed), wake: isoLocal(new Date(bed.getTime() + hours * 3_600_000)), rating, factors: Object.fromEntries(f.map((k) => [k, true])), note: '', source: 'nexo-app' };
   });
+}
+
+/** Stands in for PM relaunch/cardcall.py: the press shows his message, the typing bubble with progress, then the answer. */
+function LiveCallPreview({ card }: { card: Card }) {
+  const [entries, setEntries] = useState<Entry[]>([...ENTRIES, { id: '0003', by: 'eduardo', ts: '2026-10-31T09:40:00+09:00', text: 'Yes, go ahead.' }]);
+  const [calls, setCalls] = useState<CardCall[]>([]);
+  const press = (text: string) => {
+    const ts = new Date().toISOString();
+    const next = text ? [...entries, { id: String(Date.now()), by: 'eduardo', ts, text }] : entries;
+    if (text) setEntries(next);
+    const call: CardCall = { id: ts, cardId: card.id, ts, status: 'new' };
+    setCalls([call]);
+    const steps: [number, Partial<CardCall>][] = [[400, { status: 'working', note: 'Reading the card' }], [1400, { note: 'Searching the web' }], [2600, { status: 'done', reply: 'Sent. She has the form and the residence card copy; nothing else is needed from you.', replyIndex: next.length }]];
+    for (const [ms, f] of steps) window.setTimeout(() => setCalls((cs) => cs.map((c) => ({ ...c, ...f }))), ms);
+    // The entry itself reaches the card a few seconds after the answer, through the sync.
+    window.setTimeout(() => setEntries((es) => [...es, { id: 'r', by: 'nexo', ts: new Date().toISOString(), text: 'Sent. She has the form and the residence card copy; nothing else is needed from you.' }]), 4200);
+  };
+  return <Thread card={card} entries={entries} drafts={[]} now={NOW} calls={calls} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onCallNexo={press} />;
 }
 
 export function PreviewApp({ route }: { route?: string } = {}) {
@@ -341,9 +359,15 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return <Thread card={card} entries={ENTRIES} drafts={DRAFTS} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} />;
   }
   if (which === 'thread-call') {
-    // nmxo8jcx7ri5: he has answered last, so Call Nexo would wake a lane call for this card.
-    const answered = [...ENTRIES, { id: '0003', by: 'eduardo', ts: '2026-10-31T09:40:00+09:00', text: 'Yes, go ahead.' }];
-    return <Thread card={card} entries={answered} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onCallNexo={() => {}} />;
+    // nmxo90hic4u9: a live in-card call, driven here by a stand-in for the responder on his PC.
+    return <LiveCallPreview card={card} />;
+  }
+  if (which === 'thread-call-error' || which === 'thread-call-unreached') {
+    const answered = [...ENTRIES, { id: '0003', by: 'eduardo', ts: '2026-10-31T09:40:00+09:00', text: 'Can you send it to her today?' }];
+    const call: CardCall = which === 'thread-call-error'
+      ? { id: 'k', cardId: card.id, ts: '2026-10-31T09:40:00+09:00', status: 'error', error: 'Nexo took too long. The loop answers this card on its next run.' }
+      : { id: 'k', cardId: card.id, ts: '2026-10-31T09:40:00+09:00', status: 'new' };
+    return <Thread card={card} entries={answered} drafts={[]} now={new Date('2026-10-31T09:42:00+09:00')} calls={[call]} onBack={() => {}} onReply={() => {}} onCallNexo={() => {}} />;
   }
   if (which === 'checklist-none') {
     const bare: Card = { ...(FIXTURES[3] as Card) };

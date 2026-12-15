@@ -696,9 +696,15 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .tool-chip svg { flex: none; }
 .tool-chip:active, .tool-chip[aria-expanded='true'] { background: var(--chip); color: var(--ink); }
 .tool-chip.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-/* Call Nexo sits apart from the composer tools, in the accent the quick replies use (nmxo8jcx7ri5). */
-.tool-chip.call-nexo { margin-left: auto; color: var(--accent); background: var(--accent-tint); }
-.tool-chip.call-nexo.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+/* Call Nexo: a plain filled button, apart from the composer tools. It has no pressed or "called" look, because it is
+   not a toggle (nmxo90hic4u9); the thread shows what Nexo is doing. */
+.call-nexo { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; }
+.call-nexo svg { flex: none; }
+.call-nexo:active { filter: brightness(.9); }
+.call-nexo:disabled { opacity: .5; }
+.call-hint { margin: 2px 4px 0; font-size: 13px; color: var(--muted); }
+.bubbles .chat-error { list-style: none; padding: 4px 8px; }
+.bubbles .chat-error .chip-btn { margin-left: 6px; }
 .qchips { gap: 6px; }
 .qchip { height: 34px; padding: 0 13px; border-radius: 17px; border: 1px solid var(--edge); background: var(--accent-tint); color: var(--accent); font-size: 14px; font-weight: 600; }
 .qchip:active { background: var(--chip); }

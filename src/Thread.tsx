@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePersisted } from './persist';
 import { markSeen } from './seen';
-import type { Card, CardFile, Draft, Entry } from './types';
+import type { Card, CardCall, CardFile, Draft, Entry } from './types';
 import { calendarLabel, cardTags, holidayLine, placeLabel, placeUrl, priorityLabel, tagKey } from './cardmeta';
 import { Checklists } from './Checklists';
 import { Linkified } from './Linkified';
@@ -12,7 +12,7 @@ import { dueText, isEasyToMiss } from './urgency';
 import { ConfirmButton } from './ConfirmButton';
 import { connectDrive, driveReady } from './drive';
 import { readClipboard } from './clipboard';
-import { callWouldAnswer, hasResponse } from './callfor';
+import { callWouldAnswer, hasResponse, liveView } from './callfor';
 
 interface Props {
   card: Card;
@@ -39,8 +39,10 @@ interface Props {
   onReopen?: () => void;
   /** Upload picked files to Drive and record them on the card. Resolves when all are done. */
   onAttach?: (files: File[]) => Promise<{ name: string; url: string }[] | void>;
-  /** Wake the loop as a lane call for this card, as "Add and call Nexo" does. `answers` is false when Nexo spoke last. */
-  onCallNexo?: (answers: boolean) => void;
+  /** Call Nexo from inside the card, answered live (nmxo90hic4u9). `text` is what he typed, sent with the press, or ''. */
+  onCallNexo?: (text: string) => void;
+  /** This card's in-card calls, for the typing bubble, the answer and a failure. */
+  calls?: CardCall[];
 }
 
 function Icon({ d }: { d: string }) {
@@ -61,7 +63,7 @@ function incomingState(card: Card): string {
 
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
-export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onAttach, onCallNexo }: Props) {
+export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onAttach, onCallNexo, calls = [] }: Props) {
   const [attaching, setAttaching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -78,10 +80,34 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
   const [drive, setDrive] = useState(driveReady());
   const [busy, setBusy] = useState('');
   const [text, setText] = usePersisted(`reply-${card.id}`);
-  // The entry count at the moment he pressed Call Nexo: the button reads "Called" until the thread moves on.
-  const [calledAt, setCalledAt] = useState(-1);
-  const canCall = !!onCallNexo && card.status !== 'done' && hasResponse(card, entries);
-  const called = calledAt === entries.length;
+  // Call Nexo is a plain button, never a toggle (nmxo90hic4u9: "it seems to be a toggle but in fact I just want a
+  // button"). One press sends what he typed and Nexo answers in this thread like the live chat; the thread itself
+  // shows the progress, so the button never changes its label or look.
+  const [clock, setClock] = useState(() => Date.now());
+  const pendingCall = calls.some((c) => c.status === 'new' || c.status === 'working');
+  useEffect(() => {
+    if (!pendingCall) return;
+    const id = window.setInterval(() => setClock(Date.now()), 5000);
+    return () => window.clearInterval(id);
+  }, [pendingCall]);
+  const live = liveView(calls, entries, Math.max(clock, now.getTime()));
+  const answering = live?.kind === 'thinking';
+  const [hint, setHint] = useState('');
+  const canCall = !!onCallNexo && card.status !== 'done' && (hasResponse(card, entries) || !!text.trim() || !!live);
+  const callNexo = () => {
+    const t = text.trim();
+    if (t) { onCallNexo?.(t); setText(''); setHint(''); return; }
+    if (answering) return;
+    if (callWouldAnswer(entries)) { onCallNexo?.(''); setHint(''); return; }
+    setHint('Write what you need, then press Call Nexo.');
+  };
+  // Newest at the bottom while a call is live, as in the chat: his message, the typing bubble, the answer.
+  const liveKey = live ? `${live.kind}:${live.kind === 'thinking' ? live.note : ''}` : '';
+  useEffect(() => {
+    if (!liveKey) return;
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight })));
+    return () => cancelAnimationFrame(id);
+  }, [liveKey, entries.length]);
   useEffect(() => { markSeen(card.id); }, [card.id, entries.length]);
   const mine = drafts.filter((d) => d.linkedNote === card.id);
   const pick = (list: FileList | File[] | null) => {
@@ -193,6 +219,22 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             </li>
           );
         })}
+        {live?.kind === 'thinking' ? (
+          <li className="bubble-wrap nexo" role="status" aria-label="Nexo is answering">
+            <div className="bubble typing" aria-hidden="true"><i /><i /><i /></div>
+            <span className="who">{live.note}</span>
+          </li>
+        ) : null}
+        {live?.kind === 'reply' ? (
+          <li className="bubble-wrap nexo">
+            <span className="who">NEXO · <span className="mono">now</span></span>
+            <div className="bubble"><Linkified text={live.text} /></div>
+          </li>
+        ) : null}
+        {live?.kind === 'unreached' ? <li className="chat-error" role="status">Nexo has not picked this up yet. The PC may be off; it is answered here once it is on.</li> : null}
+        {live?.kind === 'error' ? (
+          <li className="chat-error" role="status">{live.text} <button type="button" className="chip-btn small" onClick={() => onCallNexo?.('')}>Try again</button></li>
+        ) : null}
       </ol>
       {/* nmwx0050fst8: one clickable link per draft, opening the Drafts tab scrolled to that draft. */}
       {mine.map((d) => (
@@ -216,11 +258,11 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>Attach</button> : null}
           <button className="tool-chip" type="button" onClick={pasteButton}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>Paste</button>
-          {/* nmxo8jcx7ri5: "Add and call Nexo" for a card that already exists, once he has answered on it. */}
-          {canCall ? <button className={`tool-chip call-nexo${called ? ' on' : ''}`} type="button" disabled={called}
-            onClick={() => { const answers = callWouldAnswer(entries); onCallNexo?.(answers); if (answers) setCalledAt(entries.length); }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /></svg>{called ? 'Nexo called' : 'Call Nexo'}</button> : null}
+          {/* nmxo8jcx7ri5 put it here, once he has answered on the card; nmxo90hic4u9 made it a live answer. */}
+          {canCall ? <button className="call-nexo" type="button" disabled={answering && !text.trim()} onClick={callNexo}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /></svg>Call Nexo</button> : null}
         </div>
+        {hint ? <p className="call-hint" role="status">{hint}</p> : null}
         {attaching && onAttach ? (
           <section className="join-pane" aria-label="Attach a photo or file">
             {drive ? (

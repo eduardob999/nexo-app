@@ -3,7 +3,7 @@ import { arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDoc
 import { db } from './firebase';
 import { checklistLines } from './checklistlines';
 import type { Ask, AskMode } from './asklogic';
-import type { DraftAttachment, Alloc, Market, Receipt, Card, CardFile, Draft, Entry, NexoStatus, Memo, Relay, Resource, TodayInfo } from './types';
+import type { DraftAttachment, Alloc, Market, Receipt, Card, CardCall, CardFile, Draft, Entry, NexoStatus, Memo, Relay, Resource, TodayInfo } from './types';
 import { postpone, todayYmd } from './urgency';
 import { onlyDone } from './shelf';
 import type { RestRec } from './restmodel';
@@ -87,12 +87,35 @@ export function callNexo(uid: string): Promise<void> {
 }
 
 /**
- * "Call Nexo" inside a card (his words, nmxo8jcx7ri5): the same write "Add and call Nexo" makes, a lane call
- * for this card, so the loop answers his unanswered cards only. Merged, so the alarm's log and prefs on the
- * same document survive the press.
+ * "Call Nexo" inside a card. First built as a lane wake (nmxo8jcx7ri5), which answered minutes later with nothing to
+ * watch; his words on nmxo90hic4u9: "it combines the call nexo in one card token economy flow with the live chat
+ * responsiveness ... I want the response and the messages appear in the card just as if it was live chat". So the
+ * press writes his reply exactly as addEntry does (entry, card fields, outbox intent) plus a call document that the
+ * responder on his PC answers at once, with only this card in view. No meta/wake: the loop is not woken.
  */
-export function callNexoFor(uid: string, cardId: string): Promise<void> {
-  return setDoc(doc(db, ...root(uid), 'meta', 'wake'), { at: serverTimestamp(), lane: true, cardId }, { merge: true });
+export function callNexoInCard(uid: string, card: Card, text: string): Promise<void> {
+  const now = new Date();
+  const ts = now.toISOString();
+  const batch = writeBatch(db);
+  let entryId: string | undefined;
+  if (text) {
+    entryId = String(now.getTime());
+    const entry = { by: 'eduardo', text, ts };
+    batch.set(doc(db, ...root(uid), 'cards', card.id, 'entries', entryId), entry);
+    batch.update(doc(db, ...root(uid), 'cards', card.id), {
+      entryCount: increment(1), last: entry, ...(card.for === 'you' && card.status !== 'done' && card.type !== 'ASSIGNMENT' ? { for: 'nexo' } : {}),
+    });
+    intent(batch, uid, { type: 'reply', cardId: card.id, text, ts, entryId });
+  }
+  batch.set(doc(db, ...root(uid), 'cardcalls', `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`),
+    { cardId: card.id, ts, status: 'new', ...(entryId ? { entryId, text } : {}) });
+  return batch.commit();
+}
+
+/** This card's in-card calls. One equality filter, so no composite index; the responder deletes old ones. */
+export function watchCardCalls(uid: string, cardId: string, on: (c: CardCall[]) => void, onError: (e: Error) => void): () => void {
+  const q = query(collection(db, ...root(uid), 'cardcalls'), where('cardId', '==', cardId));
+  return onSnapshot(q, (snap) => on(snap.docs.map((d) => ({ ...(d.data() as Omit<CardCall, 'id'>), id: d.id }))), onError);
 }
 
 /** One day on. */
