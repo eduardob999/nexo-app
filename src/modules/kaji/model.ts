@@ -122,6 +122,8 @@ export interface Settings {
   askFloor: number;
   /** Extra share of burden credited for doing the chore suggested to you. */
   pickBonus?: number;
+  /** Rotation: added to a person's score per doing of the same chore above the even count (planner.ts). His words, 2026-12-15 (nmxnw94wgzmm): "we want to keep variability in order to even out work". */
+  rotate?: number;
   /** When each of the three meals is eaten (breakfast, lunch, dinner). A person out of home across the middle of one eats it out. */
   meals?: { from: string; to: string }[];
   /** "Go out" with no return time: assumed back after this many minutes, unless "Back home" is pressed first. */

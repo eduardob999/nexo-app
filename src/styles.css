@@ -230,7 +230,7 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .switch.on { background: var(--accent); }
 .switch.on::after { transform: translateX(20px); }
 
-.more-link { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.more-link { display: flex; align-items: center; justify-content: center; min-height: 48px; margin: 12px 8px 0; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; }
 
 .sync-warn { position: sticky; top: 0; z-index: 20; margin: 0; padding: 10px 16px; background: var(--today-tint); color: var(--today); font-size: 14px; font-weight: 600; text-align: center; }
 
@@ -380,6 +380,62 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .tkopt.sel { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); opacity: 1; font-weight: 600; } .tkopt.sel .tkoi { color: inherit; font-weight: 400; }
 .tkopt.pick .tkpick { color: var(--accent); }
 .tkpick { grid-area: p; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+/* Route grid (nmxnv0db5ok0): one column per operator family, each cell a route card as Google Maps lists them. */
+.rgrid { display: grid; gap: 8px; grid-auto-flow: column; grid-auto-columns: minmax(148px, 1fr); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; margin: 0 -4px; padding-inline: 4px; }
+.rgrid.cols-1 { grid-auto-columns: 1fr; }
+.rg-col { display: grid; gap: 6px; align-content: start; scroll-snap-align: start; min-width: 0; }
+.rg-head { margin: 0; display: flex; align-items: center; gap: 6px; font: 700 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rg-head i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.rg-cell { all: unset; box-sizing: border-box; display: grid; gap: 5px; padding: 9px 9px; min-width: 0; min-height: 44px; border-radius: 12px; border: 1px solid var(--edge); background: var(--surface); cursor: pointer; color: var(--ink); }
+.rg-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rg-cell.sel { border: 2px solid #1a73e8; padding: 8px 8px; background: color-mix(in srgb, #1a73e8 9%, var(--surface)); box-shadow: 0 1px 4px rgba(26, 115, 232, .25); }
+.rg-cell.late { opacity: .7; }
+.rg-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; }
+.rg-top b { font: 700 15px var(--mono); white-space: nowrap; letter-spacing: -.02em; }
+.rg-dur { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; } .rg-dur.fast { color: #188038; }
+.rg-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.rg-chipwrap { display: inline-flex; align-items: center; gap: 3px; }
+.rg-chip { display: inline-block; padding: 1px 6px; border-radius: 5px; color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.rg-walk { display: inline-flex; align-items: center; gap: 1px; color: var(--muted); } .rg-walk small { font-size: 10px; }
+.rg-sep { color: var(--muted); font-size: 13px; }
+.rg-txt { font-size: 13px; color: var(--muted); }
+.rg-sub { font-size: 12px; color: var(--muted); }
+.rg-tags { display: flex; gap: 6px; } .rg-tags em { font-style: normal; font: 700 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.rg-planned { color: var(--accent); } .rg-late { color: var(--urgent); }
+.rg-detail { border-top: 1px dashed var(--edge); padding-top: 10px; display: grid; gap: 8px; }
+.rg-dh { margin: 0; display: flex; justify-content: space-between; font-size: 15px; } .rg-dh b { font-family: var(--mono); } .rg-dh span { color: var(--muted); }
+.rg-steps { gap: 0; }
+.rg-steps .tkstep { position: relative; padding: 6px 0 6px 0; grid-template-columns: 50px 62px 1fr; }
+.rg-steps .tkstep::before { content: ''; position: absolute; left: 54px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--lc, transparent); }
+.rg-steps .tkstep.walk::before, .rg-steps .tkstep.bike::before { background: repeating-linear-gradient(to bottom, var(--muted) 0 3px, transparent 3px 7px); width: 3px; left: 54px; opacity: .6; }
+.rg-steps .tkstep .tksl { padding-left: 10px; }
+.rg-steps .tkstep.train .tksl { color: var(--lc, var(--accent)); }
+
+/* The trip happening today, first thing on Today, drawn as an alarm (nmxnv0db5ok0). */
+.trip-alarm { margin: 10px 8px 0; padding: 14px 14px 12px; border-radius: 18px; background: var(--urgent-tint); border: 2px solid var(--urgent); display: grid; gap: 8px; animation: tripPulse 2.4s ease-in-out infinite; }
+@keyframes tripPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--urgent) 35%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--urgent) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .trip-alarm { animation: none; } }
+.ta-kick { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--urgent); }
+.ta-count { font: 700 15px var(--mono); }
+.ta-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.25; }
+.trip-alarm .ticket { margin: 0; }
+.ta-actions { display: flex; gap: 8px; flex-wrap: wrap; } .ta-actions .chip-btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
+
+/* Bring list on a trip, readable without opening the card (nmxnv2vs3om8). */
+.tkbring { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tkbring li { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.tkbring button { all: unset; box-sizing: border-box; display: flex; gap: 10px; align-items: center; min-height: 40px; width: 100%; cursor: pointer; }
+.tkbring .bx { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--edge); display: inline-grid; place-items: center; font-size: 13px; flex: none; }
+.tkbring .got .bx { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tkbring .got span:last-child { text-decoration: line-through; color: var(--muted); }
+
+/* Contact chips: links, mail and phone found in a card, each a real control (nmxnv6fs46nk). */
+.contacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.contact { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--edge); background: var(--surface); color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none; max-width: 100%; overflow: hidden; }
+.contact span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact svg { flex: none; }
+.props .contacts { margin: 0; }
+
 .tkknow { margin: 0; padding-left: 18px; font-size: 15px; display: grid; gap: 4px; } .tkmap { margin: 0; } .tkmap a { color: var(--accent); }
 .memo-form { margin: 14px 8px 0; } .memo-list { padding: 4px 16px; } .memo-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
 
@@ -388,7 +444,9 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .al-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
 .al { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); align-items: flex-start; } .al.done .al-label { text-decoration: line-through; color: var(--muted); }
 .al-body { display: grid; gap: 4px; min-width: 0; flex: 1; }
-.al-field { all: unset; cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; } .al-field[aria-pressed='false'] { color: var(--muted); }
+.al-field { all: unset; cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; border-bottom: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); } .al-field:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The toggles in a money row (repeats/once, dismiss) are controls, so they look like chips (nmxnvkb3hy7i). */
+.al-meta .al-field:not(.al-amt):not(.al-tag) { border: 1px solid var(--edge); border-radius: 999px; padding: 0 10px; background: var(--surface); font-size: 13px; } .al-field[aria-pressed='false'] { color: var(--muted); }
 .al-label { font-weight: 600; font-size: 16px; } .al-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--muted); } .al-amt { font: 600 15px var(--mono); color: var(--ink); } .al-tag { color: var(--accent); }
 .al-edit { font: 16px var(--sans); padding: 6px 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--bg); color: var(--ink); min-width: 0; width: 100%; }
 .al-add { display: grid; gap: 8px; margin-top: 14px; } .al-add .search-input { margin-top: 0; } .al-past { margin: 8px 0 0; }
@@ -408,7 +466,7 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .citem label { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 8px 0; font-size: 16px; line-height: 1.35; }
 .citem input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); flex: none; } .citem.done span { color: var(--muted); text-decoration: line-through; }
 .cladd { display: flex; gap: 8px; margin-top: 8px; } .cladd .search-input { margin-top: 0; height: 44px; }
-.prio-btn { all: unset; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; } .sheet .seg { justify-self: start; }
+.prio-btn { all: unset; box-sizing: border-box; cursor: pointer; min-height: 40px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); } .prio-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .sheet .seg { justify-self: start; }
 .bubble a, .ask-block a, .row-last a { color: var(--accent); overflow-wrap: anywhere; text-decoration: underline; }
 
 /* new marker and toast */
@@ -493,7 +551,7 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .clist .citem .x { margin-left: auto; }
 .clist .citem { display: flex; align-items: center; gap: 8px; }
 .clist .citem label { flex: 1; }
-.item-x { height: 36px; min-width: 36px; padding: 0 8px; border: 0; background: transparent; color: var(--muted); font-size: 20px; }
+.item-x { height: 36px; min-width: 36px; padding: 0 8px; border: 0; border-radius: 50%; background: var(--chip); color: var(--muted); font-size: 20px; line-height: 1; }
 .res > .chip-btn, .res > .draft-more { justify-self: start; }
 .rc-photos-wrap { display: grid; gap: 8px; margin-top: 6px; }
 .selrow { display: flex; justify-content: flex-end; padding: 12px 0 4px; }
@@ -577,7 +635,8 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .sleepcard .wake-q .mut { display: block; font-weight: 400; font-size: 14px; margin-top: 2px; }
 .copy-main.big { height: 56px; font-size: 18px; border-radius: 16px; width: 100%; }
 .sleep-links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.linkish { border: 0; background: none; padding: 8px 0; min-height: 44px; font-size: 14px; color: var(--accent); text-decoration: underline; }
+/* Was underlined text; his rule on nmxnvkb3hy7i: no control may look like a plain link. Now a chip like .chip-btn. */
+.linkish { display: inline-flex; align-items: center; height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none; cursor: pointer; }
 .sleep-edit { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .sleep-sheet { max-height: 92dvh; overflow-y: auto; }
 .sleep-sheet .sheet-foot { position: sticky; bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); z-index: 1; background: var(--surface); padding-bottom: calc(24px + env(safe-area-inset-bottom)); margin-bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); }
@@ -932,7 +991,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji-hs-add { display: flex; gap: 8px; padding: 10px 12px; flex-wrap: wrap; } .kaji-hs-add input { flex: 1 1 160px; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; }
 .kaji-hs-src { padding: 12px 16px; } .kaji-hs-src input, .kaji-hs-src textarea { width: 100%; box-sizing: border-box; } .kaji-hs-src textarea { border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; padding: 9px 10px; resize: vertical; }
 .kaji-hs-source { flex-wrap: nowrap; align-items: flex-start; } .kaji-hs-url { color: var(--accent); font-size: 14px; overflow-wrap: anywhere; } .kaji-hs-pre { white-space: pre-wrap; font-size: 13.5px; margin: 6px 0 0; overflow-wrap: anywhere; }
-.draft-card-link { display: block; font-size: 13px; color: var(--accent, var(--ink)); margin-bottom: 4px; text-decoration: underline; }
+.draft-card-link { display: inline-flex; align-items: center; min-height: 36px; padding: 2px 12px; border: 1px solid var(--edge); border-radius: 999px; background: var(--surface); font-size: 13px; font-weight: 600; color: var(--accent, var(--ink)); margin-bottom: 6px; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Time picker (a time as a button, wheels in a small sheet) and the minutes picker, in place of text boxes. */
 .time-pick { display: inline-grid; gap: 4px; justify-items: start; } .time-pick > small { font-size: 12px; color: var(--muted); }
@@ -1025,3 +1084,10 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .ask-source-site { grid-column: 2; color: var(--muted); font-size: 12px; }
 .ask-earlier { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; padding: 12px 16px 4px; }
 .ask-history .row-main { display: grid; gap: 2px; text-align: left; background: none; border: 0; width: 100%; }
+
+/* Who can do a chore, on its own row in Chores (nmxnw94wgzmm). */
+.kaji-who { margin-top: 6px; justify-self: start; flex-wrap: wrap; max-width: 100%; }
+.kaji-who button { height: 36px; font-size: 13px; padding: 0 10px; }
+/* Kaji's merged Today: the rest of the week under today's own list, and History reached from More. */
+.kaji-week-head { margin: 22px 8px 4px; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.kaji-more-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 8px 0; }

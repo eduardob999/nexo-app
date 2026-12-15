@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { clock, fullPrefs, suggestWake, ymd, type WakeDoc, type WakeFeedback, type WakePrefs, type WakeRecord } from './alarm';
 import { SleepFeedback } from './SleepFeedback';
 import { TimeField } from './TimeField';
-import { bedDate, fmtHours, hhmm, isMorning, isoLocal, missedNights, parseKey, phaseOf, wakeDate, planDoc, planSleep, durationHours, type SleepPlan, type SleepRec } from './sleepmodel';
+import { bedDate, fmtHours, hhmm, isMorning, isoLocal, missedNights, phaseOf, wakeDate, planDoc, planSleep, durationHours, type SleepPlan, type SleepRec } from './sleepmodel';
 import type { Card } from './types';
 
 interface Props {
@@ -80,7 +80,6 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
   const edit = (r: SleepRec) => (editing && onEditTimes ? <EditTimes rec={r} onSave={(t) => onEditTimes(r.night, t)} onClose={() => setEditing(false)} /> : null);
   const editLink = () => (onEditTimes && !editing ? <button className="linkish" onClick={() => setEditing(true)}>Edit times</button> : null);
 
-  const nightLabel = (n: string) => parseKey(n).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   // The normal sheet, opened on a record that does not exist yet: the plan's times as a starting guess, saved in one write.
   const addSheet = () => {
     if (!adding || !onAddNight) return null;
@@ -89,20 +88,12 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
     const draft: SleepRec = { night: adding, bed: isoLocal(bedDate(adding, ...b)), wake: isoLocal(wakeDate(adding, ...w)), rating: null };
     return <SleepFeedback key={adding} rec={draft} onClose={() => setAdding(null)} onSave={(rating, f, n, _fb, times) => { onAddNight(adding, times?.bed ?? b, times?.wake ?? w, rating, f, n); setAdding(null); }} />;
   };
-  // Earlier nights with no record, as small links, so a missed one stays fillable for a week.
-  const earlier = (skip: string | null) => {
-    const ns = missed.filter((n) => n !== skip).slice(0, 3);
-    if (!onAddNight || ns.length === 0) return null;
-    return <div className="sleep-links"><span className="mut">Not recorded:</span>{ns.map((n) => <button key={n} className="linkish" onClick={() => setAdding(n)}>{nightLabel(n)}</button>)}</div>;
-  };
-
   if (phase.kind === 'missed') {
     return (
       <section className="wake sleepcard" aria-label="Record last night">
         <span className="kicker">LAST NIGHT</span>
         <p className="wake-q">Last night was not recorded.<span className="mut"> Enter when you slept and woke, and how rested you feel.</span></p>
         {onAddNight ? <button className="copy-main big" onClick={() => setAdding(phase.night)}>Record last night</button> : null}
-        {earlier(phase.night)}
         {addSheet()}
       </section>
     );
@@ -159,7 +150,6 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
         <span className="mut">{plan.reason}</span>
       </p>
       {onGoToBed ? <button className="copy-main big" onClick={onGoToBed}>Go to bed</button> : null}
-      {earlier(null)}
       {addSheet()}
     </section>
   );

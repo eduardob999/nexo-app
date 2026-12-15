@@ -51,6 +51,8 @@ export interface Card {
   /** Things to bring and a plan: either marks a card as needing preparation. */
   bring?: { t: string; got?: boolean }[];
   bringAs?: string;
+  /** Links, mail addresses and phone numbers from the whole thread, written by the sync so a list row can show them. */
+  contacts?: string[];
   items?: { id: string; text: string; done?: boolean; deleted?: boolean }[];
   plan?: Plan;
   /** Denormalised by the writer so a list never has to read the entries subcollection. */

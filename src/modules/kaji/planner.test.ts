@@ -4,7 +4,7 @@ import { CARLA_UID, SEED as REAL_SEED, migrateTasks } from './catalog';
 import { estimateFor } from './adapt';
 import { DEFAULT_SETTINGS as S, type Interval, type LogEvent, type Member, type PlannedItem, type SwapRecord } from './model';
 import { burdenOf, weightOf } from './burden';
-import { applySwaps, bundleSplit, candidateSlots, findCollisions, nexoPick, plan, swapItem, type PlanInput } from './planner';
+import { applySwaps, bundleSplit, candidateSlots, doneCounts, findCollisions, nexoPick, plan, rotationTerm, swapItem, type PlanInput } from './planner';
 import { atHm, dayKey, dayStart, DAY, MIN } from './time';
 
 /** The seed with Mia's real uid replaced by the test's B, so her chores can be planned here. */
@@ -410,5 +410,41 @@ describe('bundleSplit', () => {
     expect(bundleSplit(item, 50)).toEqual({ main: 20, with: [{ taskId: 'sink', minutes: 30 }] });
     expect(bundleSplit({ ...item, with: [] }, 12)).toEqual({ main: 12, with: [] });
     expect(bundleSplit(null, 12)).toEqual({ main: 12, with: [] });
+  });
+});
+
+describe('rotation (nmxnw94wgzmm: "keep variability in order to even out work")', () => {
+  const doing = (uid: string, taskId: string, daysAgo: number, i: number): LogEvent => ({ id: `${uid}${taskId}${i}`, taskId, uid, kind: 'done', at: NOW - daysAgo * DAY, minutes: 20, planned: true });
+  it('counts each doing once per person, split doings for both', () => {
+    const c = doneCounts([doing('a', 'x', 1, 1), doing('a', 'x', 2, 2), { ...doing('b', 'x', 3, 3), split: [{ uid: 'a', minutes: 10 }, { uid: 'b', minutes: 10 }] }], NOW - 28 * DAY, NOW);
+    expect(c.x).toEqual({ a: 3, b: 1 });
+  });
+  it('the term pushes away from whoever did it more, and is zero when only one may', () => {
+    expect(rotationTerm({ a: 4, b: 0 }, 'a', ['a', 'b'], 1)).toBe(2);
+    expect(rotationTerm({ a: 4, b: 0 }, 'b', ['a', 'b'], 1)).toBe(-2);
+    expect(rotationTerm({ a: 4 }, 'a', ['a'], 1)).toBe(0);
+  });
+  it('a daily chore both may do is shared across the week, not given to one person', () => {
+    const open = SEED.filter((t) => !t.who?.length && t.active);
+    const out = plan(input());
+    for (const t of open) {
+      const mine = out.items.filter((i) => i.taskId === t.id);
+      if (mine.length < 4) continue;
+      const a = mine.filter((i) => i.uid === 'a').length;
+      expect(Math.min(a, mine.length - a), `${t.id} ${a}/${mine.length}`).toBeGreaterThan(0);
+    }
+  });
+  it('a chore done mostly by one person goes to the other next', () => {
+    const t = SEED.find((x) => !x.who?.length && x.active && x.freq.perDays >= 2 && !x.once)!;
+    const log = [1, 3, 5, 7, 9].map((d, i) => doing('a', t.id, d, i));
+    const first = plan(input({ log, tasks: [t] })).items.filter((i) => i.taskId === t.id).sort((x, y) => x.start - y.start)[0];
+    expect(first?.uid).toBe('b');
+  });
+  it('a chore only one person can do stays with them however often they did it', () => {
+    const t = { ...SEED.find((x) => !x.who?.length && x.active && !x.once)!, who: ['a'] };
+    const log = [1, 2, 3, 4, 5].map((d, i) => doing('a', t.id, d, i));
+    const items = plan(input({ log, tasks: [t] })).items.filter((i) => i.taskId === t.id);
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => i.uid === 'a')).toBe(true);
   });
 });

@@ -315,6 +315,28 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     ];
     return (<><Today cards={cs} now={n} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }
+  if (which.startsWith('today-trip')) {
+    // The trip happening today as the alarm at the top, with routes from two operators (nmxnv0db5ok0) and its bring list.
+    const now = new Date('2026-11-03T15:40:00+09:00');
+    const keihan = (id: string, start: string, board: string, change: string, arrive: string, pick = false): TrainOption => ({ id, start, leave: start, arrive, pick, txt: '京阪宇治線, change at 中書島, 京阪本線特急', steps: [
+      { kind: 'walk', from: 'Home', to: '黄檗(京阪線)', start, end: board, min: 10, txt: 'Walk from Home to the platform' },
+      { kind: 'train', board, alight: change, from: '黄檗(京阪線)', to: '中書島', line: '京阪宇治線', toward: '中書島', platform: '1番線' },
+      { kind: 'change', at: '中書島', wait_min: 4, from_platform: '3番線', to_platform: '1番線' },
+      { kind: 'train', board: change, alight: arrive, from: '中書島', to: '丹波橋', line: '京阪本線特急', toward: '出町柳', platform: '1番線' },
+    ] as TripStep[] });
+    const jr = (id: string, start: string, board: string, arrive: string): TrainOption => ({ id, start, leave: start, arrive, txt: 'ＪＲ奈良線, change at 桃山, 近鉄京都線', steps: [
+      { kind: 'walk', from: 'Home', to: '黄檗(奈良線)', start, end: board, min: 12, txt: 'Walk to the JR platform' },
+      { kind: 'train', board, alight: '16:20', from: '黄檗(奈良線)', to: '桃山', line: 'ＪＲ奈良線', toward: '京都', platform: '1番線' },
+      { kind: 'walk', from: '桃山', to: '桃山御陵前', min: 6, txt: 'Walk to 桃山御陵前' },
+      { kind: 'train', board: '16:31', alight: arrive, from: '桃山御陵前', to: '丹波橋', line: '近鉄京都線急行', toward: '京都', platform: '2番線' },
+    ] as TripStep[] });
+    const trip: Card = { id: 'tt', status: 'open', for: 'you', type: 'TRIP', trip: true, title: 'Leave 16:00 for the housing office, Tue 3 Nov', due: '2026-11-03T16:00:00+09:00', place: 'Housing office, 丹波橋',
+      bring: [{ t: 'Residence card' }, { t: '認印', got: true }, 'Bank book' as never],
+      last: { by: 'nexo', ts: '', text: 'Office phone 075-611-2345, mail desk@example.jp, map https://example.org/office' },
+      plan: { from: 'Home', to: 'Housing office', why: 'Visit at 17:00', out: { leave: '16:00', arrive: '16:28', ...(which === 'today-trip-jr' ? { selected: 'j1' } : {}), options: [keihan('k1', '15:48', '15:58', '16:14', '16:16'), keihan('k2', '16:00', '16:10', '16:26', '16:28', true), keihan('k3', '16:12', '16:22', '16:38', '16:40'), jr('j1', '15:55', '16:07', '16:36'), jr('j2', '16:10', '16:22', '16:51')] }, back: null, know: ['The office closes at 18:00.'] } };
+    const other: Card = { id: 'o1', status: 'open', for: 'you', title: 'Reply to the lab about the seminar slot', due: '2026-11-03T18:00:00+09:00', last: { by: 'nexo', ts: '', text: 'Their address is lab-office@example.jp; phone 0774-38-3000.' } };
+    return (<><Today cards={[trip, other]} now={now} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} onTripSelect={() => {}} onBring={() => {}} /><TabBar current="today" draftCount={0} /></>);
+  }
   if (which === 'thread') {
     return <Thread card={card} entries={ENTRIES} drafts={DRAFTS} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} />;
   }

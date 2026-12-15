@@ -6,6 +6,8 @@ import { calendarLabel, cardTags, holidayLine, placeLabel, placeUrl, priorityLab
 import { Checklists } from './Checklists';
 import { Linkified } from './Linkified';
 import { TripTicket } from './TripTicket';
+import { cardContacts } from './contacts';
+import { ContactChips } from './ContactChips';
 import { dueText, isEasyToMiss } from './urgency';
 import { ConfirmButton } from './ConfirmButton';
 import { connectDrive, driveReady } from './drive';
@@ -133,6 +135,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
       <ul className="props">
         <li><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" /><span>{dueText(card, now)}</span></li>
         {card.place ? <li><Icon d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />{placeLabel(card) ? <a href={placeUrl(card.place)} target="_blank" rel="noreferrer">{card.place} <span className="mut">open in Maps</span></a> : <span>{card.place}</span>}</li> : null}
+        {(() => { const cs = cardContacts(card, entries); return cs.length ? <li className="props-contacts"><Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /><ContactChips items={cs} /></li> : null; })()}
         {cardTags(card).length ? <li><Icon d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" /><span className="tagchips">{cardTags(card).map((t) => <span key={t} className={`tagchip tag-${tagKey(t)}`}>{t}</span>)}</span></li> : null}
         <li><Icon d="M5 3v18M5 4h12l-2 4 2 4H5" /><button className="prio-btn" onClick={onPriority} aria-label={`Priority ${priorityLabel(card)}, tap to change`}>{priorityLabel(card)} <span className="mut">tap to change</span></button></li>
         <li><Icon d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /><button className="prio-btn" onClick={() => onIncoming(card.incoming === undefined ? true : card.incoming ? false : null)} aria-label={`Alert 15 min before: ${incomingState(card)}, tap to change`}>Alert 15 min before <span className="mut">{incomingState(card)}</span></button></li>

@@ -12,6 +12,26 @@ const CATS = Object.keys(CATEGORY_LABEL) as Category[];
 
 const blank = blankTask;
 
+/** Whether a chore is limited to one person: the uid, or null for anyone. A list naming everyone is the same as anyone. */
+export function onlyWho(who: string[] | undefined, members: { uid: string }[]): string | null {
+  const w = (who ?? []).filter((u) => members.some((m) => m.uid === u));
+  return w.length === 1 ? w[0]! : null;
+}
+
+/**
+ * Who can do a chore: Anyone (the default) or one named person, which the planner and the day board respect. His words, 2026-12-15
+ * (nmxnw94wgzmm): "There are some tasks that only one of us can do for now". One tap on the chore's own row, no sheet to open.
+ */
+function WhoPicker({ lang, data, who, onChange }: { lang: Lang; data: KajiData; who: string[] | undefined; onChange: (who: string[]) => void }) {
+  const one = onlyWho(who, data.members);
+  return (
+    <span className="seg kaji-who" role="radiogroup" aria-label={t(lang, 'allowed')}>
+      <button type="button" role="radio" aria-checked={one === null} aria-pressed={one === null} onClick={() => onChange([])} style={{ textTransform: 'none' }}>{t(lang, 'everyone')}</button>
+      {data.members.map((m) => <button type="button" role="radio" key={m.uid} aria-checked={one === m.uid} aria-pressed={one === m.uid} onClick={() => onChange([m.uid])} style={{ textTransform: 'none' }}>{t(lang, 'onlyWho').replace('{n}', m.name)}</button>)}
+    </span>
+  );
+}
+
 /** The catalog, every field editable. Edits are saved with who made them. */
 export function ChoresScreen({ data, actions, lang }: { data: KajiData; actions: KajiActions; lang: Lang }) {
   const [edit, setEdit] = useState<{ task: TaskType; isNew: boolean } | null>(null);
@@ -30,7 +50,8 @@ export function ChoresScreen({ data, actions, lang }: { data: KajiData; actions:
             <i className="kaji-bar" style={{ background: CATEGORY_COLOR[x.category] }} />
             <span className="kaji-ic">{x.icon}</span>
             <span className="kaji-main"><b>{taskName(x, lang)}</b>
-              <small className="mut">{x.freq.adhoc ? t(lang, 'adhoc') : `${x.freq.times} ${t(lang, 'times')} ${x.freq.perDays} ${t(lang, 'days')}`} · {x.mode === 'fixed' ? t(lang, 'modeFixed') : `${x.priorMinutes} ${t(lang, 'minutes')}`}</small></span>
+              <small className="mut">{x.freq.adhoc ? t(lang, 'adhoc') : `${x.freq.times} ${t(lang, 'times')} ${x.freq.perDays} ${t(lang, 'days')}`} · {x.mode === 'fixed' ? t(lang, 'modeFixed') : `${x.priorMinutes} ${t(lang, 'minutes')}`}</small>
+              <WhoPicker lang={lang} data={data} who={x.who} onChange={(who) => { void actions.saveTask({ ...x, who }, x); }} /></span>
             <button className="chip-btn" onClick={() => setEdit({ task: x, isNew: false })}>{t(lang, 'edit')}</button>
           </li>
         ))}
@@ -79,11 +100,7 @@ function EditSheet({ lang, data, task, isNew, onSave, onClose }: { lang: Lang; d
           </div>
         ) : null}
         <div className="kaji-field"><span>{t(lang, 'allowed')}</span>
-          <div className="kaji-chips">
-            <button type="button" className="chip-btn" aria-pressed={!x.who?.length} onClick={() => { set({ who: [] }); }}>{t(lang, 'everyone')}</button>
-            {data.members.map((m) => <button type="button" key={m.uid} className="chip-btn" aria-pressed={!!x.who?.includes(m.uid)}
-              onClick={() => { const cur = new Set(x.who ?? []); cur.has(m.uid) ? cur.delete(m.uid) : cur.add(m.uid); set({ who: [...cur] }); }}>{m.name}</button>)}
-          </div>
+          <WhoPicker lang={lang} data={data} who={x.who} onChange={(who) => set({ who })} />
         </div>
         {x.category === 'kitchen' && x.id !== DINNER_WASH.taskId && !x.meals && !x.windows && !x.after && !x.morningAfter ? (
           // his request, 2026-11-22: the sink is cleaned with the night wash by default; this is the switch to take it back out (null, kept by the migration)

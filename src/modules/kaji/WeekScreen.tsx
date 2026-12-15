@@ -10,12 +10,13 @@ import { memberColor, taskName, withNames } from './view';
 
 const WD = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], es: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], ja: ['日', '月', '火', '水', '木', '金', '土'] } as const;
 
-export function WeekScreen({ data, lang, actions }: { data: KajiData; lang: Lang; actions: KajiActions }) {
+/** `merged`: drawn under Kaji's Today list, so today's planned chores (already listed there) are left out and only its one-offs stay. */
+export function WeekScreen({ data, lang, actions, merged = false }: { data: KajiData; lang: Lang; actions: KajiActions; merged?: boolean }) {
   const [open, setOpen] = useState<PlannedItem | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [name, setName] = useState('');
   const byId = new Map(data.tasks.map((x) => [x.id, x]));
-  const days = dayBoard(data.plan, data.tasks, data.log, data.members, data.now);
+  const days = dayBoard(data.plan, data.tasks, data.log, data.members, data.now).map((d, i) => (merged && i === 0 ? { ...d, rows: d.rows.filter((r) => !r.item) } : d));
   const today = days[0]?.day;
   const bonus = Math.round((data.settings.pickBonus ?? 0.2) * 100);
   const add = (day: string) => {

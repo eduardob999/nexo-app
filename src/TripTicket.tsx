@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Leg, Plan, PlanSide } from './types';
-import { effective, optionRows, stepLines } from './tripOptions';
+import { chipLabel, durationMin, durationText, effective, lineColor, optionRows, routeColumns, stepLines, transfers, type OptionRow } from './tripOptions';
 
 type Side = 'out' | 'back';
 
@@ -22,9 +22,36 @@ function Cell({ label, time, sub }: { label: string; time?: string | undefined; 
 
 const platformText = (p: string | null | undefined): string => (p ? (/^\d+$/.test(p) ? `platform ${p}` : p) : '');
 
+/** The lines of one itinerary as Google-Maps-style chips: a walk or bike glyph, then each train in its line colour, joined by chevrons. */
+function Chips({ o }: { o: OptionRow }) {
+  const steps = (o.steps ?? []).filter((s) => s.kind !== 'change');
+  if (steps.length === 0) return <span className="rg-chips"><span className="rg-txt">{o.txt}</span></span>;
+  return (
+    <span className="rg-chips">
+      {steps.map((s, i) => (
+        <span key={i} className="rg-chipwrap">
+          {i > 0 ? <span className="rg-sep" aria-hidden="true">›</span> : null}
+          {s.kind === 'train'
+            ? <span className="rg-chip" style={{ background: lineColor(s.line) }} title={s.line}>{chipLabel(s.line)}</span>
+            : <span className="rg-walk" title={s.kind === 'bike' ? 'Bike' : 'Walk'}>{s.kind === 'bike' ? <BikeGlyph /> : <WalkGlyph />}{s.min ? <small>{s.min}</small> : null}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function WalkGlyph() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2" /><path d="m9 21 2-6 3 3v3M8 12l3-4 3 2 2 3M11 8l-1 5" /></svg>;
+}
+function BikeGlyph() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3.5" /><circle cx="18" cy="17" r="3.5" /><path d="M6 17 9.5 9H15l3 8M9.5 9 12 17h-2M14 6h2" /></svg>;
+}
+
 /**
- * One direction with whole journeys: the chosen one as a labelled timeline, the others as rows to tap.
- * Every time on the timeline comes from the chosen journey, so tapping another one rearranges all of it.
+ * One direction with whole journeys: a grid of routes, one column per operator family ("Keihan", "JR + Keihan"),
+ * each cell a route card the way Google Maps lists them, and under it the chosen one as a step timeline in line
+ * colours. Every time on the timeline comes from the chosen journey, so tapping another cell rearranges all of it,
+ * and the choice is stored on the card so it holds on every device.
  */
 function Journey({ side, label, selected, onPick }: { side: PlanSide | null | undefined; label: string; selected: string | undefined; onPick: (id: string | null) => void }) {
   const rows = optionRows(side?.options, selected);
@@ -33,32 +60,52 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
   const planned = rows.find((r) => r.kind === 'pick');
   const lines = stepLines(h);
   const changed = planned !== undefined && !planned.selected;
+  const cols = routeColumns(rows);
+  const sel = rows.find((r) => r.selected);
+  const trains = h.steps.filter((s) => s.kind === 'train');
   return (
     <section className="tkjourney" aria-label={label}>
-      <div className="tkjh"><p className="tkh">{lines.length ? label : `Trains ${label.toLowerCase().replace('way ', '')}`}</p>{changed ? <button type="button" className="tkreset" onClick={() => onPick(null)}>Planned</button> : null}</div>
-      {lines.length ? (
-        <ol className="tksteps">
-          {lines.map((l, i) => (
-            <li key={i} className={`tkstep ${l.kind}`}>
-              <span className="tkst">{l.time}</span>
-              <span className="tksl">{l.label}</span>
-              <span className="tkstx">{l.text}{l.sub ? <small>{l.sub}</small> : null}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {lines.length ? <p className="tkpickh">Other trains</p> : null}
-      <ul className="tkopts">
-        {rows.map((r) => (
-          <li key={r.oid}>
-            <button type="button" className={`tkopt ${r.kind}${r.selected ? ' sel' : ''}`} aria-pressed={r.selected} onClick={() => onPick(r.oid)}>
-              <span className="tkot"><span className="tkos">Start</span> <b>{r.startAt}</b> <span aria-hidden="true">→</span> <span className="tkos">arrive</span> {r.arrive}</span>
-              {r.kind === 'pick' ? <span className="tkpick">planned</span> : null}
-              <span className="tkoi">{r.txt}{r.late ? <> <em>after the deadline</em></> : null}</span>
-            </button>
-          </li>
+      <div className="tkjh"><p className="tkh">{label}</p>{changed ? <button type="button" className="chip-btn small" onClick={() => onPick(null)}>Back to planned</button> : null}</div>
+      <div className={`rgrid cols-${Math.min(cols.length, 3)}`} role="radiogroup" aria-label={`${label}: routes`}>
+        {cols.map((c) => (
+          <div key={c.key} className="rg-col">
+            <p className="rg-head"><i style={{ background: c.color }} aria-hidden="true" />{c.key}</p>
+            {c.rows.map((r) => {
+              const d = durationMin(r);
+              const n = transfers(r);
+              const firstTrain = (r.steps ?? []).find((s) => s.kind === 'train');
+              return (
+                <button key={r.oid} type="button" role="radio" aria-checked={r.selected} className={`rg-cell${r.selected ? ' sel' : ''}${r.late ? ' late' : ''}`} onClick={() => onPick(r.oid)}>
+                  <span className="rg-top"><b>{r.startAt}–{r.arrive}</b><span className={`rg-dur${d !== null && d === c.fastest ? ' fast' : ''}`}>{durationText(d)}</span></span>
+                  <Chips o={r} />
+                  <span className="rg-sub">
+                    {firstTrain?.board ? `${firstTrain.board} from ${firstTrain.from ?? ''}` : ''}
+                    {n > 0 ? ` · ${n} change${n > 1 ? 's' : ''}` : (r.steps?.length ? ' · direct' : '')}
+                  </span>
+                  {r.kind === 'pick' || r.late ? <span className="rg-tags">{r.kind === 'pick' ? <em className="rg-planned">Planned</em> : null}{r.late ? <em className="rg-late">After the deadline</em> : null}</span> : null}
+                </button>
+              );
+            })}
+          </div>
         ))}
-      </ul>
+      </div>
+      {lines.length ? (
+        <div className="rg-detail">
+          <p className="rg-dh"><b>{sel?.startAt ?? h.start}–{h.arrive}</b> <span>{durationText(sel ? durationMin(sel) : null)}</span></p>
+          <ol className="tksteps rg-steps">
+            {lines.map((l, i) => {
+              const train = l.kind === 'train' ? trains[lines.slice(0, i).filter((x) => x.kind === 'train').length] : undefined;
+              return (
+                <li key={i} className={`tkstep ${l.kind}`} style={train ? { ['--lc' as string]: lineColor(train.line) } : undefined}>
+                  <span className="tkst">{l.time}</span>
+                  <span className="tksl">{l.label}</span>
+                  <span className="tkstx">{l.text}{l.sub ? <small>{l.sub}</small> : null}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -118,5 +165,28 @@ export function TripTicket({ plan, onSelect }: { plan: Plan; onSelect?: (side: S
       {plan.maps && /^https:\/\//.test(plan.maps) ? <p className="tkmap"><a href={plan.maps} target="_blank" rel="noopener noreferrer">Open all stops in Google Maps</a></p> : null}
       {plan.est ? <p className="tkest">Estimate: {plan.est}</p> : null}
     </div>
+  );
+}
+
+/**
+ * What to bring, as a list he can read (and tick, where the screen allows) without opening the card. His words on
+ * nmxnv2vs3om8: "no item was visible, also those list and details should be visible without having to open the card".
+ */
+export function BringList({ items, label = 'Bring', onTick }: { items: { t: string; got?: boolean }[]; label?: string; onTick?: ((index: number, got: boolean) => void) | undefined }) {
+  if (items.length === 0) return null;
+  const done = items.filter((b) => b.got).length;
+  return (
+    <>
+      <p className="tkh">{label} <span className="mut">{done} of {items.length}</span></p>
+      <ul className="tkbring">
+        {items.map((b, i) => (
+          <li key={i} className={b.got ? 'got' : ''}>
+            {onTick
+              ? <button type="button" role="checkbox" aria-checked={!!b.got} onClick={() => onTick(i, !b.got)}><span className="bx" aria-hidden="true">{b.got ? '✓' : ''}</span><span>{b.t}</span></button>
+              : <><span className="bx" aria-hidden="true">{b.got ? '✓' : ''}</span><span>{b.t}</span></>}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

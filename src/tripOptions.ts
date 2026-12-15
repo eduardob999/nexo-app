@@ -75,3 +75,104 @@ export function stepLines(h: Headline): StepLine[] {
   });
   return out;
 }
+
+/**
+ * The route grid. His words on nmxnv0db5ok0: "I should be able to select from a grid which of the multiple choices I
+ * will use, let a column be the same thing, like all keihan", looking "as much as you can like the google maps route
+ * selection". So every itinerary is filed under the operators it rides, in order ("Keihan", "JR + Keihan"), one column
+ * each, and each cell carries what a Google Maps route card does: start and arrival, duration, transfers and the
+ * lines as coloured chips.
+ */
+export function operatorOf(line: string | undefined): string {
+  const l = `${line ?? ''}`;
+  if (/京阪|keihan/i.test(l)) return 'Keihan';
+  if (/ＪＲ|JR|ジェイアール/i.test(l)) return 'JR';
+  if (/近鉄|kintetsu/i.test(l)) return 'Kintetsu';
+  if (/阪急|hankyu/i.test(l)) return 'Hankyu';
+  if (/地下鉄|市営|subway|烏丸線|東西線/i.test(l)) return 'Subway';
+  if (/叡電|叡山/i.test(l)) return 'Eiden';
+  if (/嵐電|京福/i.test(l)) return 'Randen';
+  if (/バス|bus/i.test(l)) return 'Bus';
+  return l.split(/[\s(（]/)[0] || 'Train';
+}
+
+/**
+ * A chip colour per line. Placeholders close to each operator's own livery; a line with its own colour (the JR Nara
+ * line is brown on station signs) gets that one. Unknown lines are slate.
+ */
+export function lineColor(line: string | undefined): string {
+  const l = `${line ?? ''}`;
+  if (/奈良線/.test(l)) return '#9a6b2f';
+  if (/京阪宇治線/.test(l)) return '#2f7d4f';
+  const op = operatorOf(l);
+  return ({ Keihan: '#1d4f91', JR: '#0b72b9', Kintetsu: '#c8102e', Hankyu: '#6d1f2b', Subway: '#0f8a4b', Eiden: '#b5651d', Randen: '#7a3e9d', Bus: '#d97706' } as Record<string, string>)[op] ?? '#475569';
+}
+
+/** The short name a chip carries: the line without its operator prefix where that leaves something ("宇治線", "本線特急"). */
+export function chipLabel(line: string | undefined): string {
+  const l = `${line ?? ''}`.trim();
+  const short = l.replace(/^(京阪|ＪＲ|JR|近鉄|阪急)/, '');
+  return short || l || 'Train';
+}
+
+/** The column an itinerary belongs to: the operators it rides, in order, each once. */
+export function routeKey(o: TrainOption): string {
+  const ops: string[] = [];
+  for (const s of o.steps ?? []) if (s.kind === 'train') { const op = operatorOf(s.line); if (!ops.includes(op)) ops.push(op); }
+  if (ops.length) return ops.join(' + ');
+  const t = `${o.txt ?? ''}`;
+  const OPS = /京阪|ＪＲ|JR|近鉄|阪急|地下鉄|バス|bus/i;
+  if (OPS.test(t)) return t.split(/,\s*/).filter((p) => OPS.test(p)).map(operatorOf).filter((v, i, a) => a.indexOf(v) === i).join(' + ');
+  return 'Train';
+}
+
+const mins = (hhmm: string | undefined): number => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm ?? '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : Number.NaN;
+};
+
+/** Door-to-door minutes, from when he starts moving to arrival. A journey past midnight still counts forward. */
+export function durationMin(o: TrainOption): number | null {
+  const a = mins(startOf(o)); const b = mins(o.arrive);
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+  return b >= a ? b - a : b + 1440 - a;
+}
+
+export function durationText(n: number | null): string {
+  if (n === null) return '';
+  return n >= 60 ? `${Math.floor(n / 60)} h ${n % 60} min` : `${n} min`;
+}
+
+/** How many times he changes trains. */
+export function transfers(o: TrainOption): number {
+  const steps = o.steps ?? [];
+  const changes = steps.filter((s) => s.kind === 'change').length;
+  const trains = steps.filter((s) => s.kind === 'train').length;
+  return Math.max(changes, trains - 1, 0);
+}
+
+export interface RouteColumn { key: string; color: string; rows: OptionRow[]; fastest: number | null }
+
+/**
+ * The rows filed into columns. Columns keep the order their first itinerary appears in (the lookup lists the planned
+ * route's family first), each column's rows run by start time, and `fastest` is that column's shortest trip.
+ */
+export function routeColumns(rows: OptionRow[]): RouteColumn[] {
+  const cols = new Map<string, RouteColumn>();
+  for (const r of rows) {
+    const key = routeKey(r);
+    let c = cols.get(key);
+    if (!c) {
+      const firstTrain = (r.steps ?? []).find((s) => s.kind === 'train');
+      c = { key, color: lineColor(firstTrain?.line ?? r.txt), rows: [], fastest: null };
+      cols.set(key, c);
+    }
+    c.rows.push(r);
+  }
+  for (const c of cols.values()) {
+    c.rows.sort((a, b) => mins(a.startAt) - mins(b.startAt));
+    const ds = c.rows.map(durationMin).filter((d): d is number => d !== null);
+    c.fastest = ds.length ? Math.min(...ds) : null;
+  }
+  return [...cols.values()];
+}

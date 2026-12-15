@@ -27,7 +27,12 @@ import { WeekScreen } from './WeekScreen';
 export { kajiManifest } from './manifest';
 
 type Tab = 'today' | 'week' | 'history' | 'balance' | 'chores' | 'lists' | 'money' | 'house' | 'more';
-const TABS: Tab[] = ['today', 'week', 'history', 'balance', 'chores', 'lists', 'money', 'house', 'more'];
+/**
+ * The top row. His words, 2026-12-15 (nmxnw94wgzmm): "Merge the [Today] and the board tabs on Kaji, set the history to another [tab]
+ * instead." So Today carries the week board under its own list, and History opens from More. 'week' and 'history' stay valid values
+ * so an old link or a preview still lands somewhere.
+ */
+const TABS: Tab[] = ['today', 'balance', 'chores', 'lists', 'money', 'house', 'more'];
 
 /** Kaji is English only. */
 export function initialLang(): Lang {
@@ -41,17 +46,20 @@ export function KajiView({ data, actions, lang, link, tab: forced, previewLists,
     <main className="screen kaji">
       <header className="top"><div><span className="kicker">KAJI</span><h1>{t(lang, 'kajiSub')}</h1></div></header>
       <div className="seg kaji-tabs" role="tablist">
-        {TABS.map((k) => <button key={k} role="tab" aria-pressed={tab === k} onClick={() => setTab(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
+        {TABS.map((k) => {
+          const on = tab === k || (k === 'today' && tab === 'week') || (k === 'more' && tab === 'history');
+          return <button key={k} role="tab" aria-pressed={on} onClick={() => setTab(k)} style={{ textTransform: 'none' }}>{t(lang, k)}</button>;
+        })}
       </div>
-      {tab === 'today' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks } : {})} /> : null}
-      {tab === 'week' ? <WeekScreen data={data} lang={lang} actions={actions} /> : null}
-      {tab === 'history' ? <HistoryScreen data={data} actions={actions} lang={lang} /> : null}
+      {tab === 'today' || tab === 'week' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks } : {})} /> : null}
+      {tab === 'today' || tab === 'week' ? <><h2 className="kaji-week-head">{t(lang, 'thisWeek')}</h2><WeekScreen data={data} lang={lang} actions={actions} merged /></> : null}
+      {tab === 'history' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('more')}>{t(lang, 'backToMore')}</button></div><HistoryScreen data={data} actions={actions} lang={lang} /></> : null}
       {tab === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
       {tab === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
       {tab === 'lists' ? <ListsScreen data={data} lang={lang} {...(previewLists ? { preview: previewLists } : {})} /> : null}
       {tab === 'money' ? <MoneyTab data={data} lang={lang} {...(previewLedger ? { preview: previewLedger } : {})} /> : null}
       {tab === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
-      {tab === 'more' ? <SettingsScreen data={data} actions={actions} lang={lang} link={link} /> : null}
+      {tab === 'more' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('history')}>{t(lang, 'moreHistory')}</button></div><SettingsScreen data={data} actions={actions} lang={lang} link={link} /></> : null}
     </main>
   );
 }

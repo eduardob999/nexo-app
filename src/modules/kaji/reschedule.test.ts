@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARLA_UID, DISH_WINDOWS, migrateTasks, SEED as REAL_SEED } from './catalog';
 import { DEFAULT_SETTINGS as S, type LogEvent, type PlannedItem } from './model';
-import { nexoPick, plan, type PlanInput } from './planner';
+import { candidateSlots, nexoPick, plan, type PlanInput } from './planner';
 import { applyLearned, learnRate, learnShifts, reasonValid, rescheduleOptions, skipsFromLog, windowOffset } from './reschedule';
 import { atHm, dayKey, dayStart, DAY, MIN } from './time';
 
@@ -210,7 +210,14 @@ describe('Let Nexo pick', () => {
     expect(nexoPick(input({ tasks, existing: f.items }), item)!.uid).toBe('b');
   });
   it('stays with the same person unless another one is much sooner', () => {
+    // Asserts the rule, not one fixture's outcome: rotation (nmxnw94wgzmm) changes who holds the chore and what else fills their day.
     const pick = nexoPick(input({ existing: first.items }), aspirar)!;
-    expect(pick.uid).toBe(aspirar.uid);
+    const slots = candidateSlots(input({ existing: first.items }), aspirar, 40);
+    const mine = slots.find((x) => x.uid === aspirar.uid);
+    if (pick.uid !== aspirar.uid) expect(!mine || Math.abs(mine.start - aspirar.start) > Math.abs(pick.start - aspirar.start) + 2 * 60 * MIN).toBe(true);
+    const fake = { ...aspirar, uid: aspirar.uid === 'a' ? 'b' : 'a' };
+    const near = nexoPick(input({ existing: first.items.map((i) => (i.id === aspirar.id ? fake : i)) }), fake)!;
+    const theirs = candidateSlots(input({ existing: first.items.map((i) => (i.id === aspirar.id ? fake : i)) }), fake, 40).find((x) => x.uid === fake.uid);
+    if (theirs && Math.abs(theirs.start - fake.start) <= 2 * 60 * MIN) expect(near.uid).toBe(fake.uid);
   });
 });

@@ -7,6 +7,11 @@ import { Nearby } from './Nearby';
 import { isNewCard } from './seen';
 import { untilLabel } from './sleep';
 import { TodayStrip } from './TodayStrip';
+import { BringList, TripTicket } from './TripTicket';
+import { bringList, currentTrip } from './trips';
+import { effective } from './tripOptions';
+import { cardContacts } from './contacts';
+import { ContactChips } from './ContactChips';
 import { SunArc } from './sky/SunArc';
 import { assignmentHeat } from './assignment';
 import { WakeSuggestion } from './WakeSuggestion';
@@ -31,6 +36,9 @@ interface Props {
   /** Join the picked cards into one. Nothing is deleted: the originals are closed and point at the new card. */
   onJoin?: ((cards: Card[]) => void) | undefined;
   onCallNexo: (mail?: boolean) => void;
+  /** Store which route he takes on a trip, and tick what he has packed. */
+  onTripSelect?: ((card: Card, side: 'out' | 'back', id: string | null) => void) | undefined;
+  onBring?: ((card: Card, index: number, got: boolean) => void) | undefined;
   onWake?: () => void;
   lane?: 'you' | 'nexo';
   /** Ids of cards that have a draft waiting, shown as a small envelope instead of a line of text. */
@@ -104,7 +112,7 @@ function PrepDetail({ card }: { card: Card }) {
   const plan = card.plan;
   const out = plan?.out;
   const back = plan?.back;
-  const bring = card.bring ?? [];
+  const bring = bringList(card);
   const items = (card.items ?? []).filter((i) => !i.deleted);
   const know = (plan?.know ?? []).filter((k) => k.trim());
   const side = (s: typeof out, from?: string, to?: string) =>
@@ -128,6 +136,46 @@ function PrepDetail({ card }: { card: Card }) {
       ) : null}
       {know.length > 0 ? <span className="prep-list">{know.map((k, i) => <span key={i} className="prep-know">{k}</span>)}</span> : null}
     </span>
+  );
+}
+
+const clock = (now: Date, hhmm: string | undefined): number => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm ?? '');
+  return m ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(m[1]), Number(m[2])).getTime() : Number.NaN;
+};
+
+/** What the alarm says about the trip right now: how long until he has to start moving, or that he is on the way. */
+export function tripCountdown(card: Card, now: Date): string {
+  const out = effective(card.plan?.out, card.plan?.out?.selected);
+  const start = clock(now, out?.start ?? card.plan?.out?.leave) || (card.due ? Date.parse(card.due) : Number.NaN);
+  const arrive = clock(now, out?.arrive ?? card.plan?.out?.arrive);
+  const back = effective(card.plan?.back ?? undefined, card.plan?.back?.selected);
+  const t = now.getTime();
+  if (!Number.isNaN(start) && t < start) {
+    const m = Math.round((start - t) / 60000);
+    return m <= 0 ? 'Leave now' : m < 60 ? `Leave in ${m} min` : `Leave in ${Math.floor(m / 60)} h ${m % 60} min`;
+  }
+  if (!Number.isNaN(arrive) && t < arrive) return `On the way · arrive ${out?.arrive ?? card.plan?.out?.arrive}`;
+  const backStart = clock(now, back?.start ?? card.plan?.back?.leave);
+  if (!Number.isNaN(backStart) && t < backStart) return `Way back ${back?.start ?? card.plan?.back?.leave}`;
+  return 'Trip today';
+}
+
+/**
+ * The trip happening today, above everything on Today and drawn as an alarm. His words on nmxnv0db5ok0: "The current
+ * trip card should go to the very top as if it was an alarm." The route grid and the bring list work here directly.
+ */
+function TripAlarm({ card, now, onSelect, onBring }: { card: Card; now: Date; onSelect?: Props['onTripSelect']; onBring?: Props['onBring'] }) {
+  const items = bringList(card);
+  return (
+    <section className="trip-alarm" aria-label="Trip now">
+      <p className="ta-kick"><span>Trip today</span><span className="ta-count" aria-live="polite">{tripCountdown(card, now)}</span></p>
+      <h2 className="ta-title">{card.title ?? card.id}</h2>
+      {card.plan ? <TripTicket plan={card.plan} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
+      {items.length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null}
+      <ContactChips items={cardContacts(card)} />
+      <div className="ta-actions"><a className="chip-btn" href={`#/card/${card.id}`}>Open the card</a></div>
+    </section>
   );
 }
 
@@ -169,6 +217,7 @@ function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, hasDraft,
         {onFude && band === 'assignment' ? <button type="button" className="tool-chip fude-chip" onClick={() => onFude(card)}>Fude</button> : null}
         {link ? <a className="join-link" href={link} target="_blank" rel="noreferrer">Join</a> : null}
         {placeLabel(card) && placeLabel(card) !== link ? <a className="pin pin-link" href={placeUrl(placeLabel(card) as string)} target="_blank" rel="noreferrer" aria-label={`Open ${placeLabel(card)} in Google Maps`}><PinIcon />{placeLabel(card)}</a> : null}
+        {open ? <ContactChips items={cardContacts(card)} /> : null}
         {closeable ? (
           <div className="row-actions">
             <span className="mut">Nothing is owed on this.</span>
@@ -199,8 +248,9 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
   return cards.find((c) => c.type === 'HOLIDAY' && (c.due ?? '').slice(0, 10) === k);
 }
 
-export function Today({ onFude, cards, now, fromCache, onDone, onLater, onReady, onDiscard, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
-  const mine = sortQueue(cards.filter((c) => (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
+export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onDone, onLater, onReady, onDiscard, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
+  const trip = lane === 'you' ? currentTrip(cards.filter((c) => c.for !== 'nexo'), now) : undefined;
+  const mine = sortQueue(cards.filter((c) => c.id !== trip?.id && (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
   // Alarms sit directly under the title, above the panels, so nothing is above them: a mail from his supervisor
   // (2026-12-06), then whatever is about to start (2026-12-10).
@@ -221,7 +271,7 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onReady,
   const press = () => { setCalledAt(Date.now()); onCallNexo(mail); };
   const titles = new Map(cards.map((c) => [c.id, c.title ?? c.id]));
   const sections = lane === 'nexo' ? SECTION_ORDER.map((k) => ({ key: k, items: mine.filter((c) => nexoSection(c, now) === k) })).filter((g) => g.items.length > 0) : [];
-  const count = lane === 'nexo' ? mine.length : groups.reduce((n, g) => n + g.items.length, 0) + alarms.length;
+  const count = lane === 'nexo' ? mine.length : groups.reduce((n, g) => n + g.items.length, 0) + alarms.length + (trip ? 1 : 0);
   const stamp = now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
   const holiday = lane === 'you' ? todayHoliday(cards, now) : undefined;
   const [selecting, setSelecting] = useState(false);
@@ -233,6 +283,7 @@ export function Today({ onFude, cards, now, fromCache, onDone, onLater, onReady,
 
   return (
     <main className="screen">
+      {trip ? <TripAlarm card={trip} now={now} onSelect={onTripSelect} onBring={onBring} /> : null}
       <header className="top top-wrap">
         <span className="kicker">{stamp} · {count} {lane === 'you' ? 'LEFT' : 'WITH NEXO'}{nexo?.health && nexo.health.state !== 'asleep' ? (nexo.health.state === 'ok'
           ? <i className="health-dot" role="img" aria-label="Nexo is online" title="Nexo is online" />

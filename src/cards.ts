@@ -8,7 +8,7 @@ import { postpone, todayYmd } from './urgency';
 import { onlyDone } from './shelf';
 import type { RestRec } from './restmodel';
 import type { EditRequest } from './modules/fude/edits';
-import { mergeById } from './trips';
+import { bringList, mergeById } from './trips';
 import { sortChat, type ChatFile, type ChatMsg } from './chatlogic';
 import { bedDate, isoLocal, nightKey, planDoc, wakeDate, type SleepPlan, type SleepRec } from './sleepmodel';
 
@@ -20,6 +20,10 @@ const root = (uid: string) => ['users', uid] as const;
  * then reconciles in the background and only changed documents are billed.
  */
 /** Anything he deleted is flagged and kept; every list leaves it out. */
+/** A card as the screens read it: a plain-string bring item becomes {t, got} (nmxnv2vs3om8, the list drew empty). */
+export function normCard<T extends Card>(c: T): T {
+  return Array.isArray(c.bring) && c.bring.some((b) => typeof b !== 'object' || b === null) ? { ...c, bring: bringList(c) } : c;
+}
 export const shown = <T extends { deleted?: boolean }>(x: T): boolean => !x.deleted;
 
 export function watchOpenCards(uid: string, onCards: (cards: Card[], fromCache: boolean) => void, onError: (e: Error) => void): () => void {
@@ -27,7 +31,7 @@ export function watchOpenCards(uid: string, onCards: (cards: Card[], fromCache: 
   return onSnapshot(
     q,
     { includeMetadataChanges: true },
-    (snap) => onCards(snap.docs.map((d) => ({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown), snap.metadata.fromCache),
+    (snap) => onCards(snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown), snap.metadata.fromCache),
     onError,
   );
 }
@@ -69,7 +73,7 @@ export function reopenCard(uid: string, id: string): Promise<void> {
 export function watchCard(uid: string, id: string, on: (c: Card | null) => void): () => void {
   return onSnapshot(doc(db, ...root(uid), 'cards', id), (snap) => {
     const d = snap.data() as (Omit<Card, 'id'> & { deleted?: boolean }) | undefined;
-    on(d && !d.deleted ? { ...d, id: snap.id } : null);
+    on(d && !d.deleted ? normCard({ ...d, id: snap.id }) : null);
   }, () => on(null));
 }
 
@@ -426,7 +430,7 @@ export function requestMailCheck(uid: string): Promise<void> {
 /** Cards he has finished. Read only while the Shelf is open: a few hundred documents, cached after the first time. */
 export function watchDoneCards(uid: string, onCards: (c: Card[]) => void, onError: (e: Error) => void): () => void {
   const q = query(collection(db, ...root(uid), 'cards'), where('status', '==', 'done'));
-  return onSnapshot(q, (snap) => onCards(snap.docs.map((d) => ({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown)), onError);
+  return onSnapshot(q, (snap) => onCards(snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown)), onError);
 }
 
 /**
@@ -436,7 +440,7 @@ export function watchDoneCards(uid: string, onCards: (c: Card[]) => void, onErro
  */
 export function watchRecentDoneCards(uid: string, sinceIso: string, onCards: (c: Card[]) => void, onError: (e: Error) => void): () => void {
   const q = query(collection(db, ...root(uid), 'cards'), where('doneAt', '>=', sinceIso));
-  return onSnapshot(q, (snap) => onCards(onlyDone(snap.docs.map((d) => ({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown))), onError);
+  return onSnapshot(q, (snap) => onCards(onlyDone(snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown))), onError);
 }
 
 /**
@@ -447,7 +451,7 @@ export function watchDoneTrips(uid: string, onCards: (c: Card[]) => void, onErro
   const col = collection(db, ...root(uid), 'cards');
   let a: Card[] = [];
   let b: Card[] = [];
-  const take = (snap: { docs: { id: string; data: () => unknown }[] }) => snap.docs.map((d) => ({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown);
+  const take = (snap: { docs: { id: string; data: () => unknown }[] }) => snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown);
   const stopA = onSnapshot(query(col, where('status', '==', 'done'), where('type', '==', 'TRIP')), (s) => { a = take(s); onCards(mergeById(a, b)); }, onError);
   const stopB = onSnapshot(query(col, where('status', '==', 'done'), where('trip', '==', true)), (s) => { b = take(s); onCards(mergeById(a, b)); }, onError);
   return () => { stopA(); stopB(); };

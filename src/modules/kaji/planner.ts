@@ -74,6 +74,29 @@ export function applySwaps(existing: PlannedItem[], swaps: SwapRecord[] | undefi
   return out;
 }
 
+/**
+ * How many times each person did each chore in the window, split doings counted for each person in them. The planner and the day board
+ * hand a chore to whoever has done it less, so it rotates. His words, 2026-12-15 (nmxnw94wgzmm): "you seem to assign the chores to
+ * whoever does it the most but we want to keep variability in order to even out work".
+ */
+export function doneCounts(log: LogEvent[], from: number, to: number): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const e of log) {
+    if (e.kind !== 'done' || e.at < from || e.at > to) continue;
+    const row = out[e.taskId] ?? (out[e.taskId] = {});
+    const who = e.split?.length ? e.split.map((p) => p.uid) : [e.uid];
+    for (const u of new Set(who)) row[u] = (row[u] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** The rotation term for one person and one chore: doings above the even count among those allowed to do it, times `rotate`. */
+export function rotationTerm(counts: Record<string, number> | undefined, uid: string, allowed: string[], rotate: number): number {
+  if (allowed.length < 2) return 0;
+  const avg = allowed.reduce((a, u) => a + (counts?.[u] ?? 0), 0) / allowed.length;
+  return rotate * ((counts?.[uid] ?? 0) - avg);
+}
+
 export function plan(input: PlanInput): PlanOutput {
   const { now, members, estimates, log, settings: s } = input;
   const existingIn = applySwaps(input.existing, input.swaps, now);
@@ -116,6 +139,9 @@ export function plan(input: PlanInput): PlanOutput {
   const target = bal.target;
   const dislikeOf = (task: TaskType, uid: string) => estimates[task.id]?.dislike[uid] ?? 3;
   const weight = (task: TaskType) => weightOf(task, estimates[task.id]);
+  // rotation: doings in the window, plus the ones handed out in this run, so a daily chore alternates across the week
+  const counts = doneCounts(log, now - s.windowDays * DAY, now);
+  const rotate = s.rotate ?? 0.75;
   // "make sure to balance Kaji as required, when required" (his words, 2026-11-21). When the plan on file would leave someone more than
   // `rebalanceTama` past the fair split, that person's chores stop being kept where they were, so the balance term can move them.
   const overloaded = overloadedBy(load, existingIn.filter((e) => e.end > now), tById, weight, dislikeOf, target, s);
@@ -319,6 +345,7 @@ export function plan(input: PlanInput): PlanOutput {
           score += 0.8 * ((dayLoad[m.uid + dk] ?? 0) + bur - (target[m.uid] ?? 0.5) * dayTotal) / 5;
           if (o.eaters && !o.eaters.includes(m.uid)) score += 2;
           if (input.declines?.some((d) => d.uid === m.uid && d.taskId === task.id && d.dow === weekday(start, tz))) score += 3;
+          score += rotationTerm(counts[task.id], m.uid, uids.filter((u) => !task.who?.length || task.who.includes(u)), rotate);
           if (parentItem && parentItem.uid === m.uid) score -= 1;
           if (rank) {
             score += Math.abs(start - aim) / (60 * MIN);
@@ -339,6 +366,8 @@ export function plan(input: PlanInput): PlanOutput {
     const item: PlannedItem = { id, taskId: task.id, uid: best.uid, start: best.start, end: best.start + o.minutes * MIN,
       ...(o.riders?.length ? { with: o.riders.map((r) => ({ taskId: r.task.id, minutes: r.minutes })) } : {}) };
     placed.push(item);
+    const tc = counts[task.id] ?? (counts[task.id] = {});
+    tc[best.uid] = (tc[best.uid] ?? 0) + 1;
     let b = burdenOf(w, dislikeOf(task, best.uid), s);
     for (const r of o.riders ?? []) b += burdenOf(weight(r.task), dislikeOf(r.task, best.uid), s);
     load[best.uid] = (load[best.uid] ?? 0) + b;

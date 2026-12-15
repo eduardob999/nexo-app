@@ -5,41 +5,40 @@
 import { balance } from './burden';
 import { estimateFor } from './adapt';
 import { DEFAULT_SETTINGS, type LogEvent, type Member, type PlannedItem, type TaskType } from './model';
-import { dayKey, dayStart, DAY, weekday } from './time';
+import { dayKey, dayStart, DAY } from './time';
 import { isDone } from './view';
 
-export interface Suggestion { uid: string; why: 'usually' | 'usuallyDay' | 'fairShare' }
+export interface Suggestion { uid: string; why: 'onlyOne' | 'yourTurn' | 'fairShare' }
 
-const HABIT_DAYS = 60;
-const HABIT_MIN = 3;
-const HABIT_SHARE = 0.65;
+const ROTATE_DAYS = 60;
 
-function leader(events: LogEvent[], allowed: Member[]): string | null {
-  if (events.length < HABIT_MIN) return null;
-  const top = allowed.map((m) => ({ uid: m.uid, n: events.filter((e) => e.uid === m.uid).length })).sort((a, b) => b.n - a.n)[0];
-  return top && top.n / events.length >= HABIT_SHARE ? top.uid : null;
-}
-
-/** Who to suggest for this chore on this day: the habit on that weekday, then the habit in general, then the plan's fair split. */
+/**
+ * Who to suggest for this chore on this day. It used to be whoever usually did it, which handed a chore to the person who did it most;
+ * his words, 2026-12-15 (nmxnw94wgzmm): "we want to keep variability in order to even out work". Now: the only person allowed, then the
+ * plan's pick (which rotates, planner.ts), then whoever has done it fewer times lately, then whoever did it longest ago, then whoever is
+ * behind on the fair split.
+ */
 export function suggestFor(taskId: string, at: number, log: LogEvent[], tasks: TaskType[], members: Member[], plan: PlannedItem[]): Suggestion | null {
   const task = tasks.find((x) => x.id === taskId);
   if (!task) return null;
   const allowed = members.filter((m) => !task.who?.length || task.who.includes(m.uid));
+  if (allowed.length === 1) return { uid: allowed[0]!.uid, why: 'onlyOne' };
+  if (allowed.length === 0) return null;
   const today = dayStart(at);
-  // days before this one only, so what was logged today does not change today's suggestion
-  const past = log.filter((e) => e.taskId === taskId && e.kind === 'done' && e.at < today && e.at >= today - HABIT_DAYS * DAY);
-  const sameDay = leader(past.filter((e) => weekday(e.at) === weekday(at)), allowed);
-  if (sameDay) return { uid: sameDay, why: 'usuallyDay' };
-  const overall = leader(past, allowed);
-  if (overall) return { uid: overall, why: 'usually' };
   // a chore somebody moved by hand is pinned: taking it does not make it "suggested to you"
   const item = plan.find((i) => i.taskId === taskId && !i.pinned && dayKey(i.start) === dayKey(at));
-  if (item) return { uid: item.uid, why: 'fairShare' };
-  if (!task.once) return null;
+  if (item && allowed.some((m) => m.uid === item.uid)) return { uid: item.uid, why: 'fairShare' };
+  // days before this one only, so what was logged today does not change today's suggestion
+  const past = log.filter((e) => e.taskId === taskId && e.kind === 'done' && e.at < today && e.at >= today - ROTATE_DAYS * DAY);
+  const did = (uid: string) => past.filter((e) => e.uid === uid || e.split?.some((p) => p.uid === uid));
   const est = Object.fromEntries(tasks.map((x) => [x.id, estimateFor(x, log, {}, members)]));
   const b = balance(log.filter((e) => e.at < today), tasks, est, members, today, DEFAULT_SETTINGS);
-  const behind = [...allowed].sort((x, y) => (b.diff[x.uid] ?? 0) - (b.diff[y.uid] ?? 0))[0];
-  return behind ? { uid: behind.uid, why: 'fairShare' } : null;
+  const ranked = [...allowed].sort((x, y) => did(x.uid).length - did(y.uid).length
+    || Math.max(0, ...did(x.uid).map((e) => e.at)) - Math.max(0, ...did(y.uid).map((e) => e.at))
+    || (b.diff[x.uid] ?? 0) - (b.diff[y.uid] ?? 0));
+  const pick = ranked[0];
+  if (!pick) return null;
+  return { uid: pick.uid, why: past.length ? 'yourTurn' : 'fairShare' };
 }
 
 export interface BoardRow { key: string; task: TaskType; item: PlannedItem | null; suggestion: Suggestion | null }
