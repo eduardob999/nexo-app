@@ -82,6 +82,15 @@ export function callNexo(uid: string): Promise<void> {
   return setDoc(doc(db, ...root(uid), 'meta', 'wake'), { at: serverTimestamp() });
 }
 
+/**
+ * "Call Nexo" inside a card (his words, nmxo8jcx7ri5): the same write "Add and call Nexo" makes, a lane call
+ * for this card, so the loop answers his unanswered cards only. Merged, so the alarm's log and prefs on the
+ * same document survive the press.
+ */
+export function callNexoFor(uid: string, cardId: string): Promise<void> {
+  return setDoc(doc(db, ...root(uid), 'meta', 'wake'), { at: serverTimestamp(), lane: true, cardId }, { merge: true });
+}
+
 /** One day on. */
 /**
  * Join open cards into one. Nothing is removed: the sources are marked done and point at the new card, which

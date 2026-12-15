@@ -338,7 +338,12 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Today cards={[trip, other]} now={now} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} onTripSelect={() => {}} onBring={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which === 'thread') {
-    return <Thread card={card} entries={ENTRIES} drafts={DRAFTS} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} />;
+    return <Thread card={card} entries={ENTRIES} drafts={DRAFTS} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} />;
+  }
+  if (which === 'thread-call') {
+    // nmxo8jcx7ri5: he has answered last, so Call Nexo would wake a lane call for this card.
+    const answered = [...ENTRIES, { id: '0003', by: 'eduardo', ts: '2026-10-31T09:40:00+09:00', text: 'Yes, go ahead.' }];
+    return <Thread card={card} entries={answered} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onCallNexo={() => {}} />;
   }
   if (which === 'checklist-none') {
     const bare: Card = { ...(FIXTURES[3] as Card) };

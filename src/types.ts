@@ -59,6 +59,8 @@ export interface Card {
   files?: CardFile[];
   entryCount?: number;
   last?: LastEntry;
+  /** When the card was made. A card he typed in carries the same time as its first entry (addCard). */
+  ts?: string;
 }
 
 /** An image attached to a card by the loop (a QR code, a screenshot). The picture itself is in `files/{id}.thumb`. */

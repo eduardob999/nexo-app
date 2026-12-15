@@ -12,6 +12,7 @@ import { dueText, isEasyToMiss } from './urgency';
 import { ConfirmButton } from './ConfirmButton';
 import { connectDrive, driveReady } from './drive';
 import { readClipboard } from './clipboard';
+import { callWouldAnswer, hasResponse } from './callfor';
 
 interface Props {
   card: Card;
@@ -38,6 +39,8 @@ interface Props {
   onReopen?: () => void;
   /** Upload picked files to Drive and record them on the card. Resolves when all are done. */
   onAttach?: (files: File[]) => Promise<{ name: string; url: string }[] | void>;
+  /** Wake the loop as a lane call for this card, as "Add and call Nexo" does. `answers` is false when Nexo spoke last. */
+  onCallNexo?: (answers: boolean) => void;
 }
 
 function Icon({ d }: { d: string }) {
@@ -58,7 +61,7 @@ function incomingState(card: Card): string {
 
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
-export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onAttach }: Props) {
+export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onAttach, onCallNexo }: Props) {
   const [attaching, setAttaching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -75,6 +78,10 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
   const [drive, setDrive] = useState(driveReady());
   const [busy, setBusy] = useState('');
   const [text, setText] = usePersisted(`reply-${card.id}`);
+  // The entry count at the moment he pressed Call Nexo: the button reads "Called" until the thread moves on.
+  const [calledAt, setCalledAt] = useState(-1);
+  const canCall = !!onCallNexo && card.status !== 'done' && hasResponse(card, entries);
+  const called = calledAt === entries.length;
   useEffect(() => { markSeen(card.id); }, [card.id, entries.length]);
   const mine = drafts.filter((d) => d.linkedNote === card.id);
   const pick = (list: FileList | File[] | null) => {
@@ -209,6 +216,10 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>Attach</button> : null}
           <button className="tool-chip" type="button" onClick={pasteButton}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>Paste</button>
+          {/* nmxo8jcx7ri5: "Add and call Nexo" for a card that already exists, once he has answered on it. */}
+          {canCall ? <button className={`tool-chip call-nexo${called ? ' on' : ''}`} type="button" disabled={called}
+            onClick={() => { const answers = callWouldAnswer(entries); onCallNexo?.(answers); if (answers) setCalledAt(entries.length); }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /></svg>{called ? 'Nexo called' : 'Call Nexo'}</button> : null}
         </div>
         {attaching && onAttach ? (
           <section className="join-pane" aria-label="Attach a photo or file">
