@@ -48,7 +48,7 @@ const GRID = 15 * MIN;
 const HOME = /^home$/i;
 
 /** Bump when the shape or meaning of a stored plan changes: the service re-plans any plan with another version. */
-export const PLAN_VERSION = 4;      // 4, 2026-11-22: rack the next morning, washes and cooking only for meals eaten at home
+export const PLAN_VERSION = 5;      // 5, 2026-12-15: chores rotate between the two (nmxnw94wgzmm); 4, 2026-11-22: rack the next morning, washes and cooking only for meals eaten at home
 
 /** The planned item a swap is about: the same id, or, when a re-plan changed the id, the same chore of either person closest in time (within 12 hours). */
 export function swapItem(items: PlannedItem[], s: Pick<SwapRecord, 'itemId' | 'taskId' | 'fromUid' | 'toUid' | 'start'>): PlannedItem | undefined {
