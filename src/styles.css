@@ -1102,3 +1102,18 @@ a.icon-btn { color: inherit; text-decoration: none; }
 /* Kaji's merged Today: the rest of the week under today's own list, and History reached from More. */
 .kaji-week-head { margin: 22px 8px 4px; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .kaji-more-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 8px 0; }
+
+/* Claude usage bars in Browse (nmxr6xn79zh8). Amber at 75%, red at 90%, the thresholds the usage page itself uses. */
+.panel.usage { padding: 14px 16px 10px; }
+.usage-row { margin-bottom: 14px; }
+.usage-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; }
+.usage-pct { font: 500 14px var(--mono); }
+.usage-track { height: 10px; border-radius: 99px; background: var(--chip); overflow: hidden; margin: 6px 0 4px; }
+.usage-fill { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.usage-fill.warn { background: var(--today-ring); }
+.usage-fill.high { background: var(--urgent); }
+.usage-reset { color: var(--muted); font-size: 13px; }
+.usage-asof { color: var(--muted); font-size: 13px; margin: 0; }
+.usage-asof.stale { color: var(--now); }
+.usage-title { margin-top: 8px; }
+.panel.usage { margin-top: 0; }

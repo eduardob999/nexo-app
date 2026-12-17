@@ -6,8 +6,10 @@ import { Notifications } from './Notifications';
 import { MODULES } from './modules/registry';
 import { useEco, ecoView } from './eco/useEco';
 import { EcoRow, EcoTile } from './eco/EcoTile';
+import { ClaudeUsage } from './ClaudeUsage';
+import type { UsageDoc } from './claudeUsage';
 
-interface Props { uid?: string; nexoCount: number; draftCount: number; settings: Settings; onSettings: (s: Settings) => void; onSleep?: (until: Date) => void }
+interface Props { uid?: string; usage?: UsageDoc | null | undefined; nexoCount: number; draftCount: number; settings: Settings; onSettings: (s: Settings) => void; onSleep?: (until: Date) => void }
 
 const ITEMS = [
   { id: 'search', label: 'Search', hint: 'Find an open card', href: '#/search' },
@@ -19,7 +21,7 @@ const ITEMS = [
 ] as const;
 
 /** Todoist's Browse: everything that is not an hourly decision, one tap away. */
-export function Browse({ uid, nexoCount, draftCount, settings, onSettings, onSleep }: Props) {
+export function Browse({ uid, usage, nexoCount, draftCount, settings, onSettings, onSleep }: Props) {
   const { state: installState, install } = useInstall();
   const { docs, now } = useEco(uid);
   const inside = MODULES.filter((m) => !m.external);
@@ -27,6 +29,9 @@ export function Browse({ uid, nexoCount, draftCount, settings, onSettings, onSle
   return (
     <main className="screen">
       <header className="top"><div><span className="kicker">EVERYTHING ELSE</span><h1>Browse</h1></div></header>
+      {/* First thing on Browse, one tap from the tab bar: he checks it often (nmxr6xn79zh8). Browse exists only in the
+          owner app, so a guest never sees it. */}
+      <ClaudeUsage uid={uid} initial={usage} />
       <ul className="browse panel">
         {[...ITEMS, ...inside.map((m) => ({ id: m.id, label: m.name, hint: m.hint, href: `#/${m.route}` }))].map((i) => (
           <li key={i.id}>

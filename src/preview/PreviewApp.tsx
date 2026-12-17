@@ -414,7 +414,8 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Upcoming cards={FIXTURES} now={NOW} onDone={() => {}} /><TabBar current="upcoming" draftCount={DRAFTS.length} /></>);
   }
   if (which === 'browse') {
-    return (<><Browse uid="preview" nexoCount={1} draftCount={DRAFTS.length} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+    const usage = { fiveHour: { pct: 11.6, resetsAt: new Date(Date.now() + 3 * 3600e3).toISOString() }, sevenDay: { pct: 78.2, resetsAt: new Date(Date.now() + 27 * 3600e3).toISOString() }, asOf: new Date(Date.now() - 3 * 60e3).toISOString(), error: null };
+    return (<><Browse uid="preview" usage={usage} nexoCount={1} draftCount={DRAFTS.length} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
   }
   if (which === 'money') {
     const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' }).slice(0, 7);
