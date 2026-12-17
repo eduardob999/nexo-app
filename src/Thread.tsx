@@ -13,7 +13,7 @@ import { dueText, isEasyToMiss } from './urgency';
 import { ConfirmButton } from './ConfirmButton';
 import { connectDrive, driveReady } from './drive';
 import { readClipboard } from './clipboard';
-import { callWouldAnswer, hasResponse, liveView } from './callfor';
+import { callReopens, callWouldAnswer, hasResponse, liveView } from './callfor';
 
 interface Props {
   card: Card;
@@ -41,7 +41,7 @@ interface Props {
   /** Upload picked files to Drive and record them on the card. Resolves when all are done. */
   onAttach?: (files: File[]) => Promise<{ name: string; url: string }[] | void>;
   /** Call Nexo from inside the card, answered live (nmxo90hic4u9). `text` is what he typed, sent with the press, or ''. */
-  onCallNexo?: (text: string) => void;
+  onCallNexo?: (text: string, reopen: boolean) => void;
   /** This card's in-card calls, for the typing bubble, the answer and a failure. */
   calls?: CardCall[];
 }
@@ -94,12 +94,14 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
   const live = liveView(calls, entries, Math.max(clock, now.getTime()));
   const answering = live?.kind === 'thinking';
   const [hint, setHint] = useState('');
-  const canCall = !!onCallNexo && card.status !== 'done' && (hasResponse(card, entries) || !!text.trim() || !!live);
+  // Closed cards keep the button (nmxqz4rbsv50): an in-card answer that closes the card must not take away the way
+  // to ask it the next question. The press reopens the card when it has something to answer.
+  const canCall = !!onCallNexo && (hasResponse(card, entries) || !!text.trim() || !!live);
   const callNexo = () => {
     const t = text.trim();
-    if (t) { onCallNexo?.(t); setText(''); setHint(''); return; }
+    if (t) { onCallNexo?.(t, callReopens(card, entries, t)); setText(''); setHint(''); return; }
     if (answering) return;
-    if (callWouldAnswer(entries)) { onCallNexo?.(''); setHint(''); return; }
+    if (callWouldAnswer(entries)) { onCallNexo?.('', callReopens(card, entries, '')); setHint(''); return; }
     setHint('Write what you need, then press Call Nexo.');
   };
   // Newest at the bottom while a call is live, as in the chat: his message, the typing bubble, the answer.
@@ -234,7 +236,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         ) : null}
         {live?.kind === 'unreached' ? <li className="chat-error" role="status">Nexo has not picked this up yet. The PC may be off; it is answered here once it is on.</li> : null}
         {live?.kind === 'error' ? (
-          <li className="chat-error" role="status">{live.text} <button type="button" className="chip-btn small" onClick={() => onCallNexo?.('')}>Try again</button></li>
+          <li className="chat-error" role="status">{live.text} <button type="button" className="chip-btn small" onClick={() => onCallNexo?.('', callReopens(card, entries, ''))}>Try again</button></li>
         ) : null}
       </ol>
       {/* nmwx0050fst8: one clickable link per draft, opening the Drafts tab scrolled to that draft. */}

@@ -93,22 +93,30 @@ export function callNexo(uid: string): Promise<void> {
  * press writes his reply exactly as addEntry does (entry, card fields, outbox intent) plus a call document that the
  * responder on his PC answers at once, with only this card in view. No meta/wake: the loop is not woken.
  */
-export function callNexoInCard(uid: string, card: Card, text: string): Promise<void> {
+export function callNexoInCard(uid: string, card: Card, text: string, reopen = false): Promise<void> {
   const now = new Date();
   const ts = now.toISOString();
   const batch = writeBatch(db);
   let entryId: string | undefined;
+  // A press that answers his message on a closed card reopens it (nmxqz4rbsv50; callReopens says when). The card
+  // shows open at once, and the reopen rides on the reply intent so the sync applies both in one step, whatever
+  // order the outbox is read in. With nothing typed, the plain reopen intent does it, as the Reopen button does.
+  const open = reopen ? { status: 'open', doneAt: deleteField(), reopenedAt: ts } : {};
+  const isOpen = reopen || card.status !== 'done';
   if (text) {
     entryId = String(now.getTime());
     const entry = { by: 'eduardo', text, ts };
     batch.set(doc(db, ...root(uid), 'cards', card.id, 'entries', entryId), entry);
     batch.update(doc(db, ...root(uid), 'cards', card.id), {
-      entryCount: increment(1), last: entry, ...(card.for === 'you' && card.status !== 'done' && card.type !== 'ASSIGNMENT' ? { for: 'nexo' } : {}),
+      entryCount: increment(1), last: entry, ...open, ...(card.for === 'you' && isOpen && card.type !== 'ASSIGNMENT' ? { for: 'nexo' } : {}),
     });
-    intent(batch, uid, { type: 'reply', cardId: card.id, text, ts, entryId });
+    intent(batch, uid, { type: 'reply', cardId: card.id, text, ts, entryId, ...(reopen ? { reopen: true } : {}) });
+  } else if (reopen) {
+    batch.update(doc(db, ...root(uid), 'cards', card.id), open);
+    intent(batch, uid, { type: 'reopen', cardId: card.id, at: ts });
   }
   batch.set(doc(db, ...root(uid), 'cardcalls', `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`),
-    { cardId: card.id, ts, status: 'new', ...(entryId ? { entryId, text } : {}) });
+    { cardId: card.id, ts, status: 'new', ...(entryId ? { entryId, text } : {}), ...(reopen ? { reopen: true } : {}) });
   return batch.commit();
 }
 

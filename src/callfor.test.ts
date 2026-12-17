@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callWouldAnswer, hasResponse, liveView, UNREACHED_MS } from './callfor';
+import { callReopens, callWouldAnswer, hasResponse, liveView, UNREACHED_MS } from './callfor';
 import type { Card, CardCall, Entry } from './types';
 
 const card = (ts?: string): Card => ({ id: 'c', status: 'open', for: 'you', ...(ts ? { ts } : {}) });
@@ -59,5 +59,36 @@ describe('liveView', () => {
     const old = call({ id: 'a', ts: '2026-12-15T05:00:00.000Z', status: 'error', error: 'old' });
     const cur = call({ id: 'b', status: 'working', note: 'Reading' });
     expect(liveView([cur, old], mine, T)).toEqual({ kind: 'thinking', note: 'Reading' });
+  });
+});
+
+describe('callReopens (nmxqz4rbsv50)', () => {
+  const done: Card = { ...card('t0'), status: 'done' };
+  const answered = [e('nexo', 't0'), e('eduardo', 't1'), e('nexo', 't2')];
+  it('reopens a closed card when he types a follow-up', () => {
+    expect(callReopens(done, answered, 'can you explain those procedures?')).toBe(true);
+  });
+  it('reopens a closed card whose last message is his, on an empty press', () => {
+    expect(callReopens(done, [...answered, e('eduardo', 't3')], '')).toBe(true);
+  });
+  it('leaves a closed card closed when there is nothing to answer', () => {
+    expect(callReopens(done, answered, '  ')).toBe(false);
+  });
+  it('never reopens an open card', () => {
+    expect(callReopens(card('t0'), [...answered, e('eduardo', 't3')], 'x')).toBe(false);
+  });
+});
+
+describe('a second and later follow-up on one card', () => {
+  const T = Date.parse('2026-12-17T03:00:00.000Z');
+  const c = (id: string, ts: string, over: Partial<CardCall>): CardCall => ({ id, cardId: 'c', ts, status: 'done', ...over });
+  it('the newest call drives the view, and an answered one leaves nothing stuck', () => {
+    const es = [e('nexo', 'a'), e('eduardo', 'b'), e('nexo', 'c'), e('eduardo', 'd'), e('nexo', 'f')];
+    const first = c('1', '2026-12-17T02:59:00.000Z', { replyIndex: 2, reply: 'one' });
+    const second = c('2', '2026-12-17T03:00:00.000Z', { replyIndex: 4, reply: 'two' });
+    expect(liveView([first, second], es, T)).toBeNull();
+    expect(callWouldAnswer(es)).toBe(false);
+    const third = c('3', '2026-12-17T03:01:00.000Z', { status: 'new' });
+    expect(liveView([first, second, third], [...es, e('eduardo', 'g')], T + 61_000)).toEqual({ kind: 'thinking', note: 'Sending to Nexo' });
   });
 });

@@ -156,10 +156,14 @@ function fakeNights(): SleepRec[] {
 }
 
 /** Stands in for PM relaunch/cardcall.py: the press shows his message, the typing bubble with progress, then the answer. */
-function LiveCallPreview({ card }: { card: Card }) {
-  const [entries, setEntries] = useState<Entry[]>([...ENTRIES, { id: '0003', by: 'eduardo', ts: '2026-10-31T09:40:00+09:00', text: 'Yes, go ahead.' }]);
+function LiveCallPreview({ card: start, closed = false }: { card: Card; closed?: boolean }) {
+  // closed (nmxqz4rbsv50): the last in-card answer closed the card; the button stays and a press reopens it.
+  const [card, setCard] = useState<Card>(closed ? { ...start, status: 'done', doneAt: '2026-10-31T09:41:00+09:00' } : start);
+  const [entries, setEntries] = useState<Entry[]>([...ENTRIES, { id: '0003', by: 'eduardo', ts: '2026-10-31T09:40:00+09:00', text: 'Yes, go ahead.' },
+    ...(closed ? [{ id: '0004', by: 'nexo', ts: '2026-10-31T09:41:00+09:00', text: 'Sent. Nothing else is needed from you.' }] : [])]);
   const [calls, setCalls] = useState<CardCall[]>([]);
-  const press = (text: string) => {
+  const press = (text: string, reopen = false) => {
+    if (reopen) setCard((c) => { const { doneAt: _d, ...rest } = c; return { ...rest, status: 'open' }; });
     const ts = new Date().toISOString();
     const next = text ? [...entries, { id: String(Date.now()), by: 'eduardo', ts, text }] : entries;
     if (text) setEntries(next);
@@ -358,6 +362,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'thread') {
     return <Thread card={card} entries={ENTRIES} drafts={DRAFTS} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} />;
   }
+  if (which === 'thread-call-closed') return <LiveCallPreview card={card} closed />;
   if (which === 'thread-call') {
     // nmxo90hic4u9: a live in-card call, driven here by a stand-in for the responder on his PC.
     return <LiveCallPreview card={card} />;

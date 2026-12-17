@@ -15,6 +15,16 @@ export function callWouldAnswer(entries: Entry[]): boolean {
   return entries[entries.length - 1]?.by === 'eduardo';
 }
 
+/**
+ * Whether a press reopens the card: it is done and the press has something to answer, his words typed now or his
+ * message already last. His report, nmxqz4rbsv50 (2026-12-17): "I called nexo on a card inside a chat and it worked,
+ * but then after sending yet another message I couldn't do it again". The answer had closed the card, and the
+ * button was hidden on closed cards. An empty press with nothing to answer leaves a closed card closed.
+ */
+export function callReopens(card: Card, entries: Entry[], text: string): boolean {
+  return card.status === 'done' && (!!text.trim() || callWouldAnswer(entries));
+}
+
 /** How long a call may sit unread before the card says the PC may be off. The responder picks one up in about a second. */
 export const UNREACHED_MS = 45_000;
 
