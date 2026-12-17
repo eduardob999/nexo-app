@@ -47,7 +47,8 @@ export function studyView(summaries: StudySummaries, plan: NexoStudyPlan, now: n
     if (s && stale) lines.push(`as of ${asOfLabel(s.updatedAt)}`);
     if (app === 'kanjiba') { const b = bufferLine(s); if (b) lines.push(b); }
     if (app === 'jlpt' && s?.headline) lines.push(s.headline.slice(0, 80));
-    if (!s) lines.push('Not synced yet');
+    // Never synced means the app was never opened signed in on any device: say the one step that fixes it.
+    if (!s) lines.push(app === 'jlpt' ? 'Open it once and sign in' : 'Not synced yet');
     if (p && p.minutes > 0) lines.push(p.note);
     return {
       app, name: app === 'jlpt' ? ECO_JLPT.name : ECO_APPS[app].name, done, target, met: target > 0 && done >= target,

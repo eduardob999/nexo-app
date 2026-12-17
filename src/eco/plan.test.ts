@@ -183,4 +183,10 @@ describe('the Study block view', () => {
     expect(rest.rest).toBe(true);
     expect(rest.allDone).toBe(false);
   });
+  it('tells him to open JLPT and sign in when it has never synced', async () => {
+    const { studyView } = await import('./Study');
+    const docs = { kanjiba: summary('kanjiba', { todayTarget: 90, todayDone: 0 }) };
+    const v = studyView(docs, buildStudyPlan(docs, [], S, NOW), NOW);
+    expect(v.rows.find((r) => r.app === 'jlpt')?.lines[0]).toBe('Open it once and sign in');
+  });
 });
