@@ -39,6 +39,7 @@ import { Today } from './Today';
 import type { Card, CardCall, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
 import { useRoute } from './useHash';
 import { takeAddFlag } from './eco/launch';
+import { badgeCount, showBadge } from './badge';
 
 /**
  * Screens that are not Today, a card or the tab bar load on first use, so the first paint of Today carries less code.
@@ -198,6 +199,10 @@ function OwnerApp() {
     (window as unknown as { __nexoDiag?: string }).__nexoDiag = `${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '?'} uid …${user.uid.slice(-4)}`;
     return watchOpenCards(user.uid, (c, cache) => { setCards(c); setFromCache(cache); }, (e) => { (window as unknown as { __nexoDiag?: string }).__nexoDiag += ` ${e.message}`; setError(e.message); });
   }, [user]);
+
+  // The installed icon shows how many cards need him today (research 2026-12-17: badge the due count).
+  const badge = user && !fromCache ? badgeCount(cards, new Date()) : null;
+  useEffect(() => { if (badge !== null) showBadge(badge); }, [badge]);
 
   useEffect(() => {
     if (!user) return undefined;
