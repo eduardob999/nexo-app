@@ -1133,3 +1133,11 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .thread .reply-bar .send.small { width: 44px; height: 44px; }
 .thread .reply-input.chat-ta { min-height: 44px; }
 .thread .tool-tag { font-size: 12px; }
+
+/* Drafts screen: one column that never grows past the phone width, copy chips under the subject, 44 px taps. */
+.drafts { grid-template-columns: minmax(0, 1fr); }
+.draft { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.draft-head > div { min-width: 0; }
+.d-copyrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.draft .chip-btn.small:not(.d-addr), .draft .draft-card-link { height: 44px; min-height: 44px; }
+.draft .chip-btn.small.d-addr { min-height: 44px; }

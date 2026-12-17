@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { diffWords, type Hunk } from './modules/fude/diff';
 import { driftWarnings, EDIT_LABEL, listItems, type EditRequest } from './modules/fude/edits';
 import { driveReady, connectDrive } from './drive';
+import { newestFirst } from './draftorder';
 import { attachableFiles, attachmentLabel, isImage, mentionsAttachment } from './draftfiles';
 import type { Card, CardFile, Draft, DraftAttachment, NexoStatus } from './types';
 
@@ -279,6 +280,13 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
         {flash || draft.copiedAt ? <span className="pill-ok">COPIED</span> : null}
       </div>
       {onRecipients ? <Recipients draft={draft} known={known} onSave={(l) => onRecipients(draft, l)} /> : null}
+      {mode === 'view' && draft.status !== 'needs-info' && (draft.subject || to || (draft.contact && draft.contact !== to)) ? (
+        <div className="d-copyrow">
+          {draft.subject ? <CopyChip label="Copy subject" text={draft.subject} /> : null}
+          {to ? <CopyChip label="Copy address" text={to} /> : null}
+          {draft.contact && draft.contact !== to ? <CopyChip label="Copy reply-to" text={draft.contact} /> : null}
+        </div>
+      ) : null}
       {draft.editedAt ? <p className="d-sends">Edited by you {dayHm(draft.editedAt)}</p> : null}
       {draft.revisedAt && !revising ? <p className="d-sends">Revised by Nexo {dayHm(draft.revisedAt)}</p> : null}
       {draft.status === 'needs-info' && draft.answeredAt ? <p className="d-sends">You answered {dayHm(draft.answeredAt)}, Nexo redrafts it next</p> : null}
@@ -344,9 +352,6 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
           <div className="draft-more">
             {revising ? null : <button className="chip-btn small" onClick={() => open('edit')}>Edit</button>}
             {revising ? null : <button className="chip-btn small" onClick={() => open('revise')}>Ask Nexo to revise</button>}
-            {draft.subject ? <CopyChip label="Copy subject" text={draft.subject} /> : null}
-            {to ? <CopyChip label="Copy address" text={to} /> : null}
-            {draft.contact && draft.contact !== to ? <CopyChip label="Copy reply-to" text={draft.contact} /> : null}
             <ConfirmButton label="Discard" onConfirm={() => onDiscard(draft.id)} />
           </div>
         </>
@@ -359,9 +364,9 @@ export function Drafts({ drafts, onCopied, onSent, onDiscard, onSend, onEdit, on
   const [asked, setAsked] = useState(0);
   const pending = Boolean(nexo?.mailCheckSince) || Date.now() - asked < 60_000;
   const known = knownAddresses(drafts);
-  const waiting = drafts.filter((d) => d.status !== 'sent');
+  const waiting = newestFirst(drafts.filter((d) => d.status !== 'sent'));
   const dayAgo = Date.now() - 24 * 3600_000;
-  const sent = drafts.filter((d) => d.status === 'sent' && Date.parse(d.sentAt ?? '') > dayAgo);
+  const sent = drafts.filter((d) => d.status === 'sent' && Date.parse(d.sentAt ?? '') > dayAgo).sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''));
   const earlier = drafts.filter((d) => d.status === 'sent' && !(Date.parse(d.sentAt ?? '') > dayAgo)).sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''));
   return (
     <main className="screen">
