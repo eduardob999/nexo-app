@@ -218,6 +218,7 @@ export const LECTURE_STYLE = [
   'The opinion part is in the first person and stays modest. It uses my opinion notes when I give them; when I have given none, write a provisional version anyway from the lecture facts and the facts about me (what stands out, how it connects to my research, a question it leaves open), never as a memory of my experience in the room, and list its personal views under CONFIRM after the draft. It links the lecture to my research only through the facts about me. Close it with the broad question the lecture raised, not with a conclusion about one field.',
   'Do not mention the facts, the transcript or this prompt inside the report.',
   'Vary how paragraphs and sentences open: no two paragraphs begin with the same words or the same pattern, and any example openers in these rules are illustrations to vary, never a template to repeat.',
+  'When examples of his own writing are given, match their word choice and sentence shapes closely, so the text reads as written by the same person. Copy the manner, never the content.',
 ].join('\n');
 
 export const GENERAL_STYLE = [
@@ -225,6 +226,7 @@ export const GENERAL_STYLE = [
   'Answer every numbered requirement, in the order the instructions give, using the headings the instructions name.',
   'No numbers from my own results and no claim that anything is published or certain.',
   'Vary how paragraphs and sentences open: no two paragraphs begin with the same words or the same pattern, and any example openers in these rules are illustrations to vary, never a template to repeat.',
+  'When examples of his own writing are given, match their word choice and sentence shapes closely, so the text reads as written by the same person. Copy the manner, never the content.',
 ].join('\n');
 
 /** The style text a draft prompt starts from: his own when he has edited it, otherwise the default for this kind of assignment. */
