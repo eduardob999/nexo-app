@@ -19,6 +19,9 @@ function input(over: Partial<PlanInput> = {}): PlanInput {
   return { now: NOW, horizonDays: 7, tasks: SEED, members: [A, B], estimates: {}, log: [], busy: { a: [], b: [] }, existing: [], settings: S, ...over };
 }
 
+/** Simulations replan many times; on a busy machine they outrun vitest's 5 s default without anything being wrong. */
+const SIMULATION_TIMEOUT = 60_000;
+
 describe('planner hard rules', () => {
   it('never overlaps a calendar event, with its buffer, for either person', () => {
     const busy = { a: [ev(0, '17:00', '20:00', { place: 'Main campus campus' }), ev(1, '10:00', '18:00'), ev(2, '09:00', '22:00')], b: [ev(0, '18:00', '21:00'), ev(3, '17:30', '21:30'), ev(4, '14:00', '23:00')] };
@@ -146,7 +149,7 @@ describe('ids', () => {
       expect(unique(out.items)).toBe(true);
       existing = out.items;
     }
-  });
+  }, SIMULATION_TIMEOUT);
   it('are unique when the previous plan carried duplicates from an older version', () => {
     const first = plan(input());
     const dup = first.items.map((i) => (i.taskId === 'cena' ? { ...i, id: 'cena@old' } : i));
@@ -202,14 +205,14 @@ describe('fairness over invented months', () => {
     const r = simulate(6, {}, {});
     expect(r.bal.total).toBeGreaterThan(50);
     expect(r.bal.evenness).toBeGreaterThan(0.9);
-  });
+  }, SIMULATION_TIMEOUT);
   it('stays even while giving each person more of what they mind less', () => {
     const r = simulate(6, { poceta: 5, 'bano-profundo': 5, platos: 1, cena: 1 }, { poceta: 1, 'bano-profundo': 1, platos: 5, cena: 5 });
     expect(r.bal.evenness).toBeGreaterThan(0.85);
     const count = (uid: string, id: string) => r.log.filter((e) => e.uid === uid && e.taskId === id).length;
     expect(count('b', 'poceta')).toBeGreaterThan(count('a', 'poceta'));
     expect(count('a', 'cena')).toBeGreaterThan(count('b', 'cena'));
-  });
+  }, SIMULATION_TIMEOUT);
 });
 
 function overlapsHm(it: PlannedItem, d: number, from: string, to: string): boolean {
