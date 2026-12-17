@@ -79,6 +79,8 @@ export interface Entry {
   by: string;
   text: string;
   ts: string;
+  /** Capabilities a Nexo answer used ("Deep search", "Mail"...), shown as chips on the message (nmxqzrxapat7). */
+  tools?: string[];
 }
 
 /**

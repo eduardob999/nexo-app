@@ -136,6 +136,8 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .bubble-wrap.you { align-items: flex-end; }
 .who { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
 .who .mono, .mono { font-family: var(--mono); font-weight: 400; }
+/* Tools a Nexo answer used, under its bubble (nmxqzrxapat7). Quiet on purpose: provenance, not a call to act. */
+.tool-tags { display: flex; flex-wrap: wrap; gap: 4px; } .tool-tag { padding: 0 6px; border-radius: 6px; border: 1px solid var(--edge); color: var(--muted); font: 600 11px/18px var(--mono); letter-spacing: .03em; }
 .bubble { max-width: 300px; padding: 12px 14px; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nexo .bubble { border-radius: 16px 16px 16px 4px; background: var(--surface); border: 1px solid var(--edge); }
 .you .bubble { border-radius: 16px 16px 4px 16px; background: var(--assign-tint); color: var(--ink); }

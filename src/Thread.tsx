@@ -216,6 +216,8 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             <li key={e.id} className={`bubble-wrap ${you ? 'you' : 'nexo'}`}>
               <span className="who">{you ? 'YOU' : 'NEXO'} · <span className="mono">{stamp(e.ts)}</span></span>
               <div className="bubble"><Linkified text={e.text} /></div>
+              {/* "add tags to messages ... so I know more about what tools you're using" (nmxqzrxapat7, 2026-12-17). */}
+              {!you && Array.isArray(e.tools) && e.tools.length ? <span className="tool-tags" aria-label="Tools used">{e.tools.map((t) => <span key={t} className="tool-tag">{t}</span>)}</span> : null}
               {filesIn(e.text).map((f) => (
                 <a key={f.id} className="chat-pic" href={f.viewUrl ?? f.thumb} target="_blank" rel="noreferrer"><img src={f.thumb} alt={f.name ?? 'Attachment'} /></a>
               ))}
