@@ -1,4 +1,5 @@
 import type React from 'react';
+import { onEnterSend } from './enterkey';
 import { Sheet } from './ui/Sheet';
 import { useEffect, useMemo, useState } from 'react';
 import { connectDrive, driveReady, warmDrive } from './drive';
@@ -76,7 +77,7 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }
           <Mirror text={text} tokens={parsed.tokens} />
           <label className="sr" htmlFor="add-text">New task</label>
           <textarea id="add-text" className="add-input" autoFocus rows={1} placeholder="What needs doing? Try “call the office tomorrow 3pm”"
-            value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} enterKeyHint="enter" />
+            value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} enterKeyHint="enter" onKeyDown={(e) => onEnterSend(e, () => submit())} />
         </div>
         <div className="chips">
           <span className={`chip ${parsed.due ? 'on' : ''}`}>
