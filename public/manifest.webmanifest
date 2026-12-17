@@ -68,16 +68,17 @@
       ]
     },
     {
-      "name": "Today",
-      "short_name": "Today",
-      "url": "./#/",
+      "name": "Drafts",
+      "short_name": "Drafts",
+      "url": "./#/drafts",
       "icons": [
         {
           "src": "icons/icon-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
-      ]
+      ],
+      "description": "Replies ready to copy"
     },
     {
       "name": "Fude",
