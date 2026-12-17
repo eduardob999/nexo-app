@@ -31,12 +31,12 @@ describe('manifests', () => {
       expect(m.icons.some((i: { sizes: string }) => i.sizes === '512x512')).toBe(true);
     }
   });
-  it('has shortcuts for New card, Today and Fude that route to the right screen', () => {
+  it('has shortcuts for New card, Drafts and Fude that route to the right screen', () => {
     const by = Object.fromEntries(nexo.shortcuts.map((s: { name: string; url: string }) => [s.name, s.url]));
-    expect(Object.keys(by)).toEqual(['New card', 'Today', 'Fude']);
+    expect(Object.keys(by)).toEqual(['New card', 'Drafts', 'Fude']);
     const u = (x: string) => new URL(x, 'https://eduardob999.github.io/nexo-app/');
     expect(takeAddFlag(u(by['New card'])).add).toBe(true);
-    expect(parseHash(u(by.Today).hash)).toEqual({ name: 'today' });
+    expect(parseHash(u(by.Drafts).hash)).toEqual({ name: 'drafts' });
     expect(parseHash(u(by.Fude).hash)).toEqual({ name: 'homework' });
     for (const s of nexo.shortcuts) for (const i of s.icons) expect(readFileSync(resolve(root, 'public', i.src)).length).toBeGreaterThan(0);
   });
