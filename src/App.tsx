@@ -10,6 +10,7 @@ import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
 import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, markLater, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchDoneTrips, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
 import { doneCutoff } from './shelf';
+import { refreshPush } from './push';
 import type { RestRec } from './restmodel';
 import { isFirebaseConfigured, reconnect } from './firebase';
 import { retryDelay } from './idle';
@@ -220,6 +221,9 @@ function OwnerApp() {
   useEffect(() => {
     if (!user) return undefined;
     return watchWake(user.uid, setWake);
+  }, [user]);
+  useEffect(() => {
+    if (user) void refreshPush(user.uid).catch((e) => console.warn('[push]', e));
   }, [user]);
 
   useEffect(() => {

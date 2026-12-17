@@ -48,3 +48,8 @@ export async function testPush(): Promise<void> {
   const reg = await navigator.serviceWorker.ready;
   await reg.showNotification('Notifications are on', { body: 'Nexo will tell you about questions, answers and urgent things.', tag: 'test', icon: 'icons/icon-192.png' });
 }
+
+/** A push address can expire and is then removed on the computer's side: a phone that had it on registers again on open. */
+export async function refreshPush(uid: string): Promise<void> {
+  if ((await pushState()) === 'on') await enablePush(uid);
+}

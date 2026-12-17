@@ -1,3 +1,4 @@
+import { onEnterSend } from './enterkey';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_SUGGESTIONS, chatNote, chatState, filesFit, outgoing, type ChatFile, type ChatMsg } from './chatlogic';
 import { makeThumb } from './drive';
@@ -135,7 +136,7 @@ export function Chat({ msgs, onBack, onSend }: Props) {
             <input type="file" multiple hidden onChange={(e) => { void pick(e.target.files); e.target.value = ''; }} />
           </label>
           <label className="sr" htmlFor="chat-input">Message to Nexo</label>
-          <textarea id="chat-input" ref={inputRef} className="reply-input chat-ta" rows={1} placeholder="Message" enterKeyHint="enter" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea id="chat-input" ref={inputRef} className="reply-input chat-ta" rows={1} placeholder="Message" enterKeyHint="enter" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onEnterSend(e, send)} />
           <button type="submit" className="send small" aria-label="Send message" disabled={!text.trim() && files.length === 0}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>

@@ -1,3 +1,4 @@
+import { onEnterSend } from './enterkey';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePersisted } from './persist';
 import { markSeen } from './seen';
@@ -283,7 +284,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         </div>
         <form className="reply-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="sr" htmlFor="reply">Reply to this card</label>
-          <textarea id="reply" className="reply-input chat-ta" rows={1} enterKeyHint="enter" autoComplete="off" placeholder="Reply" onPaste={onPaste} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea id="reply" className="reply-input chat-ta" rows={1} enterKeyHint="enter" autoComplete="off" placeholder="Reply" onPaste={onPaste} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onEnterSend(e, send)} />
           <button type="submit" className="send small" aria-label="Send reply" disabled={!text.trim()}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
