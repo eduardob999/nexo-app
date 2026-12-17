@@ -342,12 +342,7 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
       ) : null}
       <NexoPanel status={nexo} calledAt={calledAt} titles={titles} />
       {lane === 'you' ? <Relays relays={relays} onAnswer={onAnswerRelay} onClose={onCloseRelay} /> : <Relays mode="answered" relays={answeredRelays} onAnswer={onAnswerRelay} onClose={onCloseRelay} />}
-      {lane === 'you' ? <TodayStrip info={info} now={now} cards={cards} /> : null}
-      {lane === 'you' ? <SunArc now={now.getTime()} next={nextTimed(cards, now.getTime())} /> : null}
       {lane === 'you' ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
-      {lane === 'you' && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}
-      {/* Card nmw9woh8bpsx: closest combini, station, toilet, pharmacy. Its own button, nothing runs until pressed. */}
-      {lane === 'you' ? <Nearby /> : null}
       {holiday && !info ? <p className="holiday">{holiday.title ?? 'Holiday today'}</p> : null}
       {fromCache ? <p className="notice">Showing saved data. Waiting for the network. {(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''}</p> : null}
       {lane === 'nexo' && sections.length > 0 ? (
@@ -373,6 +368,12 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
           ))}
         </div>
       )}
+      {/* Tasks first (proposal 2026-12-17): the day's context sits under the cards he has to act on. */}
+      {lane === 'you' ? <TodayStrip info={info} now={now} cards={cards} /> : null}
+      {lane === 'you' ? <SunArc now={now.getTime()} next={nextTimed(cards, now.getTime())} /> : null}
+      {lane === 'you' && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}
+      {/* Card nmw9woh8bpsx: closest combini, station, toilet, pharmacy. Its own button, nothing runs until pressed. */}
+      {lane === 'you' ? <Nearby /> : null}
       {selecting ? (
         <div className="join-bar" role="group" aria-label="Join cards">
           <span>{picks.length === 0 ? 'Tick two or more cards that are one request' : `${picks.length} selected`}</span>
