@@ -29,6 +29,7 @@ import { Sky } from './sky/Sky';
 import { useSky } from './sky/useSky';
 import { UpdateBar } from './UpdateBar';
 import { flash } from './toast';
+import { queueSend } from './quicksend';
 import { uploadFailText } from './addfiles';
 import { ShareSheet } from './ShareSheet';
 import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
@@ -334,6 +335,12 @@ function OwnerApp() {
     else flash('Marked done', 'ok', { label: 'Undo', run: () => { void reopenCard(user.uid, c.id); flash('Reopened'); } });
   };
   const later = (c: Card) => { void markLater(user.uid, c); flash('Moved one day on'); };
+  // A suggested reply tapped from the list goes through addEntry, the same path as a reply typed in the card, after a
+  // short wait so Undo can still take it back (quicksend.ts).
+  const quickReply = (c: Card, t: string) => {
+    const cancel = queueSend(() => { void addEntry(user.uid, c, t).then(() => flash('Reply sent to Nexo')); });
+    flash(`Sending: ${t}`, 'ok', { label: 'Undo', run: () => { if (cancel()) flash('Not sent'); else flash('Already sent; reply on the card to correct it', 'warn'); } });
+  };
   const ready = (c: Card) => {
     const until = readyUntil(c, new Date());
     void markReady(user.uid, c.id, c.ready ? null : { at: new Date().toISOString(), ...(until ? { until } : {}) });
@@ -434,7 +441,7 @@ function OwnerApp() {
           }}
           onRecordWake={(d, r) => { void recordWake(user.uid, d, r); }} onAnswerWake={(d, r, f, p) => { void answerWake(user.uid, d, r, f, p); flash('Thanks, noted'); }}
           relays={relays} answeredRelays={answeredRelays} onAnswerRelay={(r, t) => { void answerRelay(user.uid, r, t); }} onCloseRelay={(r) => { void closeRelay(user.uid, r); }}
-          onDone={done} onLater={later} onReady={ready} onDiscard={discard} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
+          onDone={done} onLater={later} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
       )}
       </Suspense>
       {tab === 'today' ? (

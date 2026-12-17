@@ -380,7 +380,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   if (which === 'join') {
     const cs: Card[] = [...FIXTURES, { id: 'hl', status: 'open', for: 'you', type: 'HOLIDAY', lab: 'confirm', title: 'University break: November Festival', due: '2026-11-02', dueEnd: '2026-11-04' }];
-    return (<><Today cards={cs} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onJoin={() => {}} onCallNexo={() => {}} withDraft={new Set(['b'])} info={INFO} /><TabBar current="today" draftCount={0} /></>);
+    return (<><Today cards={cs} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onJoin={() => {}} onQuickReply={(c, t) => { console.log(`quick ${c.id}: ${t}`); }} onCallNexo={() => {}} withDraft={new Set(['b'])} info={INFO} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which === 'thread-done') {
     const done: Card = { ...(FIXTURES[2] as Card), status: 'done', doneAt: '2026-11-02T09:30:00+09:00', files: [

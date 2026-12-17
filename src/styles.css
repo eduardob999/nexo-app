@@ -1117,3 +1117,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .usage-asof.stale { color: var(--now); }
 .usage-title { margin-top: 8px; }
 .panel.usage { margin-top: 0; }
+
+/* Suggested replies under an expanded row (tc-trip-dojo-1219): they wrap rather than scroll, so every option is seen. */
+.row-replies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.row-replies .qchip { height: auto; min-height: 40px; white-space: normal; text-align: left; line-height: 1.25; padding: 6px 13px; }

@@ -15,6 +15,7 @@ import { ContactChips } from './ContactChips';
 import { SunArc } from './sky/SunArc';
 import { assignmentHeat } from './assignment';
 import { WakeSuggestion } from './WakeSuggestion';
+import { suggestedReplies } from './suggest';
 import type { SleepPlan, SleepRec } from './sleepmodel';
 import type { WakeDoc, WakeFeedback, WakePrefs, WakeRecord } from './alarm';
 import { Relays } from './Relays';
@@ -33,6 +34,8 @@ interface Props {
   onLater: (card: Card) => void;
   onReady?: ((card: Card) => void) | undefined;
   onDiscard?: ((card: Card, reason: string) => void) | undefined;
+  /** Send a suggested reply from the list, without opening the card (tc-trip-dojo-1219). */
+  onQuickReply?: ((card: Card, text: string) => void) | undefined;
   /** Join the picked cards into one. Nothing is deleted: the originals are closed and point at the new card. */
   onJoin?: ((cards: Card[]) => void) | undefined;
   onCallNexo: (mail?: boolean) => void;
@@ -179,7 +182,7 @@ function TripAlarm({ card, now, onSelect, onBring }: { card: Card; now: Date; on
   );
 }
 
-function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, hasDraft, closeable = false, pick = NOPICK }: { onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; onReady?: Props['onReady']; onDiscard?: Props['onDiscard']; hasDraft: boolean; closeable?: boolean; pick?: PickProps }) {
+function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickReply, hasDraft, closeable = false, pick = NOPICK }: { onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; onReady?: Props['onReady']; onDiscard?: Props['onDiscard']; onQuickReply?: Props['onQuickReply']; hasDraft: boolean; closeable?: boolean; pick?: PickProps }) {
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState(false);
   const band = bandOf(card, now);
@@ -224,6 +227,16 @@ function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, hasDraft,
             <button className="chip-btn" onClick={() => onDone(card)}>Mark done</button>
           </div>
         ) : null}
+        {/* "context based suggested responses to cards that appear upon clicking the card but without having to open the
+            card" (tc-trip-dojo-1219). The first tap already expands the row; Open below stays the way into the card. */}
+        {open && onQuickReply ? (() => {
+          const qs = suggestedReplies(card);
+          return qs.length > 0 ? (
+            <div className="row-replies" role="group" aria-label="Suggested replies">
+              {qs.map((q) => <button key={q} type="button" className="qchip" onClick={() => { setOpen(false); onQuickReply(card, q); }}>{q}</button>)}
+            </div>
+          ) : null;
+        })() : null}
         {open ? (
           <div className="row-actions">
             <a className="chip-btn link" href={`#/card/${card.id}`}>Open</a>
@@ -248,7 +261,7 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
   return cards.find((c) => c.type === 'HOLIDAY' && (c.due ?? '').slice(0, 10) === k);
 }
 
-export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onDone, onLater, onReady, onDiscard, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
+export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
   const trip = lane === 'you' ? currentTrip(cards.filter((c) => c.for !== 'nexo'), now) : undefined;
   const mine = sortQueue(cards.filter((c) => c.id !== trip?.id && (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
@@ -316,7 +329,7 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
         <section className="panel alarm-panel" aria-label="Alarm">
           <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>
           <ul className="rows">
-            {alarms.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
+            {alarms.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
           </ul>
         </section>
       ) : null}
@@ -343,7 +356,7 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
             <section key={g.key}>
               <h2 className={`band-title sec-${g.key}`}>{SECTION_LABEL[g.key]} <span>{g.items.length}</span></h2>
               <ul className="rows">
-                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} hasDraft={withDraft?.has(c.id) ?? false} closeable={g.key === 'close'} pick={pickFor(c)} />)}
+                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} closeable={g.key === 'close'} pick={pickFor(c)} />)}
               </ul>
             </section>
           ))}
@@ -354,7 +367,7 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
             <section key={g.key}>
               <h2 className={`band-title band-${g.key === 'later-prep' ? 'other' : g.band}`}>{g.label} <span>{g.items.length}</span></h2>
               <ul className="rows">
-                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
+                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
               </ul>
             </section>
           ))}

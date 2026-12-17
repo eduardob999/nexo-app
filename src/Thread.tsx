@@ -14,6 +14,7 @@ import { ConfirmButton } from './ConfirmButton';
 import { connectDrive, driveReady } from './drive';
 import { readClipboard } from './clipboard';
 import { callReopens, callWouldAnswer, hasResponse, liveView } from './callfor';
+import { suggestedReplies } from './suggest';
 
 interface Props {
   card: Card;
@@ -282,7 +283,8 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
           </section>
         ) : null}
         <div className="qchips" role="group" aria-label="Quick replies">
-          {(card.qreplies && card.qreplies.length > 0 ? card.qreplies : GENERIC_REPLIES).map((q) => (
+          {/* The same context-based options as the list row (suggest.ts); the generic five only when there are none. */}
+          {(() => { const qs = suggestedReplies(card); return qs.length > 0 ? qs : GENERIC_REPLIES; })().map((q) => (
             <button key={q} type="button" className="qchip" onClick={() => setText(q)}>{q}</button>
           ))}
         </div>

@@ -46,6 +46,8 @@ export interface Card {
   alarm?: boolean;
   /** Personalised reply options Nexo wrote for this card. */
   qreplies?: string[];
+  /** When Nexo wrote `qreplies`. Options older than his latest reply are not offered again. */
+  qrepliesAt?: string;
   /** Days ahead this card should start showing under Preparation, overriding the default for its kind. */
   lead?: number;
   /** Things to bring and a plan: either marks a card as needing preparation. */
