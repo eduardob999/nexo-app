@@ -165,7 +165,7 @@ export function tripCountdown(card: Card, now: Date): string {
 }
 
 /**
- * The trip happening today, above everything on Today and drawn as an alarm. His words on nmxnv0db5ok0: "The current
+ * The trip happening today, first under the date and title on Today and drawn as an alarm. His words on nmxnv0db5ok0: "The current
  * trip card should go to the very top as if it was an alarm." The route grid and the bring list work here directly.
  */
 function TripAlarm({ card, now, onSelect, onBring }: { card: Card; now: Date; onSelect?: Props['onTripSelect']; onBring?: Props['onBring'] }) {
@@ -296,7 +296,6 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
 
   return (
     <main className="screen">
-      {trip ? <TripAlarm card={trip} now={now} onSelect={onTripSelect} onBring={onBring} /> : null}
       <header className="top top-wrap">
         <span className="kicker">{stamp} · {count} {lane === 'you' ? 'LEFT' : 'WITH NEXO'}{nexo?.health && nexo.health.state !== 'asleep' ? (nexo.health.state === 'ok'
           ? <i className="health-dot" role="img" aria-label="Nexo is online" title="Nexo is online" />
@@ -325,6 +324,9 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
           </a>
         </div>
       </header>
+      {/* The trip alarm goes under the date and title, not above them. His words on nmxt2hi0hier: "they appear all the
+          way up even above the date and the heading; that shouldn't happen." It is still the first thing after the header. */}
+      {trip ? <TripAlarm card={trip} now={now} onSelect={onTripSelect} onBring={onBring} /> : null}
       {alarms.length > 0 ? (
         <section className="panel alarm-panel" aria-label="Alarm">
           <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>
