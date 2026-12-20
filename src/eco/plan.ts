@@ -13,11 +13,38 @@ export interface NexoStudyPlan extends EcoStudyPlan {
   chosen?: number | null;
 }
 
+/**
+ * Kanjiba's adaptive goal for one weekday (users/{uid}/eco/goal), written by PM nexo/kanji_goal.py from his real reviews:
+ * starts at 20, rises by 2 on a day he reaches it, eases by 3 on a day he does not. Weekdays at 14:00, at the lab.
+ */
+export interface KanjiGoal {
+  v: 1;
+  kind: 'goal';
+  app: 'kanjiba';
+  /** Tokyo day it is for. A goal for another day is ignored. */
+  day: string;
+  target: number;
+  minutes: number;
+  /** No new cards while the backlog is large. */
+  pauseNew: boolean;
+  weekday: boolean;
+  /** "14:00", Tokyo. */
+  slot: string;
+}
+
+export function isKanjiGoal(x: unknown): x is KanjiGoal {
+  if (!x || typeof x !== 'object') return false;
+  const o = x as Record<string, unknown>;
+  return o.kind === 'goal' && o.app === 'kanjiba' && typeof o.day === 'string' && typeof o.target === 'number' && o.target > 0;
+}
+
 export interface StudySettings {
   /** The default minutes per day (Nexo setting, 30 unless he changes it). */
   minutesPerDay: number;
   /** His choice for today (10, 30, 60, or 0 for rest), or null to use the default. */
   today?: number | null;
+  /** Kanjiba's adaptive goal. Used on its weekday unless he picked the minutes himself today. */
+  goal?: KanjiGoal | null;
 }
 
 /** A busy stretch of today, epoch ms. */
@@ -107,7 +134,8 @@ export function findSlot(minutes: number, busy: Busy[], now: number): Busy | nul
 
 const restPlan = (): EcoAppPlan => ({ minutes: 0, maxItems: 0, maxNew: 0, slot: null, focus: null, note: 'Rest day' });
 
-function kanjibaNote(minutes: number, maxItems: number, maxNew: number): string {
+function kanjibaNote(minutes: number, maxItems: number, maxNew: number, goal = false): string {
+  if (goal) return `Goal ${maxItems} reviews · ${maxNew === 0 ? 'new cards paused' : `up to ${maxNew} new`}`;
   return `${minutes} min · ${maxItems} questions · ${maxNew === 0 ? 'reviews only' : `up to ${maxNew} new`}`;
 }
 
@@ -134,18 +162,25 @@ export function buildStudyPlan(summaries: StudySummaries, todayTimedCards: Busy[
   const jMin = jlptOn ? Math.min(JLPT_SECTION_MINUTES, minutes) : 0;
   const kMin = minutes - jMin;
 
-  const maxItems = kMin * QUESTIONS_PER_MINUTE;
-  const maxNew = (k?.buffered ?? 0) > 0 ? 0 : Math.min(MAX_NEW, Math.round(maxItems / QUESTIONS_PER_MINUTE));
+  const g = settings.goal;
+  const goal = g && g.day === day && g.weekday && chosen == null && kMin > 0 ? g : null;
+  const maxItems = goal ? goal.target : kMin * QUESTIONS_PER_MINUTE;
+  const maxNew = goal?.pauseNew || (k?.buffered ?? 0) > 0 ? 0 : Math.min(MAX_NEW, Math.round(maxItems / QUESTIONS_PER_MINUTE));
 
   // One block for the day: Kanjiba first, then the JLPT section. A slot already given today stays while it holds.
   const prevSlot = today ? joined(today) : null;
   const keep = prevSlot && prevSlot.end - prevSlot.start === minutes * MIN && prevSlot.end > now
     && prevSlot.end <= tokyoAt(now, CLOSE_H) && free(prevSlot, todayTimedCards) ? prevSlot : null;
-  const slot = keep ?? findSlot(minutes, todayTimedCards, now);
+  // On a goal day the block sits at the goal's hour (14:00 at the lab) while that is still ahead and free.
+  const hm = goal ? /^(\d\d):(\d\d)$/.exec(goal.slot) : null;
+  const at = hm ? tokyoAt(now, Number(hm[1]), Number(hm[2])) : 0;
+  const pref = hm && at + minutes * MIN > now && free({ start: at, end: at + minutes * MIN }, todayTimedCards)
+    ? { start: at, end: at + minutes * MIN } : null;
+  const slot = pref ?? keep ?? findSlot(minutes, todayTimedCards, now);
   const split = slot ? slot.start + kMin * MIN : 0;
 
   const kanjiba: EcoAppPlan = kMin > 0
-    ? { minutes: kMin, maxItems, maxNew, slot: slot ? { start: slot.start, end: split } : null, focus: null, note: kanjibaNote(kMin, maxItems, maxNew) }
+    ? { minutes: kMin, maxItems, maxNew, slot: slot ? { start: slot.start, end: split } : null, focus: null, note: kanjibaNote(kMin, maxItems, maxNew, !!goal) }
     : restPlan();
   const jlpt: EcoAppPlan = jMin > 0
     ? { minutes: jMin, maxItems: jMin * JLPT_QUESTIONS_PER_MINUTE, maxNew: 0, slot: slot ? { start: split, end: slot.end } : null, focus: null,

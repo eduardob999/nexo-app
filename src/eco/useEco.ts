@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { dueAt, ECO_APPS, ECO_STALE_MS, isEcoStudyPlan, isEcoSummary, type EcoSummary } from './contract';
-import type { NexoStudyPlan } from './plan';
+import { isKanjiGoal, type KanjiGoal, type NexoStudyPlan } from './plan';
 
 /**
  * The ecosystem summaries (CONTRACT 3.4): one onSnapshot on users/{uid}/eco, a few small docs, for the owner.
@@ -14,7 +14,7 @@ import type { NexoStudyPlan } from './plan';
 export type EcoDocs = Partial<Record<EcoSummary['app'], EcoSummary>>;
 /** Starts a listener for uid and returns its stop function. Replaced by tests and the preview harness. */
 /** `plan` is the stored plan, null when there is none, or undefined when it is not known (a source without plans, an error). */
-export type EcoSource = (uid: string, onDocs: (docs: EcoDocs, plan?: NexoStudyPlan | null) => void) => () => void;
+export type EcoSource = (uid: string, onDocs: (docs: EcoDocs, plan?: NexoStudyPlan | null, goal?: KanjiGoal | null) => void) => () => void;
 /** Writes the plan doc. Replaced by tests and the preview harness, which never touch Firestore. */
 export type PlanWriter = (uid: string, plan: NexoStudyPlan) => Promise<void>;
 
@@ -23,6 +23,12 @@ export function pickDocs(raw: { id: string; data: unknown }[]): EcoDocs {
   const out: EcoDocs = {};
   for (const r of raw) if (isEcoSummary(r.data) && r.data.app === r.id) out[r.data.app] = r.data;
   return out;
+}
+
+/** Kanjiba's adaptive goal doc (`eco/goal`), if it is valid. */
+export function pickGoal(raw: { id: string; data: unknown }[]): KanjiGoal | null {
+  const r = raw.find((x) => x.id === 'goal');
+  return r && isKanjiGoal(r.data) ? r.data : null;
 }
 
 /** The plan doc among the raw docs, if it is valid. */
@@ -34,7 +40,7 @@ export function pickPlan(raw: { id: string; data: unknown }[]): NexoStudyPlan | 
 const firestoreSource: EcoSource = (uid, onDocs) => onSnapshot(collection(db, 'users', uid, 'eco'),
   (snap) => {
     const raw = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
-    onDocs(pickDocs(raw), pickPlan(raw));
+    onDocs(pickDocs(raw), pickPlan(raw), pickGoal(raw));
   },
   // An error leaves the plan unknown (undefined), so nothing is written over a plan that could not be read.
   () => onDocs({}, undefined));
@@ -42,7 +48,7 @@ const firestoreSource: EcoSource = (uid, onDocs) => onSnapshot(collection(db, 'u
 const firestoreWriter: PlanWriter = (uid, plan) => setDoc(doc(db, 'users', uid, 'eco', 'plan'), plan);
 
 /** `loaded`: the stored plan is known, so a write may replace it. */
-export interface EcoSnap { docs: EcoDocs; plan: NexoStudyPlan | null; loaded: boolean }
+export interface EcoSnap { docs: EcoDocs; plan: NexoStudyPlan | null; loaded: boolean; goal?: KanjiGoal | null }
 
 let source: EcoSource = firestoreSource;
 let writer: PlanWriter = firestoreWriter;
@@ -82,9 +88,9 @@ export function ensureEco(uid: string): void {
   cur?.stop();
   const c: { uid: string; stop: () => void; snap: EcoSnap } = { uid, stop: () => {}, snap: NONE };
   cur = c;
-  c.stop = source(uid, (docs, plan) => {
+  c.stop = source(uid, (docs, plan, goal) => {
     if (cur !== c) return;
-    c.snap = { docs, plan: plan ?? null, loaded: plan !== undefined };
+    c.snap = { docs, plan: plan ?? null, loaded: plan !== undefined, goal: goal ?? null };
     subs.forEach((f) => f());
   });
 }
@@ -95,7 +101,7 @@ export function ecoDocsFor(uid: string): EcoDocs {
 }
 
 /** The owner's summaries and the stored plan. Pass no uid (signed out, guest) and nothing is read. */
-export function useEco(signedIn: string | undefined | null): { docs: EcoDocs; plan: NexoStudyPlan | null; loaded: boolean; now: number; uid: string | null } {
+export function useEco(signedIn: string | undefined | null): { docs: EcoDocs; plan: NexoStudyPlan | null; loaded: boolean; now: number; uid: string | null; goal: KanjiGoal | null } {
   const uid = signedIn || previewUid;
   useEffect(() => { if (uid) ensureEco(uid); }, [uid]);
   const snap = useSyncExternalStore(
@@ -108,7 +114,7 @@ export function useEco(signedIn: string | undefined | null): { docs: EcoDocs; pl
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
-  return { docs: snap.docs, plan: snap.plan, loaded: snap.loaded, now, uid: uid || null };
+  return { docs: snap.docs, plan: snap.plan, loaded: snap.loaded, now, uid: uid || null, goal: snap.goal ?? null };
 }
 
 /** Everything the tile shows, from the doc and the clock alone. */

@@ -68,12 +68,12 @@ function choiceLabel(m: number): string { return m === 0 ? 'Rest' : `${m}`; }
  * with today's progress and a Start link; one line once both targets are met. It also keeps `eco/plan` current, owner only.
  */
 export function StudyBlock({ cards }: { cards: Card[] }) {
-  const { docs, plan: stored, loaded, now, uid } = useEco(auth.currentUser?.uid);
+  const { docs, plan: stored, loaded, now, uid, goal } = useEco(auth.currentUser?.uid);
   const settings = loadSettings();
   const today = tokyoDay(now);
   const chosen = stored && stored.day === today ? stored.chosen ?? null : null;
   const busy = timedToday(cards, now);
-  const next = buildStudyPlan(docs, busy, { minutesPerDay: settings.study, today: chosen }, now, stored);
+  const next = buildStudyPlan(docs, busy, { minutesPerDay: settings.study, today: chosen, goal }, now, stored);
   const canWrite = !!uid && cachedRole(uid) !== 'guest';
 
   useEffect(() => {
@@ -87,7 +87,7 @@ export function StudyBlock({ cards }: { cards: Card[] }) {
   const pick = (m: number) => {
     if (!canWrite) return;
     const t = Date.now();
-    const p = buildStudyPlan(docs, timedToday(cards, t), { minutesPerDay: settings.study, today: m }, t, stored);
+    const p = buildStudyPlan(docs, timedToday(cards, t), { minutesPerDay: settings.study, today: m, goal }, t, stored);
     lastWrite.set(uid, t);
     void writePlan(uid, p).catch(() => {});
   };

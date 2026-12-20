@@ -190,3 +190,26 @@ describe('the Study block view', () => {
     expect(v.rows.find((r) => r.app === 'jlpt')?.lines[0]).toBe('Open it once and sign in');
   });
 });
+
+describe('buildStudyPlan: Kanjiba adaptive goal (n-sug-kanji-1221)', () => {
+  const goal = { v: 1 as const, kind: 'goal' as const, app: 'kanjiba' as const, day: '2026-12-11', target: 22, minutes: 15,
+    pauseNew: true, weekday: true, slot: '14:00' };
+  const docs = { kanjiba: summary('kanjiba'), jlpt: summary('jlpt', { dueNow: 1 }) };
+
+  it('caps Kanjiba at the goal, pauses new cards and puts the block at 14:00', () => {
+    const p = buildStudyPlan(docs, [], { ...S, goal }, NOW);
+    expect(p.apps.kanjiba).toMatchObject({ maxItems: 22, maxNew: 0, note: 'Goal 22 reviews · new cards paused' });
+    expect(p.apps.kanjiba?.slot?.start).toBe(at('14:00'));
+  });
+
+  it('ignores a goal for another day, and a day he picked the minutes himself', () => {
+    expect(buildStudyPlan(docs, [], { ...S, goal: { ...goal, day: '2026-12-10' } }, NOW).apps.kanjiba?.maxItems).toBe(90);
+    expect(buildStudyPlan(docs, [], { ...S, today: 60, goal }, NOW).apps.kanjiba?.maxItems).toBe(45 * 6);
+  });
+
+  it('moves off 14:00 when that hour is taken', () => {
+    const p = buildStudyPlan(docs, [{ start: at('13:30'), end: at('15:00') }], { ...S, goal }, NOW);
+    expect(p.apps.kanjiba?.slot?.start).not.toBe(at('14:00'));
+    expect(p.apps.kanjiba?.maxItems).toBe(22);
+  });
+});

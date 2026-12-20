@@ -63,7 +63,7 @@ function studyFixture(mode: string): EcoDocs {
   } as EcoSummary);
   const done = mode === 'study-done';
   return {
-    kanjiba: base('kanjiba', { dueNow: done ? 0 : 180, buffered: 4212, bufferClearBy: '2027-03-14', todayTarget: 90, todayDone: done ? 92 : 34,
+    kanjiba: base('kanjiba', { dueNow: done ? 0 : 180, buffered: 4212, bufferClearBy: '2027-03-14', todayTarget: mode === 'study-goal' ? 22 : 90, todayDone: done ? 92 : 34,
       doneToday: done ? 92 : 34, headline: 'N3: 180 due, 4,212 in buffer' }),
     jlpt: base('jlpt', { dueNow: done ? 0 : 33, todayTarget: 45, todayDone: done ? 45 : 12, headline: done ? 'Dojo 45/45 questions today · 160 this week' : 'Dojo 12/45 questions today · 127 this week' }),
   };
@@ -74,7 +74,12 @@ function applyEcoFixture(mode: string) {
   if (ecoMode === mode) return;
   ecoMode = mode;
   const docs = ecoFixture(mode);
-  setEcoSource((_uid, onDocs) => { onDocs(docs, null); return () => {}; }, 'preview');
+  const t = Date.now();
+  const day = new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
+  const goal = mode === 'study-goal'
+    ? { v: 1 as const, kind: 'goal' as const, app: 'kanjiba' as const, day, target: 22, minutes: 15, pauseNew: true, weekday: true, slot: '14:00' }
+    : null;
+  setEcoSource((_uid, onDocs) => { onDocs(docs, null, goal); return () => {}; }, 'preview');
 }
 
 /** Invented cards, so the screens can be rendered without signing in or touching real data. */
@@ -185,7 +190,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const s = { count: 2, busy: false, error: '', needsTap: true };
     return <><PendingBar s={s} onFinish={() => {}} /><PreviewApp route={which.slice(0, -'-queued'.length)} /></>;
   }
-  applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none)$/.exec(which)?.[1] ?? 'absent');
+  applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none|study-goal)$/.exec(which)?.[1] ?? 'absent');
   if (which.startsWith('eco-')) {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
   }
