@@ -239,7 +239,8 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
           </ul>
         </>
       ) : null}
-      {data.unplaced.length ? <p className="notice">{t(lang, 'unplaced')}: {data.unplaced.slice(0, 4).map((u) => byId.get(u.taskId)?.icon ?? u.taskId).join(' ')}</p> : null}
+      {/* a chore waiting for room later in the week is not a problem to report (adaptive schedule, 2026-12-20) */}
+      {data.unplaced.some((u) => !u.reason.startsWith('waiting')) ? <p className="notice">{t(lang, 'unplaced')}: {data.unplaced.filter((u) => !u.reason.startsWith('waiting')).slice(0, 4).map((u) => byId.get(u.taskId)?.icon ?? u.taskId).join(' ')}</p> : null}
       {running ? null : <button className="kaji-fab" aria-label={t(lang, 'startTimer')} onClick={startOpen}>+</button>}
       {running ? null : <p className="kaji-nolog"><button className="chip-btn small" onClick={() => setFlow({ step: 'log' })}>{t(lang, 'logNoTimer')}</button></p>}
       {undo ? <div className="kaji-toast" role="status">{t(lang, 'saved')}: {undo.label}</div> : null}

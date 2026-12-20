@@ -2,6 +2,7 @@ import { balance, burdenOf, weightOf } from './burden';
 import { DEFAULT_SETTINGS, type Estimate, type Interval, type LogEvent, type Member, type PlannedItem, type Settings, type SwapRecord, type TaskType } from './model';
 import { afterBackHome, mealsAtHome, outIntervals, type Presence } from './home';
 import { applyLearned, dismissedAt, skipsFromLog } from './reschedule';
+import { ADAPT_AFTER_DAYS, cadence, countsFor, dailyBudget, habit, isFlex, logSince, urgency } from './adaptive';
 import { atHm, dayKey, dayStart, DAY, hm, JST, MIN, overlaps, weekday } from './time';
 
 /**
@@ -48,7 +49,7 @@ const GRID = 15 * MIN;
 const HOME = /^home$/i;
 
 /** Bump when the shape or meaning of a stored plan changes: the service re-plans any plan with another version. */
-export const PLAN_VERSION = 5;      // 5, 2026-12-15: chores rotate between the two (nmxnw94wgzmm); 4, 2026-11-22: rack the next morning, washes and cooking only for meals eaten at home
+export const PLAN_VERSION = 6;      // 6, 2026-12-20: adaptive schedule for repeating chores, past days dropped (nmxvvsfzn2d8); 5, 2026-12-15: chores rotate between the two (nmxnw94wgzmm); 4, 2026-11-22: rack the next morning, washes and cooking only for meals eaten at home
 
 /** The planned item a swap is about: the same id, or, when a re-plan changed the id, the same chore of either person closest in time (within 12 hours). */
 export function swapItem(items: PlannedItem[], s: Pick<SwapRecord, 'itemId' | 'taskId' | 'fromUid' | 'toUid' | 'start'>): PlannedItem | undefined {
@@ -155,12 +156,25 @@ export function plan(input: PlanInput): PlanOutput {
     return m;
   };
 
-  // ---- 1. frozen: already started or starting inside the freeze window, kept exactly
-  const frozen = existingIn.filter((e) => e.frozen || e.pinned || (e.start <= now + s.freezeMin * MIN && e.end > now - 5 * MIN));
+  // ---- 1. frozen: already started or starting inside the freeze window, kept exactly. Only today's: an item from an earlier day is
+  // dropped. Until 2026-12-20 a frozen item was kept forever, so the plan on file grew to 463 chores back to November, and every past
+  // "wash the sheets" kept spawning "put the sheets back on" copies onto the calendar (nmxvvsfzn2d8).
+  const today = dayStart(now, tz);
+  const frozenAll = existingIn.filter((e) => e.end > today && (e.frozen || e.pinned || e.start <= now + s.freezeMin * MIN));
+  // of a chore that repeats every few days, or follows another, one copy that is already over is enough to say it was planned today
+  const lastPast = new Map<string, PlannedItem>();
+  for (const e of frozenAll) {
+    const t = tById.get(e.taskId);
+    if (e.end > now || !t || !(t.after || t.freq.perDays / Math.max(1, t.freq.times) > 1)) continue;
+    const k = e.taskId;
+    if (!lastPast.has(k) || (lastPast.get(k) as PlannedItem).start < e.start) lastPast.set(k, e);
+  }
+  const frozen = frozenAll.filter((e) => { const p = lastPast.get(e.taskId); return !p || e.end > now || p === e; });
   for (const f of frozen) {
     placed.push({ ...f, frozen: true });
     const t = tById.get(f.taskId);
-    if (t) {
+    // what is already over is in the log (or was not done); only what is still ahead adds to the load
+    if (t && f.end > now) {
       let b = burdenOf(weight(t), dislikeOf(t, f.uid), s);
       for (const w of f.with ?? []) { const r = tById.get(w.taskId); if (r) b += burdenOf(weight(r), dislikeOf(r, f.uid), s); }
       load[f.uid] = (load[f.uid] ?? 0) + b;
@@ -170,10 +184,16 @@ export function plan(input: PlanInput): PlanOutput {
   }
 
   // ---- 2. demand: the occurrences the horizon needs
-  const doneAt = (taskId: string) => log.filter((e) => e.taskId === taskId && e.kind === 'done').reduce((m, e) => Math.max(m, e.at), 0);
-  /** Done, or dismissed as not needed: either way the next one counts from there. */
-  const handledAt = (taskId: string) => Math.max(doneAt(taskId), dismissedAt(log, taskId));
-  const doneToday = (taskId: string, day: number) => log.filter((e) => e.taskId === taskId && e.kind === 'done' && e.at >= day && e.at < day + DAY).length;
+  /** Doings of a chore, counting the ones logged under the chore it was split from (adaptive.ts). */
+  const isDoing = (e: LogEvent, taskId: string) => { const t = tById.get(taskId); return t ? countsFor(e, t, tz) : e.taskId === taskId; };
+  const doneAt = (taskId: string) => log.filter((e) => e.kind === 'done' && isDoing(e, taskId)).reduce((m, e) => Math.max(m, e.at), 0);
+  /**
+   * Done, or dismissed as not needed: either way the next one counts from there. A follow-up that was done means its parent was done
+   * too: they put the sheets back on three times and never once logged washing them, so the wash looked due every day (2026-12-20).
+   */
+  const handledAt = (taskId: string) => Math.max(doneAt(taskId), dismissedAt(log, taskId),
+    ...tasks.filter((t) => t.after?.taskId === taskId).map((t) => doneAt(t.id)));
+  const doneToday = (taskId: string, day: number) => log.filter((e) => e.kind === 'done' && e.at >= day && e.at < day + DAY && isDoing(e, taskId)).length;
   const minutesOf = (task: TaskType) => Math.max(5, Math.ceil((task.mode === 'fixed' ? task.priorMinutes : (estimates[task.id]?.n ? estimates[task.id]!.meanMin : task.priorMinutes)) / 5) * 5);
   const activeDay = (task: TaskType, day: number): boolean => {
     if (!task.freq.weekdaysOnly) return true;
@@ -182,7 +202,9 @@ export function plan(input: PlanInput): PlanOutput {
     return dow >= 1 && dow <= 5;
   };
   const occs: Occ[] = [];
-  const today = dayStart(now, tz);
+  const unplacedEarly: Unplaced[] = [];
+  const adaptiveOn = now - logSince(log) >= ADAPT_AFTER_DAYS * DAY;
+  const flexDue: { task: TaskType; due: number; urgency: number }[] = [];
   for (const task of tasks) {
     if (!task.active || task.freq.adhoc || task.after || task.morningAfter) continue;
     const interval = task.freq.perDays / Math.max(1, task.freq.times);
@@ -228,7 +250,13 @@ export function plan(input: PlanInput): PlanOutput {
           occs.push({ key: `${task.id}@${dayKey(d, tz)}#${k}`, task, ...(win ? { window: win } : {}), ...(eaters ? { eaters } : {}), ...(meal !== undefined ? { meal } : {}), ideal: Math.max(ideals[k] as number, now), earliest: d, latest: d + DAY - 1, minutes: minutesOf(task) });
         }
       }
+    } else if (adaptiveOn && isFlex(task)) {
+      // the adaptive schedule (adaptive.ts): one next occurrence per chore, at the cadence the log shows; days are handed out below
+      const last = handledAt(task.id);
+      const c = cadence(task, log, now, tz);
+      flexDue.push({ task, due: last ? last + c.days * DAY : today, urgency: urgency(last, c.days, now) });
     } else {
+      // a household with under two weeks of log has nothing to adapt to yet: the catalog's frequencies, as before
       const last = handledAt(task.id);
       let ideal = last ? last + interval * DAY : today;
       let i = 0;
@@ -245,11 +273,44 @@ export function plan(input: PlanInput): PlanOutput {
       }
     }
   }
-  // chores waiting after a parent that was done but whose follow-up was not
+  // Only as many repeating chores a day as the two of them really get through (dailyBudget), the most overdue first, each on the first
+  // day at or after it is due that has room, on a weekday they usually do it. What does not fit the week waits; nothing is planned twice.
+  {
+    const budget = dailyBudget(tasks, log, now, tz);
+    const onDay = new Map<string, number>();
+    for (const f of frozen) { const t = tById.get(f.taskId); if (t && isFlex(t)) onDay.set(dayKey(f.start, tz), (onDay.get(dayKey(f.start, tz)) ?? 0) + 1); }
+    for (const { task, due } of flexDue.sort((a, b) => b.urgency - a.urgency || (a.task.id < b.task.id ? -1 : 1))) {
+      const h = habit(task, tasks, log, now, tz);
+      // a chore already frozen on a day (started, or about to) is that chore's occurrence: no second one
+      if (frozen.some((f) => f.taskId === task.id && f.end > now)) continue;
+      const pref = h.weekdays?.length ? h.weekdays : task.freq.days;
+      let chosen: number | undefined;
+      // planned today and not done: due again from tomorrow, once
+      const missedToday = frozen.some((f) => f.taskId === task.id && f.end <= now);
+      for (let pass = 0; pass < 2 && chosen === undefined; pass++) {
+        for (let day = dayStart(Math.max(due, missedToday ? today + DAY : now), tz); day < horizonEnd; day += DAY) {
+          if (pass === 0 && pref?.length && !pref.includes(weekday(day, tz))) continue;
+          const sk = skips.find((q) => q.taskId === task.id && q.day === dayKey(day, tz));
+          if (sk) continue;
+          if ((onDay.get(dayKey(day, tz)) ?? 0) >= budget) continue;
+          if (regionFor(task, day, s, tz).to <= now) continue;
+          chosen = day;
+          break;
+        }
+      }
+      // not due this week is not news; due but no room is said once, as waiting, never as overdue
+      if (chosen === undefined) { if (due < horizonEnd) unplacedEarly.push({ taskId: task.id, ideal: due, reason: 'waiting: the week is full' }); continue; }
+      onDay.set(dayKey(chosen, tz), (onDay.get(dayKey(chosen, tz)) ?? 0) + 1);
+      const r = regionFor(task, chosen, s, tz);
+      const at = h.minute !== undefined ? Math.min(Math.max(chosen + h.minute * MIN, r.from), r.to - minutesOf(task) * MIN) : atHm(chosen, r.fromHm);
+      occs.push({ key: `${task.id}@${dayKey(chosen, tz)}#0`, task, ideal: Math.max(at, now), earliest: chosen, latest: chosen + DAY - 1, minutes: minutesOf(task) });
+    }
+  }
+  // chores waiting after a parent that was done but whose follow-up was not; a copy already planned since then is that follow-up
   for (const task of tasks) {
     if (!task.active || !task.after) continue;
     const parentDone = doneAt(task.after.taskId);
-    if (parentDone && handledAt(task.id) < parentDone) {
+    if (parentDone && handledAt(task.id) < parentDone && !placed.some((x) => x.taskId === task.id && x.start >= parentDone - 6 * 60 * MIN)) {
       const ideal = Math.max(parentDone + task.after.delayMin * MIN, now);
       occs.push({ key: `${task.id}@after-${parentDone}`, task, ideal, earliest: ideal, latest: ideal + (task.after.delayMin <= 180 ? 12 * 60 * MIN : 2 * DAY), minutes: minutesOf(task) });
     }
@@ -287,7 +348,7 @@ export function plan(input: PlanInput): PlanOutput {
 
   // ---- 3. order: fixed windows first, then by earliest deadline
   const order = (a: Occ, b: Occ) => (a.task.mode === 'fixed' ? 0 : 1) - (b.task.mode === 'fixed' ? 0 : 1) || a.latest - b.latest || a.ideal - b.ideal || (a.key < b.key ? -1 : 1);
-  const unplaced: Unplaced[] = [];
+  const unplaced: Unplaced[] = [...unplacedEarly];
   const retained = new Set<string>();
   const sticky = existingIn.filter((e) => e.start > now && !frozen.includes(e));
 
@@ -396,10 +457,14 @@ export function plan(input: PlanInput): PlanOutput {
   const children: Occ[] = [];
   for (const task of tasks) {
     if (!task.active || !task.after) continue;
-    for (const p of placed.filter((x) => x.taskId === task.after!.taskId && x.end > now - DAY)) {
+    // only a parent that is still ahead or under way: a planned wash that is over and was not logged did not happen, and one that was
+    // logged is handled above. One follow-up per parent: any copy planned after the parent began is it (2026-12-20, ten "put the sheets
+    // back on" in one day, one more on every re-plan once the last one's time had passed).
+    for (const p of placed.filter((x) => x.taskId === task.after!.taskId && x.end > now)) {
       const ideal = Math.max(p.end + task.after.delayMin * MIN, now);
       if (ideal >= horizonEnd) continue;
       if (handledAt(task.id) >= p.end) continue;
+      if (placed.some((x) => x.taskId === task.id && x.start >= p.start)) continue;
       children.push({ key: `${task.id}@${dayKey(p.start, tz)}+`, task, ideal, earliest: ideal, latest: ideal + (task.after.delayMin <= 180 ? 12 * 60 * MIN : 2 * DAY), minutes: minutesOf(task), parent: p });
     }
   }
@@ -410,8 +475,10 @@ export function plan(input: PlanInput): PlanOutput {
   for (const task of tasks) {
     if (!task.active || !task.morningAfter) continue;
     const src = task.morningAfter;
-    const happened = (d: number) => log.some((e) => e.taskId === src && e.kind === 'done' && e.at >= d - DAY && e.at < d)
-      || placed.some((p) => p.taskId === src && p.start >= d - DAY && p.start < d) || existingIn.some((p) => p.taskId === src && p.start >= d - DAY && p.start < d);
+    // the source counts with the chores split out of it (the three dish washes, 2026-12-20)
+    const fam = new Set([src, ...tasks.filter((t) => t.legacyOf?.taskId === src).map((t) => t.id)]);
+    const happened = (d: number) => log.some((e) => fam.has(e.taskId) && e.kind === 'done' && e.at >= d - DAY && e.at < d)
+      || placed.some((p) => fam.has(p.taskId) && p.start >= d - DAY && p.start < d) || existingIn.some((p) => fam.has(p.taskId) && p.start >= d - DAY && p.start < d);
     for (let d = today; d < horizonEnd; d += DAY) {
       if (doneToday(task.id, d) || !happened(d)) continue;
       if (skips.some((q) => q.taskId === task.id && q.day === dayKey(d, tz))) continue;

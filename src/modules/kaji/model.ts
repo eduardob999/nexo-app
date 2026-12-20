@@ -56,6 +56,12 @@ export interface TaskType {
    * which the migration never overrides.
    */
   bundle?: { taskId: string; meal: number } | null;
+  /**
+   * This chore was split out of another one (his words, 2026-12-20: the dishes "split in 3", the bathroom "bathtub sink and toilet
+   * separately"). Doings logged under `taskId` before the split count as doings of this one, only those inside `from`..`to` when given
+   * (the dishes go by time of day). The old chore stays in the catalog, switched off, so the history keeps its name.
+   */
+  legacyOf?: { taskId: string; from?: string; to?: string };
   /** Uids allowed to do it. Empty or absent means anyone. */
   who?: string[];
   /** Replaces the learned difficulty when set. */

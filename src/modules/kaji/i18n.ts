@@ -3,7 +3,13 @@ import type { Category, Lang } from './model';
 type Dict = Record<string, string>;
 const en: Dict = {
   kaji: 'Kaji', kajiSub: 'Housework, shared fairly',
-  today: 'Today', week: 'Board', balance: 'Balance', chores: 'Chores', more: 'More',
+  today: 'Today', week: 'Board', balance: 'Balance', chores: 'Chores', more: 'More', stats: 'Stats',
+  statDone: 'chores done', statDays: 'days with chores', statPlanned: 'done as planned', statChores: 'chores', statWeeks: 'Chores per week',
+  statChoresTitle: 'Each chore', statAbout: 'From the log. Every few days means the real gap between two doings. The schedule now plans each chore at that gap.',
+  statEvery: 'Done every', statPlannedEvery: 'planned every', statWas: 'list said', statSkipped: 'moved or dismissed', statNever: 'Never logged', statTotal: 'all time',
+  statTrend: 'Last 28 days; the arrow compares the last 14 with the 14 before', statWeekday: 'By weekday', statTime: 'By time of day', legacyChore: 'old, split',
+  legacy: 'Legacy', legacyAbout: 'Features that were not used. Kept with their data, out of the way.', openHouse: 'House (moving and contracts)',
+  shareOfTama: 'Share of the tama', shareAbout: 'Each person\'s share of all tama done in the last 28 days. Even is {p}% each.',
   create: 'Create our household', join: 'Join', householdName: 'Household name', yourName: 'Your name', language: 'Language',
   setupAbout: 'Kaji splits the housework by how much each of you minds it, not only by minutes. Everything is editable.',
   inviteTitle: 'Invite the other person', inviteAbout: 'Type the Google address they sign in with. They open Nexo and tap Join.', invite: 'Invite', invited: 'Invited',

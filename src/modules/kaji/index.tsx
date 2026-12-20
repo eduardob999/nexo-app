@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ModuleProps } from '../types';
 import { estimateFor } from './adapt';
 import { suggestFor } from './board';
-import { migrateTasks } from './catalog';
+import { currentTasks } from './catalog';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
 import { HistoryScreen } from './HistoryScreen';
@@ -14,6 +14,7 @@ import { wantsMoney } from '../../useHash';
 import { DEFAULT_SETTINGS, type Interval, type Lang, type LogEvent, type PlannedItem, type Settings, type TaskType } from './model';
 import { applySwaps, plan as makePlan, type Unplaced } from './planner';
 import { SettingsScreen } from './SettingsScreen';
+import { StatsScreen } from './StatsScreen';
 import { Setup } from './Setup';
 import { backHome, goOut, type Presence } from './home';
 import { addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, saveSettings, saveSurvey, savePlan, saveTask, setAway, setPresence,
@@ -26,13 +27,15 @@ import { WeekScreen } from './WeekScreen';
 
 export { kajiManifest } from './manifest';
 
-type Tab = 'today' | 'week' | 'history' | 'balance' | 'chores' | 'lists' | 'money' | 'house' | 'more';
+type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'chores' | 'lists' | 'money' | 'house' | 'more';
 /**
  * The top row. His words, 2026-12-15 (nmxnw94wgzmm): "Merge the [Today] and the board tabs on Kaji, set the history to another [tab]
  * instead." So Today carries the week board under its own list, and History opens from More. 'week' and 'history' stay valid values
  * so an old link or a preview still lands somewhere.
  */
-const TABS: Tab[] = ['today', 'balance', 'chores', 'lists', 'money', 'house', 'more'];
+// House moved to Legacy, under More (his words, 2026-12-20, nmxvvsfzn2d8: "the house feature of Kaji was so inefficient that it was
+// never used! Let's move it to legacy"). Its data and screen are kept; only the tab is gone. Stats is new the same day.
+const TABS: Tab[] = ['today', 'balance', 'stats', 'chores', 'lists', 'money', 'more'];
 
 /** Kaji is English only. */
 export function initialLang(): Lang {
@@ -47,7 +50,7 @@ export function KajiView({ data, actions, lang, link, tab: forced, previewLists,
       <header className="top"><div><span className="kicker">KAJI</span><h1>{t(lang, 'kajiSub')}</h1></div></header>
       <div className="seg kaji-tabs" role="tablist">
         {TABS.map((k) => {
-          const on = tab === k || (k === 'today' && tab === 'week') || (k === 'more' && tab === 'history');
+          const on = tab === k || (k === 'today' && tab === 'week') || (k === 'more' && (tab === 'history' || tab === 'house'));
           return <button key={k} role="tab" aria-pressed={on} onClick={() => setTab(k)} style={{ textTransform: 'none' }}>{t(lang, k)}</button>;
         })}
       </div>
@@ -55,11 +58,15 @@ export function KajiView({ data, actions, lang, link, tab: forced, previewLists,
       {tab === 'today' || tab === 'week' ? <><h2 className="kaji-week-head">{t(lang, 'thisWeek')}</h2><WeekScreen data={data} lang={lang} actions={actions} merged /></> : null}
       {tab === 'history' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('more')}>{t(lang, 'backToMore')}</button></div><HistoryScreen data={data} actions={actions} lang={lang} /></> : null}
       {tab === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
+      {tab === 'stats' ? <StatsScreen data={data} lang={lang} /> : null}
       {tab === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
       {tab === 'lists' ? <ListsScreen data={data} lang={lang} {...(previewLists ? { preview: previewLists } : {})} /> : null}
       {tab === 'money' ? <MoneyTab data={data} lang={lang} {...(previewLedger ? { preview: previewLedger } : {})} /> : null}
+      {tab === 'house' ? <div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('more')}>{t(lang, 'backToMore')}</button></div> : null}
       {tab === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
-      {tab === 'more' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('history')}>{t(lang, 'moreHistory')}</button></div><SettingsScreen data={data} actions={actions} lang={lang} link={link} /></> : null}
+      {tab === 'more' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('history')}>{t(lang, 'moreHistory')}</button></div><SettingsScreen data={data} actions={actions} lang={lang} link={link} />
+        <h2 className="group-title">{t(lang, 'legacy')}</h2><p className="mut kaji-line">{t(lang, 'legacyAbout')}</p>
+        <div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('house')}>{t(lang, 'openHouse')}</button></div></> : null}
     </main>
   );
 }
@@ -91,13 +98,14 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
 
   const members = useMemo(() => membersOf(house), [house]);
   // chores stored before a change in the seed are brought up to date on screen at once, and written back once by the owner (with a history line)
-  const tasks = useMemo(() => migrateTasks(storedTasks), [storedTasks]);
+  const tasks = useMemo(() => currentTasks(storedTasks), [storedTasks]);
   const migrated = useRef(new Set<string>());
   useEffect(() => {
     if (!hid || !house || house.members[uid] !== 'owner') return;
-    tasks.forEach((x, i) => {
-      const before = storedTasks[i];
-      if (before && x !== before && !migrated.current.has(x.id)) { migrated.current.add(x.id); void saveTask(hid, uid, x, before); }
+    tasks.forEach((x) => {
+      const before = storedTasks.find((y) => y.id === x.id);
+      // an edited chore is written with its old self for the history line; a chore the split added (2026-12-20) is written as new
+      if (x !== before && !migrated.current.has(x.id)) { migrated.current.add(x.id); void saveTask(hid, uid, x, before); }
     });
   }, [hid, house, uid, tasks, storedTasks]);
   const estimates = useMemo(() => Object.fromEntries(tasks.map((x) => [x.id, estimateFor(x, log, survey, members)])), [tasks, log, survey, members]);

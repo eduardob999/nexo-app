@@ -1141,3 +1141,11 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .d-copyrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .draft .chip-btn.small:not(.d-addr), .draft .draft-card-link { height: 44px; min-height: 44px; }
 .draft .chip-btn.small.d-addr { min-height: 44px; }
+/* Kaji Stats and the share headline on Balance (2026-12-20, nmxvvsfzn2d8) */
+.kaji-shares { display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; } .kaji-shares .kaji-pct { margin-left: 4px; }
+.kaji-stat-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .kaji-stat-tiles > div { display: grid; } .kaji-stat-tiles small { font-size: 12px; }
+.kaji-weeks { width: 100%; height: auto; }
+.kaji-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .kaji-stats li { padding: 10px 14px; display: grid; gap: 3px; } .kaji-stats small { font-size: 12.5px; }
+.kaji-stat-head { display: flex; justify-content: space-between; gap: 8px; } .kaji-stat-about { padding: 0 4px 8px; font-size: 13px; }
+.kaji-stat-strips { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; } .kaji-strip { display: inline-flex; gap: 2px; }
+.kaji-cell { width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; } .kaji-cell small { font-size: 10px; color: var(--text, inherit); opacity: .75; }

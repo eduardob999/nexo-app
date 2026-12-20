@@ -17,6 +17,47 @@ export const DISH_MEALS = [0, 1, 2];
 /** Clearing the rack is a morning chore, the day after the wash: "so nothing left for me" at night (2026-11-21). Assumed window. */
 export const RACK_WINDOW = { from: '07:30', to: '11:00' };
 
+/**
+ * The split of 2026-12-20, his words (nmxvvsfzn2d8): "the wash off the dishes should be split in 3 the breakfast, lunch and dinner dishes
+ * separately, the same for the bathroom cleaning, bathtub sink and toilet separately". The old chores stay in the catalog switched off,
+ * so their history keeps its name; each new chore counts the old one's doings as its own (TaskType.legacyOf), the dishes by time of day.
+ */
+export const DISH_SPLIT = [
+  { id: 'platos-desayuno', es: 'Lavar los platos del desayuno', en: 'Wash the breakfast dishes', ja: '朝食の皿洗い', from: '05:00', to: '12:00' },
+  { id: 'platos-almuerzo', es: 'Lavar los platos del almuerzo', en: 'Wash the lunch dishes', ja: '昼食の皿洗い', from: '12:00', to: '17:30' },
+  { id: 'platos-cena', es: 'Lavar los platos de la cena', en: 'Wash the dinner dishes', ja: '夕食の皿洗い', from: '17:30', to: '05:00' },
+] as const;
+function dishSplit(minutes = 10): TaskType[] {
+  return DISH_SPLIT.map((d, k) => t(d.id, d.es, d.en, d.ja, '🍽️', 'kitchen', 1, 1, 'measured', minutes,
+    { window: DISH_WINDOWS[k] as { from: string; to: string }, meals: [DISH_MEALS[k] as number], legacyOf: { taskId: 'platos', from: d.from, to: d.to } }));
+}
+export const BATH_SPLIT = ['banera', 'lavamanos'] as const;
+function bathSplit(): TaskType[] {
+  return [
+    t('banera', 'Limpiar la bañera, la ducha y el piso del baño', 'Clean the bathtub, shower and bathroom floor', '浴槽・シャワー・床の掃除', '🛁', 'bathroom', 1, 7, 'measured', 30, { legacyOf: { taskId: 'bano-profundo' } }),
+    t('lavamanos', 'Limpiar el lavamanos', 'Clean the bathroom sink', '洗面台の掃除', '🚰', 'bathroom', 1, 7, 'measured', 10, { legacyOf: { taskId: 'bano-profundo' } }),
+  ];
+}
+
+/** Applies the split to a stored catalog: the old chores switched off, the new ones added once. Nothing is deleted. */
+export function splitChores(stored: TaskType[]): TaskType[] {
+  const has = (id: string) => stored.some((x) => x.id === id);
+  const out = stored.map((x) => {
+    if (x.id === 'platos' && x.active && !has('platos-cena')) return { ...x, active: false };
+    if (x.id === 'bano-profundo' && x.active && !has('banera')) return { ...x, active: false };
+    if (x.id === 'poceta' && x.legacyOf === undefined && has('bano-profundo') && !has('banera')) return { ...x, legacyOf: { taskId: 'bano-profundo' } };
+    // the sink rode on the after-dinner wash of the old chore; it rides on the dinner dishes now
+    if (x.bundle && x.bundle.taskId === 'platos') return { ...x, bundle: { ...DINNER_DISHES } };
+    return x;
+  });
+  const platos = stored.find((x) => x.id === 'platos');
+  if (platos && !has('platos-cena')) {
+    out.push(...dishSplit(platos.mode === 'measured' ? platos.priorMinutes : 10).map((d) => ({ ...d, ...(platos.who ? { who: platos.who } : {}) })));
+  }
+  if (stored.some((x) => x.id === 'bano-profundo') && !has('banera')) out.push(...bathSplit());
+  return out;
+}
+
 /** First assumptions, 2026-11-20. Every number is a prior to be corrected in the app or by the data. */
 export const SEED: TaskType[] = [
   t('platos', 'Lavar platos', 'Wash the dishes', '皿洗い', '🍽️', 'kitchen', 3, 1, 'measured', 10, { windows: DISH_WINDOWS, meals: DISH_MEALS }),
@@ -51,7 +92,14 @@ export const CATEGORY_COLOR: Record<TaskType['category'], string> = {
  */
 /** The after-dinner wash: the occurrence of the dishes that follows meal 2. */
 export const DINNER_WASH = { taskId: 'platos', meal: 2 };
+/** The after-dinner wash once the dishes are split (splitChores). */
+export const DINNER_DISHES = { taskId: 'platos-cena', meal: 2 };
 const SINK = /kitchen[ -]sink|fregadero|lavaplatos|lavaplato|流し|シンク/i;
+
+/** What the app and the service plan with: the stored chores brought up to date, then split (2026-12-20). */
+export function currentTasks(stored: TaskType[]): TaskType[] {
+  return splitChores(migrateTasks(stored));
+}
 
 export function migrateTasks(stored: TaskType[]): TaskType[] {
   return stored.map((x) => {
