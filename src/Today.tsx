@@ -262,7 +262,8 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
 }
 
 export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
-  const trip = lane === 'you' ? currentTrip(cards.filter((c) => c.for !== 'nexo'), now) : undefined;
+  // A trip's panel stays up through the trip even after he replies on it and it becomes Nexo's move (nmxvituy9jtc).
+  const trip = lane === 'you' ? currentTrip(cards, now) : undefined;
   const mine = sortQueue(cards.filter((c) => c.id !== trip?.id && (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
   // Alarms sit directly under the title, above the panels, so nothing is above them: a mail from his supervisor

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandOf, isQA, countdownText, isEasyToMiss, isIncoming, meetingLink, minutesToStart, onTodayBoard, postpone, sortQueue, isGetReady, readyUntil, readyExpired } from './urgency';
+import { bandOf, isQA, countdownText, isEasyToMiss, isIncoming, meetingLink, minutesToStart, onTodayBoard, postpone, sortQueue, isGetReady } from './urgency';
 import type { Card } from './types';
 
 const now = new Date('2026-11-02T12:00:00+09:00');
@@ -217,19 +217,27 @@ describe('ready', () => {
     expect(bandOf(c({ type: 'ASSIGNMENT', ready: { at: now.toISOString() } }), now)).toBe('assignment');
   });
 
-  it('ends at the deadline, the end of the window, or the end of the day', () => {
-    const at = (x: Partial<Card>) => new Date(readyUntil(c(x), now) as string).getTime();
-    expect(at({ due: '2026-12-14T17:00:00+09:00' })).toBe(new Date('2026-12-14T17:00:00+09:00').getTime());
-    expect(at({ due: '2026-12-16' })).toBe(new Date(2026, 11, 16, 23, 59, 59).getTime());
-    expect(at({ due: '2026-12-01' })).toBe(new Date(2026, 11, 14, 23, 59, 59).getTime());
-    expect(at({ due: '2026-12-14', dueEnd: '2026-12-18' })).toBe(new Date(2026, 11, 18, 23, 59, 59).getTime());
-    expect(readyUntil(c({ type: 'ASSIGNMENT' }), now)).toBeUndefined();
+  // nmxvituy9jtc (2026-12-20): a Ready card never leaves by itself, whatever its time or an old `until` says.
+  it('stays on Today after its time, even with an old until on it', () => {
+    const later = new Date('2026-12-16T09:00:00+09:00');
+    const old = c({ due: '2026-12-14T14:00:00+09:00', ready: { at: now.toISOString(), until: '2026-12-14T15:00:00+09:00' } });
+    expect(onTodayBoard(old, later)).toBe(true);
+    expect(bandOf(old, later)).toBe('progress');
   });
 
-  it('is gone from Today once its time has passed', () => {
-    const done = c({ ready: { at: now.toISOString(), until: '2026-12-14T12:00:00+09:00' } });
-    expect(readyExpired(done, now)).toBe(true);
-    expect(onTodayBoard(done, now)).toBe(false);
+  it('stays on Today when it is Nexo\'s move, until it is done', () => {
+    const r = c({ for: 'nexo', last: { by: 'eduardo', text: 'ok', ts: '' }, ready: { at: now.toISOString() } });
+    expect(onTodayBoard(r, now)).toBe(true);
+    expect(onTodayBoard({ ...r, status: 'done' }, now)).toBe(false);
+  });
+
+  it('keeps a trip card on Today before, during and long after the trip until he closes it', () => {
+    const trip = c({ type: 'TASK', trip: true, prio: 'normal', due: '2026-12-20T16:13:00+09:00', for: 'nexo', last: { by: 'eduardo', text: 'on my way', ts: '' } });
+    for (const t of ['2026-12-19T20:00:00+09:00', '2026-12-20T16:30:00+09:00', '2026-12-22T09:00:00+09:00']) {
+      expect(onTodayBoard(trip, new Date(t))).toBe(true);
+      expect(onTodayBoard({ ...trip, ready: { at: '2026-12-20T15:00:00+09:00' } }, new Date(t))).toBe(true);
+    }
+    expect(onTodayBoard({ ...trip, status: 'done' }, now)).toBe(false);
   });
 });
 

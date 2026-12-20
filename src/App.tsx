@@ -21,7 +21,8 @@ import { Shelf } from './Shelf';
 import { useRole } from './role';
 import { applySettings, loadSettings, saveSettings, type Settings } from './settings';
 import { TabBar } from './TabBar';
-import { bandOf, readyExpired, readyUntil } from './urgency';
+import { bandOf } from './urgency';
+import { isTrip } from './trips';
 import { Thread } from './Thread';
 import type { ChatMsg } from './chatlogic';
 import { ToastHost } from './Toast';
@@ -314,13 +315,9 @@ function OwnerApp() {
     return () => stops.forEach((s) => s());
   }, [user, onShelf, showOlderDone]);
 
-  // A card he marked Ready leaves by itself once its time has passed. One with an unsent draft stays open.
-  useEffect(() => {
-    if (!user) return;
-    for (const c of cards) {
-      if (readyExpired(c, new Date(clock)) && pendingDraftsOf(c.id, drafts).length === 0) void markDone(user.uid, c.id);
-    }
-  }, [user, cards, drafts, clock]);
+  // No effect closes a Ready card when its time passes any more: that took a trip card off his board at departure
+  // (nmxvituy9jtc, 2026-12-20). A Ready card stays until he marks it done himself. For the same reason, marking a draft
+  // sent (onSent below) no longer closes the card it answers when that card is Ready or a trip.
 
   if (!isFirebaseConfigured) return <main className="screen center"><p className="notice">Firebase is not configured. Fill in .env.local.</p></main>;
   if (user === undefined) return <main className="screen center"><p className="notice">Loading</p></main>;
@@ -347,8 +344,7 @@ function OwnerApp() {
     flash(`Sending: ${t}`, 'ok', { label: 'Undo', run: () => { if (cancel()) flash('Not sent'); else flash('Already sent; reply on the card to correct it', 'warn'); } });
   };
   const ready = (c: Card) => {
-    const until = readyUntil(c, new Date());
-    void markReady(user.uid, c.id, c.ready ? null : { at: new Date().toISOString(), ...(until ? { until } : {}) });
+    void markReady(user.uid, c.id, c.ready ? null : { at: new Date().toISOString() });
     flash(c.ready ? 'Back in its place' : 'In progress');
   };
   const discard = (c: Card, reason: string) => {
@@ -419,7 +415,7 @@ function OwnerApp() {
           onDetach={(d, id) => { void detachFromDraft(user.uid, d, id); }}
           onUpload={async (d, files) => { const r = await queueFiles(user.uid, files, { target: d.linkedNote ? { cardId: d.linkedNote } : {}, draftId: d.id }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached to draft'); }}
           onCopied={(id) => { void markCopied(user.uid, id); flash('Copied'); }}
-          onSent={(id) => { const d = drafts.find((x) => x.id === id); const close = d ? cardClosedBySend(d, drafts, cards) : undefined; void markSent(user.uid, id, close); if (close) flash('Sent, card marked done'); }}
+          onSent={(id) => { const d = drafts.find((x) => x.id === id); const linked = d ? cardClosedBySend(d, drafts, cards) : undefined; const lc = cards.find((x) => x.id === linked); const close = lc && !lc.ready && !isTrip(lc) ? linked : undefined; void markSent(user.uid, id, close); if (close) flash('Sent, card marked done'); }}
           onDiscard={(id) => { void discardDraft(user.uid, id); }}
           nexo={nexo} onMailCheck={() => { void requestMailCheck(user.uid); }}
           onRecipients={(d, l) => { void setRecipients(user.uid, d, l); }}
