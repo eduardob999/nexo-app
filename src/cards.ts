@@ -216,10 +216,12 @@ export function addCard(uid: string, text: string, forWho: 'you' | 'nexo', due?:
   });
   batch.set(doc(db, ...root(uid), 'cards', id, 'entries', entryId), entry);
   intent(batch, uid, { type: 'add', cardId: id, text, for: forWho, due: when, ts, entryId, prio, ...(items.length ? { items: items.map(({ id: iid, text: t }) => ({ id: iid, text: t })) } : {}) });
-  // "Add and call Nexo": the wake goes in the same batch as the card, marked as a lane call so the loop answers
-  // his unanswered cards only (no mail check, no calendar sweep) instead of running a full tick.
-  // Merged: the alarm's prefs and log live on the same document and were wiped by every press.
-  if (callNow) batch.set(doc(db, ...root(uid), 'meta', 'wake'), { at: serverTimestamp(), lane: true, cardId: id }, { merge: true });
+  // "Add and call Nexo": first a lane wake, answered minutes later out of sight. His words on nmxv45763aba: "when I
+  // click add and call nexo it should open the new card and show as nexo responds me". So it writes the same call
+  // document as the in-card button, answered at once by the responder on his PC and shown live in the thread the
+  // app opens. No entryId or text: his first entry already rides on the add intent, and repeating it here would
+  // make the responder apply it as a second reply. No meta/wake either, so only one responder answers.
+  if (callNow) batch.set(doc(db, ...root(uid), 'cardcalls', `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`), { cardId: id, ts, status: 'new' });
   return batch.commit();
 }
 

@@ -474,10 +474,10 @@ function OwnerApp() {
             })();
           }} />
       ) : null}
-      {addingShared ? <AddSheet initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => { if (callNow) flash('Nexo called for this card'); return uploadNewCardFiles(user.uid, id, files); }); }} /> : null}
+      {addingShared ? <AddSheet initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null}
       {confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard"
         onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}
-      {adding ? <AddSheet onClose={() => setAdding(false)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => { if (callNow) flash('Nexo called for this card'); return uploadNewCardFiles(user.uid, id, files); }); }} /> : null}
+      {adding ? <AddSheet onClose={() => setAdding(false)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null}
     </>
   );
 }
