@@ -1,4 +1,4 @@
-import { suggestWake, ymd, type WakePrefs } from './alarm';
+import { needsTravel, suggestWake, ymd, type WakePrefs } from './alarm';
 import type { Card } from './types';
 
 /** One night, as stored in users/{uid}/sleep/{night}. */
@@ -210,6 +210,11 @@ export function fallAsleepMinutes(recs: SleepRec[]): number {
   return PRIOR_FALL_MIN + Math.round(((slow / rated.length) * 30) / 5) * 5;
 }
 
+function clockOf(m: number): string {
+  const t = ((m % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
 function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
@@ -225,6 +230,44 @@ export function learnedUsualWake(recs: SleepRec[], weekend: boolean): number | n
   const same = withWake.filter((x) => x.weekend === weekend);
   const pool = same.length >= 3 ? same : withWake;
   return Math.round(median(pool.map((x) => x.m)) / 5) * 5;
+}
+
+/**
+ * The time he really lies down, in minutes after noon (so 23:30 is 690 and 00:30 is 750), or null with fewer than 3 nights. Median of
+ * the last 14 recorded bedtimes, weekday or weekend nights when there are three of that kind. His words, 2026-12-20 (nmxvvsfzn2d8's
+ * sibling nmxvw14jrwy5): "Don't let me choose the prostration time, you assume it on data instead".
+ */
+export function learnedBed(recs: SleepRec[], weekend: boolean): number | null {
+  const beds = [...recs].filter((r) => r.bed).sort((a, b) => b.night.localeCompare(a.night)).slice(0, 14)
+    .map((r) => ({ weekend: isWeekendNight(r.night), m: (minuteOfDay(new Date(r.bed)) - 720 + 1440) % 1440 }))
+    .filter((x) => x.m >= 7 * 60 && x.m <= 16 * 60);       // 19:00 to 04:00: a press at noon is not a bedtime
+  if (beds.length < 3) return null;
+  const same = beds.filter((x) => x.weekend === weekend);
+  const pool = same.length >= 3 ? same : beds;
+  return Math.round(median(pool.map((x) => x.m)) / 5) * 5;
+}
+
+/**
+ * How far the plan asks him to move from what he really does, per night. His words, 2026-12-20 (nmxvw14jrwy5): "you always make me wake
+ * up unrealistically early so I've almost never reached that time". The target is his own recent median less this step; as he meets
+ * it, the median moves and the next target follows, so it improves by small steps only.
+ */
+export const STEP_MIN = 15;
+/** An early appointment can pull bedtime earlier than usual, but never by more than this. */
+const MAX_EARLIER_BED_MIN = 60;
+
+/**
+ * Only something he has to be at pulls the wake-up earlier: a place to go, a trip, or a meeting online. A reminder, an INFO card or a
+ * task at home with a clock time (changing contact lenses at 08:00, a payment "on Mon 21 Dec 09:00") did, and is why he was woken at
+ * 06:30 for days he then started at 09:30.
+ */
+export function pullsWake(c: Card): boolean {
+  const type = (c.type ?? '').toUpperCase();
+  if (type === 'INFO' || /^info:/i.test(c.title ?? '')) return false;
+  if (c.plan || c.trip) return true;
+  if (/^(home|casa|自宅|家)\b/i.test((c.place ?? '').trim())) return false;
+  if (needsTravel(c)) return true;
+  return /^online/i.test((c.place ?? '').trim()) && type !== 'TASK';
 }
 
 // ---------- the plan ----------
@@ -260,26 +303,42 @@ export function planSleep({ recs, cards, now, prefs }: PlanInput): SleepPlan {
   const fall = fallAsleepMinutes(recs);
 
   const usual = learnedUsualWake(recs, weekend);
-  const effective: WakePrefs = usual === null ? prefs : { ...prefs, usual };
+  // the target is what he really does less one small step; with no data yet, the old preference
+  const effective: WakePrefs = usual === null ? prefs : { ...prefs, usual: usual - STEP_MIN };
   // suggestWake looks at the morning after the day of the date it is given, so ask it from the evening of `forNight`.
   const ref = parseKey(forNight);
   ref.setHours(12);
-  const s = suggestWake(cards, ref, effective);
+  const s = suggestWake(cards.filter(pullsWake), ref, effective);
   const wakeMin = Math.floor(s.minutes / 5) * 5;
   const wakeAt = new Date(wakeDay.getFullYear(), wakeDay.getMonth(), wakeDay.getDate(), 0, wakeMin);
-  const bedAt = new Date(wakeAt.getTime() - (Math.round(need.hours * 60) + payback + fall) * 60_000);
+  // Bedtime: what he really does less one small step, earlier only when tomorrow starts early and then by an hour at most. Without
+  // three nights on record, worked back from the wake-up as before.
+  const fromNeed = new Date(wakeAt.getTime() - (Math.round(need.hours * 60) + payback + fall) * 60_000);
+  const realBed = learnedBed(recs, weekend);
+  const bedAt = realBed === null ? fromNeed : (() => {
+    const usualBed = bedDate(forNight, Math.floor(((realBed + 720) % 1440) / 60), (realBed + 720) % 60);
+    const stepped = new Date(usualBed.getTime() - STEP_MIN * 60_000);
+    const floor = new Date(usualBed.getTime() - MAX_EARLIER_BED_MIN * 60_000);
+    // an ordinary morning: one step from what he does; an early start: earlier to fit the need, an hour at most
+    return s.basis === 'usual' ? stepped : new Date(Math.min(stepped.getTime(), Math.max(fromNeed.getTime(), floor.getTime())));
+  })();
   bedAt.setMinutes(Math.floor(bedAt.getMinutes() / 5) * 5, 0, 0);
   // His limit: in bed by 23:00 at the latest, however late the morning starts.
   const latest = parseKey(forNight);
   latest.setHours(LATEST_BED_HOUR, 0, 0, 0);
-  if (bedAt > latest) bedAt.setTime(latest.getTime());
+  // With his own nights on record the 23:00 limit is reached by the small steps above rather than imposed at once, which is what made
+  // the plan one he "almost never reached" (2026-12-20).
+  if (bedAt > latest && realBed === null) bedAt.setTime(latest.getTime());
   const windDownAt = new Date(bedAt.getTime() - WIND_DOWN_MIN * 60_000);
 
   const confidence: Confidence = need.n < 3 ? 'low' : need.n < 8 ? 'medium' : 'high';
-  let reason = need.n >= 3
-    ? `Based on ${need.n} nights, you feel best at about ${fmtHours(need.hours)}.`
-    : `Starting from ${fmtHours(need.hours)} until a few more nights are rated.`;
-  if (payback > 0) reason += ` Adding ${payback} min to catch up.`;
+  let reason = usual !== null && realBed !== null
+    ? `You usually lie down at ${clockOf(realBed + 720)} and get up at ${clockOf(usual)}. ${s.basis === 'usual' ? `Tonight aims ${STEP_MIN} min earlier than that${realBed + 720 > 23 * 60 + STEP_MIN ? ', one step toward 23:00' : ''}.` : 'Tomorrow starts early, so bed is earlier than usual, by an hour at most.'}`
+    : need.n >= 3
+      ? `Based on ${need.n} nights, you feel best at about ${fmtHours(need.hours)}.`
+      : `Starting from ${fmtHours(need.hours)} until a few more nights are recorded.`;
+  // catch-up time only shapes a bedtime worked back from the need, so it is only mentioned then
+  if (payback > 0 && (realBed === null || s.basis !== 'usual')) reason += ` Adding ${payback} min to catch up.`;
 
   return {
     forNight, wakeAt, bedAt, windDownAt,

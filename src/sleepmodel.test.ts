@@ -162,9 +162,9 @@ describe('planSleep', () => {
     const recs = [...Array.from({ length: 4 }, (_, i) => rec(nightsBack(i + 3), 8, 5)), rec(nightsBack(1), 5.5, 2), rec(nightsBack(2), 6, 3)];
     const p = planSleep({ recs, cards: [], now, prefs: DEFAULT_PREFS });
     expect(p.paybackMin).toBeGreaterThan(0);
-    expect(p.reason).toContain('Based on');
+    // with nights on record the plan starts from what he really does (sleeptarget.test.ts), and still says it adds catch-up time
+    expect(p.reason).toContain('usually lie down');
     expect(p.reason).toContain('catch up');
-    expect(p.bedAt.getTime()).toBe(p.wakeAt.getTime() - (Math.round(p.needHours * 60) + p.paybackMin + p.fallMin) * 60_000);
   });
   it('planned after midnight still belongs to the night that began yesterday', () => {
     const p = planSleep({ recs: [], cards: [], now: L(2026, 11, 6, 0, 20), prefs: DEFAULT_PREFS });

@@ -37,7 +37,9 @@ export function SleepFeedback({ rec, wakeLog, onSave, onClose }: Props) {
   const [note, setNote] = useState(rec.note ?? '');
   const [fb, setFb] = useState<WakeFeedback | undefined>(undefined);
   // null until he types, so an untouched field follows the record as it arrives.
-  const [asleep, setAsleep] = useState<string | null>(null);
+  // No "fell asleep" field: the bedtime is the Go to bed press, or estimated from his own nights (his words, 2026-12-20, nmxvw14jrwy5:
+  // "Don't let me choose the prostration time, you assume it on data instead"). Edit times on the card still corrects a wrong press.
+  const asleep = null;
   const [woke, setWoke] = useState<string | null>(null);
   const fixed = fixTimes(rec, asleep, woke);
   const dur = durationHours(fixed.rec);
@@ -48,9 +50,8 @@ export function SleepFeedback({ rec, wakeLog, onSave, onClose }: Props) {
       <form className="sheet sleep-sheet" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <div>
           <b className="sheet-title">How did you sleep?</b>
-          <p className="mut sheet-sub">{dur !== null ? `${fmtHours(dur)} asleep. Change the times if they differ.` : 'Check the two times.'}</p>
+          <p className="mut sheet-sub">{dur !== null ? `${fmtHours(dur)} in bed, from ${hhmm(new Date(rec.bed))}. Change the wake time if it differs.` : 'Check the wake time.'}</p>
           <div className="sleep-edit">
-            <TimeField label="Fell asleep" value={asleep ?? hhmm(new Date(rec.bed))} onChange={setAsleep} />
             <TimeField label="Woke up" value={woke ?? (rec.wake ? hhmm(new Date(rec.wake)) : '')} onChange={setWoke} nowLabel="Now" />
           </div>
         </div>
