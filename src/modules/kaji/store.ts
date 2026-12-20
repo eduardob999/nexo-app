@@ -302,3 +302,16 @@ export async function seedHousing(hid: string, all: import('./housing').HAny[]):
   await batch.commit();
 }
 export const housingId = (part: string) => `housing-${part}-${newId()}`;
+
+// ---- sleep for both of them (sharedsleep.ts): households/{hid}/settings, kind 'kaji-sleep', same place and rules as House.
+export function watchSharedSleep(hid: string, on: (n: import('./sharedsleep').SharedNight[]) => void): () => void {
+  const q = query(sub(hid, 'settings'), where('kind', '==', 'kaji-sleep'));
+  return onSnapshot(q, (s) => on(s.docs.map((d) => d.data() as import('./sharedsleep').SharedNight)), () => on([]));
+}
+export async function saveSharedNights(hid: string, nights: import('./sharedsleep').SharedNight[]): Promise<void> {
+  for (let i = 0; i < nights.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const n of nights.slice(i, i + 400)) batch.set(doc(sub(hid, 'settings'), n.id), clean(n));
+    await batch.commit();
+  }
+}

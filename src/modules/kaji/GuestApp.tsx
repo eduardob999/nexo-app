@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { countScreen } from '../../cards';
+import { addNight, countScreen, goToBed, imUp } from '../../cards';
+import { SleepTab, type SleepRecording } from './SleepTab';
+import type { SharedNight } from './sharedsleep';
+import { useSharedSleep } from './useSharedSleep';
 import { StatsScreen } from './StatsScreen';
 import { signOutUser } from '../../auth';
 import { wantsMoney } from '../../useHash';
@@ -26,15 +29,16 @@ import { TodayScreen } from './TodayScreen';
 import type { KajiActions, KajiData } from './ui';
 import { WeekScreen } from './WeekScreen';
 
-type Tab = 'today' | 'week' | 'lists' | 'money' | 'house' | 'more';
+type Tab = 'today' | 'week' | 'lists' | 'money' | 'sleep' | 'house' | 'more';
 const NAV: { id: Tab; d: string }[] = [
   { id: 'today', d: 'M4 4h16v16H4zM9 12l2 2 4-4' },
   { id: 'week', d: 'M4 6h16v14H4zM4 11h16M9 3v5M15 3v5' },
   { id: 'lists', d: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01' },
   { id: 'money', d: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9 10c0-1.4 1.3-2 3-2s3 .6 3 2-1.3 1.7-3 2-3 .6-3 2 1.3 2 3 2 3-.6 3-2' },
+  { id: 'sleep', d: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z' },
   { id: 'more', d: 'M4 6h16M4 12h16M4 18h10' },
 ];
-const LABEL: Record<Tab, string> = { today: 'today', week: 'week', lists: 'lists', money: 'money', house: 'house', more: 'more' };
+const LABEL: Record<Tab, string> = { today: 'today', week: 'week', lists: 'lists', money: 'money', sleep: 'sleep', house: 'house', more: 'more' };
 
 /** Preview only: `#/preview/guest-today-es-on` shows every guest-action result; without `-on`, the switched-off state. */
 function actionVariant(): 'off' | 'on' {
@@ -48,10 +52,12 @@ function greeting(name: string, now: number): string {
 }
 
 /** The screens of the guest app, with no Firebase in them: the live app and the preview both feed this. */
-export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, onOpen, previewLists, previewLedger, previewAsks, previewHousing }: {
+export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, onOpen, sleep = [], recording, previewLists, previewLedger, previewAsks, previewHousing }: {
   data: KajiData; actions: KajiActions; lang: Lang; onLang?: (l: Lang) => void; link: string; tab?: Tab; onSignOut: () => void;
   /** Counts each part opened, for the weekly report's feature use (PM/nexo/usage.py). */
   onOpen?: (part: string) => void;
+  /** Sleep for both of them, and her own recording (his card nmxvw24rq6di, 2026-12-20). */
+  sleep?: SharedNight[]; recording?: SleepRecording;
   previewLists?: { lists: KList[]; items: KItem[] }; previewLedger?: LedgerEntry[]; previewAsks?: Ask[]; previewHousing?: HAny[];
 }) {
   const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
@@ -71,6 +77,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
         {tab === 'today' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks, actionPreview: actionVariant(), ...(previewLists ? { previewLists: previewLists.lists } : {}) } : {})} /> : null}
         {tab === 'week' ? <WeekScreen data={data} lang={lang} actions={actions} /> : null}
         {tab === 'lists' ? <ListsScreen data={data} lang={lang} {...(previewLists ? { preview: previewLists } : {})} /> : null}
+        {tab === 'sleep' ? <SleepTab data={data} shared={sleep} recording={recording} /> : null}
         {tab === 'money' ? <MoneyTab data={data} lang={lang} {...(previewLedger ? { preview: previewLedger } : {})} /> : null}
         {tab === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
         {tab === 'more' ? (
@@ -92,7 +99,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
           </>
         ) : null}
       </main>
-      <nav className="tabs tabs-5" aria-label="Sections">
+      <nav className="tabs tabs-6" aria-label="Sections">
         {NAV.map((n) => (
           <a key={n.id} href={`#/g/${n.id}`} aria-current={tab === n.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab(n.id); window.scrollTo(0, 0); }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={n.d} /></svg>
@@ -104,10 +111,25 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
   );
 }
 
-/** The whole app for a person who belongs to a household and nothing else: no cards, drafts, trips or sleep, just the house. */
+/**
+ * Her own nights: written to her own sleep record with the same calls his sleep card uses, then copied to the household by
+ * useSharedSleep. Open is a night with a bedtime in the last 16 hours and no wake yet.
+ */
+function recordingFor(uid: string, sleep: SharedNight[], now: number): SleepRecording {
+  const open = sleep.filter((s) => s.uid === uid && !s.wake && now - new Date(s.bed).getTime() < 16 * 3_600_000).sort((a, b) => b.night.localeCompare(a.night))[0] ?? null;
+  return {
+    open,
+    onBed: () => { void goToBed(uid, new Date()); },
+    onUp: (night) => { void imUp(uid, night, new Date()); },
+    onAdd: (night, bed, wake) => { void addNight(uid, night, bed, wake, null, {}, ''); },
+  };
+}
+
+/** The whole app for a person who belongs to a household and nothing else: no cards, drafts or trips: the house, and since 2026-12-20 her sleep. */
 export function GuestApp({ uid }: { uid: string }) {
   const openPart = useCallback((part: string) => { void countScreen(uid, part).catch(() => {}); }, [uid]);
   const { hid, data, actions } = useKaji(uid);
+  const sleep = useSharedSleep(hid, uid);
   const lang = initialLang();
   const sky = useSky([], undefined, true);
   const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
@@ -128,7 +150,7 @@ export function GuestApp({ uid }: { uid: string }) {
     <>
       <ToastHost />
       {sky ? <Sky state={sky} dark={dark} mode="subtle" /> : null}
-      <GuestView data={data} actions={actions} lang={lang} link={link} onSignOut={() => { void signOutUser(); }} onOpen={openPart} />
+      <GuestView data={data} actions={actions} lang={lang} link={link} onSignOut={() => { void signOutUser(); }} onOpen={openPart} sleep={sleep} recording={recordingFor(uid, sleep, data.now)} />
     </>
   );
 }
