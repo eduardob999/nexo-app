@@ -227,7 +227,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const lists = { lists: [{ id: 'l0', title: 'Daiso', at: 0, by: 'a' }, { id: 'l1', title: 'Compras', at: 1, by: 'a' }], items: [{ id: 'd1', listId: 'l0', text: 'El coagulante para el aceite', done: false, by: 'a', at: 1, price: 110 }, { id: 'i1', listId: 'l1', text: 'Leche', done: false, by: 'a', at: 1 }, { id: 'i2', listId: 'l1', text: 'Arroz', done: true, by: 'b', at: 0, doneAt: 5 }] };
     const ledger = [{ id: 'm1', at: Date.parse('2026-11-18T12:00:00+09:00'), by: 'a', paidBy: 'a', amount: 4280, text: 'Supermercado', kind: 'expense' as const }];
     const asks = [{ id: 'q1', kind: 'plan' as const, text: 'Cena en la estación el sábado 28', when: 1, by: 'b', byName: 'Mia', at: 1, state: 'sent' as const }, { id: 'q3', kind: 'call' as const, text: 'I marked that I made the dinner but it did not update', by: 'b', byName: 'Mia', at: 0, state: 'done' as const, answer: 'Nexo here. It is fixed: a finished chore now shows at once.' }];
-    return <GuestView sleep={previewSleep()} recording={{ open: null, onBed: () => {}, onUp: () => {}, onAdd: () => {} }} data={data} actions={fx.actions} lang={lang as 'en' | 'es' | 'ja'} onLang={() => {}} link="" tab={tab as 'today'} onSignOut={() => {}} previewLists={lists} previewLedger={ledger} previewAsks={asks} previewHousing={housingFixture()} />;
+    return <GuestView sleep={previewSleep()} previewLeisure={previewLeisure()} recording={{ open: null, onBed: () => {}, onUp: () => {}, onAdd: () => {} }} data={data} actions={fx.actions} lang={lang as 'en' | 'es' | 'ja'} onLang={() => {}} link="" tab={tab as 'today'} onSignOut={() => {}} previewLists={lists} previewLedger={ledger} previewAsks={asks} previewHousing={housingFixture()} />;
   }
   if (which.startsWith('kaji')) {
     const fx = kajiFixture();
@@ -235,14 +235,14 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const data = member ? { ...fx.data, me: 'b' } : fx.data;
     const actions = fx.actions;
     const previewAsks = member ? [{ id: 'q1', kind: 'plan' as const, text: 'Cena en la estación el sábado 28', when: 1, by: 'b', byName: 'Mia', at: 1, state: 'sent' as const }, { id: 'q2', kind: 'question' as const, text: 'A qué hora es tu clase el jueves', by: 'b', byName: 'Mia', at: 0, state: 'done' as const }] : undefined;
-    const tab = (which.split('-')[1] ?? 'today') as 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chores' | 'lists' | 'money' | 'house' | 'more';
+    const tab = (which.split('-')[1] ?? 'today') as 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'leisure' | 'chores' | 'lists' | 'money' | 'house' | 'more';
     const previewLedger = [{ id: 'm1', at: Date.parse('2026-11-18T12:00:00+09:00'), by: 'a', paidBy: 'a', amount: 4280, text: 'Supermercado', kind: 'expense' as const }, { id: 'm2', at: Date.parse('2026-11-16T12:00:00+09:00'), by: 'b', paidBy: 'b', amount: 1980, text: 'Detergente y esponjas', kind: 'expense' as const }, { id: 'm3', at: Date.parse('2026-11-12T12:00:00+09:00'), by: 'b', paidBy: 'b', amount: 2500, text: 'Prestado a Eduardo', kind: 'expense' as const, split: { a: 1 } }];
     const previewLists = { lists: [{ id: 'l0', title: 'Daiso', at: 0, by: 'a' }, { id: 'l1', title: 'Compras', at: 1, by: 'a' }, { id: 'l2', title: 'Trips', at: 2, by: 'b' }], items: [
       { id: 'd1', listId: 'l0', text: 'El coagulante para el aceite', done: false, by: 'a', at: 1, price: 110 }, { id: 'd2', listId: 'l0', text: 'Esponjas', done: false, by: 'b', at: 2 }, { id: 'd3', listId: 'l0', text: 'Ganchos adhesivos', done: true, by: 'b', at: 0, doneAt: 3, price: 220, ledgerId: 'm9' },
       { id: 'i1', listId: 'l1', text: 'Leche', done: false, by: 'a', at: 1 }, { id: 'i2', listId: 'l1', text: 'Huevos x10', done: false, by: 'b', at: 2 }, { id: 'i3', listId: 'l1', text: 'Detergente para ropa', done: false, by: 'a', at: 3 },
       { id: 'i4', listId: 'l1', text: 'Arroz', done: true, by: 'b', at: 0, doneAt: 5 }, { id: 'i5', listId: 'l1', text: 'Jabón de platos', done: true, by: 'a', at: 0, doneAt: 4 }] };
     const lang = (which.split('-')[2] ?? 'en') as 'en' | 'es' | 'ja';
-    return (<><KajiView data={data} actions={actions} lang={lang} onLang={() => {}} link="https://example.test/#/kaji/join-h" tab={tab} sleep={previewSleep()} previewLists={previewLists} previewLedger={previewLedger} previewHousing={housingFixture()} {...(previewAsks ? { previewAsks } : {})} /><TabBar current="browse" draftCount={0} /></>);
+    return (<><KajiView data={data} actions={actions} lang={lang} onLang={() => {}} link="https://example.test/#/kaji/join-h" tab={tab} sleep={previewSleep()} previewLeisure={previewLeisure()} previewLists={previewLists} previewLedger={previewLedger} previewHousing={housingFixture()} {...(previewAsks ? { previewAsks } : {})} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which.startsWith('fude-flow-')) {
     // fude-flow-<step>: the assignment flow at that step, with the fixtures of a half-finished 小林 report.
@@ -620,6 +620,19 @@ function ToastFire() {
 }
 
 /** Two weeks of invented nights for the two of them, for Kaji > Sleep. */
+function previewLeisure() {
+  const t = Date.now();
+  const items = [
+    { id: 'seed-totk', title: 'Zelda: Tears of the Kingdom', who: 'a', kind: 'game' as const, done: false, at: t },
+    { id: 'seed-acnh', title: 'Animal Crossing', who: 'b', kind: 'game' as const, done: false, at: t },
+    { id: 'seed-netflix', title: 'Netflix together', who: 'both', kind: 'show' as const, done: false, at: t },
+    { id: 'l1', title: 'Arcane', who: 'both', kind: 'show' as const, done: true, at: t },
+  ];
+  const free = { id: 'free-games' as const, kind: 'kaji-free-games' as const, checkedAt: t,
+    current: [{ id: 'e1', title: 'Hollow Story', url: 'https://store.epicgames.com/en-US/free-games', store: 'Epic Games Store', start: new Date(t - 86_400_000).toISOString(), end: new Date(t + 3 * 86_400_000).toISOString() }],
+    upcoming: [{ title: 'Mystery game', start: new Date(t + 3 * 86_400_000).toISOString() }] };
+  return { items, free };
+}
 function previewSleep(): SharedNight[] {
   const out: SharedNight[] = [];
   for (let k = 1; k <= 20; k++) {

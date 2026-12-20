@@ -315,3 +315,17 @@ export async function saveSharedNights(hid: string, nights: import('./sharedslee
     await batch.commit();
   }
 }
+
+// ---- leisure (leisure.ts): two docs in households/{hid}/settings, 'leisure' (their list) and 'free-games' (written by PM freegames.py).
+export function watchLeisure(hid: string, on: (list: import('./leisure').LeisureDoc | null, free: import('./leisure').FreeDoc | null) => void): () => void {
+  let list: import('./leisure').LeisureDoc | null = null;
+  let free: import('./leisure').FreeDoc | null = null;
+  let seen = 0;                                   // bit 1: list read, bit 2: free games read; nothing is shown before both
+  const got = (bit: number) => { seen |= bit; if (seen === 3) on(list, free); };
+  const a = onSnapshot(doc(sub(hid, 'settings'), 'leisure'), (s) => { list = s.exists() ? s.data() as import('./leisure').LeisureDoc : null; got(1); }, () => got(1));
+  const b = onSnapshot(doc(sub(hid, 'settings'), 'free-games'), (s) => { free = s.exists() ? s.data() as import('./leisure').FreeDoc : null; got(2); }, () => got(2));
+  return () => { a(); b(); };
+}
+export function saveLeisure(hid: string, items: import('./leisure').LeisureItem[]): Promise<void> {
+  return setDoc(doc(sub(hid, 'settings'), 'leisure'), clean({ id: 'leisure', kind: 'kaji-leisure', items, at: Date.now() }));
+}

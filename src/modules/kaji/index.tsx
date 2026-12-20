@@ -17,6 +17,7 @@ import { applySwaps, plan as makePlan, type Unplaced } from './planner';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
 import { SleepTab } from './SleepTab';
+import { LeisureTab, type LeisurePreview } from './LeisureTab';
 import type { SharedNight } from './sharedsleep';
 import { useSharedSleep } from './useSharedSleep';
 import { Setup } from './Setup';
@@ -31,7 +32,7 @@ import { WeekScreen } from './WeekScreen';
 
 export { kajiManifest } from './manifest';
 
-type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chores' | 'lists' | 'money' | 'house' | 'more';
+type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'leisure' | 'chores' | 'lists' | 'money' | 'house' | 'more';
 /**
  * The top row. His words, 2026-12-15 (nmxnw94wgzmm): "Merge the [Today] and the board tabs on Kaji, set the history to another [tab]
  * instead." So Today carries the week board under its own list, and History opens from More. 'week' and 'history' stay valid values
@@ -39,7 +40,7 @@ type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chore
  */
 // House moved to Legacy, under More (his words, 2026-12-20, nmxvvsfzn2d8: "the house feature of Kaji was so inefficient that it was
 // never used! Let's move it to legacy"). Its data and screen are kept; only the tab is gone. Stats is new the same day.
-const TABS: Tab[] = ['today', 'balance', 'stats', 'sleep', 'chores', 'lists', 'money', 'more'];
+const TABS: Tab[] = ['today', 'balance', 'stats', 'sleep', 'leisure', 'chores', 'lists', 'money', 'more'];
 
 /** Kaji is English only. */
 export function initialLang(): Lang {
@@ -47,7 +48,7 @@ export function initialLang(): Lang {
 }
 
 /** The screens, with no Firebase in them: the live module and the preview both feed this. */
-export function KajiView({ data, actions, lang, link, tab: forced, onOpen, sleep = [], previewLists, previewLedger, previewAsks, previewHousing }: { data: KajiData; actions: KajiActions; lang: Lang; onLang?: (l: Lang) => void; link: string; tab?: Tab; onOpen?: (part: string) => void; sleep?: SharedNight[]; previewLists?: { lists: import('./store').KList[]; items: import('./store').KItem[] }; previewLedger?: import('./ledger').LedgerEntry[]; previewAsks?: import('./asks').Ask[]; previewHousing?: import('./housing').HAny[] }) {
+export function KajiView({ data, actions, lang, link, tab: forced, onOpen, sleep = [], previewLeisure, previewLists, previewLedger, previewAsks, previewHousing }: { previewLeisure?: LeisurePreview; data: KajiData; actions: KajiActions; lang: Lang; onLang?: (l: Lang) => void; link: string; tab?: Tab; onOpen?: (part: string) => void; sleep?: SharedNight[]; previewLists?: { lists: import('./store').KList[]; items: import('./store').KItem[] }; previewLedger?: import('./ledger').LedgerEntry[]; previewAsks?: import('./asks').Ask[]; previewHousing?: import('./housing').HAny[] }) {
   const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
   // every Kaji tab opened is counted (PM/nexo/usage.py): a tab is a feature, and counting only the whole Kaji screen is why the weekly
   // report never saw that House was not used (his words, 2026-12-20, nmxvvsfzn2d8)
@@ -67,6 +68,7 @@ export function KajiView({ data, actions, lang, link, tab: forced, onOpen, sleep
       {tab === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
       {tab === 'stats' ? <StatsScreen data={data} lang={lang} /> : null}
       {tab === 'sleep' ? <SleepTab data={data} shared={sleep} /> : null}
+      {tab === 'leisure' ? <LeisureTab data={data} shared={sleep} {...(previewLeisure ? { preview: previewLeisure } : {})} /> : null}
       {tab === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
       {tab === 'lists' ? <ListsScreen data={data} lang={lang} {...(previewLists ? { preview: previewLists } : {})} /> : null}
       {tab === 'money' ? <MoneyTab data={data} lang={lang} {...(previewLedger ? { preview: previewLedger } : {})} /> : null}

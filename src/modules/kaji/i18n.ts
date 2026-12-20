@@ -3,7 +3,7 @@ import type { Category, Lang } from './model';
 type Dict = Record<string, string>;
 const en: Dict = {
   kaji: 'Kaji', kajiSub: 'Housework, shared fairly',
-  today: 'Today', week: 'Board', balance: 'Balance', chores: 'Chores', more: 'More', stats: 'Stats', sleep: 'Sleep',
+  today: 'Today', week: 'Board', balance: 'Balance', chores: 'Chores', more: 'More', stats: 'Stats', sleep: 'Sleep', leisure: 'Leisure',
   statDone: 'chores done', statDays: 'days with chores', statPlanned: 'done as planned', statChores: 'chores', statWeeks: 'Chores per week',
   statChoresTitle: 'Each chore', statAbout: 'From the log. Every few days means the real gap between two doings. The schedule now plans each chore at that gap.',
   statEvery: 'Done every', statPlannedEvery: 'planned every', statWas: 'list said', statSkipped: 'moved or dismissed', statNever: 'Never logged', statTotal: 'all time',

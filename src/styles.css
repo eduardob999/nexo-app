@@ -1155,3 +1155,15 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji-sleep-row { display: grid; grid-template-columns: 62px 1fr 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); align-items: center; }
 .kaji-sleep-row.head { border-top: 0; font-size: 12.5px; font-weight: 600; } .kaji-sleep-row > span { display: grid; gap: 3px; min-width: 0; } .kaji-sleep-row small { font-size: 12px; white-space: nowrap; }
 .kaji-sleep-track { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--line); } .kaji-sleep-track > i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+
+/* Kaji > Leisure (nmxvw6i8x14d) */
+.kaji-leisure-block { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.kaji-leisure-clash { color: var(--warn, #b45309); font-size: 14px; }
+.kaji-leisure-list { padding: 6px 16px 12px; display: grid; gap: 2px; }
+.kaji-leisure-game, .kaji-leisure-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.kaji-leisure-game > span:first-child, .kaji-leisure-item > span { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.kaji-leisure-game small, .kaji-leisure-item small { display: flex; align-items: center; gap: 6px; }
+.kaji-leisure-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong, var(--muted)); background: none; flex: none; padding: 0; }
+.kaji-leisure-add { display: grid; gap: 8px; padding-top: 10px; }
+.kaji-leisure-add input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, transparent); color: inherit; font: inherit; }
+.kaji-leisure-time { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
