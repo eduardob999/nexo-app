@@ -37,9 +37,9 @@ export function BalanceScreen({ data, lang }: { data: KajiData; lang: Lang }) {
   const rows = data.members.map((m, i) => ({ name: m.name, color: memberColor(i), burden: b.perUid[m.uid]?.burden ?? 0, share: b.target[m.uid] ?? 0 }));
   const lead = [...data.members].sort((x, y) => (b.diff[y.uid] ?? 0) - (b.diff[x.uid] ?? 0))[0];
   const gap = lead ? b.diff[lead.uid] ?? 0 : 0;
-  // His question, 2026-12-20 (nmxvvsfzn2d8): why a high percentage beside clearly unequal tama. The big number was an evenness score,
-  // 100% minus half the gap between the two shares, so 44% against 56% showed as 94%. It now shows each person's own share of the tama.
-  const shares = data.members.map((m) => ({ m, pct: b.total ? Math.round(((b.perUid[m.uid]?.burden ?? 0) / b.total) * 100) : 0 }));
+  // His choice, 2026-12-20 (nmxvx86tcbnd): numbers that pass 100%. 100% is that person's fair part of the tama, so 155 and 194
+  // of 349 read as 89% and 111%, and the distance between them shows.
+  const fair = data.members.map((m) => { const due = b.total * (b.target[m.uid] ?? 0); return { m, pct: due ? Math.round(((b.perUid[m.uid]?.burden ?? 0) / due) * 100) : null }; });
   const byId = new Map(data.tasks.map((x) => [x.id, x]));
   const learning = data.tasks.filter((x) => x.active && !x.freq.adhoc && x.mode === 'measured').map((x) => {
     const est = data.estimates[x.id];
@@ -50,8 +50,8 @@ export function BalanceScreen({ data, lang }: { data: KajiData; lang: Lang }) {
     <>
       <div className="panel kaji-bal">
         <div className="kaji-bal-head"><span className="kicker">{t(lang, 'window28').toUpperCase()}</span><span className="mut">{t(lang, 'shareOfTama')}</span></div>
-        <div className="kaji-shares">{shares.map(({ m, pct }, i) => <div key={m.uid}><i className="kaji-dot" style={{ background: memberColor(i) }} /> {m.name} <b className="kaji-pct">{b.total ? `${pct}%` : '–'}</b></div>)}</div>
-        <p className="mut kaji-line">{t(lang, 'shareAbout').replace('{p}', String(Math.round(100 / Math.max(1, data.members.length))))}</p>
+        <div className="kaji-shares">{fair.map(({ m, pct }, i) => <div key={m.uid}><i className="kaji-dot" style={{ background: memberColor(i) }} /> {m.name} <b className="kaji-pct">{pct === null ? '–' : `${pct}%`}</b></div>)}</div>
+        <p className="mut kaji-line">{t(lang, 'shareAbout')}</p>
         <Abacus rows={rows} />
         <p className="mut kaji-line">{b.total === 0 ? t(lang, 'even') : Math.abs(gap) < 1 ? t(lang, 'even') : `${lead?.name} ${t(lang, 'ahead')} +${gap.toFixed(1)} ${t(lang, 'tama')}`}</p>
         <div className="kaji-cols">

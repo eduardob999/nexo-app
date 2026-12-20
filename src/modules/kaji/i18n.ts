@@ -9,7 +9,7 @@ const en: Dict = {
   statEvery: 'Done every', statPlannedEvery: 'planned every', statWas: 'list said', statSkipped: 'moved or dismissed', statNever: 'Never logged', statTotal: 'all time',
   statTrend: 'Last 28 days; the arrow compares the last 14 with the 14 before', statWeekday: 'By weekday', statTime: 'By time of day', legacyChore: 'old, split',
   legacy: 'Legacy', legacyAbout: 'Features that were not used. Kept with their data, out of the way.', openHouse: 'House (moving and contracts)',
-  shareOfTama: 'Share of the tama', shareAbout: 'Each person\'s share of all tama done in the last 28 days. Even is {p}% each.',
+  shareOfTama: 'Of the fair part', shareAbout: '100% is your fair part of the tama done in the last 28 days. Above is more than your part, below is less.',
   create: 'Create our household', join: 'Join', householdName: 'Household name', yourName: 'Your name', language: 'Language',
   setupAbout: 'Kaji splits the housework by how much each of you minds it, not only by minutes. Everything is editable.',
   inviteTitle: 'Invite the other person', inviteAbout: 'Type the Google address they sign in with. They open Nexo and tap Join.', invite: 'Invite', invited: 'Invited',
