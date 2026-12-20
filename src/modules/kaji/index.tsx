@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { countScreen } from '../../cards';
 import type { ModuleProps } from '../types';
 import { estimateFor } from './adapt';
 import { suggestFor } from './board';
@@ -43,8 +44,11 @@ export function initialLang(): Lang {
 }
 
 /** The screens, with no Firebase in them: the live module and the preview both feed this. */
-export function KajiView({ data, actions, lang, link, tab: forced, previewLists, previewLedger, previewAsks, previewHousing }: { data: KajiData; actions: KajiActions; lang: Lang; onLang?: (l: Lang) => void; link: string; tab?: Tab; previewLists?: { lists: import('./store').KList[]; items: import('./store').KItem[] }; previewLedger?: import('./ledger').LedgerEntry[]; previewAsks?: import('./asks').Ask[]; previewHousing?: import('./housing').HAny[] }) {
+export function KajiView({ data, actions, lang, link, tab: forced, onOpen, previewLists, previewLedger, previewAsks, previewHousing }: { data: KajiData; actions: KajiActions; lang: Lang; onLang?: (l: Lang) => void; link: string; tab?: Tab; onOpen?: (part: string) => void; previewLists?: { lists: import('./store').KList[]; items: import('./store').KItem[] }; previewLedger?: import('./ledger').LedgerEntry[]; previewAsks?: import('./asks').Ask[]; previewHousing?: import('./housing').HAny[] }) {
   const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
+  // every Kaji tab opened is counted (PM/nexo/usage.py): a tab is a feature, and counting only the whole Kaji screen is why the weekly
+  // report never saw that House was not used (his words, 2026-12-20, nmxvvsfzn2d8)
+  useEffect(() => { onOpen?.(`kaji/${tab}`); }, [tab, onOpen]);
   return (
     <main className="screen kaji">
       <header className="top"><div><span className="kicker">KAJI</span><h1>{t(lang, 'kajiSub')}</h1></div></header>
@@ -179,6 +183,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
 }
 
 export function KajiModule({ uid, openId }: ModuleProps) {
+  const openPart = useCallback((part: string) => { void countScreen(uid, part).catch(() => {}); }, [uid]);
   const { hid, data, actions } = useKaji(uid);
   const [, redraw] = useState(0);
   useEffect(() => { const i = window.setInterval(() => redraw((n) => n + 1), 2_000); return () => window.clearInterval(i); }, []);
@@ -201,5 +206,5 @@ export function KajiModule({ uid, openId }: ModuleProps) {
       </main>
     );
   }
-  return <KajiView data={data} actions={actions} lang={lang} link={link} />;
+  return <KajiView data={data} actions={actions} lang={lang} link={link} onOpen={openPart} />;
 }

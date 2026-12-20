@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { countScreen } from '../../cards';
+import { StatsScreen } from './StatsScreen';
 import { signOutUser } from '../../auth';
 import { wantsMoney } from '../../useHash';
 import { Sky } from '../../sky/Sky';
@@ -30,7 +32,6 @@ const NAV: { id: Tab; d: string }[] = [
   { id: 'week', d: 'M4 6h16v14H4zM4 11h16M9 3v5M15 3v5' },
   { id: 'lists', d: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01' },
   { id: 'money', d: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9 10c0-1.4 1.3-2 3-2s3 .6 3 2-1.3 1.7-3 2-3 .6-3 2 1.3 2 3 2 3-.6 3-2' },
-  { id: 'house', d: 'M3 11l9-8 9 8M5 9.5V20h14V9.5M10 20v-6h4v6' },
   { id: 'more', d: 'M4 6h16M4 12h16M4 18h10' },
 ];
 const LABEL: Record<Tab, string> = { today: 'today', week: 'week', lists: 'lists', money: 'money', house: 'house', more: 'more' };
@@ -47,12 +48,17 @@ function greeting(name: string, now: number): string {
 }
 
 /** The screens of the guest app, with no Firebase in them: the live app and the preview both feed this. */
-export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, previewLists, previewLedger, previewAsks, previewHousing }: {
+export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, onOpen, previewLists, previewLedger, previewAsks, previewHousing }: {
   data: KajiData; actions: KajiActions; lang: Lang; onLang?: (l: Lang) => void; link: string; tab?: Tab; onSignOut: () => void;
+  /** Counts each part opened, for the weekly report's feature use (PM/nexo/usage.py). */
+  onOpen?: (part: string) => void;
   previewLists?: { lists: KList[]; items: KItem[] }; previewLedger?: LedgerEntry[]; previewAsks?: Ask[]; previewHousing?: HAny[];
 }) {
   const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
-  const [more, setMore] = useState<'history' | 'balance' | 'chores' | 'settings'>('history');
+  const [more, setMore] = useState<'history' | 'balance' | 'stats' | 'chores' | 'settings' | 'house'>('history');
+  // House left the bottom bar for Legacy under More (his words, 2026-12-20, nmxvvsfzn2d8); every part opened is counted so the weekly
+  // report can see what nobody uses (the miss he named the same day)
+  useEffect(() => { onOpen?.(tab === 'more' ? `kaji/more-${more}` : `kaji/${tab}`); }, [tab, more, onOpen]);
   const me = data.members.find((m) => m.uid === data.me);
   const owner = data.members.find((m) => data.house.members[m.uid] === 'owner');
   const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -70,19 +76,23 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, p
         {tab === 'more' ? (
           <>
             <div className="seg kaji-tabs" role="tablist">
-              {(['history', 'balance', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
+              {(['history', 'balance', 'stats', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
             </div>
             {more === 'history' ? <HistoryScreen data={data} actions={actions} lang={lang} /> : null}
             {more === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
             {more === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
+            {more === 'stats' ? <StatsScreen data={data} lang={lang} /> : null}
             {more === 'settings' ? <SettingsScreen data={data} actions={actions} lang={lang} link={link} /> : null}
+            {more === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
+            {more !== 'house' ? <><h2 className="group-title">{t(lang, 'legacy')}</h2><p className="mut kaji-line">{t(lang, 'legacyAbout')}</p>
+              <div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setMore('house')}>{t(lang, 'openHouse')}</button></div></> : null}
             <div className="panel settings" style={{ marginTop: 14 }}>
               <div className="setting"><span>{me?.name}{owner ? ` · ${owner.name}` : ''}</span><button className="chip-btn" onClick={onSignOut}>{lang === 'es' ? 'Salir' : lang === 'ja' ? 'ログアウト' : 'Sign out'}</button></div>
             </div>
           </>
         ) : null}
       </main>
-      <nav className="tabs tabs-6" aria-label="Sections">
+      <nav className="tabs tabs-5" aria-label="Sections">
         {NAV.map((n) => (
           <a key={n.id} href={`#/g/${n.id}`} aria-current={tab === n.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab(n.id); window.scrollTo(0, 0); }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={n.d} /></svg>
@@ -96,6 +106,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, p
 
 /** The whole app for a person who belongs to a household and nothing else: no cards, drafts, trips or sleep, just the house. */
 export function GuestApp({ uid }: { uid: string }) {
+  const openPart = useCallback((part: string) => { void countScreen(uid, part).catch(() => {}); }, [uid]);
   const { hid, data, actions } = useKaji(uid);
   const lang = initialLang();
   const sky = useSky([], undefined, true);
@@ -117,7 +128,7 @@ export function GuestApp({ uid }: { uid: string }) {
     <>
       <ToastHost />
       {sky ? <Sky state={sky} dark={dark} mode="subtle" /> : null}
-      <GuestView data={data} actions={actions} lang={lang} link={link} onSignOut={() => { void signOutUser(); }} />
+      <GuestView data={data} actions={actions} lang={lang} link={link} onSignOut={() => { void signOutUser(); }} onOpen={openPart} />
     </>
   );
 }
