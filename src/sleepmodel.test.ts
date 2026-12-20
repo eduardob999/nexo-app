@@ -164,7 +164,9 @@ describe('planSleep', () => {
     expect(p.paybackMin).toBeGreaterThan(0);
     // with nights on record the plan starts from what he really does (sleeptarget.test.ts), and still says it adds catch-up time
     expect(p.reason).toContain('usually lie down');
-    expect(p.reason).toContain('catch up');
+    // on an ordinary morning the bedtime is one step from his own, so catch-up time is not claimed
+    expect(p.reason).not.toContain('catch up');
+    expect(planSleep({ recs: [], cards: [], now, prefs: DEFAULT_PREFS }).reason).toContain('until a few more nights');
   });
   it('planned after midnight still belongs to the night that began yesterday', () => {
     const p = planSleep({ recs: [], cards: [], now: L(2026, 11, 6, 0, 20), prefs: DEFAULT_PREFS });
