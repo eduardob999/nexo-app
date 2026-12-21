@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { addNight, countScreen, goToBed, imUp } from '../../cards';
 import { SleepTab, type SleepRecording } from './SleepTab';
-import { LeisureTab, type LeisurePreview } from './LeisureTab';
+import './nav.css';
 import type { SharedNight } from './sharedsleep';
 import { useSharedSleep } from './useSharedSleep';
 import { StatsScreen } from './StatsScreen';
@@ -53,9 +53,8 @@ function greeting(name: string, now: number): string {
 }
 
 /** The screens of the guest app, with no Firebase in them: the live app and the preview both feed this. */
-export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, onOpen, sleep = [], recording, previewLeisure, previewLists, previewLedger, previewAsks, previewHousing }: {
+export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, onOpen, sleep = [], recording, previewLists, previewLedger, previewAsks, previewHousing }: {
   data: KajiData; actions: KajiActions; lang: Lang; onLang?: (l: Lang) => void; link: string; tab?: Tab; onSignOut: () => void;
-  previewLeisure?: LeisurePreview;
   /** Counts each part opened, for the weekly report's feature use (PM/nexo/usage.py). */
   onOpen?: (part: string) => void;
   /** Sleep for both of them, and her own recording (his card nmxvw24rq6di, 2026-12-20). */
@@ -63,7 +62,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
   previewLists?: { lists: KList[]; items: KItem[] }; previewLedger?: LedgerEntry[]; previewAsks?: Ask[]; previewHousing?: HAny[];
 }) {
   const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
-  const [more, setMore] = useState<'history' | 'balance' | 'stats' | 'leisure' | 'chores' | 'settings' | 'house'>('history');
+  const [more, setMore] = useState<'history' | 'balance' | 'stats' | 'chores' | 'settings' | 'house'>('history');
   // House left the bottom bar for Legacy under More (his words, 2026-12-20, nmxvvsfzn2d8); every part opened is counted so the weekly
   // report can see what nobody uses (the miss he named the same day)
   useEffect(() => { onOpen?.(tab === 'more' ? `kaji/more-${more}` : `kaji/${tab}`); }, [tab, more, onOpen]);
@@ -84,14 +83,14 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
         {tab === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
         {tab === 'more' ? (
           <>
-            <div className="seg kaji-tabs" role="tablist">
-              {(['history', 'balance', 'stats', 'leisure', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
+            {/* Leisure left this row too (nmxwz7p9isfl, 2026-12-21); five parts fit one row of 44px cells */}
+            <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 5 } as React.CSSProperties}>
+              {(['history', 'balance', 'stats', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
             </div>
             {more === 'history' ? <HistoryScreen data={data} actions={actions} lang={lang} /> : null}
             {more === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
             {more === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
             {more === 'stats' ? <StatsScreen data={data} lang={lang} /> : null}
-            {more === 'leisure' ? <LeisureTab data={data} shared={sleep} {...(previewLeisure ? { preview: previewLeisure } : {})} /> : null}
             {more === 'settings' ? <SettingsScreen data={data} actions={actions} lang={lang} link={link} /> : null}
             {more === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
             {more !== 'house' ? <><h2 className="group-title">{t(lang, 'legacy')}</h2><p className="mut kaji-line">{t(lang, 'legacyAbout')}</p>

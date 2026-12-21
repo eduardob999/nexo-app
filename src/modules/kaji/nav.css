@@ -1,0 +1,4 @@
+/* Kaji's tab row. His words, 2026-12-21 (nmxwz7p9isfl): "the tab selection board in kaji looks crammed". Nine tabs in one sideways
+   scrolling strip cut "More" off at 390px and gave each a 38px target. Now a grid that wraps into even rows, every cell 44px tall. */
+.seg.kaji-tabs.kaji-nav { display: grid; grid-template-columns: repeat(var(--kaji-cols, 4), 1fr); gap: 4px; width: 100%; overflow: visible; padding: 4px; margin: 4px 0 12px; box-sizing: border-box; }
+.seg.kaji-tabs.kaji-nav button { min-width: 0; height: 44px; padding: 0 4px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
