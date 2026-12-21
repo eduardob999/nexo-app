@@ -1,0 +1,242 @@
+/**
+ * Fude v3, the composer: a draft, then his dictated rewrite piece by piece, each piece cleaned with minimal edits, building
+ * up the final text paragraph by paragraph. Pure, so every rule is tested. The screen is Compose.tsx; the cleaning is done by
+ * the helper (relaunch/compose_core.py), which returns only a list of fixes and builds the clean text from them.
+ */
+import { enWords, englishWordTarget, parseJaBudget } from './lengths';
+import type { Budget } from './profiles';
+
+export type Stage = 'prepare' | 'dictate' | 'check' | 'submit';
+export const STAGES: { key: Stage; label: string }[] = [
+  { key: 'prepare', label: 'Prepare' },
+  { key: 'dictate', label: 'Dictate' },
+  { key: 'check', label: 'Check' },
+  { key: 'submit', label: 'Submit' },
+];
+
+export interface Slot { id: string; kind: 'heading' | 'para'; text: string }
+export type FixWhy = 'slip' | 'grammar' | 'fact';
+export interface Fix { from: string; to: string; why: FixWhy; note: string }
+export interface PieceOption { id: string; find: string; suggest: string; kind: 'idiom' | 'meaning' | 'clarity'; note: string; decision?: 'accept' | 'reject' }
+export interface FactFlag { claim: string; status: 'supported' | 'unconfirmed' | 'contradicted'; quote: string; note: string }
+export type PieceStatus = 'requested' | 'working' | 'ready' | 'error' | 'accepted' | 'discarded';
+export interface Piece {
+  id: string;
+  slot: string;
+  order: number;
+  /** What the phone's speech-to-text gave, exactly. */
+  heard: string;
+  status: PieceStatus;
+  /** Built by the helper from `heard` and `fixes` only. */
+  clean?: string;
+  fixes?: Fix[];
+  /** Fixes the model proposed that could not be placed; shown so nothing is hidden. */
+  dropped?: (Fix & { reason?: string })[];
+  options?: PieceOption[];
+  facts?: FactFlag[];
+  /** The words that go into the paragraph: the clean text with his accepted options, or his own edit of it. */
+  text?: string;
+  message?: string;
+  at?: string;
+}
+/** A change to a piece; `undefined` removes the field. */
+export type PiecePatch = { [K in keyof Piece]?: Piece[K] | undefined };
+
+export interface Compose {
+  v: 3;
+  stage?: Stage;
+  /** The first draft, as pasted or written. Split into `slots` when dictation starts. */
+  draft?: string;
+  slots?: Slot[];
+  pieces?: Record<string, Piece>;
+  /** Paragraphs he chose to keep in the draft's wording. */
+  keep?: string[];
+  /** The paragraph open in the Dictate stage. */
+  current?: string;
+  /** He went back to the old ten-step screen for this document. */
+  off?: boolean;
+}
+
+export const isCompose = (d: { compose?: Compose | undefined }): boolean => !!d.compose && !d.compose.off;
+
+export const newId = (p: string): string => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** A line that reads as a heading: numbered ("1. Lecture Content"), bracketed (【考察】), markdown, or short with no full stop. */
+export function isHeading(line: string): boolean {
+  const l = line.trim();
+  if (!l || l.length > 70) return false;
+  if (/^#{1,4}\s/.test(l) || /^【.+】$/.test(l)) return true;
+  if (/^(\d+|[IVX]+)[.)]\s+\S/.test(l) && !/[.!?。]$/.test(l) && l.split(/\s+/).length <= 8) return true;
+  return !/[.!?。,:;]$/.test(l) && l.split(/\s+/).length <= 6 && /^[A-Z【\d]/.test(l);
+}
+
+/** The draft as paragraphs and headings, in order. A blank line separates paragraphs; a heading line is its own slot. */
+export function splitDraft(draft: string, id: () => string = () => newId('s')): Slot[] {
+  const out: Slot[] = [];
+  for (const block of (draft ?? '').replace(/\r/g, '').split(/\n\s*\n/)) {
+    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+    let para: string[] = [];
+    const flush = () => { if (para.length) out.push({ id: id(), kind: 'para', text: para.join(' ') }); para = []; };
+    for (const l of lines) {
+      if (isHeading(l)) { flush(); out.push({ id: id(), kind: 'heading', text: l.replace(/^#{1,4}\s+/, '') }); } else para.push(l);
+    }
+    flush();
+  }
+  return out;
+}
+
+export const piecesOf = (c: Compose | undefined, slot: string): Piece[] =>
+  Object.values(c?.pieces ?? {}).filter((p) => p.slot === slot && p.status !== 'discarded').sort((a, b) => a.order - b.order);
+
+export const acceptedOf = (c: Compose | undefined, slot: string): Piece[] => piecesOf(c, slot).filter((p) => p.status === 'accepted');
+
+/** The clean text with only the options he accepted put in. Options he did not answer keep his words. */
+export function applyOptions(clean: string, options: PieceOption[] | undefined): string {
+  let t = clean;
+  for (const o of options ?? []) {
+    if (o.decision !== 'accept') continue;
+    const i = t.indexOf(o.find);
+    if (i >= 0) t = t.slice(0, i) + o.suggest + t.slice(i + o.find.length);
+  }
+  return t;
+}
+
+/** What a piece contributes: his own edit when he made one, else the clean text with his accepted options. */
+export const pieceWords = (p: Piece): string => (p.text ?? applyOptions(p.clean ?? p.heard, p.options)).trim();
+
+/** A paragraph's new text: the accepted pieces in order. Empty when nothing is accepted and he did not keep the draft. */
+export function slotText(c: Compose | undefined, s: Slot): string {
+  if (s.kind === 'heading') return s.text;
+  const got = acceptedOf(c, s.id).map(pieceWords).filter(Boolean).join(' ');
+  if (got) return got;
+  return c?.keep?.includes(s.id) ? s.text : '';
+}
+
+/** The full text: headings and paragraphs, a blank line between. A paragraph with nothing yet is left out. */
+export function assemble(c: Compose | undefined): string {
+  return (c?.slots ?? []).map((s) => slotText(c, s)).filter((t) => t.trim()).join('\n\n');
+}
+
+export interface ComposeProgress { done: number; total: number; waiting: number; review: number }
+export function composeProgress(c: Compose | undefined): ComposeProgress {
+  const paras = (c?.slots ?? []).filter((s) => s.kind === 'para');
+  const pieces = Object.values(c?.pieces ?? {});
+  return {
+    done: paras.filter((s) => slotText(c, s).trim()).length,
+    total: paras.length,
+    waiting: pieces.filter((p) => p.status === 'requested' || p.status === 'working').length,
+    review: pieces.filter((p) => p.status === 'ready' || p.status === 'error').length,
+  };
+}
+
+/** The paragraph to open: the one he had open, else the first without his words yet, else the first. */
+export function currentSlot(c: Compose | undefined): Slot | undefined {
+  const paras = (c?.slots ?? []).filter((s) => s.kind === 'para');
+  return paras.find((s) => s.id === c?.current) ?? paras.find((s) => !slotText(c, s).trim()) ?? paras[0];
+}
+
+/** The heading a paragraph sits under, for the label above it. */
+export function headingOf(c: Compose | undefined, slotId: string): string | undefined {
+  let h: string | undefined;
+  for (const s of c?.slots ?? []) { if (s.kind === 'heading') h = s.text; if (s.id === slotId) return h; }
+  return undefined;
+}
+
+/** A new empty paragraph after `afterId`, for something the draft does not have (a section found missing). */
+export function insertSlot(slots: Slot[], afterId: string, slot: Slot): Slot[] {
+  const i = slots.findIndex((s) => s.id === afterId);
+  return i < 0 ? [...slots, slot] : [...slots.slice(0, i + 1), slot, ...slots.slice(i + 1)];
+}
+
+/** The clean text cut into plain runs and the runs a fix put there, so each change can be shown with its reason. */
+export interface Seg { text: string; fix?: Fix }
+export function fixSegments(clean: string, fixes: Fix[] | undefined): Seg[] {
+  const out: Seg[] = [];
+  let pos = 0;
+  for (const f of fixes ?? []) {
+    if (!f.to) continue;
+    const i = clean.indexOf(f.to, pos);
+    if (i < 0) continue;
+    if (i > pos) out.push({ text: clean.slice(pos, i) });
+    out.push({ text: f.to, fix: f });
+    pos = i + f.to.length;
+  }
+  if (pos < clean.length) out.push({ text: clean.slice(pos) });
+  return out;
+}
+
+export const WHY_LABEL: Record<FixWhy, string> = { slip: 'Misheard', grammar: 'Grammar', fact: 'Fact' };
+export const OPTION_LABEL: Record<PieceOption['kind'], string> = { idiom: 'Wording', meaning: 'Meaning', clarity: 'Clarity' };
+
+// ---- the final check, the parts that need no model ------------------------------------------------------------------
+export interface LocalCheck { key: string; label: string; ok: boolean; detail: string[] }
+
+const ABBR_KNOWN = new Set(['DNA', 'RNA', 'mRNA', 'SARS-CoV-2', 'COVID-19', 'UK', 'US', 'USA']);
+/** Abbreviations and whether each is spelled out where it first appears ("…microscopy, or cryo-EM", "(RSV)", "RSV (respiratory…)"). */
+export function abbreviations(text: string): { abbr: string; defined: boolean }[] {
+  const out: { abbr: string; defined: boolean }[] = [];
+  const re = /(?<![\w-])((?:[A-Za-z0-9]+-)*[A-Za-z0-9]+)(?![\w-])/g;
+  for (const m of text.matchAll(re)) {
+    const tok = m[1] ?? '';
+    if (!tok.split('-').some((part) => /^[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*$/.test(part) || /^[A-Z]{2,}\d*$/.test(part))) continue;
+    if (out.some((o) => o.abbr === tok)) continue;
+    const i = m.index ?? 0;
+    const before = text.slice(Math.max(0, i - 40), i);
+    const after = text.slice(i + tok.length, i + tok.length + 3);
+    const letters = tok.replace(/[^A-Z]/g, '');
+    const initials = before.split(/\s+/).filter(Boolean).slice(-letters.length - 2).map((w) => w[0]?.toUpperCase()).join('');
+    const defined = ABBR_KNOWN.has(tok) || /\bor\s+$/i.test(before) || /\(\s*$/.test(before) || /^\s*\(/.test(after) || (letters.length >= 2 && initials.includes(letters));
+    out.push({ abbr: tok, defined });
+  }
+  return out;
+}
+
+const STOP = new Set('the a an of and or to in on for with as by at from that this these those it its is was were be been are which who also not only but than then so such into about can could has have had more most very how what when while there their they them we our my i me lecture lecturer lectures report'.split(' '));
+
+/** Wording that repeats: paragraphs that open the same way, and three-word phrases used three times or more. */
+export function repeats(text: string): string[] {
+  const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p.split(/\s+/).length > 8);
+  const out: string[] = [];
+  const openers = new Map<string, number>();
+  for (const p of paras) {
+    const k = p.split(/\s+/).slice(0, 2).join(' ').toLowerCase().replace(/[^a-z' ]/g, '');
+    openers.set(k, (openers.get(k) ?? 0) + 1);
+  }
+  for (const [k, n] of openers) if (n >= 2) out.push(`${n} paragraphs open with “${k}”`);
+  const words = text.toLowerCase().match(/[a-z][a-z'-]*/g) ?? [];
+  const grams = new Map<string, number>();
+  for (let i = 0; i + 2 < words.length; i++) {
+    const g = words.slice(i, i + 3);
+    if (g.filter((w) => !STOP.has(w)).length < 2) continue;
+    const k = g.join(' ');
+    grams.set(k, (grams.get(k) ?? 0) + 1);
+  }
+  for (const [k, n] of [...grams].sort((a, b) => b[1] - a[1])) if (n >= 3) out.push(`“${k}” ${n} times`);
+  const content = new Map<string, number>();
+  for (const w of words) if (w.length >= 6 && !STOP.has(w)) content.set(w, (content.get(w) ?? 0) + 1);
+  const total = words.length || 1;
+  for (const [w, n] of [...content].sort((a, b) => b[1] - a[1]).slice(0, 3)) if (n >= 6 && n / total > 0.008) out.push(`“${w}” ${n} times`);
+  return out.slice(0, 8);
+}
+
+/** The word range to aim for: the document's own budget, else the English equivalent of the course's Japanese range. */
+export function wordRange(d: { budget?: Budget | undefined; requirements?: string | undefined; flow?: { lectureLanguage?: string } | undefined }): { min?: number; max?: number } | undefined {
+  if (d.budget?.unit === 'words' && (d.budget.min || d.budget.max)) return { ...(d.budget.min ? { min: d.budget.min } : {}), ...(d.budget.max ? { max: d.budget.max } : {}) };
+  const ja = parseJaBudget(d.requirements);
+  return ja && d.flow?.lectureLanguage === 'ja' ? englishWordTarget(ja) : undefined;
+}
+
+export function localChecks(text: string, range?: { min?: number; max?: number }, notDictated = 0): LocalCheck[] {
+  const words = enWords(text);
+  const dashes = [...text.matchAll(/[^\n]{0,30}(?:—|–|\s-\s)[^\n]{0,30}/g)].map((m) => `…${m[0].trim()}…`);
+  const abbr = abbreviations(text).filter((a) => !a.defined).map((a) => `${a.abbr} is not spelled out where it first appears`);
+  const rep = repeats(text);
+  const lenOk = !range || ((range.min === undefined || words >= range.min) && (range.max === undefined || words <= range.max));
+  return [
+    { key: 'dictated', label: notDictated ? `${notDictated} paragraph${notDictated === 1 ? '' : 's'} not dictated yet` : 'Every paragraph is in your words', ok: notDictated === 0, detail: [] },
+    { key: 'length', label: `${words} words${range ? ` (aim ${range.min ?? 0}–${range.max ?? '…'})` : ''}`, ok: lenOk, detail: [] },
+    { key: 'dashes', label: dashes.length ? `${dashes.length} dash${dashes.length === 1 ? '' : 'es'} used as punctuation` : 'No em dashes', ok: !dashes.length, detail: dashes },
+    { key: 'abbr', label: abbr.length ? `${abbr.length} abbreviation${abbr.length === 1 ? '' : 's'} not defined` : 'Abbreviations defined', ok: !abbr.length, detail: abbr },
+    { key: 'repeats', label: rep.length ? 'Wording that repeats' : 'No repeated wording found', ok: !rep.length, detail: rep },
+  ];
+}

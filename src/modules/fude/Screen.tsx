@@ -11,6 +11,8 @@ import { markAt, markRanges, segments } from './marks';
 import { AutoReview } from './autoreview';
 import { translationPrompt } from './translation';
 import { STATUS_LABEL, tally } from './assignment';
+import { ComposeView } from './Compose';
+import { isCompose } from './compose';
 import { clampStep, compileContext, firstOpenStep, headerFor, isFlow, jaBudgetOf, LAST_STEP, meJaRule, storedStep, SUBMIT_STEP } from './flow';
 import { AnswerStep, CompareBox, ContextStep, EditsBox, HeaderBox, JaRequirementBox, SourcesBox, NaturalizeStep, PromptStep, RequestStep, SkipTranslation, StepBar, StepHead, StepNav, SubmitStep, FeedbackStep, type FlowApi } from './Flow';
 import { lengthVerdict } from './lengths';
@@ -512,6 +514,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
       <header className="thread-top"><Back /><span className="kicker">{profile.name} · {dueLabel(doc.due)}</span></header>
       <h1 className="thread-title">{doc.title}</h1>
       {flowOn && flowApi ? (<>
+        {flowApi.compose ? <div className="fude-review"><button type="button" className="tool-chip" onClick={() => flowApi.compose?.save(doc, doc.compose ? { off: false } : { v: 3, stage: 'prepare', draft: doc.text })}>Use the new composer (dictate and clean)</button></div> : null}
         <StepBar doc={doc} step={step} onGo={goStep} />
         <StepHead step={step} />
         {step === 1 ? <RequestStep doc={doc} api={flowApi} /> : null}
@@ -727,6 +730,7 @@ export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs =
   const list = sortSets(sets);
   const docList = sortDocs(docs);
   const openDoc = openId ? docs.find((d) => d.id === openId && !d.deleted) : undefined;
+  if (openDoc && flowApi?.compose && isCompose(openDoc)) return <ComposeView key={openDoc.id} doc={openDoc} api={flowApi} capi={flowApi.compose} />;
   if (openDoc && onSaveDoc) return <DocView key={openDoc.id} doc={openDoc} notes={notes} onSave={onSaveDoc} onMode={onModeDoc} onFacts={onFactsDoc} onRequirements={onRequirements} onAssignmentCheck={onAssignmentCheck} onClearAssignmentCheck={onClearAssignmentCheck} onTranslate={onTranslate} onClearTranslate={onClearTranslate} onSaveTranslation={onSaveTranslation} onCheckTranslation={onCheckTranslation} onClearTranslationCheck={onClearTranslationCheck} onReview={onReviewDoc} onNote={onNoteStatus} onBase={onBase} onSelection={onSelection} onClearSelection={onClearSelection} onSendBack={onSendBackDraft} flowApi={flowApi} />;
   const open = openId ? sets.find((s) => s.id === openId && !s.deleted) : undefined;
   if (openId && !open && !openDoc) {

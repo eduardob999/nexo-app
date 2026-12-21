@@ -1,0 +1,92 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, splitDraft, wordRange, type Compose, type Piece } from './compose';
+
+const FINAL = `${process.env.HOME}/git/report-system/assignments/2026-12-21-kimura-structural-virology/final.md`;
+const seq = () => { let n = 0; return () => `s${++n}`; };
+
+describe('splitDraft', () => {
+  it('keeps headings as their own slots and blank lines as paragraph breaks', () => {
+    const slots = splitDraft('1. Lecture Content\n\nFirst para line one.\nline two.\n\nSecond para.\n\n2. Discussion\n\nThird.', seq());
+    expect(slots.map((s) => [s.kind, s.text])).toEqual([
+      ['heading', '1. Lecture Content'], ['para', 'First para line one. line two.'], ['para', 'Second para.'], ['heading', '2. Discussion'], ['para', 'Third.'],
+    ]);
+  });
+  it('recognises Japanese bracket headings and markdown', () => {
+    expect(isHeading('【講義内容】')).toBe(true);
+    expect(isHeading('## Discussion')).toBe(true);
+    expect(isHeading('The lecture began with the history of virus research.')).toBe(false);
+  });
+});
+
+const piece = (p: Partial<Piece> & { id: string; slot: string; order: number }): Piece => ({ heard: '', status: 'accepted', ...p });
+
+describe('building the text', () => {
+  const c: Compose = {
+    v: 3,
+    slots: [{ id: 'h', kind: 'heading', text: '1. Lecture Content' }, { id: 'a', kind: 'para', text: 'Draft A.' }, { id: 'b', kind: 'para', text: 'Draft B.' }, { id: 'c', kind: 'para', text: 'Draft C.' }],
+    pieces: {
+      p2: piece({ id: 'p2', slot: 'a', order: 2, clean: 'Second sentence.' }),
+      p1: piece({ id: 'p1', slot: 'a', order: 1, clean: 'On the other side, it works.', options: [{ id: 'o1', find: 'On the other side', suggest: 'On the other hand', kind: 'idiom', note: '' }] }),
+      p3: piece({ id: 'p3', slot: 'a', order: 3, clean: 'Not yet.', status: 'ready' }),
+      p4: piece({ id: 'p4', slot: 'b', order: 4, clean: 'Gone.', status: 'discarded' }),
+    },
+    keep: ['c'],
+  };
+  it('joins accepted pieces in order, keeps his words where he did not accept an option', () => {
+    expect(slotText(c, c.slots![1]!)).toBe('On the other side, it works. Second sentence.');
+    expect(assemble(c)).toBe('1. Lecture Content\n\nOn the other side, it works. Second sentence.\n\nDraft C.');
+  });
+  it('counts progress and opens the first paragraph without his words', () => {
+    expect(composeProgress(c)).toEqual({ done: 2, total: 3, waiting: 0, review: 1 });
+    expect(currentSlot(c)?.id).toBe('b');
+    expect(headingOf(c, 'b')).toBe('1. Lecture Content');
+  });
+  it('applies only accepted options, and his own edit wins', () => {
+    const opts = [{ id: 'o1', find: 'On the other side', suggest: 'On the other hand', kind: 'idiom' as const, note: '', decision: 'accept' as const }];
+    expect(applyOptions('On the other side, yes.', opts)).toBe('On the other hand, yes.');
+    expect(applyOptions('On the other side, yes.', [{ ...opts[0]!, decision: 'reject' }])).toBe('On the other side, yes.');
+    expect(pieceWords(piece({ id: 'x', slot: 'a', order: 1, clean: 'a', text: 'his edit' }))).toBe('his edit');
+  });
+  it('inserts a paragraph the draft did not have', () => {
+    expect(insertSlot(c.slots!, 'a', { id: 'n', kind: 'para', text: '' }).map((s) => s.id)).toEqual(['h', 'a', 'n', 'b', 'c']);
+  });
+});
+
+describe('fixSegments', () => {
+  it('marks each fixed run with its fix', () => {
+    const segs = fixSegments('The main point was McLellan.', [{ from: 'main pain', to: 'main point', why: 'slip', note: '' }, { from: 'Macallan', to: 'McLellan', why: 'slip', note: '' }]);
+    expect(segs.map((s) => [s.text, !!s.fix])).toEqual([['The ', false], ['main point', true], [' was ', false], ['McLellan', true], ['.', false]]);
+  });
+});
+
+describe('local checks', () => {
+  it('abbreviations spelled out at first use', () => {
+    const a = abbreviations('cryo-electron microscopy, or cryo-EM, uses EM. The respiratory syncytial virus (RSV) and DFT and DNA.');
+    expect(a).toEqual([{ abbr: 'cryo-EM', defined: true }, { abbr: 'EM', defined: false }, { abbr: 'RSV', defined: true }, { abbr: 'DFT', defined: false }, { abbr: 'DNA', defined: true }]);
+    expect(abbreviations('the work of McLellan et al.')).toEqual([]);
+  });
+  it('em dashes, length and repeated openers', () => {
+    const checks = localChecks('The lecture said one thing — then another and more words here.\n\nThe lecture said more things than that to all of us here.', { min: 10, max: 15 }, 1);
+    const by = Object.fromEntries(checks.map((c) => [c.key, c]));
+    expect(by.dashes?.ok).toBe(false);
+    expect(by.length?.ok).toBe(false);
+    expect(by.dictated?.label).toBe('1 paragraph not dictated yet');
+    expect(by.repeats?.detail[0]).toBe('2 paragraphs open with “the lecture”');
+  });
+  it('word range from the course guide when the lecture was in Japanese', () => {
+    expect(wordRange({ budget: { unit: 'words', min: 300, max: 500 } })).toEqual({ min: 300, max: 500 });
+    expect(wordRange({ requirements: '1000〜2000字程度', flow: { lectureLanguage: 'ja' } })).toBeTruthy();
+    expect(wordRange({ requirements: 'no limit' })).toBeUndefined();
+  });
+  it.skipIf(!existsSync(FINAL))('runs on the 木村 report without noise', () => {
+    const text = readFileSync(FINAL, 'utf8');
+    const checks = localChecks(text);
+    const by = Object.fromEntries(checks.map((c) => [c.key, c]));
+    expect(by.dashes?.ok).toBe(true);
+    expect(by.abbr?.detail.join(' ')).not.toContain('McLellan');
+    expect(by.abbr?.detail.join(' ')).not.toContain('cryo-EM');
+    expect(repeats(text).length).toBeLessThanOrEqual(8);
+    expect(splitDraft(text).filter((s) => s.kind === 'heading').map((s) => s.text)).toEqual(['1. Lecture Content', '2. Discussion']);
+  });
+});

@@ -5,6 +5,7 @@ import type { AssignmentCheck, SourcesCheck } from './assignment';
 import type { TranslationCheck, TranslationRequest } from './translation';
 import type { ContextRequest, Flow } from './flow';
 import type { CompareRequest, EditRequest } from './edits';
+import type { Compose } from './compose';
 
 /** How the editor behaves: `plain` is the field with counters and a Check button; `suggest` adds live suggestions in the text. */
 export type DocMode = 'plain' | 'suggest';
@@ -53,6 +54,12 @@ export interface FudeDoc {
   requirements?: string;
   /** Set on an assignment document: the nine-step flow (flow.ts). Without it the document keeps the plain editor screen. */
   flow?: Flow;
+  /** Set on a v3 document: the composer (compose.ts) replaces the ten-step screen. `flow` still holds the context, research and submission. */
+  compose?: Compose;
+  /** The helper is cleaning dictated pieces (compose.pieces with status requested). */
+  cleanRequest?: { status: 'requested' | 'working' | 'ready' | 'error'; at?: string };
+  /** Content the sources hold and the assignment asks for, missing from the text. */
+  gapCheck?: { status: 'requested' | 'working' | 'ready' | 'error'; text?: string; items?: { what: string; why: string; quote: string; where: string }[]; message?: string; at?: string };
   contextRequest?: ContextRequest;
   /** A pasted list of modifications, applied by the helper to `text` as a proposal. */
   editRequest?: EditRequest;

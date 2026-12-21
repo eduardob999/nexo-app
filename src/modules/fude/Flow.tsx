@@ -35,6 +35,8 @@ export interface FlowApi {
   canCloseCard: boolean;
   /** Earlier submitted reports, to take the style example from. */
   pastFinals?: { id: string; title: string; text: string }[];
+  /** The v3 composer's calls (Compose.tsx). */
+  compose?: import('./Compose').ComposeApi;
 }
 
 const dueText = (due?: string) => (due ? new Date(due).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : undefined);

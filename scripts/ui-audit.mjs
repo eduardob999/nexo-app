@@ -50,6 +50,10 @@ const SCREENS = {
   add: 'add',
   toast: 'toast',
   fude: 'fude-doc',
+  'compose-prepare': 'fude-compose-prepare',
+  'compose-dictate': 'fude-compose-dictate',
+  'compose-check': 'fude-compose-check',
+  'compose-submit': 'fude-compose-submit',
   incoming: 'incoming',
 };
 

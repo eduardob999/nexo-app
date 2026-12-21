@@ -10,6 +10,7 @@ import type { DocMode, FudeDoc, Note, SelectionRequest } from './documents';
 import type { ContextSources } from './flow';
 import type { CompareRequest } from './edits';
 import type { CardFile } from '../../types';
+import type { Piece, PiecePatch } from './compose';
 
 const col = (uid: string) => collection(db, 'users', uid, 'homework');
 const ref = (uid: string, id: string) => doc(db, 'users', uid, 'homework', id);
@@ -299,4 +300,34 @@ export function requestCompare(uid: string, id: string, req: Pick<CompareRequest
 
 export function clearCompare(uid: string, id: string): Promise<void> {
   return updateDoc(dref(uid, id), { compareRequest: deleteField() });
+}
+
+// ---- the v3 composer (compose.ts) -------------------------------------------------------------------------------
+/** Change fields of `compose` one by one (dotted paths), so the phone and the laptop editing different parts do not overwrite each other. */
+export function saveCompose(uid: string, id: string, patch: Record<string, unknown>): Promise<void> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) out[`compose.${k}`] = v === undefined ? deleteField() : v;
+  return updateDoc(dref(uid, id), out);
+}
+
+/** A dictated piece, and the request the helper answers. One write, so the helper never sees one without the other. */
+export function addPiece(uid: string, id: string, piece: Piece): Promise<void> {
+  return updateDoc(dref(uid, id), { [`compose.pieces.${piece.id}`]: piece, 'compose.current': piece.slot, cleanRequest: { status: 'requested', at: new Date().toISOString() } });
+}
+
+/** Change one piece. `clean: true` sends it back to the cleaner (after he corrected what was heard). */
+export function patchPiece(uid: string, id: string, pid: string, patch: PiecePatch, clean = false): Promise<void> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) out[`compose.pieces.${pid}.${k}`] = v === undefined ? deleteField() : v;
+  if (clean) out.cleanRequest = { status: 'requested', at: new Date().toISOString() };
+  return updateDoc(dref(uid, id), out);
+}
+
+/** What the sources hold and the assignment asks for, that the text leaves out. The text travels with the request. */
+export function requestGaps(uid: string, id: string, text: string): Promise<void> {
+  return updateDoc(dref(uid, id), { gapCheck: { status: 'requested', text } });
+}
+
+export function clearGaps(uid: string, id: string): Promise<void> {
+  return updateDoc(dref(uid, id), { gapCheck: deleteField() });
 }

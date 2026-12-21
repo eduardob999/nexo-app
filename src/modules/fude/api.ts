@@ -45,7 +45,10 @@ export async function openForCard(uid: string, card: CardLike): Promise<string> 
     }
     return go(s.id);
   }
-  const d: FudeDoc = { ...newDoc(card.title ?? 'Untitled', k.profile, now, card.due ?? undefined), cardId: card.id, ...(context ? { context } : {}) };
+  // An assignment opens in the composer (Compose.tsx): draft, dictate and clean, check, submit.
+  const assignment = (card.type ?? '').toUpperCase() === 'ASSIGNMENT';
+  const d: FudeDoc = { ...newDoc(card.title ?? 'Untitled', k.profile, now, card.due ?? undefined), cardId: card.id, ...(context ? { context } : {}),
+    ...(assignment ? { compose: { v: 3, stage: 'prepare' }, flow: { v: 2, step: 1 }, ...(context ? { requirements: context } : {}) } : {}) };
   await createDocument(uid, d);
   return go(d.id);
 }

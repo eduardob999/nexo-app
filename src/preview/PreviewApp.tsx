@@ -25,6 +25,7 @@ import type { RestRec } from '../restmodel';
 import { bedDate, isoLocal, addDays, type SleepRec } from '../sleepmodel';
 import { Thread } from '../Thread';
 import { Homework } from '../modules/fude/Screen';
+import { ComposePreview } from './ComposePreview';
 import { FudeCardWidget } from '../modules/fude/CardWidget';
 import { Chat } from '../Chat';
 import type { ChatMsg } from '../chatlogic';
@@ -243,6 +244,10 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       { id: 'i4', listId: 'l1', text: 'Arroz', done: true, by: 'b', at: 0, doneAt: 5 }, { id: 'i5', listId: 'l1', text: 'Jabón de platos', done: true, by: 'a', at: 0, doneAt: 4 }] };
     const lang = (which.split('-')[2] ?? 'en') as 'en' | 'es' | 'ja';
     return (<><KajiView data={data} actions={actions} lang={lang} onLang={() => {}} link="https://example.test/#/kaji/join-h" tab={tab} sleep={previewSleep()} previewLeisure={previewLeisure()} previewLists={previewLists} previewLedger={previewLedger} previewHousing={housingFixture()} {...(previewAsks ? { previewAsks } : {})} /><TabBar current="browse" draftCount={0} /></>);
+  }
+  if (which.startsWith('fude-compose-')) {
+    const st = which.slice('fude-compose-'.length);
+    return <ComposePreview key={st} stage={(['prepare', 'dictate', 'check', 'submit'].includes(st) ? st : 'dictate') as 'dictate'} />;
   }
   if (which.startsWith('fude-flow-')) {
     // fude-flow-<step>: the assignment flow at that step, with the fixtures of a half-finished 小林 report.

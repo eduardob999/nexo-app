@@ -6,7 +6,7 @@ import { newDoc, type FudeDoc, type Note } from './documents';
 import { newSet, type ChatMsg, type ExportRec, type HomeworkSet } from './model';
 import { Homework } from './Screen';
 import type { FlowApi } from './Flow';
-import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, setDocMode, setDocBase, saveFlow, saveRewrite, requestEdits, clearEdits, requestCompare, clearCompare, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
+import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
 
 export { fudeManifest } from './manifest';
 export { openForCard, openForDraft } from './api';
@@ -57,6 +57,16 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     clearAssignmentCheckJa: (d) => { void clearAssignmentCheckJa(uid, d.id); },
     askSourcesCheck: (d, text) => { void requestSourcesCheck(uid, d.id, text); },
     clearSourcesCheck: (d) => { void clearSourcesCheck(uid, d.id); },
+    compose: {
+      save: (d, patch) => { void saveCompose(uid, d.id, patch); },
+      addPiece: (d, p) => { void addPiece(uid, d.id, p); },
+      patchPiece: (d, pid, patch, clean) => { void patchPiece(uid, d.id, pid, patch, clean); },
+      setText: (d, text) => { void saveDocText(uid, d.id, text, new Date()); },
+      askGaps: (d, text) => { void requestGaps(uid, d.id, text); },
+      clearGaps: (d) => { void clearGaps(uid, d.id); },
+      askAssignmentCheck: (d, text) => { void requestAssignmentCheck(uid, d.id, text); },
+      clearAssignmentCheck: (d) => { void clearAssignmentCheck(uid, d.id); },
+    },
   };
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   useEffect(() => watchHomework(uid, setSets, (e) => console.warn('[fude]', e)), [uid]);
