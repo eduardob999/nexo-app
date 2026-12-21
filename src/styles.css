@@ -630,6 +630,8 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .att-chip { display: inline-flex; flex-direction: column; max-width: 100%; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 500; }
 .att-chip small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .att-chip b { font-weight: 600; overflow-wrap: anywhere; }
+.done-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: var(--accent); color: var(--on-accent); font-family: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+.done-btn:active { opacity: .8; }
 .done-note { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 8px 0; padding: 10px 14px; border-radius: 14px; background: var(--chip); font-size: 15px; }
 
 /* sleep */

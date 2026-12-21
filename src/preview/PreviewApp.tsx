@@ -366,7 +366,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Today cards={[trip, other]} now={now} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} onTripSelect={() => {}} onBring={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which === 'thread') {
-    return <Thread card={card} entries={ENTRIES} drafts={DRAFTS} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} />;
+    return <Thread card={card} entries={ENTRIES} drafts={DRAFTS} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} onDone={() => {}} />;
   }
   if (which === 'thread-call-closed') return <LiveCallPreview card={card} closed />;
   if (which === 'thread-call') {

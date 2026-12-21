@@ -39,6 +39,8 @@ interface Props {
   onDelete?: () => void;
   /** Put a finished card back on his list. */
   onReopen?: () => void;
+  /** Close an open card from inside it: the same action as the list's done dot (App's `done`, with its unsent-draft confirmation). */
+  onDone?: () => void;
   /** Upload picked files to Drive and record them on the card. Resolves when all are done. */
   onAttach?: (files: File[]) => Promise<{ name: string; url: string }[] | void>;
   /** Call Nexo from inside the card, answered live (nmxo90hic4u9). `text` is what he typed, sent with the press, or ''. */
@@ -71,7 +73,7 @@ function readDetails(): boolean {
 
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
-export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onAttach, onCallNexo, calls = [] }: Props) {
+export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onAttach, onCallNexo, calls = [] }: Props) {
   const [attaching, setAttaching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -192,6 +194,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
         </button>
         <span className="kicker">{dueText(card, now)}{cardTags(card).length ? ` · ${cardTags(card).join(' · ')}` : ''}</span>
+        {card.status !== 'done' && onDone ? <button type="button" className="done-btn" aria-label={`Mark done: ${card.title ?? card.id}`} onClick={onDone}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>Mark done</button> : null}
       </header>
       <h1 className="thread-title">{card.title ?? card.id}</h1>
       {holidayLine(card, now) ? <p className="row-hol thread-hol">{holidayLine(card, now)}</p> : null}

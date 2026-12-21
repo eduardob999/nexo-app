@@ -96,7 +96,7 @@ function ClosedThread({ uid, id, drafts, fromCache }: { uid: string; id: string;
   return <main className="screen center"><p className="notice">{card === undefined || fromCache ? 'Loading' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
-function ThreadView({ uid, card, drafts }: { uid: string; card: Card; drafts: Draft[] }) {
+function ThreadView({ uid, card, drafts, onDone }: { uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   useEffect(() => watchEntries(uid, card.id, setEntries, (e) => console.warn('[entries]', e)), [uid, card.id]);
   const [pics, setPics] = useState<CardFile[]>([]);
@@ -111,6 +111,7 @@ function ThreadView({ uid, card, drafts }: { uid: string; card: Card; drafts: Dr
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
       onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
       onReopen={() => { void reopenCard(uid, card.id); flash('Reopened'); }}
+      {...(onDone ? { onDone: () => onDone(card) } : {})}
       onDelete={() => { void deleteCard(uid, card.id); window.location.hash = '#/'; flash('Card deleted'); }}
       onAttach={async (files) => { const r = await queueFiles(uid, files, { target: { cardId: card.id }, announce: { id: card.id, ...(card.for ? { for: card.for } : {}), ...(card.status ? { status: card.status } : {}), ...(card.type ? { type: card.type } : {}) } }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached'); return []; }} />
   );
@@ -358,7 +359,7 @@ function OwnerApp() {
   }
 
   if (route.name === 'card') {
-    return card ? <ThreadView uid={user.uid} card={card} drafts={drafts} /> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />;
+    return card ? <><ThreadView uid={user.uid} card={card} drafts={drafts} onDone={done} />{confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />;
   }
 
   const tab = route.name;
