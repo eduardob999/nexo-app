@@ -17,6 +17,7 @@ import { connectDrive, driveReady } from './drive';
 import { readClipboard } from './clipboard';
 import { callReopens, callWouldAnswer, hasResponse, liveView } from './callfor';
 import { suggestedReplies } from './suggest';
+import { askChoices, choiceText, toggleChoice } from './askoptions';
 
 interface Props {
   card: Card;
@@ -183,6 +184,11 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
   const withThumbs = (card.files ?? []).map((f) => ({ ...f, thumb: pics.find((p) => p.id === f.id)?.thumb ?? f.thumb }));
   const filesIn = (text: string) => withThumbs.filter((f) => f.thumb && f.driveId && text.includes(f.driveId));
   const inChat = new Set(entries.flatMap((e) => filesIn(e.text).map((f) => f.id)));
+  // Options under the question: a tap goes through onReply, the same path as a typed reply, and typing stays possible.
+  const choices = askChoices(card);
+  const [picked, setPicked] = useState<string[]>([]);
+  useEffect(() => { setPicked([]); }, [card.id, card.ask]);
+  const sendChoice = (t: string) => { if (!t) return; onReply(t); setPicked([]); };
   const send = () => {
     const t = text.trim();
     if (!t) return;
@@ -315,6 +321,14 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
           <aside className="ask-block" aria-label="What Nexo needs from you">
             <b>What I need from you</b>
             <p><Linkified text={card.ask} /></p>
+            {choices ? (
+              <div className="ask-options" role="group" aria-label={choices.mode === 'multi' ? 'Choose any that apply' : 'Choose one'}>
+                {choices.options.map((o) => choices.mode === 'multi'
+                  ? <button key={o} type="button" className={`ask-opt${picked.includes(o) ? ' on' : ''}`} aria-pressed={picked.includes(o)} onClick={() => setPicked(toggleChoice(picked, o))}>{o}</button>
+                  : <button key={o} type="button" className="ask-opt" onClick={() => sendChoice(o)}>{o}</button>)}
+                {choices.mode === 'multi' ? <button type="button" className="ask-send" disabled={picked.length === 0} onClick={() => sendChoice(choiceText(choices.options, picked))}>Send{picked.length ? ` (${picked.length})` : ''}</button> : null}
+              </div>
+            ) : null}
           </aside>
         ) : null}
         <div className="reply-actions">
@@ -340,12 +354,12 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             {busy ? <p className="mut" role="status">{busy}</p> : <p className="mut">Files go to the Nexo attachments folder in your Drive.</p>}
           </section>
         ) : null}
-        <div className="qchips" role="group" aria-label="Quick replies">
+        {choices ? null : <div className="qchips" role="group" aria-label="Quick replies">
           {/* The same context-based options as the list row (suggest.ts); the generic five only when there are none. */}
           {(() => { const qs = suggestedReplies(card); return qs.length > 0 ? qs : GENERIC_REPLIES; })().map((q) => (
             <button key={q} type="button" className="qchip" onClick={() => setText(q)}>{q}</button>
           ))}
-        </div>
+        </div>}
         <form className="reply-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="sr" htmlFor="reply">Reply to this card</label>
           <textarea id="reply" className="reply-input chat-ta" rows={1} enterKeyHint="enter" autoComplete="off" placeholder="Reply" onPaste={onPaste} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onEnterSend(e, send)} />

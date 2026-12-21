@@ -27,6 +27,8 @@ export interface Card {
   prio?: string;
   /** A question or decision Nexo has put to him. Present only while it is open. */
   ask?: string;
+  /** Buttons under `ask`: one tap sends an option (single), or chips are toggled and sent together (multi). Cleared with `ask`. */
+  askOptions?: { mode: 'single' | 'multi'; options: string[] };
   /** Calendar coverage marker: `yes`, `queued` or `ics`. */
   cal?: string | null;
   calEvent?: unknown;

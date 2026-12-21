@@ -370,6 +370,12 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const other: Card = { id: 'o1', status: 'open', for: 'you', title: 'Reply to the lab about the seminar slot', due: '2026-11-03T18:00:00+09:00', last: { by: 'nexo', ts: '', text: 'Their address is lab-office@example.jp; phone 0774-38-3000.' } };
     return (<><Today cards={[trip, other]} now={now} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} onTripSelect={() => {}} onBring={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }
+  if (which === 'thread-single' || which === 'thread-multi') {
+    const multi = which === 'thread-multi';
+    const { last: _l, ...rest } = card as Card & { last?: unknown };
+    const oc: Card = { ...rest, ask: multi ? 'Which days can you do the lab tour?' : 'Should I send the signed form on Monday, or wait for their reply?', askOptions: multi ? { mode: 'multi', options: ['Mon 12/22', 'Tue 12/23', 'Wed 12/24', 'Fri 12/26 afternoon'] } : { mode: 'single', options: ['Send it Monday', 'Wait for their reply', 'Call them first'] } };
+    return <Thread card={oc} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={(t) => { ((window as unknown as { __replies?: string[] }).__replies ??= []).push(t); }} onDelete={() => {}} />;
+  }
   if (which === 'thread') {
     // nmxwrxndo7mg: key facts in the header box, and the linked drafts' current text in the thread.
     const facts: Card = { ...card, keyFacts: [{ label: 'Amount', value: '¥254,850' }, { label: 'Account (普通)', value: '0936365' }, { label: 'Payee', value: '(株)京都ライフ' }, { label: 'Deadline', value: 'Fri 25 Dec' }, { label: 'Join', value: 'https://kyoto-u-edu.zoom.us/j/82662702726?pwd=example' }] };

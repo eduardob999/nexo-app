@@ -1262,3 +1262,11 @@ a.icon-btn { color: inherit; text-decoration: none; }
   .cmp-draft-col { padding-top: 0; border-top: 0; padding-left: 16px; border-left: 1px solid var(--line); }
   .cmp-dictate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 }
+
+.ask-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; max-height: 30vh; overflow-y: auto; }
+.ask-opt, .ask-send { min-height: 44px; padding: 8px 16px; border: 1px solid var(--assign); border-radius: 22px; background: var(--surface); color: var(--ink); font: 600 15px var(--sans); text-align: left; line-height: 1.25; }
+.ask-opt:active { background: var(--chip); }
+.ask-opt.on { background: var(--assign); border-color: var(--assign); color: var(--surface); }
+.ask-opt.on::before { content: '\2713\00a0'; }
+.ask-send { background: var(--accent); border-color: var(--accent); color: #fff; margin-left: auto; }
+.ask-send:disabled { opacity: .4; }
