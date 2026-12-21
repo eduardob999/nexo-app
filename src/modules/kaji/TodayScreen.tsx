@@ -110,7 +110,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
     const both = item?.with?.length ? Math.round((item.end - item.start) / 60000) : undefined;
     if (task.mode === 'measured' && shouldAsk(rates.timer, rand)) { setFlow({ step: 'minutes', task, item, ...(both ? { est: both } : {}) }); return; }
     const minutes = both ?? (task.mode === 'fixed' ? task.priorMinutes : Math.round(est && est.n ? est.meanMin : task.priorMinutes));
-    maybeRate(task, item, minutes, rates.rating);
+    maybeRate(task, item, minutes, mat === 'new' || mat === 'learning' ? rates.rating : drifted(data.log, task.id) ? 1 : 0);   // he chose: no timer asks only while the chore is being learned
   };
   // Logging without a timer always carries a duration: the estimate is offered first and one tap accepts it.
   const logWithoutTimer = (task: TaskType) => {
@@ -248,7 +248,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
       {flow?.step === 'kind' && running ? <KindSheet lang={lang} tasks={data.tasks} minutes={elapsedMin(flow.start, flow.end)} now={flow.end} onCancel={() => setFlow(null)} onPick={(k) => void kindPicked(k, running, flow.end)} /> : null}
       {flow?.step === 'minutes' ? (
         <HowLongSheet lang={lang} task={flow.task} choices={recentAnswers(data.log, flow.task.id, flow.est ?? flow.task.priorMinutes)} onCancel={() => setFlow(null)}
-          onPick={(m) => { const est = data.estimates[flow.task.id]; const mat = est ? maturity(est, flow.task, data.log, data.now) : 'new'; maybeRate(flow.task, flow.item, m, askRates(mat, drifted(data.log, flow.task.id), flow.task, data.settings).rating); }} />
+          onPick={(m) => { const est = data.estimates[flow.task.id]; const mat = est ? maturity(est, flow.task, data.log, data.now) : 'new'; maybeRate(flow.task, flow.item, m, (mat === 'new' || mat === 'learning' || drifted(data.log, flow.task.id)) ? 1 : 0); }} />
       ) : null}
       {flow?.step === 'later' ? (
         <RateSheet lang={lang} task={flow.task} later minutes={flow.minutes ?? flow.event.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: Math.max(1, m) })} initial={{ ...(flow.event.effort ? { effort: flow.event.effort } : {}), ...(flow.event.dislike ? { dislike: flow.event.dislike } : {}), ...(flow.event.enjoyment ? { enjoyment: flow.event.enjoyment } : {}), ...(flow.event.note ? { note: flow.event.note } : {}) }}
