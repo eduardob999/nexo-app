@@ -371,7 +371,9 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Today cards={[trip, other]} now={now} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} onTripSelect={() => {}} onBring={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which === 'thread') {
-    return <Thread card={card} entries={ENTRIES} drafts={DRAFTS} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} onDone={() => {}} />;
+    // nmxwrxndo7mg: key facts in the header box, and the linked drafts' current text in the thread.
+    const facts: Card = { ...card, keyFacts: [{ label: 'Amount', value: '¥254,850' }, { label: 'Account (普通)', value: '0936365' }, { label: 'Payee', value: '(株)京都ライフ' }, { label: 'Deadline', value: 'Fri 25 Dec' }, { label: 'Join', value: 'https://kyoto-u-edu.zoom.us/j/82662702726?pwd=example' }] };
+    return <Thread card={facts} entries={ENTRIES} drafts={DRAFTS.map((d) => d.id === 'd1' ? { ...d, linkedNote: card.id, revisedAt: '2026-11-02T09:10:00+09:00' } : d)} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} onDone={() => {}} />;
   }
   if (which === 'thread-call-closed') return <LiveCallPreview card={card} closed />;
   if (which === 'thread-call') {

@@ -72,6 +72,28 @@ export function placeUrl(place: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p)}`;
 }
 
+/** One fact on a card's header, written by Nexo. `copy: false` shows the value without the tap-to-copy. */
+export interface KeyFact { label: string; value: string; copy: boolean }
+
+/**
+ * The facts a card shows in its header box, always visible when it opens: amounts, account numbers, payees, codes, join
+ * links. His words, 2026-12-21 (nmxwrxndo7mg): "include all the info like amounts, bank details etc in the header, not
+ * just for this but for all cards." Only what Nexo wrote into `keyFacts`; nothing is guessed from the thread, because a
+ * wrong amount or account number in the one place he copies from is worse than none. Rows with no label or value are
+ * dropped, and every value copies unless the fact says `copy: false`.
+ */
+export function keyFacts(card: Card): KeyFact[] {
+  if (!Array.isArray(card.keyFacts)) return [];
+  const out: KeyFact[] = [];
+  for (const f of card.keyFacts) {
+    if (!f || typeof f !== 'object') continue;
+    const label = typeof f.label === 'string' ? f.label.trim() : '';
+    const value = typeof f.value === 'string' ? f.value.trim() : typeof f.value === 'number' ? String(f.value) : '';
+    if (label && value) out.push({ label, value, copy: f.copy !== false });
+  }
+  return out;
+}
+
 const PRIO: Record<string, string> = { high: 'Now', normal: 'Soon', med: 'Soon', low: 'Whenever' };
 
 export function priorityLabel(card: Card): string {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarLabel, cardTag, cardTags, holidayLine, placeLabel, placeUrl, priorityLabel, ringClass, tagKey } from './cardmeta';
+import { calendarLabel, cardTag, cardTags, holidayLine, keyFacts, placeLabel, placeUrl, priorityLabel, ringClass, tagKey } from './cardmeta';
 import type { Card } from './types';
 
 const c = (extra: Partial<Card>): Card => ({ id: 'x', status: 'open', for: 'you', ...extra });
@@ -74,5 +74,16 @@ describe('tag colours', () => {
     expect(ringClass({ id: 'x', status: 'open', for: 'you', type: 'INFO' } as Card)).toBe(' tag-info');
     expect(ringClass({ id: 'x', status: 'open', for: 'you', type: 'TASK' } as Card)).toBe('');
     expect(ringClass({ id: 'x', status: 'done', for: 'you', type: 'INFO' } as Card)).toBe('');
+  });
+});
+
+describe('keyFacts', () => {
+  it('keeps labelled values in order, numbers as text, copy on unless turned off', () => {
+    const card = { id: 'k', keyFacts: [{ label: 'Amount', value: '¥254,850' }, { label: ' ', value: 'x' }, { label: 'Code', value: 4468, copy: false }, { label: 'Empty', value: '' }] } as Card;
+    expect(keyFacts(card)).toEqual([{ label: 'Amount', value: '¥254,850', copy: true }, { label: 'Code', value: '4468', copy: false }]);
+  });
+  it('is empty for a card without them or with a malformed field', () => {
+    expect(keyFacts({ id: 'a' } as Card)).toEqual([]);
+    expect(keyFacts({ id: 'b', keyFacts: 'nope' } as unknown as Card)).toEqual([]);
   });
 });

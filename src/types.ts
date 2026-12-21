@@ -63,6 +63,8 @@ export interface Card {
   last?: LastEntry;
   /** When the card was made. A card he typed in carries the same time as its first entry (addCard). */
   ts?: string;
+  /** Facts shown in the header box, tap to copy (nmxwrxndo7mg): amounts, account details, codes. Written by Nexo only. */
+  keyFacts?: { label: string; value: string | number; copy?: boolean }[];
 }
 
 /** An image attached to a card by the loop (a QR code, a screenshot). The picture itself is in `files/{id}.thumb`. */

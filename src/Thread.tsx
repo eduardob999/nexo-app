@@ -9,6 +9,8 @@ import { Linkified } from './Linkified';
 import { TripTicket } from './TripTicket';
 import { cardContacts } from './contacts';
 import { ContactChips } from './ContactChips';
+import { KeyFactRows } from './KeyFacts';
+import { draftChangedAt, liveDrafts } from './livedraft';
 import { dueText, isEasyToMiss } from './urgency';
 import { ConfirmButton } from './ConfirmButton';
 import { connectDrive, driveReady } from './drive';
@@ -203,6 +205,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         <div className="done-note"><span>Done{card.doneAt ? ` ${stamp(card.doneAt)}` : ''}.</span>{onReopen ? <button className="chip-btn small" onClick={onReopen}>Reopen</button> : null}</div>
       ) : null}
       <ul className="props">
+        <KeyFactRows card={card} />
         <li><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" /><span>{dueText(card, now)}</span></li>
         {card.place ? <li><Icon d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />{placeLabel(card) ? <a href={placeUrl(card.place)} target="_blank" rel="noreferrer">{card.place} <span className="mut">open in Maps</span></a> : <span>{card.place}</span>}</li> : null}
         {(() => { const cs = cardContacts(card, entries); return cs.length ? <li className="props-contacts"><Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /><ContactChips items={cs} /></li> : null; })()}
@@ -284,6 +287,16 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
           <li className="chat-error" role="status">{live.text} <button type="button" className="chip-btn small" onClick={() => onCallNexo?.('', callReopens(card, entries, ''))}>Try again</button></li>
         ) : null}
       </ol>
+      {/* nmxwrxndo7mg: the open drafts' current text inside the thread, so each revision shows here as it lands. */}
+      {liveDrafts(drafts, card.id).map((d) => (
+        <section key={`live-${d.id}`} className="live-draft" aria-label={`Current draft: ${d.subject ?? d.topic ?? 'reply'}`}>
+          <span className="who">DRAFT{d.to?.length ? ` TO ${d.to.join(', ')}` : d.contact ? ` · ${d.contact}` : ''} · <span className="mono">{draftChangedAt(d) ? `updated ${stamp(draftChangedAt(d))}` : 'current'}</span></span>
+          {d.subject ? <b className="live-draft-subject">{d.subject}</b> : null}
+          {d.status === 'needs-info' && d.need ? <p className="live-draft-need">Needs: {d.need}</p> : null}
+          {d.text ? <div className="live-draft-text"><Linkified text={d.text} /></div> : null}
+          {d.revise ? <p className="mut live-draft-need">Rewrite asked, the new text appears here when it lands.</p> : null}
+        </section>
+      ))}
       {/* nmwx0050fst8: one clickable link per draft, opening the Drafts tab scrolled to that draft. */}
       {mine.map((d) => (
         <a key={d.id} className="draft-link" href="#/drafts"

@@ -141,6 +141,12 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .bubble { max-width: 300px; padding: 12px 14px; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nexo .bubble { border-radius: 16px 16px 16px 4px; background: var(--surface); border: 1px solid var(--edge); }
 .you .bubble { border-radius: 16px 16px 4px 16px; background: var(--assign-tint); color: var(--ink); }
+/* nmxwrxndo7mg: the draft as it stands now, in the thread, set apart from the messages by its dashed edge. */
+.live-draft { display: flex; flex-direction: column; gap: 6px; margin: 16px 8px 0; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--edge); background: var(--surface); }
+.live-draft-subject { font-size: 15px; }
+.live-draft-text { font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.live-draft-need { margin: 0; font-size: 14px; }
+.keyfact-link { flex: 1; min-width: 0; color: var(--ink); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .draft-link { display: inline-flex; margin: 16px 8px 0; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--edge); font-weight: 600; text-decoration: none; color: var(--ink); min-height: 44px; align-items: center; }
 .reply-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--edge); padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 10px; max-width: 640px; margin: 0 auto; }
 .reply-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -192,6 +198,14 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .props li { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; }
 .props li + li { border-top: 1px solid var(--line); }
 .props svg { color: var(--muted); flex: none; }
+/* Key facts (nmxwrxndo7mg): label beside value, one 44 px row each, the value a tap target that copies. */
+.props li.keyfact { gap: 10px; }
+.keyfact-label { flex: 0 0 34%; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+.keyfact-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.keyfact-value span { flex: 1; min-width: 0; }
+.keyfact-value svg { flex: none; }
+.keyfact-value.plain { cursor: auto; }
+.keyfact-value.plain .chip-btn { flex: none; white-space: nowrap; }
 
 /* add sheet: the mirror sets the height, the textarea sits exactly over it, so wrapped text never spills */
 .field { display: grid; }

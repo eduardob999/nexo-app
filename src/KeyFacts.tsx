@@ -1,0 +1,48 @@
+import { keyFacts } from './cardmeta';
+import { flash } from './toast';
+import type { Card } from './types';
+
+async function copyValue(label: string, value: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value);
+    flash(`${label} copied`);
+  } catch {
+    flash('Copy failed. Long press the value to select it.', 'warn');
+  }
+}
+
+/** The site a link goes to, which is what tells him which link it is; the full address is in the copy. */
+function hostOf(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
+
+/**
+ * The card's key facts as rows at the top of the header box (nmxwrxndo7mg): he pays and fills forms from the phone, so
+ * the amount, the account and the payee sit where the card opens, and one tap copies each. Rendered as list items so
+ * they share the box, its dividers and its 44 px rows with the date and calendar lines beneath.
+ */
+export function KeyFactRows({ card }: { card: Card }) {
+  const facts = keyFacts(card);
+  if (facts.length === 0) return null;
+  return (
+    <>
+      {facts.map((f, i) => (
+        <li key={`${i}-${f.label}`} className="keyfact">
+          <span className="keyfact-label">{f.label}</span>
+          {/^https?:\/\//.test(f.value) ? (
+            // A join link or a form: opening it is the point, so it is a link, with the copy beside it for a desktop.
+            <span className="keyfact-value plain">
+              <a className="keyfact-link" href={f.value} target="_blank" rel="noreferrer">{hostOf(f.value)}</a>
+              <button type="button" className="chip-btn small" aria-label={`Copy ${f.label}`} onClick={() => { void copyValue(f.label, f.value); }}>Copy</button>
+            </span>
+          ) : f.copy ? (
+            <button type="button" className="keyfact-value" aria-label={`${f.label}: ${f.value}. Tap to copy`} onClick={() => { void copyValue(f.label, f.value); }}>
+              <span>{f.value}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1" /></svg>
+            </button>
+          ) : <span className="keyfact-value plain">{f.value}</span>}
+        </li>
+      ))}
+    </>
+  );
+}
