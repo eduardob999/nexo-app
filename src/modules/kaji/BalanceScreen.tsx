@@ -1,4 +1,6 @@
-import { balance } from './burden';
+import { balance, seasonTotals } from './burden';
+import { WEEK } from './cycles';
+import { dayKey } from './time';
 import { askRates, dataQuestions, drifted, maturity } from './adapt';
 import { t } from './i18n';
 import type { Lang } from './model';
@@ -32,8 +34,12 @@ function Abacus({ rows }: { rows: { name: string; color: string; burden: number;
 }
 
 export function BalanceScreen({ data, lang }: { data: KajiData; lang: Lang }) {
-  const away = Object.fromEntries(data.members.map((m) => [m.uid, Math.max(0, Math.min(data.settings.windowDays, Math.ceil(((data.away[m.uid] ?? 0) - data.now) / 86_400_000)))]));
+  const away = Object.fromEntries(data.members.map((m) => [m.uid, Math.max(0, Math.min(7, Math.ceil(((data.away[m.uid] ?? 0) - data.now) / 86_400_000)))]));
   const b = balance(data.log, data.tasks, data.estimates, data.members, data.now, data.settings, away);
+  const cy = b.cycle;
+  const prevTotals = seasonTotals(data.log, data.tasks, data.estimates, data.members, cy.seasonStart - 1, data.settings);
+  const prevSum = Object.values(prevTotals).reduce((a, v) => a + v, 0);
+  const seasonNow = data.members.map((m) => ({ m, v: b.cycle.seasonRaw[m.uid] ?? 0 }));
   const rows = data.members.map((m, i) => ({ name: m.name, color: memberColor(i), burden: b.perUid[m.uid]?.burden ?? 0, share: b.target[m.uid] ?? 0 }));
   const lead = [...data.members].sort((x, y) => (b.diff[y.uid] ?? 0) - (b.diff[x.uid] ?? 0))[0];
   const gap = lead ? b.diff[lead.uid] ?? 0 : 0;
@@ -49,11 +55,13 @@ export function BalanceScreen({ data, lang }: { data: KajiData; lang: Lang }) {
   return (
     <>
       <div className="panel kaji-bal">
-        <div className="kaji-bal-head"><span className="kicker">{t(lang, 'window28').toUpperCase()}</span><span className="mut">{t(lang, 'shareOfTama')}</span></div>
+        <div className="kaji-bal-head"><span className="kicker">{`${t(lang, 'weekWord')} ${cy.weekOfSeason} ${t(lang, 'weekOf')} · ${t(lang, 'seasonWord')} ${cy.seasonNumber}`.toUpperCase()}</span><span className="mut">{t(lang, 'shareOfTama')}</span></div>
         <div className="kaji-shares">{fair.map(({ m, pct }, i) => <div key={m.uid}><i className="kaji-dot" style={{ background: memberColor(i) }} /> {m.name} <b className="kaji-pct">{pct === null ? '–' : `${pct}%`}</b></div>)}</div>
-        <p className="mut kaji-line">{t(lang, 'shareAbout')}</p>
+        <p className="mut kaji-line">{dayKey(cy.weekStart)} – {dayKey(cy.weekStart + WEEK - 1)} · {t(lang, 'shareAbout')}</p>
         <Abacus rows={rows} />
         <p className="mut kaji-line">{b.total === 0 ? t(lang, 'even') : Math.abs(gap) < 1 ? t(lang, 'even') : `${lead?.name} ${t(lang, 'ahead')} +${gap.toFixed(1)} ${t(lang, 'tama')}`}</p>
+        <p className="mut kaji-line">{t(lang, 'carryAbout')}{data.members.map((m) => ` ${m.name} ${t(lang, 'carryIn')} ${(b.carry[m.uid] ?? 0) >= 0 ? '+' : ''}${(b.carry[m.uid] ?? 0).toFixed(1)}.`).join('')}</p>
+        <p className="mut kaji-line">{t(lang, 'thisSeason')}: {seasonNow.map(({ m, v }) => `${m.name} ${v.toFixed(1)}`).join(' · ')}{prevSum > 0 ? ` · ${t(lang, 'lastSeason')}: ${data.members.map((m) => `${m.name} ${(prevTotals[m.uid] ?? 0).toFixed(1)}`).join(' · ')}` : ''}</p>
         <div className="kaji-cols">
           {data.members.map((m, i) => (
             <div key={m.uid}><i className="kaji-dot" style={{ background: memberColor(i) }} /> <b>{m.name}</b>

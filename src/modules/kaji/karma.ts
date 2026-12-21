@@ -15,9 +15,10 @@ export interface Karma { total: number; rows: KarmaRow[] }
 
 /** `weight` is the chore's weight in tama (burden.ts weightOf), passed in so this file and burden.ts do not import each other. */
 export function karmaFor(log: LogEvent[], tasks: TaskType[], weight: (task: TaskType) => number, uid: string, now: number,
-  s: Pick<Settings, 'karmaShare' | 'karmaRepeatDays' | 'karmaMaxDoublings' | 'windowDays'>): Karma {
+  s: Pick<Settings, 'karmaShare' | 'karmaRepeatDays' | 'karmaMaxDoublings' | 'windowDays'>, since?: number): Karma {
   const share = s.karmaShare ?? 0.5, repeat = (s.karmaRepeatDays ?? 14) * DAY, cap = s.karmaMaxDoublings ?? 5;
-  const from = now - s.windowDays * DAY;
+  // `since` is the start of the balance week; without it the old rolling window applies
+  const from = since ?? now - s.windowDays * DAY;
   const rows: KarmaRow[] = [];
   for (const task of tasks) {
     const evs = log.filter((e) => e.uid === uid && e.taskId === task.id && e.at <= now && (e.kind === 'done' || (e.kind === 'dismissed' && e.reason === 'dislike'))).sort((a, b) => a.at - b.at);

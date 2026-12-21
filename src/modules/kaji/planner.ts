@@ -135,7 +135,7 @@ export function plan(input: PlanInput): PlanOutput {
   // ---- load so far: burden already done in the window, plus what is planned in this run
   const bal = balance(log, tasks, estimates, members, now, s);
   // karma is work owed, so it counts against what a person has done (karma.ts)
-  const load: Record<string, number> = Object.fromEntries(uids.map((u) => [u, (bal.perUid[u]?.burden ?? 0) - (bal.perUid[u]?.karma ?? 0)]));
+  const load: Record<string, number> = Object.fromEntries(uids.map((u) => [u, (bal.perUid[u]?.burden ?? 0) - (bal.perUid[u]?.karma ?? 0) + (bal.carry[u] ?? 0)]));
   const dayLoad: Record<string, number> = {};
   const target = bal.target;
   const dislikeOf = (task: TaskType, uid: string) => estimates[task.id]?.dislike[uid] ?? 3;
@@ -554,7 +554,7 @@ export function planBreaks(input: PlanInput): string[] {
     }
   }
   const bal = balance(log, tasks, estimates, members, now, s);
-  const load = Object.fromEntries(members.map((m) => [m.uid, (bal.perUid[m.uid]?.burden ?? 0) - (bal.perUid[m.uid]?.karma ?? 0)]));
+  const load = Object.fromEntries(members.map((m) => [m.uid, (bal.perUid[m.uid]?.burden ?? 0) - (bal.perUid[m.uid]?.karma ?? 0) + (bal.carry[m.uid] ?? 0)]));
   const dislikeOf = (t: TaskType, uid: string) => estimates[t.id]?.dislike[uid] ?? 3;
   if (overloadedBy(load, input.existing.filter((e) => e.end > now), tById, (t) => weightOf(t, estimates[t.id]), dislikeOf, bal.target, s).size) out.add('balance');
   return [...out];

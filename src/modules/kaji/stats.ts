@@ -3,6 +3,7 @@
  * so on, we want to make our lifestyle more efficient". Pure: computed from the append-only log every time, nothing stored.
  */
 import { cadence } from './adaptive';
+import { WEEK, weekStartsThrough } from './cycles';
 import type { LogEvent, Member, TaskType } from './model';
 import { DAY, dayStart, JST, MIN } from './time';
 
@@ -121,4 +122,16 @@ export function summary(log: LogEvent[], members: Member[], now: number, tz = JS
     skipped28: recent.filter((e) => e.kind === 'dismissed' || e.kind === 'rescheduled').length,
     activeDays28: new Set(done.map((e) => dayStart(e.at, tz))).size,
   };
+}
+
+/** Chores done per person in each week of the balance season containing `now` (cycles.ts), Monday first, up to the current week. */
+export function seasonWeekly(log: LogEvent[], members: Member[], now: number, tz = JST): WeekRow[] {
+  return weekStartsThrough(now, tz).map((from) => {
+    const byUid: Record<string, number> = Object.fromEntries(members.map((m) => [m.uid, 0]));
+    for (const e of log) {
+      if (e.kind !== 'done' || e.at < from || e.at >= from + WEEK || e.at > now) continue;
+      byUid[e.uid] = (byUid[e.uid] ?? 0) + 1;
+    }
+    return { from, byUid, total: Object.values(byUid).reduce((a, b) => a + b, 0) };
+  });
 }
