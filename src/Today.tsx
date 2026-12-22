@@ -161,14 +161,14 @@ export function tripCountdown(card: Card, now: Date): string {
   if (!Number.isNaN(arrive) && t < arrive) return `On the way · arrive ${out?.arrive ?? card.plan?.out?.arrive}`;
   const backStart = clock(now, back?.start ?? card.plan?.back?.leave);
   if (!Number.isNaN(backStart) && t < backStart) return `Way back ${back?.start ?? card.plan?.back?.leave}`;
-  return 'Trip today';
+  return 'Not marked finished';
 }
 
 /**
  * The trip happening today, first under the date and title on Today and drawn as an alarm. His words on nmxnv0db5ok0: "The current
  * trip card should go to the very top as if it was an alarm." The route grid and the bring list work here directly.
  */
-function TripAlarm({ card, now, onSelect, onBring }: { card: Card; now: Date; onSelect?: Props['onTripSelect']; onBring?: Props['onBring'] }) {
+function TripAlarm({ card, now, onDone, onSelect, onBring }: { card: Card; now: Date; onDone: Props['onDone']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring'] }) {
   const items = bringList(card);
   return (
     <section className="trip-alarm" aria-label="Trip now">
@@ -177,7 +177,7 @@ function TripAlarm({ card, now, onSelect, onBring }: { card: Card; now: Date; on
       {card.plan ? <TripTicket plan={card.plan} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
       {items.length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null}
       <ContactChips items={cardContacts(card)} />
-      <div className="ta-actions"><a className="chip-btn" href={`#/card/${card.id}`}>Open the card</a></div>
+      <div className="ta-actions"><button type="button" className="chip-btn" onClick={() => onDone(card)}>Trip finished</button><a className="chip-btn" href={`#/card/${card.id}`}>Open the card</a></div>
     </section>
   );
 }
@@ -327,7 +327,7 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
       </header>
       {/* The trip alarm goes under the date and title, not above them. His words on nmxt2hi0hier: "they appear all the
           way up even above the date and the heading; that shouldn't happen." It is still the first thing after the header. */}
-      {trip ? <TripAlarm card={trip} now={now} onSelect={onTripSelect} onBring={onBring} /> : null}
+      {trip ? <TripAlarm card={trip} now={now} onDone={onDone} onSelect={onTripSelect} onBring={onBring} /> : null}
       {alarms.length > 0 ? (
         <section className="panel alarm-panel" aria-label="Alarm">
           <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>

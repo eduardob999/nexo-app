@@ -33,27 +33,21 @@ export function tripGroups(cards: Card[], now: Date): { soon: Card[]; later: Car
   return { soon: open.filter((c) => !later(c)), later: open.filter(later) };
 }
 
-const hm = (day: Date, t: string | undefined): number => {
-  const m = /^(\d{1,2}):(\d{2})/.exec(t ?? '');
-  return m ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), Number(m[1]), Number(m[2])).getTime() : Number.NaN;
-};
-
 /**
- * The trip happening today, for the alarm at the very top of Today. His words on nmxnv0db5ok0: "The current trip card
- * should go to the very top as if it was an alarm." A trip is current on its day from the morning until the way back
- * has arrived (or, without times for that, three hours after it starts). The earliest one still running wins.
+ * The trip shown in the alarm at the very top of Today. His words on nmxnv0db5ok0: "The current trip card should go to
+ * the very top as if it was an alarm", and on trip-class-1222: "I don't want the cards to disappear until the trip has
+ * been confirmed finished." So time never removes it: an open trip stays from its day on until it is marked done. With
+ * several, the one that has started last (from an hour before leaving) wins; before any starts, today's earliest.
  */
 export function currentTrip(cards: Card[], now: Date): Card | undefined {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const t = now.getTime();
-  const live = cards.filter((c) => isTrip(c) && c.status !== 'done' && !c.deleted && (c.due ?? '').slice(0, 10) === today).map((c) => {
-    const start = c.due && c.due.length > 10 ? Date.parse(c.due) : hm(now, c.plan?.out?.leave);
-    const ends = [c.plan?.back?.arrive, c.plan?.out?.arrive, ...(c.plan?.back?.options ?? []).map((o) => o.arrive), ...(c.plan?.out?.options ?? []).map((o) => o.arrive)]
-      .map((x) => hm(now, x)).filter((x) => !Number.isNaN(x) && (Number.isNaN(start) || x >= start - 3_600_000));
-    const end = ends.length ? Math.max(...ends) + 15 * 60_000 : (Number.isNaN(start) ? hm(now, '23:59') : start + 3 * 3_600_000);
-    return { c, start: Number.isNaN(start) ? 0 : start, end };
-  }).filter((x) => t <= x.end).sort((a, b) => a.start - b.start);
-  return live[0]?.c;
+  const open = cards.filter((c) => isTrip(c) && c.status !== 'done' && !c.deleted && !!c.due && c.due.slice(0, 10) <= today).map((c) => {
+    const due = c.due ?? '';
+    const start = due.length > 10 ? Date.parse(due) : Date.parse(`${due}T00:00:00`);
+    return { c, start };
+  }).sort((a, b) => a.start - b.start);
+  const started = open.filter((x) => x.start <= now.getTime() + 3_600_000);
+  return (started.length ? started[started.length - 1] : open[0])?.c;
 }
 
 /**

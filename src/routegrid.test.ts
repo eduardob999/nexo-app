@@ -29,10 +29,12 @@ describe('route grid (nmxnv0db5ok0)', () => {
 describe('the trip at the top of Today', () => {
   const now = new Date('2026-12-18T15:00:00+09:00');
   const trip = (id: string, due: string, extra: Partial<Card> = {}): Card => ({ id, status: 'open', for: 'you', type: 'TRIP', trip: true, due, ...extra });
-  it('is today\'s trip until the way back arrives', () => {
+  it('stays up until the trip is marked done (trip-class-1222)', () => {
     const c = trip('a', '2026-12-18T16:12:00+09:00', { plan: { back: { arrive: '19:42' } } });
     expect(currentTrip([c, trip('b', '2026-12-20T10:00:00+09:00')], now)?.id).toBe('a');
-    expect(currentTrip([c], new Date('2026-12-18T20:30:00+09:00'))).toBeUndefined();
+    expect(currentTrip([c], new Date('2026-12-18T20:30:00+09:00'))?.id).toBe('a');
+    expect(currentTrip([c], new Date('2026-12-19T09:00:00+09:00'))?.id).toBe('a');
+    expect(currentTrip([{ ...c, status: 'done' }], now)).toBeUndefined();
   });
   it('reads a plain-string bring list (nmxnv2vs3om8)', () => {
     expect(bringList({ id: 'x', status: 'open', for: 'you', bring: ['Seal' as never, { t: 'ID', got: true }] })).toEqual([{ t: 'Seal', got: false }, { t: 'ID', got: true }]);
