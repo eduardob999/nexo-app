@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gearFor, rainSoon } from './gear';
+import { gearFor, hourRuns, rainSoon } from './gear';
 import type { DayWeather } from './strip';
 
 const flat = (v: number) => Array.from({ length: 24 }, () => v);
@@ -13,7 +13,7 @@ describe('gearFor', () => {
     const pop = flat(0); pop[15] = 70; pop[16] = 80; pop[17] = 60;
     const g = gearFor(day({ pop }), 9);
     expect(g[0]).toMatchObject({ item: 'Umbrella' });
-    expect(g[0]?.why).toContain('15–17h');
+    expect(g[0]?.why).toContain('15–18h');
   });
   it('swaps the umbrella for a rain jacket in strong wind or on the bike', () => {
     const pop = flat(70);
@@ -32,6 +32,15 @@ describe('gearFor', () => {
     expect(gearFor(day({ feels: flat(20) }), 9)).toEqual([]);
     expect(gearFor({ date: 'x', min: 3, max: 8, rain: 80 }, 9).map((x) => x.item)).toEqual(['Umbrella', 'Warm coat, gloves, scarf']);
     expect(gearFor(undefined, 9)).toEqual([]);
+  });
+});
+
+describe('hourRuns', () => {
+  it('keeps separate spells apart and ends each at the end of its last hour', () => {
+    const pop = flat(0); pop[2] = 60; pop[3] = 55; pop[23] = 90;
+    expect(hourRuns(pop, 50)).toBe('02–04h, 23–24h');
+    expect(hourRuns(pop, 50, 4)).toBe('23–24h');
+    expect(hourRuns(flat(10), 50)).toBe('');
   });
 });
 

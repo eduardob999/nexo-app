@@ -10,14 +10,19 @@ export interface GearCtx { bike?: boolean }
 
 const pad = (h: number) => String(h).padStart(2, '0');
 
-/** Hours from `from` to `to` (inclusive) where `pred` holds, as one "15–18h" style range string. */
-function span(vals: number[], from: number, to: number, pred: (v: number) => boolean): string {
-  const hit: number[] = [];
-  for (let h = from; h <= to; h++) if (pred(vals[h] ?? 0)) hit.push(h);
-  if (!hit.length) return '';
-  const a = hit[0] as number;
-  const b = hit[hit.length - 1] as number;
-  return a === b ? `${pad(a)}h` : `${pad(a)}–${pad(b)}h`;
+/**
+ * The clock hours when `vals` reaches `min`, as "15–18h" or "02–04h, 20–24h". A value stands for the hour that begins at
+ * its index, so a run of 15, 16 and 17 ends at 18. Separate spells stay separate: rain at 2 and at 20 is not a wet day.
+ */
+export function hourRuns(vals: number[], min: number, from = 0, to = 23): string {
+  const runs: string[] = [];
+  for (let h = from; h <= to; h++) {
+    if ((vals[h] ?? 0) < min) continue;
+    const a = h;
+    while (h < to && (vals[h + 1] ?? 0) >= min) h++;
+    runs.push(`${pad(a)}–${pad(h + 1)}h`);
+  }
+  return runs.join(', ');
 }
 
 /**
@@ -44,7 +49,7 @@ export function gearFor(day: DayWeather | undefined, fromHour: number, ctx: Gear
   const maxUv = h ? Math.max(0, ...win(uv)) : 0;
 
   if (maxPop >= 50) {
-    const when = h ? span(pop, from, to, (v) => v >= 50) : '';
+    const when = h ? hourRuns(pop, 50, from) : '';
     const reason = `${maxPop}% rain${when ? ` ${when}` : ''}`;
     if (maxWind >= 35 || (ctx.bike && maxPop >= 50)) {
       out.push({ item: 'Rain jacket', why: `${reason}${maxWind >= 35 ? `, wind up to ${maxWind} km/h` : ', on the bike'}` });

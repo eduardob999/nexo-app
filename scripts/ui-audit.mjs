@@ -55,6 +55,7 @@ const SCREENS = {
   'compose-check': 'fude-compose-check',
   'compose-submit': 'fude-compose-submit',
   incoming: 'incoming',
+  clipboard: 'clipboard',
 };
 
 /** Pre-existing findings this package did not introduce are still reported; the run fails only on overflow and console errors. */

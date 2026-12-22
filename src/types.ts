@@ -78,6 +78,8 @@ export interface CardFile {
   driveId?: string;
   thumb?: string;
   size?: number;
+  /** `inline`: Nexo attached it with attach.py, at full size in `thumb`, to be shown (a barcode, a reservation). */
+  where?: string;
 }
 
 export interface Entry {

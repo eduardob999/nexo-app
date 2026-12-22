@@ -22,10 +22,17 @@ describe('buildStrip', () => {
   it('reads weather for today and tomorrow and the sunset', () => {
     const w = buildStrip(INFO, NOW)?.weather;
     expect(w?.now).toBe('12° partly cloudy');
-    expect(w?.today).toContain('12–19°');
-    expect(w?.today).toContain('64% rain');
-    expect(w?.tomorrow).toContain('75% rain');
+    expect(w?.days.map((d) => d.label)).toEqual(['Today', 'Thu 5']);
+    expect(w?.days[0]).toMatchObject({ air: '12–19°', rain: '64%', wet: true, feels: '' });
     expect(w?.sunset).toBe('17:00');
+  });
+  it('gives each day its felt temperature and rain hours, and for today only the hours ahead', () => {
+    const at = (o: Record<number, number>) => Array.from({ length: 24 }, (_, i) => o[i] ?? 0);
+    const feels = Array.from({ length: 24 }, (_, i) => i - 3);
+    const wx = (date: string, pop: number[]) => ({ date, min: 1, max: 9, h: { feels, pop } });
+    const d = buildStrip({ weather: { days: [wx('2026-11-03', at({})), wx('2026-11-04', at({ 6: 90, 14: 60, 15: 70 })), wx('2026-11-05', at({ 9: 40 })), wx('2026-11-06', at({}))] } }, NOW)?.weather?.days ?? [];
+    expect(d.map((x) => [x.label, x.feels, x.rain, x.chance])).toEqual([
+      ['Today', '-3–20°', '14–16h', '70%'], ['Thu 5', '-3–20°', 'maybe 09–10h', '40%'], ['Fri 6', '-3–20°', 'none', '']]);
   });
   it('names only the lines in trouble and puts the count in the head', () => {
     const s = buildStrip(INFO, NOW);

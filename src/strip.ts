@@ -18,10 +18,13 @@ export interface TodayInfo {
   alerts?: StripAlert[];
 }
 
+/** One day of the forecast table: the air and the felt temperature, and the hours when rain is expected. */
+export interface DayRow { date: string; label: string; text: string; air: string; feels: string; rain: string; chance: string; wet: boolean }
+
 export interface Strip {
   banner: Free | null;
   head: string[];
-  weather: { now: string; today: string; tomorrow: string; sunset: string; place: string } | null;
+  weather: { now: string; days: DayRow[]; sunset: string; place: string } | null;
   /** Things that need attention now, worst first: warnings, a quake, rain about to start, disrupted lines. */
   alerts: { level: 'high' | 'mid'; text: string }[];
   /** What to take, for the rest of today and for tomorrow. */
@@ -32,7 +35,7 @@ export interface Strip {
   updated: { label: string; stale: boolean } | null;
 }
 
-import { gearFor, rainSoon, type GearCtx, type GearItem } from './gear';
+import { gearFor, hourRuns, rainSoon, type GearCtx, type GearItem } from './gear';
 
 const DAY = 86_400_000;
 
@@ -67,6 +70,26 @@ export function freeToday(t: TodayInfo, td: string): Free | null {
   return hit[0] ?? null;
 }
 
+const degrees = (a?: number, b?: number) => (a == null || b == null ? '' : a === b ? `${a}°` : `${a}–${b}°`);
+
+/**
+ * "Can you include days on thermic sensation and raining hours in my weather?" (nmxyqgs6eytn). Rain hours are those with a
+ * chance of 50% or more; with none, the 30% ones are called possible. For today only the hours still ahead count.
+ */
+export function dayRow(x: DayWeather, label: string, fromHour = 0): DayRow {
+  const feels = (x.h?.feels ?? []).filter((v): v is number => typeof v === 'number');
+  const pop = x.h?.pop;
+  const likely = pop ? hourRuns(pop, 50, fromHour) : '';
+  const maybe = pop && !likely ? hourRuns(pop, 30, fromHour) : '';
+  const top = pop ? Math.max(0, ...pop.slice(fromHour)) : (x.rain ?? 0);
+  return {
+    date: x.date, label, text: x.text ?? '', air: degrees(x.min, x.max),
+    feels: feels.length ? degrees(Math.min(...feels), Math.max(...feels)) : '',
+    rain: likely || (maybe ? `maybe ${maybe}` : pop ? 'none' : x.rain != null ? `${x.rain}%` : ''),
+    chance: likely || maybe ? `${top}%` : '', wet: top >= 50,
+  };
+}
+
 export function buildStrip(t: TodayInfo | null | undefined, now: Date, ctx: GearCtx = {}): Strip | null {
   if (!t || typeof t !== 'object') return null;
   const td = jstDay(now);
@@ -77,8 +100,6 @@ export function buildStrip(t: TodayInfo | null | undefined, now: Date, ctx: Gear
   const w = t.weather;
   if (w && (w.now || (w.days ?? []).length)) {
     const dayOf = (iso: string) => (w.days ?? []).find((x) => x && x.date === iso);
-    const fmt = (x: DayWeather | undefined) =>
-      x ? `${x.text ?? ''} ${x.min ?? ''}–${x.max ?? ''}°${x.rain != null ? ` · ${x.rain}% rain` : ''}`.trim() : '';
     const now0 = w.now && w.now.temp != null ? `${w.now.temp}° ${w.now.text ?? ''}`.trim() : '';
     if (now0) head.push(now0);
     const hour = Number(now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', hour12: false }).slice(0, 2));
@@ -87,7 +108,9 @@ export function buildStrip(t: TodayInfo | null | undefined, now: Date, ctx: Gear
     s.gear = { today: gearFor(todayW, hour, ctx), tomorrow: gearFor(tomW, 7, ctx), known: !!(todayW || tomW) };
     const soon = rainSoon(todayW, hour);
     if (soon != null) s.alerts.push({ level: 'mid', text: `Rain likely from ${String(soon).padStart(2, '0')}:00` });
-    s.weather = { now: now0, today: fmt(dayOf(td)), tomorrow: fmt(dayOf(tom)), sunset: dayOf(td)?.sunset ?? '', place: w.place ?? '' };
+    const rows = (w.days ?? []).filter((x) => x && x.date >= td).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 5)
+      .map((x) => dayRow(x, x.date === td ? 'Today' : shortDay(x.date).split(' ').slice(0, 2).join(' ').replace(',', ''), x.date === td ? hour : 0));
+    s.weather = { now: now0, days: rows, sunset: dayOf(td)?.sunset ?? '', place: w.place ?? '' };
   }
 
   if (t.transit && t.transit.length) {

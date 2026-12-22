@@ -428,7 +428,7 @@ function OwnerApp() {
           onClearEdits={(id) => { void clearDraftEdits(user.uid, id); }}
           onAnswer={(d, t) => { void answerDraft(user.uid, d, t); }} />
       ) : (
-        <Today cards={cards} now={new Date()} fromCache={fromCache} onTripSelect={(c, side, id) => { void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { void tickBring(user.uid, c, i, g); }} onFude={(c) => { void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }} lane={tab === 'nexo' ? 'nexo' : 'you'}
+        <Today cards={cards} now={new Date()} fromCache={fromCache} watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))} onTripSelect={(c, side, id) => { void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { void tickBring(user.uid, c, i, g); }} onFude={(c) => { void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }} lane={tab === 'nexo' ? 'nexo' : 'you'}
           withDraft={new Set(drafts.filter((d) => d.status !== 'sent').map((d) => d.linkedNote ?? ''))}
           waiting={cards.filter((c) => c.status === 'open' && c.last?.by === 'eduardo').length} nexo={nexo} info={info} wake={wake} sleep={sleep}
           rest={rest} onRateRest={(d, p) => { void rateRest(user.uid, d, p); flash('Rest saved'); }}

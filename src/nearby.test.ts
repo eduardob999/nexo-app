@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildQuery, directionsUrl, distanceText, findNearby, geoErrorText, haversine, kindOf, nameOf, pickNearest, walkMinutes, type FetchLike } from './nearby';
+import { buildQuery, directionsUrl, distanceText, findNearby, geoErrorText, haversine, kindOf, nameOf, pickNearest, walkMinutes, type FetchLike, OVERPASS_URLS, PHOTON_URL } from './nearby';
 
 const UJI = { lat: 34.8844, lon: 135.8 };
 
@@ -85,19 +85,42 @@ describe('formatting', () => {
 });
 
 describe('findNearby', () => {
+  type Res = Awaited<ReturnType<FetchLike>>;
+  const good: Res = { ok: true, status: 200, json: async () => ({ elements: [{ lat: 34.885, lon: 135.8, tags: { amenity: 'pharmacy', name: 'Kusuri' } }] }) };
+  const full: Res = { ok: false, status: 502, json: async () => ({}) };
+  const broken: Res = { ok: true, status: 200, json: async () => { throw new SyntaxError('<html>'); } };
+  const photon: Res = { ok: true, status: 200, json: async () => ({ features: [{ geometry: { coordinates: [135.8, 34.886] }, properties: { name: '黄檗', osm_key: 'railway', osm_value: 'station' } }] }) };
+  const never = () => new Promise<Res>(() => {});
+  const isPhoton = (u: string) => u.startsWith(PHOTON_URL);
+
   it('POSTs one form-encoded query and picks from the answer', async () => {
-    const fetchFn = vi.fn<FetchLike>(async () => ({ ok: true, status: 200, json: async () => ({ elements: [{ lat: 34.885, lon: 135.8, tags: { amenity: 'pharmacy', name: 'Kusuri' } }] }) }));
+    const fetchFn = vi.fn<FetchLike>(async () => good);
     const got = await findNearby(UJI, fetchFn);
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0]!;
-    expect(url).toBe('https://overpass-api.de/api/interpreter');
+    expect(url).toBe(OVERPASS_URLS[0]);
     expect(init.method).toBe('POST');
-    expect(init.body.startsWith('data=')).toBe(true);
-    expect(decodeURIComponent(init.body.slice(5))).toContain('around:1500');
-    expect(got.pharmacy?.name).toBe('Kusuri');
+    expect(decodeURIComponent((init.body ?? '').slice(5))).toContain('around:1500');
+    expect(got.found.pharmacy?.name).toBe('Kusuri');
+    expect(got.unknown).toEqual([]);
   });
-  it('turns a busy server into a plain message', async () => {
-    const fetchFn: FetchLike = async () => ({ ok: false, status: 429, json: async () => ({}) });
-    await expect(findNearby(UJI, fetchFn)).rejects.toThrow(/busy/);
+  it('goes to the next server at once when one is full or broken', async () => {
+    for (const bad of [full, broken]) {
+      const fetchFn = vi.fn<FetchLike>(async (u) => (u === OVERPASS_URLS[0] ? bad : good));
+      expect((await findNearby(UJI, fetchFn)).found.pharmacy?.name).toBe('Kusuri');
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    }
+  });
+  it('asks the next server when one is only silent', async () => {
+    const fetchFn: FetchLike = (u) => (u === OVERPASS_URLS[0] ? never() : Promise.resolve(good));
+    expect((await findNearby(UJI, fetchFn, undefined, 5)).found.pharmacy?.name).toBe('Kusuri');
+  });
+  it('falls back to the other service and says it does not know the toilets', async () => {
+    const got = await findNearby(UJI, async (u) => (isPhoton(u) ? photon : full));
+    expect(got.found.station?.name).toBe('黄檗');
+    expect(got.unknown).toEqual(['toilet']);
+  });
+  it('gives one plain message when every server fails', async () => {
+    await expect(findNearby(UJI, async () => full)).rejects.toThrow(/None of the map servers/);
   });
 });

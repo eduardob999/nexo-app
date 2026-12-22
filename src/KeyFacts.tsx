@@ -1,4 +1,4 @@
-import { keyFacts } from './cardmeta';
+import { keyFacts, type KeyFact } from './cardmeta';
 import { flash } from './toast';
 import type { Card } from './types';
 
@@ -22,8 +22,11 @@ function hostOf(url: string): string {
  * they share the box, its dividers and its 44 px rows with the date and calendar lines beneath.
  */
 export function KeyFactRows({ card }: { card: Card }) {
-  const facts = keyFacts(card);
-  if (facts.length === 0) return null;
+  return <FactRows facts={keyFacts(card)} />;
+}
+
+/** The rows alone, for the open card and for the Clipboard on Today. */
+export function FactRows({ facts }: { facts: KeyFact[] }) {
   return (
     <>
       {facts.map((f, i) => (

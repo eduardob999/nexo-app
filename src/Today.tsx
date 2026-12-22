@@ -4,6 +4,7 @@ import { cardTags, holidayLine, placeLabel, placeUrl, ringClass, tagKey } from '
 import { isHis, nexoSection, SECTION_LABEL, SECTION_ORDER } from './nexo';
 import { NexoPanel } from './NexoPanel';
 import { Nearby } from './Nearby';
+import { Clipboard } from './Clipboard';
 import { isNewCard } from './seen';
 import { untilLabel } from './sleep';
 import { TodayStrip } from './TodayStrip';
@@ -21,7 +22,7 @@ import type { WakeDoc, WakeFeedback, WakePrefs, WakeRecord } from './alarm';
 import { Relays } from './Relays';
 import { RestCheckin } from './RestCheckin';
 import type { RestRec } from './restmodel';
-import type { Card, NexoStatus, Relay, TodayInfo } from './types';
+import type { Card, CardFile, NexoStatus, Relay, TodayInfo } from './types';
 import { bandOf, countdownText, dueText, meetingLink, minutesToStart, onTodayBoard, sortQueue, type Band, isGetReady } from './urgency';
 
 interface Props {
@@ -43,6 +44,8 @@ interface Props {
   onTripSelect?: ((card: Card, side: 'out' | 'back', id: string | null) => void) | undefined;
   onBring?: ((card: Card, index: number, got: boolean) => void) | undefined;
   onWake?: () => void;
+  /** Live files of a card: the picture lives there. For the Clipboard. */
+  watchPics?: ((cardId: string, on: (f: CardFile[]) => void) => () => void) | undefined;
   lane?: 'you' | 'nexo';
   /** Ids of cards that have a draft waiting, shown as a small envelope instead of a line of text. */
   withDraft?: Set<string>;
@@ -261,7 +264,7 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
   return cards.find((c) => c.type === 'HOLIDAY' && (c.due ?? '').slice(0, 10) === k);
 }
 
-export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest }: Props) {
+export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics }: Props) {
   // A trip's panel stays up through the trip even after he replies on it and it becomes Nexo's move (nmxvituy9jtc).
   const trip = lane === 'you' ? currentTrip(cards, now) : undefined;
   const mine = sortQueue(cards.filter((c) => c.id !== trip?.id && (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
@@ -336,6 +339,8 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
           </ul>
         </section>
       ) : null}
+      {/* nmxyp0oln1rs: the barcode, codes and links of what is about to happen, above everything that is only to be read. */}
+      {lane === 'you' ? <Clipboard cards={cards} now={now} watchPics={watchPics} /> : null}
       {nexo?.sleepUntil && Date.parse(nexo.sleepUntil) > now.getTime() ? (
         <section className="nexo-panel asleep" aria-live="polite">
           <p className="np-head">Nexo is asleep until {untilLabel(new Date(nexo.sleepUntil), now)}</p>

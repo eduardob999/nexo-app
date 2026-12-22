@@ -5,7 +5,7 @@ type State =
   | { s: 'idle' }
   | { s: 'locating' }
   | { s: 'searching' }
-  | { s: 'done'; found: Partial<Record<Kind, Place>>; at: Date; accuracy: number }
+  | { s: 'done'; found: Partial<Record<Kind, Place>>; unknown: Kind[]; at: Date; accuracy: number }
   | { s: 'error'; text: string };
 
 /**
@@ -31,15 +31,14 @@ export function Nearby() {
       if (gen.current !== mine) return;
       const ctl = new AbortController();
       abort.current = ctl;
-      const timer = setTimeout(() => ctl.abort(), 25000);
       setSt({ s: 'searching' });
       try {
-        const found = await findNearby({ lat: pos.coords.latitude, lon: pos.coords.longitude }, (u, i) => fetch(u, i), ctl.signal);
-        if (gen.current === mine) setSt({ s: 'done', found, at: new Date(), accuracy: pos.coords.accuracy });
+        const { found, unknown } = await findNearby({ lat: pos.coords.latitude, lon: pos.coords.longitude }, (u, i) => fetch(u, i), ctl.signal);
+        if (gen.current === mine) setSt({ s: 'done', found, unknown, at: new Date(), accuracy: pos.coords.accuracy });
       } catch (e) {
         if (gen.current !== mine) return;
-        setSt({ s: 'error', text: ctl.signal.aborted ? 'The OpenStreetMap server did not answer in time. Try again.' : e instanceof Error && /OpenStreetMap/.test(e.message) ? e.message : 'Could not reach OpenStreetMap. Check the connection and try again.' });
-      } finally { clearTimeout(timer); }
+        setSt({ s: 'error', text: e instanceof Error ? e.message : 'Could not reach the map servers. Try again.' });
+      }
     }, (err) => gen.current === mine && setSt({ s: 'error', text: geoErrorText(err.code) }), { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
   };
 
@@ -75,13 +74,13 @@ export function Nearby() {
                     <span className="nearby-name">{p.name}</span>
                     <span className="mut">{distanceText(p.metres)} · {walkMinutes(p.metres)} min walk</span>
                   </a>
-                ) : <span className="mut">none within 1.5 km</span>}
+                ) : <span className="mut">{st.unknown.includes(k) ? 'not known right now, press Refresh later' : 'none within 1.5 km'}</span>}
               </li>
             );
           })}
         </ul>
       ) : null}
-      {st.s === 'done' ? <p className="nearby-credit mut">Straight-line distance. Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors</p> : null}
+      {st.s === 'done' ? <p className="nearby-credit mut">{st.unknown.length ? 'From the backup map, which leaves out places with no name, so something closer may be missing. ' : ''}Straight-line distance. Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors</p> : null}
     </section>
   );
 }

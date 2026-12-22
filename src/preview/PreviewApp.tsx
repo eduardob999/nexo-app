@@ -337,6 +337,23 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'sleep-feedback') {
     return (<><Today cards={[]} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><SleepFeedbackPreview /></>);
   }
+  if (which === 'clipboard' || which === 'clipboard-late') {
+    // Invented number, drawn as bars: the screen is what is under test, not the code.
+    const bars = Array.from({ length: 60 }, (_, i) => `<rect x="${180 + i * 7}" y="185" width="${1 + ((i * 7) % 5)}" height="95"/>`).join('');
+    const pic = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="780" height="330"><rect width="780" height="330" fill="#fff"/><text x="390" y="150" font-size="60" font-weight="700" text-anchor="middle" font-family="sans-serif">1111-22222-3333</text>${bars}</svg>`)}`;
+    const cs: Card[] = [
+      { id: 'cb1', status: 'open', for: 'you', type: 'TASK', title: 'Pay the invoice ¥1,234 at the convenience store', due: '2026-12-23T09:00:00+09:00', files: [{ id: 'q', name: 'Store barcode', type: 'image/png', where: 'inline' }],
+        keyFacts: [{ label: 'Amount', value: '¥1,234' }, { label: 'Payment number', value: '1111-22222-3333' }, { label: 'Say', value: 'インターネット代金支払' }] },
+      { id: 'cb2', status: 'open', for: 'you', type: 'TASK', title: 'Language class (Zoom)', due: '2026-12-23T11:15:00+09:00', dueEnd: '12:45',
+        keyFacts: [{ label: 'Join', value: 'https://example.org/j/1' }, { label: 'Meeting ID', value: '000 1111 2222' }, { label: 'Passcode', value: '000000' }, { label: 'Phone', value: '075-000-0000' }, { label: 'Room', value: 'Online' }] },
+    ];
+    const hrs = (f: (h: number) => number) => Array.from({ length: 24 }, (_, i) => f(i));
+    const day = (date: string, text: string, min: number, max: number, pop: (h: number) => number) => ({ date, text, min, max, rain: Math.max(...hrs(pop)), sunset: '16:50', h: { feels: hrs((h) => min - 2 + Math.round((max - min) * Math.sin((Math.PI * h) / 24))), pop: hrs(pop), wind: hrs(() => 5), uv: hrs(() => 1) } });
+    const info: TodayInfo = { updated: '2026-12-22T19:40:00+09:00', weather: { place: 'Hillside', now: { temp: 7, text: 'mostly clear' }, days: [
+      day('2026-12-22', 'mostly clear', 2, 12, () => 0), day('2026-12-23', 'light drizzle', 4, 13, (h) => (h >= 20 ? 87 : h < 3 ? 55 : 5)),
+      day('2026-12-24', 'heavy showers', 6, 11, (h) => (h < 9 || (h > 13 && h < 17) || h > 21 ? 80 : 20)), day('2026-12-25', 'cloudy', -1, 8, (h) => (h === 14 || h === 15 ? 40 : 0)), day('2026-12-26', 'snow', -3, 4, (h) => (h > 5 && h < 11 ? 70 : 0))] } };
+    return (<><Today cards={cs} now={new Date(which === 'clipboard' ? '2026-12-22T20:00:00+09:00' : '2026-12-23T09:30:00+09:00')} info={info} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} watchPics={(_id, on) => { on([{ id: 'q', thumb: pic }]); return () => {}; }} /><TabBar current="today" draftCount={0} /></>);
+  }
   if (which === 'incoming') {
     const n = new Date('2026-11-02T12:00:00+09:00');
     const at = (min: number) => new Date(n.getTime() + min * 60_000).toISOString();

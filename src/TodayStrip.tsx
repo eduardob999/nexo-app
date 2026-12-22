@@ -43,10 +43,23 @@ export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null |
           {s.weather ? (
             <p className="strip-row">
               {s.weather.now ? <span><b>{s.weather.now}</b>{s.weather.place ? <span className="mut"> {s.weather.place}</span> : null}</span> : null}
-              {s.weather.today ? <span><span className="lab">Today</span> {s.weather.today}</span> : null}
-              {s.weather.tomorrow ? <span><span className="lab">Tomorrow</span> {s.weather.tomorrow}</span> : null}
               {s.weather.sunset ? <span className="mut">sunset {s.weather.sunset}</span> : null}
             </p>
+          ) : null}
+          {s.weather?.days.length ? (
+            <table className="wx">
+              <thead><tr><th scope="col">Day</th><th scope="col">Air</th><th scope="col">Feels</th><th scope="col">Rain</th></tr></thead>
+              <tbody>
+                {s.weather.days.map((d) => (
+                  <tr key={d.date}>
+                    <th scope="row">{d.label}</th>
+                    <td>{d.air}<small>{d.text}</small></td>
+                    <td><b>{d.feels || '?'}</b></td>
+                    <td className={d.wet ? 'wet' : d.chance ? '' : 'mut'}>{d.rain.split(', ').map((r) => <span key={r} className="wx-run">{r}</span>)}{d.chance ? <small>{d.chance}</small> : null}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           ) : null}
           {s.gear.known ? (
             <>
