@@ -447,6 +447,13 @@ function OwnerApp() {
       )}
       </Suspense>
       {tab === 'today' ? (
+        <label className="fab fab-camera" aria-label="Add a photo card">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+          <input className="sr" type="file" accept="image/*" capture="environment" onClick={() => warmDrive()}
+            onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length > 0) setAddingShared({ files, text: '' }); }} />
+        </label>
+      ) : null}
+      {tab === 'today' ? (
         <button className="fab" aria-label="Add a task" onClick={() => setAdding(true)}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>

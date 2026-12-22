@@ -61,12 +61,14 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }
   const now = new Date();
   const parsed = parseQuickAdd(text, now);
   const submit = (callNow = false) => {
-    if (!parsed.title) return;
+    // A photo alone is a card: Nexo retitles it after reading the picture.
+    const title = parsed.title || (files.length > 0 ? 'Photo' : '');
+    if (!title) return;
     // A stale Drive token is renewed here, inside the tap, because a popup opened later would be blocked.
     if (files.length > 0) warmDrive();
     // The text is spent once the card exists, so it must not come back the next time the sheet opens.
     setText('');
-    onAdd(parsed.title, forWho, parsed.due, prio, files, listOn ? checklistLines(list) : [], callNow && forWho === 'nexo');
+    onAdd(title, forWho, parsed.due, prio, files, listOn ? checklistLines(list) : [], callNow && forWho === 'nexo');
     onClose();
   };
   return (
@@ -123,8 +125,8 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }
           <button type="button" className="chip-btn" onClick={() => setForWho(forWho === 'you' ? 'nexo' : 'you')}>
             For {forWho === 'you' ? 'me' : 'Nexo'}
           </button>
-          {forWho === 'nexo' ? <button type="button" className="chip-btn call-now" disabled={!parsed.title} onClick={() => submit(true)}>Add and call Nexo</button> : null}
-          <button type="submit" className="send" aria-label="Add task" disabled={!parsed.title}>
+          {forWho === 'nexo' ? <button type="button" className="chip-btn call-now" disabled={!parsed.title && files.length === 0} onClick={() => submit(true)}>Add and call Nexo</button> : null}
+          <button type="submit" className="send" aria-label="Add task" disabled={!parsed.title && files.length === 0}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           </button>
         </div>
