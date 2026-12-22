@@ -11,6 +11,7 @@ import { Sky } from '../../sky/Sky';
 import { ToastHost } from '../../Toast';
 import { useSky } from '../../sky/useSky';
 import type { Ask } from './asks';
+import { AwardsScreen } from './AwardsScreen';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
 import { HistoryScreen } from './HistoryScreen';
@@ -62,7 +63,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
   previewLists?: { lists: KList[]; items: KItem[] }; previewLedger?: LedgerEntry[]; previewAsks?: Ask[]; previewHousing?: HAny[];
 }) {
   const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
-  const [more, setMore] = useState<'history' | 'balance' | 'stats' | 'chores' | 'settings' | 'house'>('history');
+  const [more, setMore] = useState<'history' | 'balance' | 'stats' | 'chores' | 'settings' | 'house' | 'awards'>('history');
   // House left the bottom bar for Legacy under More (his words, 2026-12-20, nmxvvsfzn2d8); every part opened is counted so the weekly
   // report can see what nobody uses (the miss he named the same day)
   useEffect(() => { onOpen?.(tab === 'more' ? `kaji/more-${more}` : `kaji/${tab}`); }, [tab, more, onOpen]);
@@ -83,11 +84,12 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
         {tab === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
         {tab === 'more' ? (
           <>
-            {/* Leisure left this row too (nmxwz7p9isfl, 2026-12-21); five parts fit one row of 44px cells */}
-            <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 5 } as React.CSSProperties}>
-              {(['history', 'balance', 'stats', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
+            {/* Leisure left this row too (nmxwz7p9isfl, 2026-12-21); six parts with Awards (nmxyrste1m3r, 2026-12-22) make two even rows */}
+            <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 3 } as React.CSSProperties}>
+              {(['history', 'awards', 'balance', 'stats', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
             </div>
             {more === 'history' ? <HistoryScreen data={data} actions={actions} lang={lang} /> : null}
+            {more === 'awards' ? <AwardsScreen data={data} lang={lang} /> : null}
             {more === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
             {more === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
             {more === 'stats' ? <StatsScreen data={data} lang={lang} /> : null}

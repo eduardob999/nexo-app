@@ -1,0 +1,8 @@
+/* Kaji statistics: minutes and ratings per person and per part of the day (nmxys85cnyod). Five columns have to fit a 390 px phone. */
+.kaji-metrics { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
+.kaji-metrics th, .kaji-metrics td { padding: 4px 2px; text-align: right; font-weight: 400; white-space: nowrap; }
+.kaji-metrics th:first-child { width: 30%; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.kaji-metrics thead th { color: var(--muted); font-size: 12px; }
+.kaji-metrics tbody tr { border-top: 1px solid var(--line); }
+.kaji-metrics small { font-size: 11px; }
+.kaji-findings { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }

@@ -1,5 +1,6 @@
 import { collection, deleteDoc, doc, getDoc, getDocFromServer, limit as limitTo, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
+import type { Award, AwardLists } from './awards';
 import { SEED } from './catalog';
 import type { LedgerEntry } from './ledger';
 import type { Interval, LogEvent, Member, PlannedItem, Settings, SwapRecord, TaskType } from './model';
@@ -186,6 +187,15 @@ export const answerSwap = (hid: string, id: string, state: 'accepted' | 'decline
 export async function householdExists(hid: string): Promise<boolean> {
   try { return (await getDoc(house(hid))).exists(); } catch { return false; }
 }
+
+// ---- awards (awards.ts): one document per finished week or season under `settings`, which the rules already open to both; merged, so a
+// medal from one phone and a prize from the other never overwrite each other. Only award documents carry `start`.
+export function watchAwards(hid: string, on: (a: Award[]) => void): () => void {
+  return onSnapshot(query(sub(hid, 'settings'), where('start', '>', 0)), (s) => on(s.docs.map((d) => d.data() as Award)), () => on([]));
+}
+export const saveAward = (hid: string, a: Pick<Award, 'id' | 'kind' | 'start' | 'winner'> & Partial<Award>): Promise<void> => setDoc(doc(sub(hid, 'settings'), a.id), clean(a), { merge: true });
+export const watchAwardLists = (hid: string, on: (x: AwardLists) => void) => watchDoc<AwardLists>(doc(sub(hid, 'settings'), 'awards'), (x) => on(x ?? {}));
+export const saveAwardLists = (hid: string, x: AwardLists): Promise<void> => setDoc(doc(sub(hid, 'settings'), 'awards'), clean(x), { merge: true });
 
 // ---- shared lists (shopping, trips, anything the two of them keep together). One document per item, so two people editing at once never overwrite each other.
 export interface KList { id: string; title: string; at: number; by: string }

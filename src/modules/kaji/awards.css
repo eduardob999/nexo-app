@@ -1,0 +1,19 @@
+.aw-panel { padding: 14px; margin-bottom: 10px; }
+.aw-season { border-width: 2px; }
+.aw-head { display: flex; gap: 12px; align-items: center; }
+.aw-head img { flex: none; }
+.aw-name { display: block; font-size: 18px; margin: 2px 0; }
+.aw-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.aw-row .chip-btn { min-height: 44px; }
+.aw-pad { margin-top: 12px; }
+/* touch-action: a finger drawing must not scroll the page */
+.aw-pad canvas { display: block; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; touch-action: none; border: 1px dashed var(--edge); border-radius: 12px; }
+.aw-pad .aw-row { justify-content: center; }
+.aw-ink { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--edge); }
+.aw-ink[aria-pressed='true'] { outline: 3px solid var(--muted); outline-offset: 2px; }
+.aw-prize { display: grid; gap: 4px; margin-top: 10px; }
+.aw-prize select, .aw-edit { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: inherit; }
+.aw-prize select { min-height: 44px; }
+.aw-prize option { color: #1d1d1f; background: #fff; }
+.aw-list { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
+.aw-fail { color: #c0392b; }
