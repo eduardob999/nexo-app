@@ -211,7 +211,8 @@ export function addCard(uid: string, text: string, forWho: 'you' | 'nexo', due?:
   // A checklist typed with the card travels with the add intent, so no later intent can arrive before the card exists.
   const items = checklistLines(lines).map((t, i) => ({ id: `it${now.getTime().toString(36)}${i}`, text: t, done: false }));
   batch.set(doc(db, ...root(uid), 'cards', id), {
-    status: 'open', for: forWho, type: 'TASK', title: text, due: when, ts, prio,
+    // No type on a card for Nexo: it is a request, not a task of his (nmxys85cnyod), and cardTags shows NEXO.
+    status: 'open', for: forWho, ...(forWho === 'you' ? { type: 'TASK' } : {}), title: text, due: when, ts, prio,
     entryCount: 1, last: entry, hasEntries: true, ...(items.length ? { items } : {}),
   });
   batch.set(doc(db, ...root(uid), 'cards', id, 'entries', entryId), entry);
