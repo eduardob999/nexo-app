@@ -1,10 +1,17 @@
 /* The card's reply area, kept low so the conversation has the screen. One line to write on, everything one tap away. */
 .thread .reply-bar { gap: 6px; padding-top: 6px; grid-template-columns: minmax(0, 1fr); }
+/* However much there is to choose, attach or type, the conversation keeps 40% of what is visible above the keyboard, under
+   the 62 px header. What does not fit scrolls inside; the line he types on is always in view. */
+.thread .reply-bar { --reply-room: calc((100dvh - var(--eco-keyboard-inset, 0px)) * .6 - 62px - env(safe-area-inset-top, 0px)); max-height: var(--reply-room); grid-template-rows: minmax(0, 1fr) auto; }
+.reply-upper { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.reply-upper .ask-options { max-height: none; overflow: visible; }
+.reply-upper .ask-send:enabled { position: sticky; bottom: 0; box-shadow: 0 0 0 4px var(--assign-tint); }
+.thread .reply-bar .reply-input.chat-ta { max-height: calc(var(--reply-room) * .5); }
 .thread-top button { white-space: nowrap; }
 .reply-bar .ask-block { padding: 8px 12px; }
 .reply-bar .ask-text { display: flex; align-items: flex-end; gap: 8px; }
 .reply-bar .ask-text p { flex: 1; min-width: 0; -webkit-line-clamp: 2; line-height: 1.35; }
-.reply-bar .ask-text.open p { display: block; -webkit-line-clamp: none; max-height: 34vh; overflow-y: auto; }
+.reply-bar .ask-text.open p { display: block; -webkit-line-clamp: none; }
 .reply-bar .ask-text b { display: inline; margin: 0 4px 0 0; font-size: 15px; letter-spacing: 0; text-transform: none; }
 .ask-more { position: relative; flex: none; border: 0; background: none; padding: 0; color: var(--accent); font: 600 14px/20px var(--sans); }
 .ask-more::after { content: ''; position: absolute; inset: -12px -10px; }

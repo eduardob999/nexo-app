@@ -77,6 +77,9 @@ function readDetails(): boolean {
   try { return window.localStorage.getItem(DETAILS_KEY) === '1'; } catch { return false; }
 }
 
+/** The attach buttons may open below the fold of the reply area when a question is there too. */
+const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: 'nearest' }); };
+
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
 export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onAttach, onCallNexo, calls = [] }: Props) {
@@ -323,6 +326,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>Latest message</button> : null}
 
       <div className="reply-bar" ref={barRef}>
+        <div className="reply-upper">
         {card.ask ? (
           <aside className="ask-block" aria-label="What Nexo needs from you">
             <AskText text={card.ask} />
@@ -338,7 +342,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         ) : null}
         {hint ? <p className="call-hint" role="status">{hint}</p> : null}
         {attaching && onAttach ? (
-          <section className="join-pane" aria-label="Attach a photo or file">
+          <section className="join-pane" aria-label="Attach a photo or file" ref={intoView}>
             {drive ? (
               <>
                 <label className="chip-btn">Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files)} /></label>
@@ -356,6 +360,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             <button key={q} type="button" className="qchip" onClick={() => setText(q)}>{q}</button>
           ))}
         </div>}
+        </div>
         <form className="reply-form compact" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="sr" htmlFor="reply">Reply to this card</label>
           <div className="reply-field">
