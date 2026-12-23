@@ -392,7 +392,8 @@ export function answerDraft(uid: string, draft: Draft, detail: string): Promise<
 export function requestSend(uid: string, draft: Draft): Promise<void> {
   const batch = writeBatch(db);
   batch.update(draftRef(uid, draft.id), { sendRequestedAt: new Date().toISOString() });
-  intent(batch, uid, { type: 'draft', draftId: draft.id, action: 'send', text: draft.text ?? '' });
+  intent(batch, uid, { type: 'draft', draftId: draft.id, action: 'send', text: draft.text ?? '',
+    to: draft.to ?? [], cc: draft.cc ?? [], bcc: draft.bcc ?? [], subject: draft.subject ?? '' });   // as he saw them: sync refuses if they changed
   return batch.commit();
 }
 
