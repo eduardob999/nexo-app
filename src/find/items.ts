@@ -139,8 +139,9 @@ export interface HistoryRow { id: string; title: string; status: string; type: s
  * calls open but memory does not hold was closed since the index was written, so it is shown as done.
  */
 export function buildItems(cards: Card[], drafts: Draft[], history: readonly HistoryRow[], doers: Doers, now: Date): Item[] {
-  const live = new Set(cards.map((c) => c.id));
-  const past = history.filter((r) => !live.has(r.id)).map((r): Item => ({
+  const seen = new Set(cards.map((c) => c.id));
+  // Two parts of the index read on either side of a rewrite can both hold the same card.
+  const past = history.filter((r) => !seen.has(r.id) && seen.add(r.id)).map((r): Item => ({
     key: `card:${r.id}`, group: 'done', icon: 'done', title: r.title || r.id, sub: ['Done', r.day ? shortDay(r.day) : '', r.type].filter(Boolean).join(' · '),
     alias: `${r.type} ${r.id}`, text: r.text, href: `#/card/${encodeURIComponent(r.id)}`, boost: recency(r.day, now),
   }));
@@ -171,3 +172,6 @@ export function search(items: readonly Item[], query: string, full: ReadonlySet<
   secs.sort((a, b) => b.best - a.best || ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
   return secs.map(({ group, items: list, total }) => ({ group, items: list, total }));
 }
+
+/** What Enter means for a query whose list is not drawn yet. */
+export const bestMatch = (items: readonly Item[], query: string): Item | undefined => search(items, query)[0]?.items[0];

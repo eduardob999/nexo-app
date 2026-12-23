@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Card, Draft } from '../types';
 import { parseHead, parseRows, stale, FRESH_MS } from './history';
-import { buildItems, screenItems, search, type Doers, type HistoryRow } from './items';
+import { bestMatch, buildItems, screenItems, search, type Doers, type HistoryRow } from './items';
 import { parseHash } from '../useHash';
 import { tabInHash } from '../modules/kaji';
 import { revealId } from './reveal';
@@ -39,6 +39,14 @@ describe('what the search holds', () => {
     expect(find('check mail')[0]).toBe('do:mail');
     expect(find('jlpt')[0]).toBe('do:jlpt');
     expect(find('key code')).toContain('card:z');
+  });
+  it('lists a card once when two parts of the index both hold it', () => {
+    const twice = buildItems([], [], [...hist, ...hist], doers, now);
+    expect(twice.filter((i) => i.key === 'card:z')).toHaveLength(1);
+  });
+  it('opens what the field says, not the list drawn a letter earlier', () => {
+    expect(bestMatch(items, 'housing')?.key).toBe('card:a');
+    expect(bestMatch(items, 'nothing like this')).toBeUndefined();
   });
   it('cuts long groups and says how many there are', () => {
     const many = buildItems([], [], Array.from({ length: 50 }, (_, i) => ({ id: `q${i}`, title: `Receipt ${i}`, status: 'done', type: '', due: '', day: '', text: '' })), doers, now);
@@ -88,6 +96,7 @@ describe('addresses and recents', () => {
     expect(revealId('#/drafts/d1')).toBe('draft-d1');
     expect(revealId('#/browse/secrets')).toBe('browse-secrets');
     expect(revealId('#/drafts')).toBeNull();
+    expect(revealId('#/drafts/%E0')).toBe('draft-%E0');
   });
   it('keeps the last opened first, once each', () => {
     const r = (k: string) => ({ key: k, title: k, href: k });

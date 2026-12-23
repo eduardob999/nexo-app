@@ -4,7 +4,7 @@ import { noteRecent, recents } from '../recent';
 import { sortQueue, onTodayBoard } from '../urgency';
 import type { Card, Draft } from '../types';
 import { loadHistory } from './history';
-import { actionItems, buildItems, GROUP_LABEL, search, type Doers, type Group, type HistoryRow, type Item, type Section } from './items';
+import { actionItems, buildItems, bestMatch, GROUP_LABEL, search, type Doers, type Group, type HistoryRow, type Item, type Section } from './items';
 import { Glyph } from './Glyph';
 import { marks, snippet, tokens } from './rank';
 import './find.css';
@@ -71,7 +71,8 @@ export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, histo
   const first = useMemo(() => firstSections(uid, items, cards, stamp), [uid, items, cards, stamp]);
   const typed = ts.length > 0;
   const quick = useMemo(() => actionItems(doRef.current).filter((i) => i.key !== 'do:theme'), []);
-  const add: Item | null = typed ? { key: 'do:add-this', group: 'action', icon: 'plus', title: `Add a card: ${q.trim()}`, sub: '', run: () => doRef.current.newCard(q.trim()) } : null;
+  const addThis = (t: string): Item => ({ key: 'do:add-this', group: 'action', icon: 'plus', title: `Add a card: ${t.trim()}`, sub: '', run: () => doRef.current.newCard(t.trim()) });
+  const add: Item | null = typed ? addThis(q) : null;
   const flat = typed ? [...sections.flatMap((s) => s.items), ...(add ? [add] : [])] : first.flatMap((s) => s.items);
   const active = Math.min(typed ? Math.max(0, at) : at, flat.length - 1);
 
@@ -94,7 +95,12 @@ export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, histo
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-    else if (e.key === 'Enter') { e.preventDefault(); const i = flat[active]; if (i) open(i); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      // The list may still be the one for the letters before the last few: then Enter means the best match of what the field says.
+      const i = query === q ? flat[active] : q.trim() ? bestMatch(items, q) ?? addThis(q) : undefined;
+      if (i) open(i);
+    }
   };
 
   let n = -1;
