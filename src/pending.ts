@@ -81,6 +81,8 @@ export async function queueFiles(
   try { for (const i of items) await queue().put(i); }
   catch { throw new Error('This phone would not keep the file, so it was not saved. Try again.'); }
   await refreshCount();
+  // A send already under way took its list before these arrived; without this they waited for the next minute's try.
+  if (running) await running;
   return sendPending(true);
 }
 
