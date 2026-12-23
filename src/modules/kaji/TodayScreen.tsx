@@ -13,14 +13,14 @@ import { DismissSheet, RescheduleSheet } from './MoveSheets';
 import { FoodStrip } from './FoodStrip';
 import { HomeStrip } from './HomeStrip';
 import { capMinutes, isStartEcho, logIdOf } from './sharedtimer';
-import { clockText, elapsedMin, endAt, recentAnswers, type Running } from './timer';
+import { clockText, elapsedMin, endAt, forgottenAfter, recentAnswers, spanText, type Running } from './timer';
 import { useTimer } from './useTimer';
 import { bundleSplit, nexoPick, swapItem } from './planner';
 import { clockLabel } from './time';
 import type { KajiActions, KajiData, Ratings } from './ui';
 import { latestSwap, memberColor, recentDone, swapButtonState, taskName, todayFor, withNames as withLabel } from './view';
 
-type Flow = { step: 'minutes'; task: TaskType; item: PlannedItem | null; start?: number; est?: number } | { step: 'rate'; task: TaskType; item: PlannedItem | null; minutes: number } | { step: 'timed'; task: TaskType; item: PlannedItem | null; minutes: number; logged: number; run: string } | { step: 'log' } | { step: 'kind'; run: Running; end: number } | { step: 'later'; task: TaskType; event: LogEvent; minutes?: number } | { step: 'reschedule'; task: TaskType; item: PlannedItem } | { step: 'dismiss'; task: TaskType; item: PlannedItem } | null;
+type Flow = { step: 'minutes'; task: TaskType; item: PlannedItem | null; start?: number; est?: number } | { step: 'rate'; task: TaskType; item: PlannedItem | null; minutes: number } | { step: 'timed'; task: TaskType; item: PlannedItem | null; minutes: number; logged: number; run: string } | { step: 'forgot'; task: TaskType; item: PlannedItem | null; run: Running; end: number; ran: number; choices: number[]; custom?: string; isNew?: boolean } | { step: 'log' } | { step: 'kind'; run: Running; end: number } | { step: 'later'; task: TaskType; event: LogEvent; minutes?: number } | { step: 'reschedule'; task: TaskType; item: PlannedItem } | { step: 'dismiss'; task: TaskType; item: PlannedItem } | null;
 
 /** `askPreview` marks the preview harness: asks are invented and nothing is written. `actionPreview` picks which invented guest actions
  * show ('off' is tonight's truth: the backend switch is off). */
@@ -94,8 +94,21 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   const start = (item: PlannedItem) => timer.start(item.taskId, item.id);
   const startOpen = () => timer.start(OPEN_TASK);
   /** Logged the moment he presses Finish, so nothing is lost if the form is never filled in; the form then adds to that same entry. */
-  const finishTimed = (r: Running, end: number, task: TaskType, item: PlannedItem | null, custom?: string) => {
-    const minutes = capMinutes(elapsedMin(r.start, end));
+  const finishTimed = (r: Running, end: number, task: TaskType, item: PlannedItem | null, custom?: string, isNew?: boolean, said?: number) => {
+    const ran = elapsedMin(r.start, end);
+    if (said === undefined) {
+      // Forgotten: ask how long it took first. The timer runs on until that is answered, so closing the question loses nothing.
+      const est = data.estimates[task.id];
+      const planned = custom || isNew ? null : item ? Math.round((item.end - item.start) / 60_000) : Math.round(est && est.n ? est.meanMin : task.priorMinutes);
+      const most = forgottenAfter(data.log, task.id, planned === null ? null : item ? planned : task.priorMinutes);
+      if (ran > most) {
+        const usual = planned === null ? [15, 30, 60] : recentAnswers(data.log, task.id, planned).filter((m) => m <= most);
+        setFlow({ step: 'forgot', task, item, run: r, end, ran, choices: ran <= 360 ? [...usual, ran] : usual, ...(custom ? { custom } : {}), ...(isNew ? { isNew } : {}) });
+        return;
+      }
+    }
+    const minutes = capMinutes(said ?? ran);
+    if (isNew) void actions.saveTask({ ...task, priorMinutes: minutes });       // not waited for: with no signal it is only confirmed later
     const split = bundleSplit(item, minutes);
     void actions.logDone(task.id, capMinutes(split.main), {}, { planned: item !== null, start: r.start, ...(custom ? { custom } : {}), ...(split.with.length ? { with: split.with.map((w) => ({ ...w, minutes: capMinutes(w.minutes) })) } : {}), run: timer.finish(r) })
       .catch(() => timer.refused(r));      // finished on another device first: that entry stands, and the form still adds to it
@@ -117,8 +130,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
     if (k.kind === 'custom') return;
     const task = k.kind === 'new' ? k.task : byId.get(k.taskId);
     if (!task) return;
-    if (k.kind === 'new') void actions.saveTask(task);       // not waited for: with no signal it is only confirmed later
-    finishTimed(r, end, task, null);
+    finishTimed(r, end, task, null, undefined, k.kind === 'new');
   };
 
   const finish = (task: TaskType, item: PlannedItem | null, timed?: Running | null) => {
@@ -282,6 +294,10 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
       {flow?.step === 'minutes' ? (
         <HowLongSheet lang={lang} task={flow.task} choices={recentAnswers(data.log, flow.task.id, flow.est ?? flow.task.priorMinutes)} onCancel={() => setFlow(null)}
           onPick={(m) => { const est = data.estimates[flow.task.id]; const mat = est ? maturity(est, flow.task, data.log, data.now) : 'new'; maybeRate(flow.task, flow.item, m, (mat === 'new' || mat === 'learning' || drifted(data.log, flow.task.id)) ? 1 : 0); }} />
+      ) : null}
+      {flow?.step === 'forgot' && running?.run === flow.run.run ? (
+        <HowLongSheet lang={lang} task={flow.task} choices={flow.choices} about={t(lang, 'forgotAbout').replace('{t}', spanText(flow.ran))} onCancel={() => setFlow(null)}
+          onPick={(m) => finishTimed(flow.run, flow.end, flow.task, flow.item, flow.custom, flow.isNew, m)} />
       ) : null}
       {flow?.step === 'later' ? (
         <RateSheet lang={lang} task={flow.task} later minutes={flow.minutes ?? flow.event.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: Math.max(1, m) })} initial={{ ...(flow.event.effort ? { effort: flow.event.effort } : {}), ...(flow.event.dislike ? { dislike: flow.event.dislike } : {}), ...(flow.event.enjoyment ? { enjoyment: flow.event.enjoyment } : {}), ...(flow.event.note ? { note: flow.event.note } : {}) }}

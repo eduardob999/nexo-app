@@ -686,6 +686,9 @@ function previewTimers(which: string): TimerDoc[] {
   const one = (uid: string, taskId: string, ago: number, paused?: number): TimerDoc => ({ id: `timer-${uid}`, kind: 'kaji-timer', uid, v: 1, runs: { r1: { taskId, createdAt: now - ago * min, startedAt: now - ago * min, pausedAt: paused === undefined ? null : now - paused * min, changedAt: now - ago * min, device: 'phone-demo' } } });
   if (which.endsWith('-timer')) return [one('a', 'platos', 12), one('b', 'aspirar', 8)];
   if (which.endsWith('-paused')) return [one('a', 'aspirar', 75, 5), one('b', '', 95, 3)];
+  if (which.endsWith('-forgot')) return [one('a', 'platos', 26 * 60 + 10)];
+  if (which.endsWith('-forgotopen')) return [one('a', '', 26 * 60 + 10)];
+  if (which.endsWith('-slow')) return [one('a', 'platos', 75)];
   if (which.endsWith('-other')) return [one('b', 'aspirar', 8)];
   return [];
 }

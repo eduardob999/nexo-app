@@ -5,6 +5,7 @@ import { faces, t } from './i18n';
 import { CATEGORY_LABEL } from './i18n';
 import type { Category, Lang, TaskType } from './model';
 import { newTaskFrom, type Kind } from './quicklog';
+import { spanText } from './timer';
 import type { Ratings } from './ui';
 
 /** Three faces, each optional, and one tap to skip them all. */
@@ -45,13 +46,14 @@ export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes,
 }
 
 /** "How long, about?" with the last answers as one-tap chips and a picker for anything else. */
-export function HowLongSheet({ lang, task, choices, onPick, onCancel }: { lang: Lang; task: TaskType; choices: number[]; onPick: (m: number) => void; onCancel: () => void }) {
+export function HowLongSheet({ lang, task, choices, about, onPick, onCancel }: { lang: Lang; task: TaskType; choices: number[]; /** Said above the question, when the timer was left running. */ about?: string; onPick: (m: number) => void; onCancel: () => void }) {
   const [n, setN] = useState(choices[0] ?? 25);
   return (
     <div className="scrim" onClick={onCancel}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'howLong')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); onPick(n); }}>
         <span className="grab" />
         <b className="sheet-title">{task.icon} {task.names[lang]}</b>
+        {about ? <p className="sheet-sub">{about}</p> : null}
         <p className="mut sheet-sub">{t(lang, 'howLong')}</p>
         <div className="kaji-chips">
           {choices.map((m) => <button type="button" key={m} className="chip-btn" onClick={() => onPick(m)}>{m} {t(lang, 'minutes')}</button>)}
@@ -92,7 +94,7 @@ export function KindSheet({ lang, tasks, minutes, now, onPick, onCancel }: { lan
     <div className="scrim" onClick={onCancel}>
       <div className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'whatDone')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
-        <div><b className="sheet-title">{t(lang, 'whatDone')}</b><p className="mut sheet-sub">{t(lang, 'tookMin')} {minutes} {t(lang, 'minutes')}</p></div>
+        <div><b className="sheet-title">{t(lang, 'whatDone')}</b><p className="mut sheet-sub">{t(lang, 'tookMin')} {spanText(minutes)}</p></div>
         {mode === 'menu' ? (
           <div className="kaji-pick">
             <button type="button" className="kaji-pickrow" onClick={() => setMode('existing')}><span className="kaji-ic">📋</span><span>{t(lang, 'existingChore')}</span></button>

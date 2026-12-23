@@ -40,6 +40,12 @@ export function resumeTimer(r: Running, now: number): Running {
   return { ...rest, start: r.start + Math.max(0, now - pausedAt) };
 }
 
+/** "50 min", "2 h 5 min", "1 day 2 h": a length in words. */
+export function spanText(min: number): string {
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  return [d ? `${d} day${d > 1 ? 's' : ''}` : '', h ? `${h} h` : '', m && !d ? `${m} min` : ''].filter(Boolean).join(' ') || '0 min';
+}
+
 /** Whole minutes, at least one. */
 export function elapsedMin(start: number, now: number): number {
   return Math.max(1, Math.round((now - start) / 60_000));
@@ -49,6 +55,18 @@ export function clockText(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+}
+
+/** A chore nobody has a length for yet: past this the timer was forgotten. */
+const UNKNOWN_MAX = 240;
+/**
+ * The length past which a timer was forgotten and not simply slow: three times what the chore usually takes (the larger of the planned
+ * length and the middle one of its last five times, so one bad entry in the log does not raise it), and never under an hour.
+ */
+export function forgottenAfter(log: LogEvent[], taskId: string, planned: number | null): number {
+  if (planned === null) return UNKNOWN_MAX;
+  const last = log.filter((e) => e.taskId === taskId && e.kind === 'done' && e.minutes > 0).sort((a, b) => b.at - a.at).slice(0, 5).map((e) => e.minutes).sort((a, b) => a - b);
+  return Math.max(60, 3 * Math.max(planned, last[Math.floor((last.length - 1) / 2)] ?? 0));
 }
 
 /** When he forgot to stop: the last three times for this chore as one-tap answers, nearest the planned length first, no repeats. */
