@@ -10,20 +10,23 @@ function gearLine(items: { item: string; why: string }[]) {
 
 type WxDay = NonNullable<NonNullable<ReturnType<typeof buildStrip>>['weather']>['days'][number];
 
-function wxDay(d: WxDay, open = false) {
+/** Today opens on a tap; the later days are flat blocks under the one "Next days" fold (his instruction, 2026-12-23). */
+function wxDay(d: WxDay, flat = false) {
+  const Box = flat ? 'div' : 'details';
+  const Head = flat ? 'div' : 'summary';
   return (
-    <details key={d.date} open={open || undefined} className={`wx-day ${d.label === 'Today' ? 'today' : ''} ${d.wet ? 'wet' : ''}`}>
-      <summary>
+    <Box key={d.date} className={`wx-day ${flat ? 'flat' : ''} ${d.label === 'Today' ? 'today' : ''} ${d.wet ? 'wet' : ''}`}>
+      <Head className="wx-line">
         <span className="wx-label">{d.label}</span>
         <span className="wx-feels">{d.feels ? <><small>feels</small> {d.feels}</> : d.air}</span>
         <span className={`wx-rain ${d.wet ? 'wet' : d.chance ? 'maybe' : ''}`}>{d.wet ? `Rain ${d.chance}` : d.chance ? 'Maybe rain' : 'Dry'}</span>
-      </summary>
+      </Head>
       <div className="wx-more">
         {d.chance ? <p><small>Rain hours</small>{d.rain.replace('maybe ', '').split(', ').map((r) => <b key={r} className="wx-run">{r}</b>)}</p> : null}
         <p><small>Sky</small>{d.text}</p>
         <p><small>Air</small>{d.air}</p>
       </div>
-    </details>
+    </Box>
   );
 }
 

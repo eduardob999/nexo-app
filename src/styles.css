@@ -335,7 +335,8 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .wx-day, .wx-rest { border-top: 1px solid var(--line); }
 .wx-rest > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .wx-rest > summary .wx-label::before { content: '\25B8'; } .wx-rest[open] > summary .wx-label::before { content: '\25BE'; }
-.wx-day summary { display: grid; grid-template-columns: 5.5em 1fr auto; align-items: center; gap: 8px; min-height: 44px; }
+.wx-day .wx-line { display: grid; grid-template-columns: 5.5em 1fr auto; align-items: center; gap: 8px; min-height: 44px; }
+.wx-day.flat .wx-line { min-height: 32px; } .wx-day.flat .wx-label::before { content: none; } .wx-day.flat .wx-more { padding-left: 0; }
 .wx-label { font-size: 14px; font-weight: 600; white-space: nowrap; } .wx-label::before { content: '\25B8'; display: inline-block; width: 1em; color: var(--muted); }
 .wx-day[open] > summary .wx-label::before { content: '\25BE'; }
 .wx-feels { font-size: 18px; font-weight: 700; } .wx-feels small { font-size: 11px; font-weight: 500; color: var(--muted); }
