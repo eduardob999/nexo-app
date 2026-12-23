@@ -169,15 +169,6 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .draft-more { display: flex; flex-wrap: wrap; gap: 8px; }
 .pill-ok { padding: 4px 10px; border-radius: 999px; background: var(--later-tint); color: var(--later); font-size: 12px; font-weight: 600; letter-spacing: .03em; }
 
-/* upcoming */
-.strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 16px 0 4px; padding: 0 4px; }
-.day { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; border-radius: 14px; min-height: 44px; }
-.dow { font: 500 11px var(--mono); color: var(--muted); }
-.dom { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-weight: 600; }
-.day.today .dom { color: var(--now); }
-.day.sel .dom { background: var(--ink); color: var(--bg); }
-.dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
-.dot.has { background: var(--muted); }
 .day-group { margin-top: 18px; }
 .day-title { margin: 0 8px 6px; font-size: 14px; font-weight: 600; }
 .panel-flat { background: var(--surface); border: 1px solid var(--edge); border-radius: 18px; overflow: hidden; }

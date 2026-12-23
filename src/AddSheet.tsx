@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { connectDrive, driveReady, warmDrive } from './drive';
 import { addPicked, removePicked } from './addfiles';
 import { usePersisted } from './persist';
+import { onDay } from './later';
 import { parseQuickAdd } from './parse';
 import { dueText } from './urgency';
 import { checklistLines } from './checklistlines';
@@ -16,6 +17,8 @@ interface Props {
   initialFiles?: File[];
   /** Text shared in from another app, put in the box when nothing is half-typed. */
   initialText?: string;
+  /** The day it was opened on, in Upcoming. A day typed in the text wins over it. */
+  day?: string | undefined;
   onClose: () => void;
 }
 
@@ -32,11 +35,11 @@ function Mirror({ text, tokens }: { text: string; tokens: { start: number; end: 
   return <div className="mirror" aria-hidden="true">{out}</div>;
 }
 
-export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }: Props) {
+export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', day }: Props) {
   const [text, setText] = usePersisted('add');
   useEffect(() => { if (initialText && text.trim() !== initialText.trim()) setText(text.trim() ? `${text.trimEnd()}\n${initialText}` : initialText); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [forWho, setForWho] = useState<'you' | 'nexo'>('nexo');
+  const [forWho, setForWho] = useState<'you' | 'nexo'>(day ? 'you' : 'nexo');
   // Soon, not Now: a card he types or shares in is usually something to know or do later, and 'high' put
   // every shared file in the Urgent band (his words, 2026-11-19, nmwmutysss6t). Now is kept for when he picks it.
   const [prio, setPrio] = useState<'high' | 'normal' | 'low'>('normal');
@@ -60,6 +63,7 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }
   };
   const now = new Date();
   const parsed = parseQuickAdd(text, now);
+  const due = !day || parsed.tokens.some((t) => t.kind === 'date') ? parsed.due : onDay(parsed.due, day);
   const submit = (callNow = false) => {
     // A photo alone is a card: Nexo retitles it after reading the picture.
     const title = parsed.title || (files.length > 0 ? 'Photo' : '');
@@ -68,7 +72,7 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }
     if (files.length > 0) warmDrive();
     // The text is spent once the card exists, so it must not come back the next time the sheet opens.
     setText('');
-    onAdd(title, forWho, parsed.due, prio, files, listOn ? checklistLines(list) : [], callNow && forWho === 'nexo');
+    onAdd(title, forWho, due, prio, files, listOn ? checklistLines(list) : [], callNow && forWho === 'nexo');
     onClose();
   };
   return (
@@ -82,9 +86,9 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }
             value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} enterKeyHint="enter" onKeyDown={(e) => onEnterSend(e, () => submit())} />
         </div>
         <div className="chips">
-          <span className={`chip ${parsed.due ? 'on' : ''}`}>
+          <span className={`chip ${due ? 'on' : ''}`}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>
-            {parsed.due ? dueText({ id: 'x', status: 'open', for: 'you', due: parsed.due }, now) : 'Today'}
+            {due ? dueText({ id: 'x', status: 'open', for: 'you', due }, now) : 'Today'}
           </span>
         </div>
         <div className="seg" role="group" aria-label="Priority">

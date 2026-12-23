@@ -1,0 +1,59 @@
+/* Upcoming: the week strip that stays on top, and the days under it (src/Upcoming.tsx). */
+.ag-bar { position: sticky; top: 0; z-index: 25; margin: 14px -12px 0; padding: env(safe-area-inset-top) 12px 6px; }
+/* A panel at rest, since the sky may be behind it; from side to side once the list runs under it. The width inside stays the same. */
+.ag-bar::before { content: ''; position: absolute; inset: 0 12px; z-index: -1; background: var(--surface); border: 1px solid var(--edge); border-radius: 18px; }
+.ag-bar[data-stuck]::before { inset: 0; border-width: 0 0 1px; border-radius: 0; }
+.ag-month { display: flex; align-items: center; padding: 2px 4px 0 14px; }
+.ag-month b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.ag-turn, .ag-today, .ag-add { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--ink); }
+.ag-today { padding: 0 12px; color: var(--accent); font-size: 15px; font-weight: 600; } .ag-today.off { visibility: hidden; }
+.ag-turn:disabled { opacity: .3; cursor: default; }
+.ag-turn:active, .ag-today:active, .ag-add:active { background: var(--chip); }
+.ag-weeks { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.ag-weeks::-webkit-scrollbar { display: none; }
+.ag-week { flex: none; width: 100%; min-height: 66px; display: grid; grid-template-columns: repeat(7, 1fr); scroll-snap-align: start; scroll-snap-stop: always; }
+.ag-d { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 3px 0 0; border: 0; border-radius: 12px; background: transparent; }
+.ag-d .dow { font: 500 12px/16px var(--mono); color: var(--muted); }
+.ag-d .dom { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 2px solid transparent; font-weight: 600; }
+.ag-d.gone .dom { color: var(--muted); font-weight: 400; }
+.ag-d.today .dom { border-color: var(--now); color: var(--now); }
+.ag-d.sel .dom { background: var(--ink); color: var(--bg); }
+.ag-d.today.sel .dom { background: var(--now); color: var(--bg); }
+.ag-d .marks { display: flex; gap: 3px; height: 5px; }
+.ag-d .marks i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.ag-d .marks i.due { width: 10px; border-radius: 2px; background: var(--assign); }
+.eco .ag-d:focus-visible, .eco .ag-turn:focus-visible { outline-offset: -3px; }
+
+.ag-aside { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.ag-aside .chip-btn { display: inline-flex; align-items: center; gap: 6px; }
+.ag-late.is-late { color: var(--now); font-weight: 600; }
+.ag-late svg { transition: transform var(--eco-dur-out) var(--eco-ease); } .ag-late[aria-expanded='true'] svg { transform: rotate(180deg); }
+.ag-past { margin-top: 8px; }
+.ag-day { margin-top: 18px; scroll-margin-top: 140px; }
+.ag-aside + .ag-day, .ag-past + .ag-day { margin-top: 10px; }
+.ag-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-left: 8px; }
+.ag-head h2 { margin: 0; font-size: 17px; font-weight: 400; } .ag-head h2 b { font-weight: 700; } .ag-head h2 span { margin-left: 6px; font-size: 15px; }
+.ag-during { display: flex; align-items: center; min-height: 44px; margin-top: -10px; padding: 0 8px; font-size: 15px; color: var(--ink); text-decoration: none; }
+.ag-none { margin: 0; padding: 0 8px 4px; font-size: 15px; }
+.ag-gap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 16px 0 0; padding: 4px 8px; font-size: 15px; }
+.ag-gap b { font-weight: 600; } .ag-gap + .ag-day { margin-top: 10px; }
+
+.ag-rows + .ag-rows { margin-top: 8px; }
+.panel-flat .ag-row { align-items: flex-start; gap: 12px; padding: 10px 14px 10px 10px; }
+.panel-flat .ag-row.band-incoming, .panel-flat .ag-row.band-alarm { border-left: 0; box-shadow: inset 4px 0 0 var(--ring); }
+.ag-row .row-main { align-content: center; }
+.ag-row .row-title { font-size: 16px; overflow-wrap: anywhere; }
+.ag-row .ring { margin-top: 8px; }
+.ag-when { flex: none; width: 46px; min-height: 44px; display: grid; align-content: center; justify-items: end; font: 400 12px/16px var(--mono); color: var(--muted); text-align: right; }
+.ag-when b { font-size: 14px; line-height: 18px; font-weight: 500; color: var(--ink); }
+.ag-when.is-due, .ag-when.is-due b { color: var(--assign); } .ag-when.is-trip, .ag-when.is-trip b { color: var(--tg-trip); }
+.no-when .ag-when { display: none; } .no-when .ag-row { padding-left: 16px; }
+.ag-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; font-size: 14px; color: var(--muted); }
+.ag-meta > span { min-width: 0; overflow-wrap: anywhere; } .ag-way { color: var(--tg-trip); }
+.ag-clash { display: flex; gap: 6px; font-size: 14px; line-height: 1.35; color: var(--now); } .ag-clash svg { flex: none; margin-top: 2px; }
+/* A deadline is a line on the day, not a block of time. */
+.panel-flat .ag-row.ag-due { background: color-mix(in srgb, var(--assign-tint) 45%, var(--surface)); }
+.ag-row.ag-due.heat-calm { box-shadow: inset 4px 0 0 var(--assign); }
+.ag-now { position: relative; height: 0; list-style: none; border-top: 2px solid var(--now); z-index: 1; }
+.ag-now span { position: absolute; right: 12px; top: -10px; padding: 0 6px; border-radius: 6px; background: var(--now); color: var(--bg); font: 500 12px/18px var(--mono); }
+.ag-now + .row { border-top: 0; }

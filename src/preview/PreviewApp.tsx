@@ -21,6 +21,7 @@ import { Notes } from '../Notes';
 import { Shelf } from '../Shelf';
 import { Trips } from '../Trips';
 import { Upcoming } from '../Upcoming';
+import { AGENDA_NOW, agendaCards } from './agendaFixture';
 import { WakeSuggestion } from '../WakeSuggestion';
 import { SleepScreen } from '../SleepScreen';
 import { SleepFeedback } from '../SleepFeedback';
@@ -468,6 +469,9 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const evening = new Date('2026-11-04T21:00:00+09:00');
     const cs: Card[] = [{ id: 'x', status: 'open', for: 'you', title: 'Lab meeting with Mori-sensei', due: '2026-11-05T09:30', place: 'North campus' }];
     return <WakeSuggestion cards={cs} now={evening} wake={{ prefs: { leadTravel: 75, n: 4 } }} />;
+  }
+  if (which.startsWith('upcoming-')) {
+    return (<><Upcoming cards={agendaCards(which.slice(9))} now={AGENDA_NOW} onDone={() => {}} onLater={() => {}} onAdd={() => {}} /><TabBar current="upcoming" draftCount={0} /></>);
   }
   if (which === 'upcoming') {
     return (<><Upcoming cards={FIXTURES} now={NOW} onDone={() => {}} /><TabBar current="upcoming" draftCount={DRAFTS.length} /></>);

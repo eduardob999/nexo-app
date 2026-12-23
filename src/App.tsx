@@ -39,7 +39,6 @@ import { queueSend } from './quicksend';
 import { uploadFailText } from './addfiles';
 import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
-import { Upcoming } from './Upcoming';
 import { Today } from './Today';
 import type { Card, CardCall, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
 import { useRoute } from './useHash';
@@ -80,6 +79,8 @@ const Shelf = lazyScreen(() => import('./Shelf').then((m) => m.Shelf));
 const ShareSheet = lazyScreen(() => import('./ShareSheet').then((m) => m.ShareSheet));
 const Trips = lazyScreen(() => import('./Trips').then((m) => m.Trips));
 const LaterSheet = lazyScreen(() => import('./LaterSheet').then((m) => m.LaterSheet));
+const loadUpcoming = () => import('./Upcoming').then((m) => m.Upcoming);
+const Upcoming = lazyScreen(loadUpcoming);
 const loadFind = () => import('./find/FindSheet').then((m) => m.FindSheet);
 const FindSheet = lazyScreen(loadFind);
 const openForCard = (...a: Parameters<typeof import('./modules/fude/api').openForCard>) => import('./modules/fude/api').then((m) => m.openForCard(...a));
@@ -149,6 +150,8 @@ function OwnerApp() {
   /** The one search (src/find/). `addText` is what was typed there when he chose to make a card of it. */
   const [finding, setFinding] = useState(false);
   const [addText, setAddText] = useState('');
+  /** The day in Upcoming the Add sheet was opened on. */
+  const [addDay, setAddDay] = useState<string>();
   /** The card whose new day is being chosen. */
   const [moving, setMoving] = useState<Card | null>(null);
   const [confirmDone, setConfirmDone] = useState<{ card: Card; discarding: string[]; claim: string; body: string } | null>(null);
@@ -350,7 +353,7 @@ function OwnerApp() {
     window.addEventListener(FIND_EVENT, open);
     window.addEventListener('keydown', onKey);
     // Fetched once the first screen is up, so the first press opens it at once.
-    const warm = window.setTimeout(() => { void loadFind().catch(() => {}); }, 4000);
+    const warm = window.setTimeout(() => { void loadFind().catch(() => {}); void loadUpcoming().catch(() => {}); }, 4000);
     return () => { window.removeEventListener(FIND_EVENT, open); window.removeEventListener('keydown', onKey); window.clearTimeout(warm); };
   }, [signedIn]);
   useEffect(() => {
@@ -426,7 +429,7 @@ function OwnerApp() {
           settings, onSettings: changeSettings }} />
     </Suspense>
   ) : null;
-  const addSheet = adding ? <AddSheet initialText={addText} onClose={() => { setAdding(false); setAddText(''); }} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null;
+  const addSheet = adding ? <AddSheet initialText={addText} day={addDay} onClose={() => { setAdding(false); setAddText(''); setAddDay(undefined); }} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null;
   // Messages, the search and the Add sheet sit beside the screen, not in it, so a change of screen does not take them away.
   const shell = (screen: ReactNode) => <><ToastHost />{screen}{addSheet}{findSheet}{moving ? <Suspense fallback={null}><LaterSheet card={moving} now={new Date()} onMove={(due) => move(moving, due)} onClose={() => setMoving(null)} /></Suspense> : null}</>;
 
@@ -484,7 +487,7 @@ function OwnerApp() {
           onReopen={(c) => { void reopenCard(user.uid, c.id); flash('Reopened'); }}
           onClearDone={(ids) => { void clearDoneCards(user.uid, ids); flash(`Cleared ${ids.length} done cards`); }} />
       ) : tab === 'upcoming' ? (
-        <Upcoming cards={cards} now={new Date()} onDone={done} onLater={setMoving} withDraft={withDraft} />
+        <Upcoming cards={cards} now={new Date()} onDone={done} onLater={setMoving} onAdd={(d) => { setAddDay(d); setAdding(true); }} withDraft={withDraft} />
       ) : tab === 'browse' ? (
         <Browse uid={user.uid} cards={cards} memos={memos.length} settings={settings} onSettings={changeSettings}
           onSleep={(until) => { void setSleep(user.uid, until); }} />

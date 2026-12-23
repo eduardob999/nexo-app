@@ -34,6 +34,9 @@ export function navigate(to: string, y: number): Dir {
   return n.dir;
 }
 
+/** Whether the screen being shown has to start further down than its top. */
+export const returning = (): boolean => target > 0;
+
 /** One step back inside the app, or Today when this screen was opened directly (a notification, a link). */
 export function goBack(): void {
   if (stack.length < 2) { window.location.hash = '#/'; return; }
