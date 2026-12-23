@@ -1,3 +1,4 @@
+import { takePending } from './openinweb';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { Bytes, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { sendChat, watchChat } from './cards';
@@ -331,6 +332,13 @@ export function WebTab({ uid }: { uid: string }) {
     void s.start();
     return () => { session.current = null; s.stop(); };
   }, [uid, round, shown]);
+
+  // a link tapped elsewhere in the app opens in a new page as soon as the browser is live
+  useEffect(() => {
+    if (state.phase !== 'live') return;
+    const url = takePending();
+    if (url) { session.current?.send({ t: 'new' }); session.current?.send({ t: 'open', url }); }
+  }, [state.phase]);
 
   useEffect(() => (chatOpen ? watchChat(uid, setMsgs, (e) => console.warn('[chat]', e)) : undefined), [uid, chatOpen]);
 

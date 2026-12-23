@@ -1,5 +1,6 @@
 import { jaRuns } from './eco/ja';
 import { linkify } from './linkify';
+import { openInWeb, opensInWeb } from './openinweb';
 
 /** Japanese runs carry lang="ja", so kanji take Japanese glyph forms inside English text. */
 function Marked({ text }: { text: string }) {
@@ -8,12 +9,12 @@ function Marked({ text }: { text: string }) {
   return <>{runs.map((r, i) => (r.ja ? <span key={i} lang="ja">{r.text}</span> : r.text))}</>;
 }
 
-/** Text with its https links made clickable. They open in a new tab and carry no referrer. */
+/** Text with its https links made clickable. Ordinary pages open in the Web tab, app links outside, with no referrer. */
 export function Linkified({ text }: { text: string }) {
   return (
     <>
       {linkify(text).map((s, i) => (s.kind === 'link'
-        ? <a key={i} href={s.href} target="_blank" rel="noopener noreferrer"><Marked text={s.text} /></a>
+        ? <a key={i} href={s.href} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (opensInWeb(s.href)) { e.preventDefault(); openInWeb(s.href); } }}><Marked text={s.text} /></a>
         : <span key={i}><Marked text={s.text} /></span>))}
     </>
   );
