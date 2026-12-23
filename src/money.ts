@@ -65,6 +65,13 @@ export function earlierMonths(all: Alloc[], month: string): { month: string; sum
   return [...new Set(all.map(allocMonth).filter((m) => m && m < month))].sort().reverse().map((m) => ({ month: m, summary: summarise(all, m) }));
 }
 
+/** What he typed as yen, or 0 when it is not an amount. The same reading as Kaji's: 1,200, 1.200 and １２００円 are 1200; yen has no decimals and no minus. */
+export function parseYen(raw: string): number {
+  const s = raw.normalize('NFKC').replace(/[¥円\s]/g, '');
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, ''));
+  return /^\d{1,9}$/.test(s) ? Number(s) : 0;
+}
+
 export const yen = (n: number) => `¥${n.toLocaleString('en-US')}`;
 
 const AGO = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };

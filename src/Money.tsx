@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { allTimeTotals, earlierMonths, marketCounts, moneyItems, needsSeed, qtyText, receiptMonths, receiptTotals, setAsideMonth, summarise, topBars, yen } from './money';
+import { allTimeTotals, earlierMonths, marketCounts, moneyItems, needsSeed, qtyText, receiptMonths, receiptTotals, setAsideMonth, summarise, topBars, yen, parseYen } from './money';
 import { ConfirmButton } from './ConfirmButton';
 import { ReceiptPhotos } from './ReceiptPhotos';
 import type { Alloc, CardFile, Market, Receipt } from './types';
@@ -37,7 +37,7 @@ function Line({ a, onToggle, onEdit, onRepeat, onDismiss }: { a: Alloc } & Pick<
   const [val, setVal] = useState('');
   const begin = (f: 'label' | 'amount' | 'tag') => { setEditing(f); setVal(f === 'amount' ? String(a.amount) : f === 'label' ? a.label : a.tag ?? ''); };
   const save = () => {
-    if (editing === 'amount') { const n = Number(val.replace(/[^0-9]/g, '')); if (n > 0) onEdit(a, { amount: n }); }
+    if (editing === 'amount') { const n = parseYen(val); if (n > 0) onEdit(a, { amount: n }); }
     else if (editing === 'label') { if (val.trim()) onEdit(a, { label: val.trim() }); }
     else if (editing === 'tag') onEdit(a, { tag: val.trim() });
     setEditing(null);
@@ -84,7 +84,7 @@ export function Money({ allocations, onAdd, onToggle, onEdit, onRepeat, onSeed, 
   const pct = s.total > 0 ? Math.round(((s.total - s.left) / s.total) * 100) : 0;
   const name = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   const submit = () => {
-    const n = Number(amount.replace(/[^0-9]/g, ''));
+    const n = parseYen(amount);
     if (!label.trim()) return setMsg('What is it for?');
     if (!(n > 0)) return setMsg('An amount, first.');
     onAdd({ label: label.trim(), amount: n, tag: tag.trim().replace(/^#/, ''), month });
@@ -237,7 +237,7 @@ function ReceiptsBlock({ receipts, onReceipt, onDeleteReceipt, onAttachReceipt, 
   return (
     <details className="shelf-fold"><summary>Receipts <span className="mut">{receipts.length}</span></summary>
       {onReceipt ? (
-        <form className="al-add" onSubmit={(e) => { e.preventDefault(); const n = Number(amount.replace(/[^0-9]/g, '')); if (!(n > 0)) return setMsg('An amount, first.'); onReceipt({ amount: n, cat, vendor: vendor.trim() }); setAmount(''); setVendor(''); setMsg(''); }}>
+        <form className="al-add" onSubmit={(e) => { e.preventDefault(); const n = parseYen(amount); if (!(n > 0)) return setMsg('An amount, first.'); onReceipt({ amount: n, cat, vendor: vendor.trim() }); setAmount(''); setVendor(''); setMsg(''); }}>
           <input className="search-input" placeholder="Yen" inputMode="numeric" aria-label="Yen" value={amount} onChange={(e) => setAmount(e.target.value)} />
           <div className="seg" role="group" aria-label="Category">{CATS.map((c) => <button type="button" key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
           <input className="search-input" placeholder="Vendor" aria-label="Vendor" value={vendor} onChange={(e) => setVendor(e.target.value)} />

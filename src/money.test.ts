@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allTimeTotals, allocMonth, earlierMonths, fromShare, jstMonth, marketCounts, moneyItems, needsSeed, receiptMonths, seedLines, summarise, topBars, yen, PAYDAYS, setAsideMonth } from './money';
+import { allTimeTotals, allocMonth, earlierMonths, fromShare, jstMonth, marketCounts, moneyItems, needsSeed, receiptMonths, seedLines, summarise, topBars, yen, parseYen, PAYDAYS, setAsideMonth } from './money';
 import type { Alloc } from './types';
 
 const a = (id: string, amount: number, done: boolean, extra: Partial<Alloc> = {}): Alloc => ({ id, label: id, amount, done, ...extra });
@@ -99,5 +99,12 @@ describe('setAsideMonth', () => {
   it('crosses the year, and keeps the calendar month without a payday', () => {
     expect(setAsideMonth(at('2026-12-24'), ['2026-12-24'])).toBe('2027-01');
     expect(setAsideMonth(at('2026-11-24'))).toBe('2026-11');
+  });
+});
+
+describe('parseYen', () => {
+  it('reads yen the way he types it and refuses what is not an amount', () => {
+    expect(['1200', '1,200', '1.200', '¥1,200', '１２００円', '1,234,567'].map(parseYen)).toEqual([1200, 1200, 1200, 1200, 1200, 1234567]);
+    expect(['', '0', '12.50', '-500', 'abc', '1,200.00'].map(parseYen)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
