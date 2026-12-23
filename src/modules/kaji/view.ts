@@ -55,3 +55,19 @@ export function recentDone(log: LogEvent[], uid: string, now: number, limit = 12
     .sort((a, b) => b.at - a.at).slice(0, limit)
     .map((event) => ({ event, rated: typeof event.effort === 'number' || typeof event.dislike === 'number' || typeof event.enjoyment === 'number' || Boolean(event.note) }));
 }
+
+/** How often a chore is planned, as it would be said: "every day", "twice a week", "every 2 weeks". */
+export function freqText({ times, perDays }: { times: number; perDays: number }): string {
+  const n = times === 1 ? 'Once' : times === 2 ? 'Twice' : `${times} times`;
+  if (perDays === 1) return times === 1 ? 'Every day' : `${n} a day`;
+  if (perDays === 7) return `${n} a week`;
+  const span = perDays % 7 === 0 ? `${perDays / 7} weeks` : `${perDays} days`;
+  return times === 1 ? `Every ${span}` : `${n} every ${span}`;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const parts = (ms: number) => { const [, m, d] = dayKey(ms).split('-').map(Number) as [number, number, number]; return { m: MONTHS[m - 1] as string, d }; };
+/** "18 Nov", the day in Japan. */
+export const shortDate = (ms: number): string => { const p = parts(ms); return `${p.d} ${p.m}`; };
+/** "16 to 22 Nov", or "30 Nov to 6 Dec". */
+export const dateRange = (from: number, to: number): string => { const a = parts(from); return `${a.m === parts(to).m ? a.d : shortDate(from)} to ${shortDate(to)}`; };

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** How long the second tap stays valid. */
 export const CONFIRM_MS = 4000;
+/** Two taps closer than this are one double tap, and that asks once like any other. */
+export const DOUBLE_TAP_MS = 400;
 
 /**
  * A button that asks once. The first tap changes its words to "Tap again"; a second tap inside four
@@ -11,6 +13,7 @@ export function ConfirmButton({ label, armedLabel = 'Tap again', onConfirm, clas
   label: string; armedLabel?: string; onConfirm: () => void; className?: string; ariaLabel?: string;
 }) {
   const [armed, setArmed] = useState(false);
+  const since = useRef(0);
   useEffect(() => {
     if (!armed) return undefined;
     const t = window.setTimeout(() => setArmed(false), CONFIRM_MS);
@@ -18,7 +21,12 @@ export function ConfirmButton({ label, armedLabel = 'Tap again', onConfirm, clas
   }, [armed]);
   return (
     <button type="button" className={`${className}${armed ? ' danger' : ''}`} aria-label={armed ? `${armedLabel}: ${ariaLabel ?? label}` : (ariaLabel ?? label)}
-      onClick={() => { if (armed) { setArmed(false); onConfirm(); } else setArmed(true); }}>
+      onClick={() => {
+        if (!armed) { since.current = Date.now(); setArmed(true); return; }
+        if (Date.now() - since.current < DOUBLE_TAP_MS) return;
+        setArmed(false);
+        onConfirm();
+      }}>
       {armed ? armedLabel : label}
     </button>
   );

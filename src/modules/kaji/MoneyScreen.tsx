@@ -9,7 +9,7 @@ import { ConfirmButton } from '../../ConfirmButton';
 import './splits.css';
 import { confirmable, pendingSplits, splitCopy, splitLedgerLine, type SplitRequest } from './splits';
 import type { KajiData } from './ui';
-import { memberColor } from './view';
+import { memberColor, shortDate } from './view';
 
 /** Splitting costs between the two of them: who paid, who it was for, who owes whom, settling up. */
 export function MoneyTab({ data, lang, preview, mine, previewSplits }: { data: KajiData; lang: Lang; preview?: LedgerEntry[]; mine?: ReactNode; previewSplits?: SplitRequest[] }) {
@@ -54,7 +54,7 @@ export function MoneyScreen({ data, lang, preview, previewSplits }: { data: Kaji
         <div className="kaji-bal-head" style={{ marginTop: 6 }}><b>{line}</b>{settle ? <b className="kaji-pct" style={{ fontSize: 22 }}>{yen(settle.amount)}</b> : null}</div>
         <div className="kaji-chips">
           <button className="copy-main" onClick={() => setAdding(true)}>+ {t(lang, 'addExpense')}</button>
-          {settle ? <button className="chip-btn" onClick={() => void addLedger(data.hid, { at: Date.now(), by: data.me, paidBy: settle.from, amount: settle.amount, text: t(lang, 'settled'), kind: 'settle', split: { [settle.to]: 1 } })}>{t(lang, 'settleUp')}</button> : null}
+          {settle ? <ConfirmButton key={`${settle.from}${settle.amount}`} label={t(lang, 'settleUp')} armedLabel={`${t(lang, 'settleSure')} ${yen(settle.amount)}`} className="chip-btn" onConfirm={() => addLedger(data.hid, { at: Date.now(), by: data.me, paidBy: settle.from, amount: settle.amount, text: t(lang, 'settled'), kind: 'settle', split: { [settle.to]: 1 } })} /> : null}
         </div>
       </div>
       {isOwner ? <PendingSplits splits={pendingSplits(splits)} data={data} lang={lang} busy={splitBusy}
@@ -69,18 +69,18 @@ export function MoneyScreen({ data, lang, preview, previewSplits }: { data: Kaji
           setSplitBusy(r.id);
           void declineSplit(data.hid, r.id, data.me).finally(() => setSplitBusy(''));
         }} /> : null}
-      <ul className="kaji-list panel">
+      <ul className="kaji-list panel kaji-ledger">
         {entries.slice(0, 60).map((e) => (
           <li key={e.id} className="kaji-item">
             <i className="kaji-dot" style={{ background: memberColor(idx(e.paidBy)) }} />
-            <span className="kaji-main"><b>{e.text}</b><small className="mut">{new Date(e.at + 9 * 3_600_000).toISOString().slice(5, 10)} · {name(e.paidBy)}{e.split && Object.keys(e.split).length === 1 ? ` → ${name(Object.keys(e.split)[0] as string)}` : ''}</small></span>
+            <span className="kaji-main"><b>{e.text}</b><small className="mut">{shortDate(e.at)} · {name(e.paidBy)}{e.split && Object.keys(e.split).length === 1 ? ` → ${name(Object.keys(e.split)[0] as string)}` : ''}</small></span>
             <b>{yen(e.amount)}</b>
-            <button className="chip-btn" aria-label={t(lang, 'deleteEntry')} onClick={() => void removeLedger(data.hid, e.id)}>×</button>
+            <ConfirmButton label="×" armedLabel={t(lang, 'deleteSure')} className="chip-btn kaji-x" ariaLabel={`${t(lang, 'deleteEntry')} ${e.text}`} onConfirm={() => void removeLedger(data.hid, e.id)} />
           </li>
         ))}
-        {entries.length === 0 ? <li className="kaji-item mut">·</li> : null}
+        {entries.length === 0 ? <li className="kaji-item mut">{t(lang, 'noExpenses')}</li> : null}
       </ul>
-      {adding ? <AddSheet data={data} lang={lang} onClose={() => setAdding(false)} onSave={(e) => { void addLedger(data.hid, e); setAdding(false); }} /> : null}
+      {adding ? <AddSheet data={data} lang={lang} onClose={() => setAdding(false)} onSave={(e) => { addLedger(data.hid, e); setAdding(false); }} /> : null}
     </>
   );
 }
@@ -91,7 +91,7 @@ function PendingSplits({ splits, data, lang, busy, onConfirm, onDecline }: { spl
   const c = splitCopy(lang);
   const name = (uid: string) => data.members.find((m) => m.uid === uid)?.name ?? '?';
   const uids = data.members.map((m) => m.uid);
-  const day = (at: number) => new Date(at + 9 * 3_600_000).toISOString().slice(5, 10);
+  const day = shortDate;
   return (
     <section className="panel kaji-splits" aria-label={c.title}>
       <span className="kicker">{c.title.toUpperCase()}</span>

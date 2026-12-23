@@ -5,7 +5,7 @@ import { CATEGORY_LABEL, faces, t } from './i18n';
 import type { Category, Lang, TaskType } from './model';
 import type { KajiActions, KajiData } from './ui';
 import { blankTask, slug } from './quicklog';
-import { taskName } from './view';
+import { freqText, taskName } from './view';
 import { TimeField } from '../../TimeField';
 
 const CATS = Object.keys(CATEGORY_LABEL) as Category[];
@@ -50,9 +50,9 @@ export function ChoresScreen({ data, actions, lang }: { data: KajiData; actions:
             <i className="kaji-bar" style={{ background: CATEGORY_COLOR[x.category] }} />
             <span className="kaji-ic">{x.icon}</span>
             <span className="kaji-main"><b>{taskName(x, lang)}</b>
-              <small className="mut">{x.freq.adhoc ? t(lang, 'adhoc') : `${x.freq.times} ${t(lang, 'times')} ${x.freq.perDays} ${t(lang, 'days')}`} · {x.mode === 'fixed' ? t(lang, 'modeFixed') : `${x.priorMinutes} ${t(lang, 'minutes')}`}</small>
-              <WhoPicker lang={lang} data={data} who={x.who} onChange={(who) => { void actions.saveTask({ ...x, who }, x); }} /></span>
+              <small className="mut">{x.freq.adhoc ? t(lang, 'adhoc') : freqText(x.freq)} · {x.mode === 'fixed' ? t(lang, 'modeFixed') : `${x.priorMinutes} ${t(lang, 'minutes')}`}</small></span>
             <button className="chip-btn" onClick={() => setEdit({ task: x, isNew: false })}>{t(lang, 'edit')}</button>
+            <WhoPicker lang={lang} data={data} who={x.who} onChange={(who) => { void actions.saveTask({ ...x, who }, x); }} />
           </li>
         ))}
       </ul>

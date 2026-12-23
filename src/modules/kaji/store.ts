@@ -208,14 +208,15 @@ export function watchLists(hid: string, on: (l: KList[]) => void): () => void {
 export function watchItems(hid: string, on: (i: KItem[]) => void): () => void {
   return onSnapshot(sub(hid, 'listitems'), (s) => on(s.docs.map((d) => d.data() as KItem)), () => on([]));
 }
-export async function addList(hid: string, by: string, title: string): Promise<string> {
+/** The id comes back at once: a write is only acknowledged by the server, and with no signal whatever waited for that would never happen. */
+export function addList(hid: string, by: string, title: string): string {
   const id = newId();
-  await setDoc(doc(sub(hid, 'lists'), id), clean({ id, title: title.trim(), at: Date.now(), by } satisfies KList));
+  void setDoc(doc(sub(hid, 'lists'), id), clean({ id, title: title.trim(), at: Date.now(), by } satisfies KList));
   return id;
 }
-export const addItem = (hid: string, by: string, listId: string, text: string, price?: number) => {
+export const addItem = (hid: string, by: string, listId: string, text: string, price?: number, at = Date.now()) => {
   const id = newId();
-  return setDoc(doc(sub(hid, 'listitems'), id), clean({ id, listId, text: text.trim(), done: false, by, at: Date.now(), ...(price ? { price } : {}) } satisfies KItem));
+  return setDoc(doc(sub(hid, 'listitems'), id), clean({ id, listId, text: text.trim(), done: false, by, at, ...(price ? { price } : {}) } satisfies KItem));
 };
 export const setItemMoney = (hid: string, id: string, price: number, ledgerId?: string) =>
   updateDoc(doc(sub(hid, 'listitems'), id), ledgerId ? { price, ledgerId } : { price });
@@ -227,9 +228,10 @@ export const removeItem = (hid: string, id: string) => deleteDoc(doc(sub(hid, 'l
 export function watchLedger(hid: string, on: (e: LedgerEntry[]) => void): () => void {
   return onSnapshot(sub(hid, 'ledger'), (s) => on(s.docs.map((d) => d.data() as LedgerEntry).sort((a, b) => b.at - a.at)), () => on([]));
 }
-export async function addLedger(hid: string, e: Omit<LedgerEntry, 'id'>): Promise<string> {
+/** The id comes back at once, as in `addList`. */
+export function addLedger(hid: string, e: Omit<LedgerEntry, 'id'>): string {
   const id = newId();
-  await setDoc(doc(sub(hid, 'ledger'), id), clean({ ...e, id }));
+  void setDoc(doc(sub(hid, 'ledger'), id), clean({ ...e, id }));
   return id;
 }
 export const removeLedger = (hid: string, id: string) => deleteDoc(doc(sub(hid, 'ledger'), id));

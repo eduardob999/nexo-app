@@ -1,11 +1,10 @@
 import { balance, seasonTotals } from './burden';
 import { WEEK } from './cycles';
-import { dayKey } from './time';
 import { askRates, dataQuestions, drifted, maturity } from './adapt';
 import { t } from './i18n';
 import type { Lang } from './model';
 import type { KajiData } from './ui';
-import { memberColor, taskName } from './view';
+import { dateRange, memberColor, taskName } from './view';
 
 /** One row of beads per person. A bead is one tama while the rows fit; past that each bead is worth 2, 5, 10 and so on, and the note says so. */
 function Abacus({ rows }: { rows: { name: string; color: string; burden: number; share: number }[] }) {
@@ -50,14 +49,14 @@ export function BalanceScreen({ data, lang }: { data: KajiData; lang: Lang }) {
   const learning = data.tasks.filter((x) => x.active && !x.freq.adhoc && x.mode === 'measured').map((x) => {
     const est = data.estimates[x.id];
     const mat = est ? maturity(est, x, data.log, data.now) : 'new';
-    return { x, est, mat, rate: askRates(mat, drifted(data.log, x.id), x, data.settings).timer };
+    return { x, est, rate: askRates(mat, drifted(data.log, x.id), x, data.settings).timer };
   });
   return (
     <>
       <div className="panel kaji-bal">
         <div className="kaji-bal-head"><span className="kicker">{`${t(lang, 'weekWord')} ${cy.weekOfSeason} ${t(lang, 'weekOf')} · ${t(lang, 'seasonWord')} ${cy.seasonNumber}`.toUpperCase()}</span><span className="mut">{t(lang, 'shareOfTama')}</span></div>
         <div className="kaji-shares">{fair.map(({ m, pct }, i) => <div key={m.uid}><i className="kaji-dot" style={{ background: memberColor(i) }} /> {m.name} <b className="kaji-pct">{pct === null ? '–' : `${pct}%`}</b></div>)}</div>
-        <p className="mut kaji-line">{dayKey(cy.weekStart)} – {dayKey(cy.weekStart + WEEK - 1)} · {t(lang, 'shareAbout')}</p>
+        <p className="mut kaji-line">{dateRange(cy.weekStart, cy.weekStart + WEEK - 1)} · {t(lang, 'shareAbout')}</p>
         <Abacus rows={rows} />
         <p className="mut kaji-line">{b.total === 0 ? t(lang, 'even') : Math.abs(gap) < 1 ? t(lang, 'even') : `${lead?.name} ${t(lang, 'ahead')} +${gap.toFixed(1)} ${t(lang, 'tama')}`}</p>
         <p className="mut kaji-line">{t(lang, 'carryAbout')}{data.members.map((m) => ` ${m.name} ${t(lang, 'carryIn')} ${(b.carry[m.uid] ?? 0) >= 0 ? '+' : ''}${(b.carry[m.uid] ?? 0).toFixed(1)}.`).join('')}</p>
@@ -73,9 +72,9 @@ export function BalanceScreen({ data, lang }: { data: KajiData; lang: Lang }) {
       <div className="panel kaji-bal">
         <b className="kaji-pct">{dataQuestions(data.log, data.now)}</b>
         <ul className="kaji-learn">
-          {learning.slice(0, 12).map(({ x, est, mat, rate }) => (
+          {learning.slice(0, 12).map(({ x, est, rate }) => (
             <li key={x.id}><span>{x.icon} {taskName(byId.get(x.id), lang)}</span>
-              <small className="mut">{est && est.n ? `${Math.round(est.meanMin)} ${t(lang, 'minutes')} · n=${est.n}` : `~${x.priorMinutes} ${t(lang, 'minutes')}`} · {mat} · {Math.round(rate * 100)}%</small></li>
+              <small className="mut">{est && est.n ? `${Math.round(est.meanMin)} ${t(lang, 'minutes')}, ${t(lang, 'timedTimes').replace('{n}', String(est.n))}` : `~${x.priorMinutes} ${t(lang, 'minutes')}, ${t(lang, 'neverTimed')}`} · {t(lang, 'asksShare').replace('{p}', String(Math.round(rate * 100)))}</small></li>
           ))}
         </ul>
       </div>

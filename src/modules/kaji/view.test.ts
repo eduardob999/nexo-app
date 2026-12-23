@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LogEvent, PlannedItem, SwapRecord } from './model';
-import { groupByDay, isDone, latestSwap, memberColor, recentDone, swapButtonState, todayFor } from './view';
+import { dateRange, freqText, groupByDay, isDone, latestSwap, memberColor, recentDone, shortDate, swapButtonState, todayFor } from './view';
 import { DAY, MIN } from './time';
 
 const NOW = Date.parse('2026-11-20T18:00:00+09:00');
@@ -56,5 +56,18 @@ describe('withNames', () => {
     const item = { id: 'x', taskId: 'platos', uid: 'a', start: 0, end: 1, with: [{ taskId: 's', minutes: 15 }] };
     expect(withNames(item, new Map([['s', sink]]), 'en', 'with')).toBe(' with Clean kitchen sink');
     expect(withNames({ ...item, with: [] }, new Map(), 'en', 'with')).toBe('');
+  });
+});
+
+describe('words for how often and when', () => {
+  it('says a frequency as a person would', () => {
+    const f = (times: number, perDays: number) => freqText({ times, perDays });
+    expect([f(1, 1), f(3, 1), f(1, 7), f(2, 7), f(1, 14), f(1, 10), f(2, 14), f(3, 30)]).toEqual(['Every day', '3 times a day', 'Once a week', 'Twice a week', 'Every 2 weeks', 'Every 10 days', 'Twice every 2 weeks', '3 times every 30 days']);
+  });
+  it('writes days as days, in Japan, also across a month', () => {
+    const at = (s: string) => Date.parse(`${s}:00+09:00`);
+    expect(shortDate(at('2026-11-18T00:30'))).toBe('18 Nov');
+    expect(dateRange(at('2026-11-16T00:00'), at('2026-11-22T23:59'))).toBe('16 to 22 Nov');
+    expect(dateRange(at('2026-11-30T00:00'), at('2026-12-06T23:59'))).toBe('30 Nov to 6 Dec');
   });
 });

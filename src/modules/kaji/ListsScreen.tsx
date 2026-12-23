@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ConfirmButton } from '../../ConfirmButton';
 import { t } from './i18n';
 import { counts, itemExpense, openTotal, ordered, parseItem, splitLines, SUGGESTED } from './lists';
 import { parseYen, yen } from './ledger';
@@ -21,15 +22,17 @@ export function ListsScreen({ data, lang, preview }: { data: KajiData; lang: Lan
   const c = counts(mine);
   const colorOf = (uid: string) => memberColor(Math.max(0, data.members.findIndex((m) => m.uid === uid)));
   const tot = openTotal(mine);
-  const add = async () => {
+  const add = () => {
     if (!current) return;
     const lines = splitLines(text);
     setText('');
-    for (const l of lines) { const p = parseItem(l); await addItem(data.hid, data.me, current.id, p.text, p.price); }
+    // All at once, a millisecond apart so they keep their order: waiting for each one lost the rest of the lines with no signal.
+    const at = Date.now();
+    lines.forEach((l, i) => { const p = parseItem(l); void addItem(data.hid, data.me, current.id, p.text, p.price, at + i); });
   };
-  const startList = async (s: (typeof SUGGESTED)[number]) => {
-    const id = await addList(data.hid, data.me, s[lang]);
-    for (const it of s.items ?? []) await addItem(data.hid, data.me, id, it);
+  const startList = (s: (typeof SUGGESTED)[number]) => {
+    const id = addList(data.hid, data.me, s[lang]);
+    for (const it of s.items ?? []) void addItem(data.hid, data.me, id, it);
     setPick(id);
   };
   const tick = (i: KItem) => {
@@ -37,13 +40,13 @@ export function ListsScreen({ data, lang, preview }: { data: KajiData; lang: Lan
     else void tickItem(data.hid, data.me, i.id, !i.done);
     setBought(!i.done && !i.ledgerId ? { id: i.id, amount: i.price ? String(i.price) : '' } : null);
   };
-  const toMoney = async () => {
+  const toMoney = () => {
     const i = items.find((x) => x.id === bought?.id);
     const amount = parseYen(bought?.amount ?? '');
     if (!i || !current || !amount) return;
     setBought(null);
-    const ledgerId = await addLedger(data.hid, itemExpense(i, current.title, data.me, amount));
-    await setItemMoney(data.hid, i.id, amount, ledgerId);
+    const ledgerId = addLedger(data.hid, itemExpense(i, current.title, data.me, amount));
+    void setItemMoney(data.hid, i.id, amount, ledgerId);
   };
   const pending = bought ? items.find((x) => x.id === bought.id) : undefined;
   const unused = SUGGESTED.filter((s) => !lists.some((l) => l.title.toLowerCase() === s[lang].toLowerCase()));
@@ -53,22 +56,22 @@ export function ListsScreen({ data, lang, preview }: { data: KajiData; lang: Lan
       {lists.length === 0 ? (
         <div className="panel kaji-empty">
           <b>{t(lang, 'noLists')}</b>
-          <div className="kaji-chips" style={{ marginTop: 10 }}>{SUGGESTED.map((s) => <button key={s.en} className="chip-btn" onClick={() => void startList(s)}>{s[lang]}</button>)}</div>
+          <div className="kaji-chips" style={{ marginTop: 10 }}>{SUGGESTED.map((s) => <button key={s.en} className="chip-btn" onClick={() => startList(s)}>{s[lang]}</button>)}</div>
         </div>
       ) : (
         <div className="kaji-chips kaji-listtabs" role="tablist">
           {lists.map((l) => <button key={l.id} role="tab" className="chip-btn" aria-pressed={current?.id === l.id} onClick={() => setPick(l.id)}>{l.title}</button>)}
-          {unused.filter((s) => s.items).map((s) => <button key={s.en} className="chip-btn mut" aria-label={`${t(lang, 'suggestedLists')}: ${s[lang]}`} onClick={() => void startList(s)}>+ {s[lang]}</button>)}
+          {unused.filter((s) => s.items).map((s) => <button key={s.en} className="chip-btn mut" aria-label={`${t(lang, 'suggestedLists')}: ${s[lang]}`} onClick={() => startList(s)}>+ {s[lang]}</button>)}
         </div>
       )}
       {current ? (
         <>
-          <form className="panel kaji-addrow" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+          <form className="panel kaji-addrow" onSubmit={(e) => { e.preventDefault(); add(); }}>
             <textarea rows={text.includes('\n') ? 4 : 1} value={text} onChange={(e) => setText(e.target.value)} placeholder={t(lang, 'addItem')} aria-label={t(lang, 'addItem')} />
-            <button className="copy-main" type="submit" disabled={!splitLines(text).length}>+</button>
+            <button className="copy-main kaji-plus" type="submit" aria-label={t(lang, 'add')} disabled={!splitLines(text).length}>+</button>
           </form>
           {pending ? (
-            <form className="panel" style={{ padding: 14 }} onSubmit={(e) => { e.preventDefault(); void toMoney(); }}>
+            <form className="panel" style={{ padding: 14 }} onSubmit={(e) => { e.preventDefault(); toMoney(); }}>
               <b>{t(lang, 'boughtTitle')}</b>
               <p className="mut" style={{ margin: '4px 0 8px' }}>{pending.text} · {t(lang, 'boughtAbout')}</p>
               <div className="kaji-addrow">
@@ -78,7 +81,7 @@ export function ListsScreen({ data, lang, preview }: { data: KajiData; lang: Lan
               </div>
             </form>
           ) : null}
-          {c.open > 0 ? <p className="mut kaji-line">{t(lang, 'toBuy')}: {c.open}{tot.total ? ` · ${yen(tot.total)}` : ''}{tot.unpriced && tot.total ? ` (${tot.unpriced} ${t(lang, 'unpriced')})` : ''}</p> : null}
+          {c.open > 0 ? <p className="mut kaji-line kaji-tobuy">{t(lang, 'toBuy')}: {c.open}{tot.total ? ` · ${yen(tot.total)}` : ''}{tot.unpriced && tot.total ? ` (${tot.unpriced} ${t(lang, 'unpriced')})` : ''}</p> : null}
           <ul className="kaji-list panel">
             {mine.map((i) => (
               <li key={i.id} className={`kaji-item kaji-listitem ${i.done ? 'kaji-dim' : ''}`}>
@@ -88,12 +91,12 @@ export function ListsScreen({ data, lang, preview }: { data: KajiData; lang: Lan
                 <i className="kaji-dot" style={{ background: colorOf(i.by) }} />
               </li>
             ))}
-            {mine.length === 0 ? <li className="kaji-item mut">·</li> : null}
+            {mine.length === 0 ? <li className="kaji-item mut">{t(lang, 'emptyList')}</li> : null}
           </ul>
-          {c.done > 0 ? <button className="chip-btn" onClick={() => mine.filter((i) => i.done).forEach((i) => void removeItem(data.hid, i.id))}>{t(lang, 'clearDone')} ({c.done})</button> : null}
+          {c.done > 0 ? <div className="kaji-cleardone"><ConfirmButton label={`${t(lang, 'clearDone')} (${c.done})`} armedLabel={t(lang, 'clearSure')} className="chip-btn" onConfirm={() => mine.filter((i) => i.done).forEach((i) => void removeItem(data.hid, i.id))} /></div> : null}
         </>
       ) : null}
-      <form className="panel kaji-addrow" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); if (title.trim()) { void addList(data.hid, data.me, title).then(setPick); setTitle(''); } }}>
+      <form className="panel kaji-addrow" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); if (title.trim()) { setPick(addList(data.hid, data.me, title)); setTitle(''); } }}>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t(lang, 'newList')} aria-label={t(lang, 'newList')} />
         <button className="chip-btn" type="submit" disabled={!title.trim()}>{t(lang, 'add')}</button>
       </form>
