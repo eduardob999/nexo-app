@@ -72,12 +72,14 @@ describe('housing: monthly and up-front costs', () => {
 });
 
 describe('housing: the visa and the lease', () => {
-  it('counts 16 months from a March 2027 move-in to the 2028-07-07 expiry, shorter than 2 years', () => {
-    expect(monthsBetween('2027-03', '2028-07-07')).toBe(16);
-    expect(visaRisk({ ...SEED_BRIEF, moveIn: '2027-03' })).toEqual({ months: 16, leaseMonths: 24, short: true });
-    expect(visaRisk(SEED_BRIEF)).toEqual({ months: 17, leaseMonths: 24, short: true });
-    expect(visaRisk({ ...SEED_BRIEF, visaExpiry: '2029-09-30' })?.short).toBe(false);
-    expect(visaRisk({ ...SEED_BRIEF, moveIn: 'March' })).toBeNull();
+  it('counts the whole months from move-in to the visa expiry, against the lease', () => {
+    const b = { ...SEED_BRIEF, visaExpiry: '2028-09-30' };
+    expect(monthsBetween('2027-03', '2028-09-30')).toBe(18);
+    expect(visaRisk({ ...b, moveIn: '2027-03' })).toEqual({ months: 18, leaseMonths: 24, short: true });
+    expect(visaRisk(b)).toEqual({ months: 19, leaseMonths: 24, short: true });
+    expect(visaRisk({ ...b, visaExpiry: '2029-09-30' })?.short).toBe(false);
+    expect(visaRisk({ ...b, moveIn: 'March' })).toBeNull();
+    expect(visaRisk(SEED_BRIEF)).toBeNull();
   });
 });
 
@@ -87,7 +89,7 @@ describe('housing: seed and progress', () => {
     expect(SEED_STEPS.every((s) => /^\d{4}-\d{2}-\d{2}$/.test(s.due))).toBe(true);
     expect(new Set(seedAll().map((d) => d.id)).size).toBe(seedAll().length);
     expect(SEED_BRIEF.chips.map((c) => c.id)).toEqual(['stay', 'keihan', 'second', 'rent', 'pets', 'cohab', 'movein']);
-    expect(SEED_BRIEF.rentCap).toBe(60000);
+    expect([SEED_BRIEF.rentCap, SEED_BRIEF.visaExpiry]).toEqual([0, '']);   // public repo: typed in the app, never here
   });
   it('seeds documents for each person and for both', () => {
     expect(docProgress(SEED_DOCS, 'eduardo')).toEqual({ done: 0, total: 5 });

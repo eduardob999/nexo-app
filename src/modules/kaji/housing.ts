@@ -151,14 +151,14 @@ export function overdue(s: HStep, today: string): boolean {
 
 const HELP: Record<number, string> = {
   1: 'Help fix the brief: budget with all up-front costs, route (ourselves or an agent), areas, move-in month, notice periods.',
-  2: 'Work out the monthly and up-front budget for a ¥60,000 rent in Kyoto, with each cost named.',
+  2: 'Work out the monthly and up-front budget at the rent cap in the brief, with each cost named.',
   3: 'Find current listings on SUUMO, HOME\'S, at home and UR that fit the must-haves.',
   4: 'Make the station map: stations on both lines, travel to Uji campus and Yoshida, and Carla\'s commute.',
   5: 'Shortlist the listings: cohabitation allowed, foreigners accepted, under the cap all in, guarantor company accepted.',
   6: 'Draft the contact mail for a viewing and the list of questions and checks for the visit.',
   7: 'List what the application needs from each of us and draft anything that has to be written.',
   8: 'Prepare for screening: emergency contact in Japan, guarantor company, and how to explain the visa dates.',
-  9: 'Check the contract: term, renewal fee, early-cancellation clause, who signs, and an end before July 2028.',
+  9: 'Check the contract: term, renewal fee, early-cancellation clause, who signs, and an end before the visas expire.',
   10: 'List the payments, the insurance and the key handover with dates and amounts.',
   11: 'Make the move-in checklist: utilities, 転入届 within 14 days, residence card, bank, phone, post forwarding, garbage rules.',
   12: 'Find the notice period and leaving rules for both current homes and put the dates on the calendar.',
@@ -178,15 +178,15 @@ export function listingAsk(l: Pick<HListing, 'name' | 'url' | 'area'>, question:
   return out.length > 400 ? out.slice(0, 397) + '...' : out;
 }
 
-// ---- the seed, from the brief of 2026-11-24
+// ---- the seed. This repository is public: the rent cap and the visa date are typed in the app and live only in the household.
 
 export const SEED_BRIEF: HBrief = {
-  part: 'brief', id: 'housing-brief', rentCap: 60_000, moveIn: '2027-02', fallback: '2027-03', visaExpiry: '2028-07-07', leaseYears: 2,
+  part: 'brief', id: 'housing-brief', rentCap: 0, moveIn: '2027-02', fallback: '2027-03', visaExpiry: '', leaseYears: 2,
   chips: [
     { id: 'stay', text: 'Stay at least 2 years', firm: null },
     { id: 'keihan', text: 'Near the Keihan main line', firm: null },
     { id: 'second', text: 'And near the Keihan Uji line or the JR Nara line', firm: null },
-    { id: 'rent', text: 'Rent at most ¥60,000 a month', firm: null },
+    { id: 'rent', text: 'Rent within the cap', firm: null },
     { id: 'pets', text: 'No pets', firm: true },
     { id: 'cohab', text: 'Two unmarried people (二人入居可 or 同棲可)', firm: true },
     { id: 'movein', text: 'Move in February 2027, March as fallback', firm: true },
