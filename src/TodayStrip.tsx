@@ -8,6 +8,25 @@ function gearLine(items: { item: string; why: string }[]) {
   return items.map((g) => <span key={g.item}><b>{g.item}</b> <span className="mut">{g.why}</span></span>);
 }
 
+type WxDay = NonNullable<NonNullable<ReturnType<typeof buildStrip>>['weather']>['days'][number];
+
+function wxDay(d: WxDay) {
+  return (
+    <details key={d.date} className={`wx-day ${d.label === 'Today' ? 'today' : ''} ${d.wet ? 'wet' : ''}`}>
+      <summary>
+        <span className="wx-label">{d.label}</span>
+        <span className="wx-feels">{d.feels ? <><small>feels</small> {d.feels}</> : d.air}</span>
+        <span className={`wx-rain ${d.wet ? 'wet' : d.chance ? 'maybe' : ''}`}>{d.wet ? `Rain ${d.chance}` : d.chance ? 'Maybe rain' : 'Dry'}</span>
+      </summary>
+      <div className="wx-more">
+        {d.chance ? <p><small>Rain hours</small>{d.rain.replace('maybe ', '').split(', ').map((r) => <b key={r} className="wx-run">{r}</b>)}</p> : null}
+        <p><small>Sky</small>{d.text}</p>
+        <p><small>Air</small>{d.air}</p>
+      </div>
+    </details>
+  );
+}
+
 function Banner({ x }: { x: Free }) {
   const conf = x.lab === 'confirm';
   return (
@@ -24,6 +43,8 @@ export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null |
   const bike = cards.some((c) => c.status !== 'done' && !!c.due && c.due.slice(0, 10) === td && BIKE.test(`${c.title ?? ''} ${c.place ?? ''}`));
   const s = buildStrip(info, now, { bike });
   if (!s) return <StudyBlock cards={cards} />;
+  const later = s.weather?.days.filter((d) => d.label !== 'Today') ?? [];
+  const wetLater = later.filter((d) => d.wet);
   const hasRows = s.weather || s.trains || s.days.length || s.events.length;
   return (
     <>
@@ -48,20 +69,16 @@ export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null |
           ) : null}
           {s.weather?.days.length ? (
             <div className="wx">
-              {s.weather.days.map((d) => (
-                <details key={d.date} className={`wx-day ${d.label === 'Today' ? 'today' : ''} ${d.wet ? 'wet' : ''}`}>
+              {s.weather.days.filter((d) => d.label === 'Today').map(wxDay)}
+              {later.length ? (
+                <details className="wx-rest">
                   <summary>
-                    <span className="wx-label">{d.label}</span>
-                    <span className="wx-feels">{d.feels ? <><small>feels</small> {d.feels}</> : d.air}</span>
-                    <span className={`wx-rain ${d.wet ? 'wet' : d.chance ? 'maybe' : ''}`}>{d.wet ? `Rain ${d.chance}` : d.chance ? 'Maybe rain' : 'Dry'}</span>
+                    <span className="wx-label">Next {later.length === 1 ? 'day' : `${later.length} days`}</span>
+                    {wetLater.length ? <span className="wx-rain wet">Rain {wetLater.map((d) => d.label).join(', ')}</span> : null}
                   </summary>
-                  <div className="wx-more">
-                    {d.chance ? <p><small>Rain hours</small>{d.rain.replace('maybe ', '').split(', ').map((r) => <b key={r} className="wx-run">{r}</b>)}</p> : null}
-                    <p><small>Sky</small>{d.text}</p>
-                    <p><small>Air</small>{d.air}</p>
-                  </div>
+                  {later.map(wxDay)}
                 </details>
-              ))}
+              ) : null}
             </div>
           ) : null}
           {s.gear.known ? (
