@@ -38,11 +38,14 @@ import { useEffect, useState } from 'react';
 import type { Card, CardCall, Draft, Entry, NexoStatus, TrainOption, TripStep } from '../types';
 import type { EditRequest } from '../modules/fude/edits';
 import type { TodayInfo } from '../strip';
+import { StudyPage } from '../eco/StudyPage';
+import { studyPageFixture } from './studyFixture';
 import { setEcoSource, type EcoDocs } from '../eco/useEco';
 import { ECO_ORIGIN, type EcoSummary } from '../eco/contract';
 
 /** Invented Kanjiba summaries, relative to the real clock (the tile counts from Date.now()). Never read from Firestore. */
 function ecoFixture(mode: string): EcoDocs {
+  if (mode.startsWith('page-')) return studyPageFixture(mode.slice(5));
   if (mode.startsWith('study-')) return studyFixture(mode);
   if (mode !== 'fresh' && mode !== 'stale') return {};
   const t = Date.now();
@@ -205,7 +208,8 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const s = { count: 2, busy: false, error: '', needsTap: true };
     return <><PendingBar s={s} onFinish={() => {}} /><PreviewApp route={which.slice(0, -'-queued'.length)} /></>;
   }
-  applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none|study-goal)$/.exec(which)?.[1] ?? 'absent');
+  applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none|study-goal|page-(?:full|one|old|none|late))$/.exec(which)?.[1] ?? 'absent');
+  if (which.startsWith('study-eco-')) return <><StudyPage cards={[]} /><TabBar current="browse" draftCount={0} /></>;
   if (which.startsWith('eco-')) {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
   }

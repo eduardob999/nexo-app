@@ -68,6 +68,7 @@ const FudeCardWidget = lazyScreen(() => import('./modules/fude/CardWidget').then
 const KajiModule = lazyScreen(() => import('./modules/kaji').then((m) => m.KajiModule));
 const GuestApp = lazyScreen(() => import('./modules/kaji/GuestApp').then((m) => m.GuestApp));
 const SleepScreen = lazyScreen(() => import('./SleepScreen').then((m) => m.SleepScreen));
+const StudyPage = lazyScreen(() => import('./eco/StudyPage').then((m) => m.StudyPage));
 const Browse = lazyScreen(() => import('./Browse').then((m) => m.Browse));
 const Drafts = lazyScreen(() => import('./Drafts').then((m) => m.Drafts));
 const Chat = lazyScreen(() => import('./Chat').then((m) => m.Chat));
@@ -406,7 +407,7 @@ function OwnerApp() {
   };
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
-  const barTab = ['nexo', 'search', 'shelf', 'trips', 'notes', 'sleep', 'homework'].includes(route.name) ? 'browse' : route.name;
+  const barTab = ['nexo', 'search', 'shelf', 'trips', 'notes', 'sleep', 'homework', 'study'].includes(route.name) ? 'browse' : route.name;
   const tabBar = (
     <TabBar todayCount={cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length}
         browseCount={cards.filter((c) => c.for === 'nexo' && ['nexo', 'close'].includes(nexoSection(c, new Date()))).length + answeredRelays.length} current={barTab} draftCount={drafts.filter((d) => d.status !== 'sent').length} />
@@ -465,6 +466,8 @@ function OwnerApp() {
             onUndo: (d) => { void undoRestDay(user.uid, d); flash('Rest day removed'); },
             onRate: (d, p) => { void rateRest(user.uid, d, p); flash('Rest saved'); },
           }} />
+      ) : tab === 'study' ? (
+        <StudyPage cards={cards} />
       ) : tab === 'homework' ? (
         <FudeModule uid={user.uid} openId={route.name === 'homework' ? route.id : undefined} host={{ markCardDone: (cardId) => markDone(user.uid, cardId), sendBackDraft: (draftId, text) => { const d = drafts.find((x) => x.id === draftId); if (d) { void editDraft(user.uid, d, text); flash('Text sent back to the draft'); window.location.hash = '#/drafts'; } } }} />
       ) : tab === 'kaji' ? (

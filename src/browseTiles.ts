@@ -52,6 +52,7 @@ export function browseTiles({ cards, memos, docs, now, extra, apps }: TileData):
     t('work', 'homework', 'Fude', due ? `Next: ${dueText(due, at)}` : 'Homework and reports', '#/homework', 'pen', { count: work.length, unit: 'open' }),
     t('work', 'chat', 'Live chat', 'Talk to Nexo now', '#/chat', 'chat'),
     t('work', 'web', 'Web', 'Ask and browse', '#/web', 'globe'),
+    t('study', 'study', 'Study', 'Plan, streak and weak spots', '#/study', 'chart'),
     ...study,
     ...extra.map((m) => t('study', m.id, m.name, m.hint, `#/${m.route}`, 'book')),
     t('home', 'kaji/lists', 'Lists', 'Shopping and packing', '#/kaji/lists', 'today'),

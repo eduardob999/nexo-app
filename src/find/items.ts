@@ -57,6 +57,7 @@ export function screenItems(): Item[] {
     go('#/chat', 'Live chat', 'Talk to Nexo now', 'chat', 'message mensaje hablar チャット'),
     go('#/notes', 'Notes', 'Things worth keeping', 'note', 'memo notas apuntes メモ ノート'),
     go('#/sleep', 'Sleep', 'Nights and tonight’s plan', 'moon', 'sueño dormir bed rest descanso 睡眠'),
+    go('#/study', 'Study', 'Plan, streak, reviews ahead and weak spots', 'chart', 'streak heatmap accuracy forecast progress stats kanjiba jlpt estudio racha progreso estadísticas 勉強 学習 統計'),
     go('#/trips', 'Trips', 'Tickets for the trips ahead', 'trip', 'travel train viaje viajes tren 旅行 電車'),
     go('#/shelf', 'Shelf', 'Resources and finished cards', 'shelf', 'done archive resources links recursos archivo terminado 棚 資料'),
     go('#/homework', 'Fude', 'Homework and reports', 'pen', 'fude homework report essay assignment tarea informe 宿題 レポート 筆'),

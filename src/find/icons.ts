@@ -1,5 +1,5 @@
 /** The line icons used by the search and Browse, one path each on a 24 grid. */
-export type IconName = 'card' | 'done' | 'mail' | 'plus' | 'bell' | 'chat' | 'book' | 'moon' | 'screen' | 'home' | 'pen' | 'clock' | 'note' | 'trip' | 'shelf' | 'globe' | 'gear' | 'nexo' | 'today' | 'week' | 'coin' | 'food';
+export type IconName = 'card' | 'done' | 'mail' | 'plus' | 'bell' | 'chat' | 'book' | 'moon' | 'screen' | 'home' | 'pen' | 'clock' | 'note' | 'trip' | 'shelf' | 'globe' | 'gear' | 'nexo' | 'today' | 'week' | 'coin' | 'food' | 'chart';
 
 export const ICONS: Record<IconName, string> = {
   card: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',
@@ -23,5 +23,6 @@ export const ICONS: Record<IconName, string> = {
   today: 'M4 4h16v16H4zM9 12l2 2 4-4',
   coin: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9 8l3 4 3-4M12 12v5M9.5 13h5M9.5 15.2h5',
   food: 'M4 11h16a8 8 0 0 1-5 7.4V20H9v-1.6A8 8 0 0 1 4 11zM9.5 8c0-2 1.500-2 1.500-4M13.500 8c0-2 1.500-2 1.500-4',
+  chart: 'M5 20v-7M12 20V4M19 20v-10',
   week: 'M4 6h16v14H4zM4 11h16M9 3v5M15 3v5',
 };

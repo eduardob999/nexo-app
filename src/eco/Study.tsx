@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { auth } from '../firebase';
 import { cachedRole } from '../role';
 import { loadSettings } from '../settings';
@@ -26,6 +26,8 @@ export interface StudyRow {
   done: number;
   target: number;
   met: boolean;
+  /** The plan gives it minutes today. Always true in the block on Today, which leaves the others out. */
+  planned: boolean;
   /** Lines under the name, plain facts only. */
   lines: string[];
   stale: boolean;
@@ -34,8 +36,8 @@ export interface StudyRow {
   href: string;
 }
 
-/** What the block shows, from the summaries, the plan and the clock. Pure. */
-export function studyView(summaries: StudySummaries, plan: NexoStudyPlan, now: number): {
+/** What the block shows, from the summaries, the plan and the clock. Pure. `page`: the Study page, which lists both apps every day and has the buffer in its own place. */
+export function studyView(summaries: StudySummaries, plan: NexoStudyPlan, now: number, page = false): {
   rows: StudyRow[]; minutes: number; slot: string; allDone: boolean; rest: boolean;
 } {
   const rows: StudyRow[] = (['kanjiba', 'jlpt'] as const).map((app) => {
@@ -45,29 +47,37 @@ export function studyView(summaries: StudySummaries, plan: NexoStudyPlan, now: n
     const stale = !!s && now - s.updatedAt > ECO_STALE_MS;
     const lines: string[] = [];
     if (s && stale) lines.push(`as of ${asOfLabel(s.updatedAt)}`);
-    if (app === 'kanjiba') { const b = bufferLine(s); if (b) lines.push(b); }
-    if (app === 'jlpt' && s?.headline) lines.push(s.headline.slice(0, 80));
+    if (app === 'kanjiba' && !page) { const b = bufferLine(s); if (b) lines.push(b); }
+    // The headline counts "today", so one written on an earlier day is left out.
+    if (app === 'jlpt' && s?.headline && tokyoDay(s.updatedAt) === tokyoDay(now)) lines.push(s.headline.slice(0, 80));
     // Never synced means the app was never opened signed in on any device: say the one step that fixes it.
-    if (!s) lines.push(app === 'jlpt' ? 'Open it once and sign in' : 'Not synced yet');
-    if (p && p.minutes > 0) lines.push(p.note);
+    if (!s) lines.push(page ? 'No numbers from it yet' : app === 'jlpt' ? 'Open it once and sign in' : 'Not synced yet');
+    const planned = (p?.minutes ?? 0) > 0;
+    if (p && (planned || page)) lines.push(p.note);
     return {
-      app, name: app === 'jlpt' ? ECO_JLPT.name : ECO_APPS[app].name, done, target, met: target > 0 && done >= target,
+      app, name: app === 'jlpt' ? ECO_JLPT.name : ECO_APPS[app].name, done, target, met: target > 0 && done >= target, planned,
       lines, stale, asOf: s ? asOfLabel(s.updatedAt) : '', synced: !!s, href: STUDY_START[app],
     };
-  }).filter((r) => (planFor(plan, r.app, now)?.minutes ?? 0) > 0);
+  }).filter((r) => page || r.planned);
   const slots = Object.values(plan.apps).map((a) => a?.slot).filter((x): x is { start: number; end: number } => !!x);
   const slot = slots.length ? `${hhmm(Math.min(...slots.map((x) => x.start)))} to ${hhmm(Math.max(...slots.map((x) => x.end)))}` : '';
   const rest = plan.minutes === 0;
-  return { rows, minutes: plan.minutes, slot, rest, allDone: !rest && rows.length > 0 && rows.every((r) => r.met) };
+  return { rows, minutes: plan.minutes, slot, rest, allDone: !rest && rows.some((r) => r.planned) && rows.every((r) => r.met || !r.planned) };
 }
+
+// A chunk that cannot be loaded (an old page after a deploy) leaves the title without its strip, never Today without a screen.
+const StudyStrip = lazy(() => import('./StudyStrip').then((m) => ({ default: m.StudyStrip }), () => ({ default: () => null })));
+const goLabel = (r: StudyRow) => (r.met ? 'More' : r.planned ? 'Start' : 'Open');
+const Chevron = () => <svg className="study-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>;
 
 function choiceLabel(m: number): string { return m === 0 ? 'Rest' : `${m}`; }
 
 /**
  * The Study block on Today (CONTRACT 10.5): Nexo decides the minutes and the split, each app the items. One row per app
  * with today's progress and a Start link; one line once both targets are met. It also keeps `eco/plan` current, owner only.
+ * Its header opens the Study page, which shows the same block with `page` set: both apps, never collapsed.
  */
-export function StudyBlock({ cards }: { cards: Card[] }) {
+export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: boolean }) {
   const { docs, plan: stored, loaded, now, uid, goal } = useEco(auth.currentUser?.uid);
   const settings = loadSettings();
   const today = tokyoDay(now);
@@ -92,19 +102,24 @@ export function StudyBlock({ cards }: { cards: Card[] }) {
     void writePlan(uid, p).catch(() => {});
   };
   const shown = stored && stored.day === today ? stored : next;
-  const v = studyView(docs, shown, now);
+  const v = studyView(docs, shown, now, page);
   const current = chosen ?? (shown.chosen ?? null);
 
-  if (v.allDone) {
-    return <p className="study-done" role="status"><b>Study done</b><span className="num"> · {v.minutes} min</span></p>;
+  if (v.allDone && !page) {
+    return <a className="study-done" href="#/study"><b>Study done</b><span className="num"> · {v.minutes} min</span><Chevron /></a>;
   }
+  const sub = <span className="study-sub num">{v.rest ? 'Rest day' : `${v.minutes} min today${v.slot ? ` · ${v.slot}` : ''}`}</span>;
   return (
     <section className="study" aria-label="Study">
       <div className="study-head">
-        <span className="study-title">
-          <span className="kicker">Study</span>
-          <span className="study-sub num">{v.rest ? 'Rest day' : `${v.minutes} min today${v.slot ? ` · ${v.slot}` : ''}`}</span>
-        </span>
+        {page ? <h2 className="study-title"><span className="kicker">Plan</span>{sub}</h2> : (
+          <a className="study-title" href="#/study">
+            <span className="study-top"><span className="kicker">Study</span>
+              {docs.kanjiba || docs.jlpt ? <Suspense fallback={null}><StudyStrip docs={docs} now={now} /></Suspense> : null}
+              <Chevron /></span>
+            {sub}
+          </a>
+        )}
         <div className="seg study-seg" role="group" aria-label="Study minutes today">
           {STUDY_CHOICES.map((m) => (
             <button key={m} aria-pressed={current === m || (current == null && m === v.minutes)} onClick={() => pick(m)}>{choiceLabel(m)}</button>
@@ -114,7 +129,7 @@ export function StudyBlock({ cards }: { cards: Card[] }) {
       {v.rows.length ? (
         <ul className="study-rows">
           {v.rows.map((r) => (
-            <li key={r.app} className="study-row" data-app={r.app} data-stale={r.stale ? '' : undefined} data-met={r.met ? '' : undefined}>
+            <li key={r.app} className="study-row" data-app={r.app} data-stale={r.stale ? '' : undefined} data-met={r.met || !r.planned ? '' : undefined}>
               <span className="study-text">
                 <span className="study-name">{r.name}</span>
                 {r.lines.map((l) => (
@@ -123,7 +138,7 @@ export function StudyBlock({ cards }: { cards: Card[] }) {
               </span>
               <span className="study-side">
                 {r.target > 0 ? <span className="study-count num" aria-label={`${r.done} of ${r.target} done`}><b>{r.done}</b>/{r.target}</span> : null}
-                <a className="study-go" href={r.href}>{r.met ? 'More' : 'Start'}</a>
+                <a className="study-go" href={r.href} aria-label={`${goLabel(r)} ${r.name}`}>{goLabel(r)}</a>
               </span>
             </li>
           ))}
