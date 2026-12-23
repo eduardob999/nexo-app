@@ -7,7 +7,7 @@ import { onEnterSend } from './enterkey';
 import { db } from './firebase';
 import { Linkified } from './Linkified';
 import { usePersisted } from './persist';
-import { fit, FULL, hostOf, pan, showField, toPage, WebSession, zoomAt, type Box, type View, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
+import { fit, FULL, hostOf, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
 import './web.css';
 
 const Icon = ({ d, size = 22 }: { d: string; size?: number }) => (
@@ -92,12 +92,15 @@ function Stage({ state, send, onSize, blank, holdSize }: { state: WebState; send
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>(FULL);
-  const [pull, setPull] = useState(0);
+  const scroller = useRef<Scroller>(null as unknown as Scroller);
+  scroller.current ??= new Scroller();
+  const [spotY, setSpotY] = useState({ shown: 0, pull: 0 });
+  const loop = useRef({ id: 0, at: 0 });
   const [dot, setDot] = useState<{ x: number; y: number; k: number } | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
-  const drag = useRef({ moved: false, rest: 0, at: 0, speed: 0, pinch: 0, x: 0, y: 0 });
-  const wheel = useRef({ dy: 0, timer: 0 });
-  const { meta, frame } = state;
+  const drag = useRef({ moved: false, caught: false, at: 0, speed: 0, pinch: 0, x: 0, y: 0 });
+  const wheel = useRef(0);
+  const { meta, at: place, pics } = state;
   const box: Box = { stageW: size.w || 1, stageH: size.h || 1, pageW: meta?.w ?? (size.w || 1), pageH: meta?.h ?? (size.h || 1) };
 
   // The page is laid out for the window at rest. The keyboard and the chat only cover part of it, so the page does not jump.
@@ -119,7 +122,34 @@ function Stage({ state, send, onSize, blank, holdSize }: { state: WebState; send
     return () => ro.disconnect();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setPull(0); }, [frame]);
+  const draw = () => { const { shown, pull } = scroller.current; setSpotY((v) => (v.shown === shown && v.pull === pull ? v : { shown, pull })); };
+  const run = () => {
+    if (loop.current.id) return;
+    loop.current.at = performance.now();
+    const step = (now: number) => {
+      const on = scroller.current.step(Math.min(64, now - loop.current.at), performance.now());
+      loop.current.at = now;
+      draw();
+      loop.current.id = on ? requestAnimationFrame(step) : 0;
+    };
+    loop.current.id = requestAnimationFrame(step);
+  };
+  useEffect(() => () => { cancelAnimationFrame(loop.current.id); loop.current.id = 0; }, []);
+  // Before the picture is painted, so a new one never shows for a moment in the place of the old one.
+  useLayoutEffect(() => {
+    if (place) scroller.current.place(place, pics, performance.now()); else scroller.current.reset();
+    draw();
+    run();
+  }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { scroller.current.more(pics); run(); }, [pics]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Tell the PC how far the page went. */
+  const settle = (speed: number, p: { x: number; y: number }) => {
+    const go = scroller.current.release(speed, performance.now());
+    const from = toPage(view, Math.min(Math.max(p.x, 1), box.stageW - 1), Math.min(Math.max(p.y, 1), box.stageH - 1), box);
+    if (go && from) send({ t: 'scroll', ...from, ...go });
+    run();
+  };
+
   const field = meta?.field;
   useEffect(() => { setView((v) => (field ? showField(v, field, box) : fit(v, box))); }, [field?.y, field?.label, size.h, size.w, box.pageH]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = meta?.tabs.find((t) => t.id === meta.tab)?.url;
@@ -132,7 +162,10 @@ function Stage({ state, send, onSize, blank, holdSize }: { state: WebState; send
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = spot(e);
     fingers.current.set(e.pointerId, p);
-    drag.current = { moved: fingers.current.size > 1, rest: 0, at: e.timeStamp, speed: 0, pinch: apart()?.d ?? 0, ...p };
+    // A finger on a gliding page stops it, and does not press what happens to be under it.
+    const caught = scroller.current.gliding || drag.current.caught && fingers.current.size > 1;
+    if (fingers.current.size === 1) scroller.current.hold();
+    drag.current = { moved: fingers.current.size > 1, caught, at: e.timeStamp, speed: 0, pinch: apart()?.d ?? 0, ...p };
   };
   const move = (e: PointerEvent) => {
     const was = fingers.current.get(e.pointerId);
@@ -152,38 +185,40 @@ function Stage({ state, send, onSize, blank, holdSize }: { state: WebState; send
     d.speed = 0.7 * d.speed + 0.3 * (dy / Math.max(1, e.timeStamp - d.at));
     d.at = e.timeStamp;
     const r = pan(view, was.x - now.x, dy, box);
-    d.rest += r.rest;
     setView(r.view);
-    setPull(d.rest * (box.stageW / box.pageW) * view.z);
+    scroller.current.move(r.rest);
+    draw();
   };
   const up = (e: PointerEvent) => {
     if (!fingers.current.delete(e.pointerId) || fingers.current.size > 0) return;
     const d = drag.current;
     const p = spot(e);
     const on = toPage(view, p.x, p.y, box);
-    if (!d.moved && on) {
+    settle(d.moved && e.timeStamp - d.at < 80 ? d.speed : 0, d);
+    if (!d.moved && !d.caught && on) {
       setDot({ ...p, k: e.timeStamp });
       send({ t: 'tap', ...on });
-      return;
     }
-    // One event for the whole swipe, with a little of its speed carried on.
-    const push = Math.abs(d.rest) > 4 && Math.abs(d.speed) > 0.3 ? d.speed * 300 : 0;
-    const dy = Math.round(d.rest + push);
-    const from = toPage(view, Math.min(Math.max(d.x, 1), box.stageW - 1), Math.min(Math.max(d.y, 1), box.stageH - 1), box);
-    if (Math.abs(dy) > 4 && from) { send({ t: 'scroll', ...from, dy }); window.setTimeout(() => setPull(0), 1500); } else setPull(0);
   };
-  const cancel = (e: PointerEvent) => { fingers.current.delete(e.pointerId); setPull(0); };
+  const cancel = (e: PointerEvent) => { if (fingers.current.delete(e.pointerId) && fingers.current.size === 0) settle(0, drag.current); };
+  const px = (box.stageW / box.pageW) * view.z;
 
   return (
     <div className="web-stage" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
       onWheel={(e) => {
-        const on = toPage(view, spot(e).x, spot(e).y, box);
-        wheel.current.dy += e.deltaY;
-        if (wheel.current.timer || !on) return;
-        wheel.current.timer = window.setTimeout(() => { send({ t: 'scroll', ...on, dy: Math.round(wheel.current.dy) }); wheel.current = { dy: 0, timer: 0 }; }, 180);
+        const p = spot(e);
+        if (!wheel.current) scroller.current.hold();
+        scroller.current.move(e.deltaY);
+        draw();
+        window.clearTimeout(wheel.current);
+        wheel.current = window.setTimeout(() => { wheel.current = 0; settle(0, p); }, 120);
       }}>
       {blank ? <p className="web-blank">Type an address or a search above.</p>
-        : frame ? <img src={frame} alt={`The page ${hostOf(at ?? '')}`} draggable={false} style={{ transform: `translate(${-view.x}px, ${-view.y - pull}px) scale(${view.z})` }} />
+        : place ? (
+          <div className="web-paper" role="img" aria-label={`The page ${hostOf(at ?? '')}`} style={{ transform: `translate(${-view.x}px, ${-view.y - (spotY.shown + spotY.pull) * px}px) scale(${view.z})` }}>
+            {pics.map((p) => <img key={p.url} src={p.url} alt="" draggable={false} decoding="sync" style={{ top: p.y * (box.stageW / box.pageW) }} />)}
+          </div>
+        )
           : <p className="web-blank">Opening the browser on the PC</p>}
       {dot ? <i key={dot.k} className="web-dot" style={{ left: dot.x, top: dot.y }} /> : null}
     </div>
@@ -289,7 +324,7 @@ function ChatPanel({ msgs, onSay }: { msgs: ChatMsg[]; onSay: (t: string) => voi
   );
 }
 
-const START: WebState = { phase: 'connecting', meta: null, frame: null, busy: false };
+const START: WebState = { phase: 'connecting', meta: null, at: null, pics: [], busy: false };
 
 function wireFor(uid: string): Wire {
   const at = (name: string) => doc(db, 'users', uid, 'browser', name);
@@ -298,7 +333,7 @@ function wireFor(uid: string): Wire {
   return {
     put: (d) => setDoc(at('client'), { ...d, q: d.q.map((i) => ({ n: i.n, d: Bytes.fromUint8Array(i.d) })) }),
     watchPc: (on) => onSnapshot(at('pc'), (s) => { if (s.exists() || !s.metadata.fromCache) on(plain(s.data())); }, warn),
-    watchFrame: (on) => onSnapshot(at('frame'), (s) => on(plain(s.data())), warn),
+    watchFrame: (kind, on) => onSnapshot(at(kind), (s) => on(plain(s.data())), warn),
   };
 }
 

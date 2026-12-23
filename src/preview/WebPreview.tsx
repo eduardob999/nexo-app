@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ChatMsg } from '../chatlogic';
 import { WebView } from '../Web';
-import type { WebMeta, WebState } from '../websession';
+import { hold, type Pic, type Place, type WebEvent, type WebMeta, type WebState } from '../websession';
 
 /** An invented page, drawn here, so the preview needs no PC and no session. */
 const PAGE = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="780" height="1300" viewBox="0 0 390 650" font-family="sans-serif">
@@ -9,6 +9,26 @@ const PAGE = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3
 <text x="16" y="110" font-size="24">Sign in</text><text x="16" y="150" font-size="14">Card number</text><rect x="16" y="160" width="358" height="44" fill="none" stroke="#999"/>
 <text x="28" y="188" font-size="16">1234</text><text x="16" y="450" font-size="14">Password</text><rect x="16" y="460" width="358" height="44" fill="none" stroke="#1d5a85" stroke-width="2"/>
 <rect x="16" y="530" width="120" height="44" fill="#1d5a85"/><text x="50" y="558" fill="#fff" font-size="16">Sign in</text></svg>`)}`;
+
+/** A long invented page, cut the way the PC cuts it, for trying the scrolling: `web-scroll` answers a swipe after 0.7 s. */
+const LONG = 6500;
+const slice = (y: number, h: number): Pic => ({
+  page: 'long', y, h, url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="780" height="${h * 2}" viewBox="0 ${y} 390 ${h}" font-family="sans-serif">
+<rect y="${y}" width="390" height="${h}" fill="#fff"/>${Array.from({ length: LONG / 100 }, (_, i) => `<rect x="16" y="${i * 100 + 12}" width="76" height="76" rx="8" fill="hsl(${i * 37} 45% 70%)"/><text x="108" y="${i * 100 + 42}" font-size="18">Item ${i + 1}</text><text x="108" y="${i * 100 + 68}" font-size="14" fill="#555">A line about this item in the list</text>`).join('')}</svg>`)}` });
+
+function ScrollPreview({ base }: { base: WebMeta }) {
+  const first: Place = { page: 'long', y: 0, h: 650, full: LONG, k: 0 };
+  const [state, setState] = useState<WebState>({ phase: 'live', meta: base, at: first, pics: [slice(0, 650), slice(650, 1300)], busy: false });
+  const y = useRef(0);
+  const send = (ev: WebEvent) => {
+    if (ev.t !== 'scroll') return;
+    y.current = Math.min(LONG - 650, Math.max(0, y.current + ev.dy));
+    const at: Place = { ...first, y: y.current, k: ev.k ?? 0 };
+    setTimeout(() => setState((s) => ({ ...s, at, pics: hold(s.pics, slice(at.y, 650)) })), 700);
+    setTimeout(() => setState((s) => ({ ...s, pics: hold(s.pics, slice(at.y + 650, Math.min(1300, Math.max(1, LONG - at.y - 650)))) })), 900);
+  };
+  return <WebView state={state} send={send} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={false} onChat={() => {}} />;
+}
 const MSGS: ChatMsg[] = [
   { id: '1', by: 'you', text: 'Renew the two books due on Friday', ts: '2026-11-05T09:00:00Z', status: 'done' },
   { id: '2', by: 'nexo', text: 'The site asks for your password first. Type it in the page and press Continue.', ts: '2026-11-05T09:01:00Z' },
@@ -24,6 +44,7 @@ export function WebPreview({ which }: { which: string }) {
         : which === 'web-select' ? { ...base, field: { kind: 'select', label: 'Branch', y: 160, h: 44, index: 1, options: ['North', 'Central', 'South'] } }
           : which === 'web-box' ? { ...base, dialog: { type: 'confirm', text: 'Leave without saving?' } }
             : { ...base, ...(which === 'web-notice' ? { notice: 'Downloads are not kept here.' } : {}) };
-  const state: WebState = which === 'web-silent' ? { phase: 'silent', meta: null, frame: null, busy: false } : { phase: 'live', meta, frame: PAGE, busy: false };
+  const state: WebState = which === 'web-silent' ? { phase: 'silent', meta: null, at: null, pics: [], busy: false } : { phase: 'live', meta, at: { page: 'a', y: 0, h: 650, full: 650 }, pics: [{ url: PAGE, page: 'a', y: 0, h: 650 }], busy: false };
+  if (which === 'web-scroll') return <ScrollPreview base={base} />;
   return <WebView state={state} send={() => {}} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={chat} onChat={setChat} />;
 }

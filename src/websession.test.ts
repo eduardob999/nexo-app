@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fit, FULL, hostOf, makeKeys, pan, publicHalf, seal, sessionKey, showField, toPage, unseal, WebSession, zoomAt, type ClientDoc, type FrameDoc, type PcDoc, type WebEvent, type WebState } from './websession';
+import { fit, FULL, hold, hostOf, makeKeys, openPicture, pan, Scroller, publicHalf, seal, sessionKey, showField, toPage, unseal, WebSession, zoomAt, type ClientDoc, type FrameDoc, type PcDoc, type WebEvent, type WebState } from './websession';
 
 const text = (s: string) => new TextEncoder().encode(s);
+const JPG = new Uint8Array([0xff, 0xd8, 1, 2]);
+const headed = (head: object) => { const h = text(JSON.stringify(head)); return new Uint8Array([h.length >> 8, h.length & 255, ...h, ...JPG]); };
 const tick = () => new Promise((r) => setTimeout(r, 15));
 
 /** The PC's side, enough of it to talk to. */
@@ -10,6 +12,7 @@ class Pc {
   writes = 0;
   on: ((d: PcDoc | null) => void) | null = null;
   onFrame: ((d: FrameDoc | null) => void) | null = null;
+  onMore: ((d: FrameDoc | null) => void) | null = null;
   keys: CryptoKeyPair | null = null;
   n = 0;
   got: WebEvent[] = [];
@@ -17,7 +20,7 @@ class Pc {
   wire = {
     put: async (d: ClientDoc) => { this.doc = d; this.writes += 1; },
     watchPc: (on: (d: PcDoc | null) => void) => { this.on = on; return () => { this.on = null; }; },
-    watchFrame: (on: (d: FrameDoc | null) => void) => { this.onFrame = on; return () => { this.onFrame = null; }; },
+    watchFrame: (kind: string, on: (d: FrameDoc | null) => void) => { if (kind === 'more') this.onMore = on; else this.onFrame = on; return () => {}; },
   };
   async answer(ack: number, meta: object, fresh = false) {
     const c = this.doc as ClientDoc;
@@ -69,17 +72,39 @@ describe('session', () => {
     const sid = pc.doc!.sid;
     pc.keys = await makeKeys();
     pc.key = await sessionKey(pc.keys, pc.doc!.pub, sid);
-    pc.onFrame!({ sid, n: 1, d: await seal(pc.key, sid, 'frame', 1, text('jpg')) });
+    pc.onFrame!({ sid, n: 1, d: await seal(pc.key, sid, 'frame', 1, JPG) });
     await tick();
-    expect(state()?.frame ?? null).toBeNull();
+    expect(state()?.pics ?? []).toEqual([]);
     pc.n = 1;
     await pc.answer(0, { tabs: [] });
-    const first = state().frame;
-    expect(first).toMatch(/^blob:/);
+    const first = state().pics;
+    expect(first).toMatchObject([{ url: expect.stringMatching(/^blob:/), y: 0, h: 600 }]);
+    expect(state().at).toMatchObject({ y: 0, h: 600, full: 600 });
     pc.onFrame!({ sid, n: 1, d: new Uint8Array(40) });
     pc.onFrame!({ sid, n: 9, d: new Uint8Array(40) });
     await tick();
-    expect(state().frame).toBe(first);
+    expect(state().pics).toBe(first);
+  });
+  it('puts each piece where it belongs, and waits with the screens below until the page itself is there', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => `blob:${Math.random()}`, revokeObjectURL: () => {} }));
+    const { pc, state } = await open();
+    await pc.answer(0, { tabs: [] });
+    const sid = pc.doc!.sid;
+    const put = async (kind: 'frame' | 'more', n: number, head: object) => {
+      (kind === 'more' ? pc.onMore : pc.onFrame)!({ sid, n, d: await seal(pc.key, sid, kind, n, headed(head)) });
+      await tick();
+    };
+    await put('more', 11, { page: 'a', y: 600, h: 1200, full: 5000, k: 0 });
+    expect(state().pics).toEqual([]);
+    await put('frame', 10, { page: 'a', y: 0, h: 600, full: 5000, k: 0 });
+    expect(state().pics.map((p) => [p.y, p.h])).toEqual([[0, 600], [600, 1200]]);
+    await put('frame', 12, { page: 'a', y: 700, h: 600, full: 5000, k: 1 });
+    expect(state().pics.map((p) => p.y)).toEqual([0, 600, 700]);
+    // It grew without a swipe: something opened, so what was under the window is out of date.
+    await put('frame', 13, { page: 'a', y: 700, h: 600, full: 5300, k: 1 });
+    expect(state().pics.map((p) => p.y)).toEqual([0, 600, 700]);
+    await put('frame', 14, { page: 'b', y: 0, h: 600, full: 600, k: 1 });
+    expect(state()).toMatchObject({ at: { page: 'b' }, pics: [{ page: 'b' }] });
   });
   it('drops waiting input when the PC restarted, and carries on', async () => {
     const { pc, s, state } = await open();
@@ -152,5 +177,105 @@ describe('picture', () => {
   });
   it('names the site', () => {
     expect([hostOf('https://www.example.org/a'), hostOf('')]).toEqual(['example.org', '']);
+  });
+});
+
+describe('pieces of the page', () => {
+  it('reads the place, and a picture without one', () => {
+    const raw = openPicture(headed({ page: 'a', y: 3, h: 4, full: 5, k: 1 }) as Uint8Array<ArrayBuffer>);
+    expect(raw).toEqual({ at: { page: 'a', y: 3, h: 4, full: 5, k: 1 }, jpg: JPG });
+    expect(openPicture(JPG as Uint8Array<ArrayBuffer>)).toEqual({ at: null, jpg: JPG });
+  });
+  it('drops what a new piece covers and what belongs to another page', () => {
+    const p = (page: string, y: number, h: number) => ({ url: `${page}${y}`, page, y, h });
+    expect(hold([p('a', 0, 600), p('a', 600, 1200), p('b', 0, 600)], p('a', 600, 1200)).map((x) => x.url)).toEqual(['a0', 'a600']);
+    let all = [p('a', 0, 600)];
+    for (let i = 1; i < 20; i += 1) all = hold(all, p('a', i * 600, 600));
+    expect(all).toHaveLength(8);
+  });
+});
+
+describe('scrolling on the phone', () => {
+  const at = (y: number, k: number, more = {}) => ({ page: 'a', y, h: 600, full: 5000, k, ...more });
+  const pic = (y: number, h: number) => ({ url: `${y}`, page: 'a', y, h });
+  const held = [pic(0, 600), pic(600, 1200)];
+  const start = () => { const s = new Scroller(); s.place(at(0, 0), held, 0); return s; };
+  const glide = (s: Scroller, now: number) => { let n = 0; while (s.step(16, now + n * 16) && n < 500) n += 1; return n; };
+
+  it('follows the finger at once and tells the PC when it lifts', () => {
+    const s = start();
+    s.hold();
+    s.move(120);
+    expect(s.shown).toBe(120);
+    expect(s.release(0, 0)).toEqual({ dy: 120, k: 1 });
+    expect(s.shown).toBe(120);
+    expect(s.settled).toBe(true);
+  });
+  it('glides on after a flick, slowing down, to where the PC was told to go', () => {
+    const s = start();
+    s.hold();
+    s.move(100);
+    expect(s.release(2, 0)).toEqual({ dy: 750, k: 1 });
+    s.step(16, 16);
+    expect(s.shown - 100).toBeGreaterThan(20);
+    expect(s.gliding).toBe(true);
+    expect(glide(s, 16)).toBeLessThan(200);
+    expect(s.shown).toBe(750);
+  });
+  it('does not jump back for a picture taken before the swipe', () => {
+    const s = start();
+    s.hold(); s.move(300); s.release(0, 0);
+    s.place(at(0, 0), held, 100);
+    expect(s.shown).toBe(300);
+    s.place(at(300, 1), held, 200);
+    expect(s.shown).toBe(300);
+    s.place(at(0, 0), held, 9000);
+    expect(s.shown).toBe(0);
+  });
+  it('waits at the edge of what it holds and goes on when more comes', () => {
+    const s = start();
+    s.hold(); s.move(400); s.release(6, 0);
+    glide(s, 0);
+    expect(s.shown).toBe(1200);
+    expect(s.gliding).toBe(false);
+    s.place(at(2350, 1), [...held, pic(2350, 600)], 300);
+    s.more([...held, pic(2350, 600), pic(1800, 600)]);
+    glide(s, 300);
+    expect(s.shown).toBe(2350);
+  });
+  it('stops under a finger and corrects the PC', () => {
+    const s = start();
+    s.hold(); s.move(100); s.release(2, 0);
+    s.step(16, 16); s.step(16, 32);
+    const there = s.shown;
+    s.hold();
+    const back = s.release(0, 48);
+    expect(back).toEqual({ dy: Math.round(there - 750), k: 2 });
+    expect(Math.abs(s.shown - there)).toBeLessThan(1);
+  });
+  it('goes no further than the page, and gives way where nothing scrolls', () => {
+    const s = start();
+    s.hold(); s.move(-100);
+    expect([s.shown, s.pull]).toEqual([0, -35]);
+    s.release(0, 0);
+    glide(s, 0);
+    expect(s.pull).toBe(0);
+    s.place(at(0, 1, { full: 600, page: 'b' }), [], 0);
+    s.hold(); s.move(80);
+    expect([s.shown, s.pull]).toEqual([0, 80]);
+    s.release(0, 0);
+    s.step(16, 16);
+    expect(s.pull).toBe(80);
+    s.place(at(0, 2, { full: 600, page: 'b' }), [], 200);
+    expect(s.pull).toBe(0);
+  });
+  it('follows the PC when the page moves by itself, and starts over on a new page', () => {
+    const s = start();
+    s.place(at(900, 0), held, 10);
+    expect(s.shown).toBe(900);
+    s.place(at(0, 0, { page: 'c' }), [], 20);
+    expect(s.shown).toBe(0);
+    s.reset();
+    expect(s.k).toBe(0);
   });
 });

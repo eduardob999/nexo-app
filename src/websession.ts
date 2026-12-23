@@ -1,7 +1,8 @@
 /**
  * The app's half of the Web tab: a browser runs on his PC (PM/relaunch/browser.py) and this shows and drives it.
  *
- * Three documents under users/{uid}/browser, each overwritten in place. `client` is written here, `pc` and `frame` there.
+ * Four documents under users/{uid}/browser, each overwritten in place. `client` is written here; `pc`, `frame` (the window)
+ * and `more` (the two screens under it, so a swipe has something to show at once) there.
  * Everything but the numbering is encrypted with a key made for this one session and held in memory only, so what he types
  * and what the pages show cannot be read from Firestore, or from the offline copy on the phone. Nothing here is stored.
  */
@@ -18,24 +19,29 @@ export interface WebMeta {
 }
 export type WebEvent =
   | { t: 'open'; url: string } | { t: 'back' | 'forward' | 'reload' | 'new' | 'blur' }
-  | { t: 'tap'; x: number; y: number } | { t: 'scroll'; x: number; y: number; dx?: number; dy: number }
+  | { t: 'tap'; x: number; y: number } | { t: 'scroll'; x: number; y: number; dx?: number; dy: number; k?: number }
   | { t: 'type'; text: string; replace?: boolean; enter?: boolean } | { t: 'key'; k: string }
   | { t: 'select'; i: number } | { t: 'tab' | 'close'; id: number }
   | { t: 'dialog'; ok: boolean; text?: string } | { t: 'answer'; id: string; ok: boolean };
 
 export type Phase = 'connecting' | 'live' | 'silent' | 'elsewhere' | 'failed';
-export interface WebState { phase: Phase; meta: WebMeta | null; frame: string | null; busy: boolean }
+/** Where the PC's window is on the page, in picture pixels, and the last swipe (`k`) it had carried out by then. */
+export interface Place { page: string; y: number; h: number; full: number; k?: number }
+/** A piece of the page the phone holds, and where on the page it goes. */
+export interface Pic { url: string; page: string; y: number; h: number }
+export interface WebState { phase: Phase; meta: WebMeta | null; at: Place | null; pics: Pic[]; busy: boolean }
 
 export interface PcDoc { sid: string; pub: string; ack: number; n: number; d: Uint8Array }
+export type PicKind = 'frame' | 'more';
 export interface FrameDoc { sid: string; n: number; d: Uint8Array }
 export interface ClientDoc {
-  sid: string; pub: string; opened: number; w: number; h: number; beat: number;
+  sid: string; pub: string; opened: number; w: number; h: number; beat: number; tall: 1;
   q: { n: number; d: Uint8Array }[]; closed?: boolean;
 }
 export interface Wire {
   put(d: ClientDoc): Promise<void>;
   watchPc(on: (d: PcDoc | null) => void): () => void;
-  watchFrame(on: (d: FrameDoc | null) => void): () => void;
+  watchFrame(kind: PicKind, on: (d: FrameDoc | null) => void): () => void;
 }
 
 const INFO = 'nexo-browser-v1';
@@ -70,6 +76,27 @@ export async function unseal(key: CryptoKey, sid: string, kind: string, n: numbe
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12), additionalData: utf8(`${sid}|${kind}|${n}`) }, key, b.slice(12)));
 }
 
+/** The place and the JPEG in a picture document. A picture alone, from a PC that has not been updated, has no place. */
+export function openPicture(raw: Bytes): { at: Place | null; jpg: Bytes } {
+  if (raw[0] === 0xff && raw[1] === 0xd8) return { at: null, jpg: raw };
+  const n = (raw[0] ?? 0) * 256 + (raw[1] ?? 0);
+  return { at: JSON.parse(new TextDecoder().decode(raw.slice(2, 2 + n))) as Place, jpg: raw.slice(2 + n) };
+}
+
+const HELD = 8;
+/** The pieces to keep once `pic` arrives, newest last: same page only, and nothing it covers whole. */
+export function hold(pics: Pic[], pic: Pic): Pic[] {
+  return [...pics.filter((p) => p.page === pic.page && (p.y < pic.y - 1 || p.y + p.h > pic.y + pic.h + 1)), pic].slice(-HELD);
+}
+
+/** Wait until a picture can be drawn, so the one under it is not replaced by a blank for a moment. */
+async function drawable(url: string): Promise<void> {
+  if (typeof Image === 'undefined') return;
+  const im = new Image();
+  im.src = url;
+  await im.decode().catch(() => {});
+}
+
 export class WebSession {
   private sid = '';
   private keys: CryptoKeyPair | null = null;
@@ -80,8 +107,8 @@ export class WebSession {
   private q: { n: number; d: Uint8Array }[] = [];
   private opened = 0;
   private seenPc = 0;
-  private seenFrame = 0;
-  private heldFrame: FrameDoc | null = null;
+  private seenFrame = { frame: 0, more: 0 };
+  private heldFrame = new Map<PicKind, FrameDoc>();
   private stops: (() => void)[] = [];
   private timers: ReturnType<typeof setInterval>[] = [];
   private silent: ReturnType<typeof setTimeout> | undefined;
@@ -89,7 +116,7 @@ export class WebSession {
   private dirty = false;
   private over = false;
   private chain: Promise<void> = Promise.resolve();
-  state: WebState = { phase: 'connecting', meta: null, frame: null, busy: false };
+  state: WebState = { phase: 'connecting', meta: null, at: null, pics: [], busy: false };
 
   constructor(private wire: Wire, private size: { w: number; h: number }, private on: (s: WebState) => void) {}
 
@@ -103,7 +130,7 @@ export class WebSession {
     this.sid = `${this.opened.toString(36)}-${toB64(crypto.getRandomValues(new Uint8Array(9)).buffer).replace(/[+/=]/g, '')}`;
     this.stops = [
       this.wire.watchPc((d) => this.inOrder(() => this.onPc(d))),
-      this.wire.watchFrame((d) => this.inOrder(() => this.onFrame(d))),
+      ...(['frame', 'more'] as const).map((kind) => this.wire.watchFrame(kind, (d) => this.inOrder(() => this.onFrame(kind, d)))),
     ];
     this.write();
     this.timers = [setInterval(() => this.write(), BEAT_MS)];
@@ -131,7 +158,7 @@ export class WebSession {
       if (this.peer) this.q = [];
       this.peer = d.pub;
       this.seenPc = 0;
-      this.seenFrame = 0;
+      this.seenFrame = { frame: 0, more: 0 };
     }
     if (d.n <= this.seenPc) return;
     const meta = JSON.parse(new TextDecoder().decode(await unseal(this.key as CryptoKey, this.sid, 'pc', d.n, d.d))) as WebMeta;
@@ -140,22 +167,36 @@ export class WebSession {
     this.q = this.q.filter((i) => i.n > d.ack);
     this.set({ phase: 'live', meta });
     if (had > 0 && this.q.length === 0) this.write();   // so nothing he typed stays in the document, sealed or not
-    const f = this.heldFrame;
-    if (f) { this.heldFrame = null; await this.onFrame(f); }
+    const held = [...this.heldFrame];
+    this.heldFrame.clear();
+    for (const [kind, f] of held) await this.onFrame(kind, f);
   }
 
   /** Called when the PC ended the session, for example after the phone was away; the tab opens a new one. */
   onLost: (() => void) | undefined;
 
-  private async onFrame(d: FrameDoc | null): Promise<void> {
-    if (!d || d.sid !== this.sid || d.n <= this.seenFrame) return;
-    if (!this.key) { this.heldFrame = d; return; }
-    const jpg = await unseal(this.key, this.sid, 'frame', d.n, d.d);
+  private async onFrame(kind: PicKind, d: FrameDoc | null): Promise<void> {
+    if (!d || d.sid !== this.sid || d.n <= this.seenFrame[kind]) return;
+    if (!this.key) { this.heldFrame.set(kind, d); return; }
+    const { at, jpg } = openPicture(await unseal(this.key, this.sid, kind, d.n, d.d));
     if (this.over) return;
-    this.seenFrame = d.n;
-    const old = this.state.frame;
-    this.set({ frame: URL.createObjectURL(new Blob([jpg], { type: 'image/jpeg' })) });
-    if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+    const h = this.state.meta?.h ?? this.size.h;
+    const place = at ?? { page: '', y: 0, h, full: h };
+    const was = this.state.at;
+    // The screens under a page he has already left, or under one whose own picture has not come yet: kept until the next one.
+    if (kind === 'more' && place.page !== was?.page) { this.heldFrame.set(kind, d); return; }
+    this.seenFrame[kind] = d.n;
+    const url = URL.createObjectURL(new Blob([jpg], { type: 'image/jpeg' }));
+    await drawable(url);
+    if (this.over) { URL.revokeObjectURL(url); return; }
+    // The page changed its length without being scrolled, so what is held from under the window is no longer true.
+    const shifted = kind === 'frame' && was?.page === place.page && was.k === place.k && Math.abs(was.full - place.full) > 2;
+    const pics = hold(shifted ? this.state.pics.filter((p) => p.y < place.y) : this.state.pics, { url, page: place.page, y: place.y, h: place.h });
+    const gone = this.state.pics.filter((p) => !pics.includes(p));
+    this.set({ pics, ...(kind === 'frame' ? { at: place } : {}) });
+    if (gone.length > 0) setTimeout(() => gone.forEach((p) => URL.revokeObjectURL(p.url)), 1000);
+    const under = this.heldFrame.get('more');
+    if (kind === 'frame' && under) { this.heldFrame.delete('more'); await this.onFrame('more', under); }
   }
 
   send(ev: WebEvent): void {
@@ -180,7 +221,7 @@ export class WebSession {
     if (!this.sid || (this.over && !closed)) return;
     if (this.writing && !closed) { this.dirty = true; return; }
     this.writing = true;
-    const doc: ClientDoc = { sid: this.sid, pub: this.pub, opened: this.opened, ...this.size, beat: Date.now(), q: this.q, ...(closed ? { closed, q: [] } : {}) };
+    const doc: ClientDoc = { sid: this.sid, pub: this.pub, opened: this.opened, ...this.size, beat: Date.now(), tall: 1, q: this.q, ...(closed ? { closed, q: [] } : {}) };
     void this.wire.put(doc).catch(() => {}).then(() => {
       this.writing = false;
       if (this.dirty) { this.dirty = false; this.write(); }
@@ -201,7 +242,7 @@ export class WebSession {
     this.over = true;
     this.q = [];
     if (say) this.write(true);
-    if (this.state.frame) URL.revokeObjectURL(this.state.frame);
+    this.state.pics.forEach((p) => URL.revokeObjectURL(p.url));
     this.key = null;
     this.keys = null;
   }
@@ -250,6 +291,122 @@ export function showField(v: View, f: { y: number; h: number }, b: Box): View {
   const bottom = (f.y + f.h) * s;
   if (top >= v.y + 8 && bottom <= v.y + b.stageH - 8) return fit(v, b);
   return fit({ ...v, y: top - Math.max(8, (b.stageH - (bottom - top)) / 2) }, b);
+}
+
+const GLIDE = 325;          // ms; how long a flick takes to run out, as phones do it
+const STALE = 4000;         // ms; after this a picture is believed even if it does not know about the last swipe
+
+/**
+ * The phone's own scrolling. The picture follows the finger and glides on its own; the PC is told once, when the finger
+ * lifts, how far the page should go, and its next picture only corrects what is shown here. All in picture pixels.
+ */
+export class Scroller {
+  /** Where the top of the window is on the page, as he sees it. */
+  shown = 0;
+  /** How far the picture is pulled away from its place because the page has nowhere to go. */
+  pull = 0;
+  /** Number of the last swipe sent. */
+  k = 0;
+  private base = 0;         // where the PC's window is once it has done every swipe sent
+  private rest = 0;         // dragged and not sent yet
+  private down = false;
+  private page = '';
+  private h = 1;
+  private max = 0;
+  private sentAt = 0;
+  private speed = 0;
+  private lo = 0;
+  private hi = 0;
+
+  private in(y: number): number { return clamp(y, 0, this.max); }
+  private get far(): boolean { return Math.abs(this.shown - this.in(this.base)) > 1; }
+  /** Still running by itself, as opposed to waiting at the edge of what the phone holds. */
+  get gliding(): boolean { return !this.down && this.far && Math.abs(this.speed) > 0.05; }
+  get settled(): boolean { return !this.down && !this.far && this.pull === 0; }
+
+  /** A new session: nothing sent to it yet. */
+  reset(): void { Object.assign(this, { shown: 0, pull: 0, k: 0, base: 0, rest: 0, down: false, page: '', max: 0, speed: 0 }); }
+
+  /** What the phone holds around the window, without gaps: the glide stops there until more arrives. */
+  private reach(pics: Pic[]): void {
+    this.lo = this.hi = this.shown + this.h / 2;
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const p of pics) {
+        if (p.page !== this.page || p.y > this.hi + 2 || p.y + p.h < this.lo - 2) continue;
+        if (p.y < this.lo) { this.lo = p.y; grew = true; }
+        if (p.y + p.h > this.hi) { this.hi = p.y + p.h; grew = true; }
+      }
+    }
+  }
+
+  place(at: Place, pics: Pic[], now: number): void {
+    const known = at.k === undefined || at.k >= this.k || now - this.sentAt > STALE;
+    const still = !this.down && !this.far;
+    this.h = at.h;
+    this.max = Math.max(0, at.full - at.h);
+    if (at.page !== this.page) {
+      this.page = at.page;
+      this.base = this.shown = at.y;
+      this.rest = this.pull = this.speed = 0;
+    } else if (known) {
+      this.base = at.y;
+      if (this.down) this.follow(); else { this.pull = 0; if (still) this.shown = this.in(at.y); }
+    }
+    this.reach(pics);
+  }
+
+  /** New pieces arrived without the window having moved. */
+  more(pics: Pic[]): void { this.reach(pics); }
+
+  /** A finger lands. Whatever was still gliding stops there. */
+  hold(): void {
+    this.rest = this.shown - this.base;
+    this.down = true;
+    this.speed = 0;
+  }
+
+  move(dy: number): void { this.rest += dy; this.follow(); }
+
+  private follow(): void {
+    const y = this.base + this.rest;
+    this.shown = this.in(y);
+    // Nothing to scroll here may mean that a part of the page scrolls instead, so the picture gives way fully.
+    this.pull = (y - this.shown) * (this.max > 0 ? 0.35 : 1);
+  }
+
+  /** The finger lifts at `speed` (pixels per ms). How far the PC should scroll, or null when it is already there. */
+  release(speed: number, now: number): { dy: number; k: number } | null {
+    this.down = false;
+    if (Math.abs(speed) > 0.3) this.rest += speed * GLIDE;
+    const dy = Math.round(this.rest);
+    this.rest = 0;
+    if (Math.abs(dy) <= 4) { this.shown = this.in(this.base); this.pull = 0; return null; }
+    this.base = this.in(this.base + dy);
+    this.speed = speed;
+    this.sentAt = now;
+    this.k += 1;
+    return { dy, k: this.k };
+  }
+
+  /** One step of the glide. False when there is nothing left to move for now. */
+  step(ms: number, now: number): boolean {
+    if (this.down) return false;
+    const k = 1 - Math.exp(-ms / GLIDE);
+    const to = this.in(this.base);
+    const left = to - this.shown;
+    // Never slower than 40 pixels a second, so the last few do not take a second to creep in.
+    let next = this.shown + Math.sign(left) * Math.min(Math.abs(left), Math.max(Math.abs(left) * k, ms * 0.04));
+    // It may be past the edge already, where the finger took it; it only never runs further out by itself.
+    if (next > this.shown) next = Math.max(this.shown, Math.min(next, this.hi - this.h)); else next = Math.min(this.shown, Math.max(next, this.lo));
+    if (to === next) next = to;
+    this.speed = (next - this.shown) / Math.max(1, ms);
+    const moved = next !== this.shown;
+    this.shown = next;
+    const held = this.max === 0 && now - this.sentAt < 1500;    // until the PC answers
+    if (this.pull !== 0 && !held) this.pull = Math.abs(this.pull) < 0.5 ? 0 : this.pull * Math.exp(-ms / 80);
+    return moved || this.pull !== 0;
+  }
 }
 
 export function hostOf(url: string): string {
