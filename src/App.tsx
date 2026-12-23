@@ -132,7 +132,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: 
   );
 }
 
-/** Upload the files chosen in the Add sheet onto the card just made. Runs after the sheet has closed. */
+/** Upload the files chosen in the Add sheet onto the card just made. Not after the server has it: with no connection that never comes, and the photo has to be kept on the phone at once. */
 async function uploadNewCardFiles(uid: string, cardId: string, files: File[]): Promise<void> {
   if (files.length === 0) return;
   try {
@@ -429,7 +429,7 @@ function OwnerApp() {
           settings, onSettings: changeSettings }} />
     </Suspense>
   ) : null;
-  const addSheet = adding ? <AddSheet initialText={addText} day={addDay} onClose={() => { setAdding(false); setAddText(''); setAddDay(undefined); }} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null;
+  const addSheet = adding ? <AddSheet initialText={addText} day={addDay} onClose={() => { setAdding(false); setAddText(''); setAddDay(undefined); }} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).catch(() => flash('Card not saved', 'warn')); void uploadNewCardFiles(user.uid, id, files); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null;
   // Messages, the search and the Add sheet sit beside the screen, not in it, so a change of screen does not take them away.
   const shell = (screen: ReactNode) => <><ToastHost />{screen}{addSheet}{findSheet}{moving ? <Suspense fallback={null}><LaterSheet card={moving} now={new Date()} onMove={(due) => move(moving, due)} onClose={() => setMoving(null)} /></Suspense> : null}</>;
 
@@ -551,7 +551,8 @@ function OwnerApp() {
             void (async () => {
               try {
                 await queueFiles(user.uid, shared.files, { target: { cardId: card.id } });
-                if (shared.text) await addEntry(user.uid, card, shared.text);
+                // Not waited for: with no connection the server never answers, and the text is already on the phone.
+                if (shared.text) addEntry(user.uid, card, shared.text).catch(() => flash('The shared text was not saved', 'warn'));
                 flash(`Attached to ${card.title ?? 'the card'}`);
                 setShared(null);
                 window.location.hash = `#/card/${card.id}`;
@@ -560,7 +561,7 @@ function OwnerApp() {
             })();
           }} /></Suspense>
       ) : null}
-      {addingShared ? <AddSheet initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null}
+      {addingShared ? <AddSheet initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).catch(() => flash('Card not saved', 'warn')); void uploadNewCardFiles(user.uid, id, files); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null}
       {confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard"
         onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}
     </>,
