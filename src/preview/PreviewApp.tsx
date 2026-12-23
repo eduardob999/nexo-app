@@ -7,6 +7,7 @@ import { ShareSheet } from '../ShareSheet';
 import { Browse } from '../Browse';
 import { KajiView } from '../modules/kaji';
 import { toShared, type SharedNight } from '../modules/kaji/sharedsleep';
+import type { TimerDoc } from '../modules/kaji/sharedtimer';
 import { GuestView } from '../modules/kaji/GuestApp';
 import { Sky } from '../sky/Sky';
 import { classify, skyState } from '../sky/sky';
@@ -242,7 +243,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which.startsWith('guest')) {
     // guest-<tab>-<lang>: the app a household member gets, as Mia.
     const fx = kajiFixture();
-    const data = { ...fx.data, me: 'b' };
+    const data = { ...fx.data, me: 'b', timers: previewTimers(which) };
     const [, tab = 'today', lang = 'es'] = which.split('-');
     const lists = { lists: [{ id: 'l0', title: 'Daiso', at: 0, by: 'a' }, { id: 'l1', title: 'Compras', at: 1, by: 'a' }], items: [{ id: 'd1', listId: 'l0', text: 'El coagulante para el aceite', done: false, by: 'a', at: 1, price: 110 }, { id: 'i1', listId: 'l1', text: 'Leche', done: false, by: 'a', at: 1 }, { id: 'i2', listId: 'l1', text: 'Arroz', done: true, by: 'b', at: 0, doneAt: 5 }] };
     const ledger = [{ id: 'm1', at: Date.parse('2026-11-18T12:00:00+09:00'), by: 'a', paidBy: 'a', amount: 4280, text: 'Supermercado', kind: 'expense' as const }];
@@ -252,7 +253,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which.startsWith('kaji')) {
     const fx = kajiFixture();
     const member = which.includes('member');
-    const data = member ? { ...fx.data, me: 'b' } : fx.data;
+    const data = { ...fx.data, ...(member ? { me: 'b' } : {}), timers: previewTimers(which) };
     const actions = fx.actions;
     const previewAsks = member ? [{ id: 'q1', kind: 'plan' as const, text: 'Cena en la estación el sábado 28', when: 1, by: 'b', byName: 'Mia', at: 1, state: 'sent' as const }, { id: 'q2', kind: 'question' as const, text: 'A qué hora es tu clase el jueves', by: 'b', byName: 'Mia', at: 0, state: 'done' as const }] : undefined;
     const tab = (which.split('-')[1] ?? 'today') as 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chores' | 'lists' | 'money' | 'house' | 'food' | 'more';
@@ -671,6 +672,16 @@ function ToastFire() {
     return () => window.clearTimeout(id);
   }, []);
   return null;
+}
+
+/** Shared chore timers, invented: `kaji-today-en-timer` (both timing), `-paused` (mine paused, theirs without a chore), `-other` (only theirs). */
+function previewTimers(which: string): TimerDoc[] {
+  const now = Date.now(), min = 60_000;
+  const one = (uid: string, taskId: string, ago: number, paused?: number): TimerDoc => ({ id: `timer-${uid}`, kind: 'kaji-timer', uid, v: 1, runs: { r1: { taskId, createdAt: now - ago * min, startedAt: now - ago * min, pausedAt: paused === undefined ? null : now - paused * min, changedAt: now - ago * min, device: 'phone-demo' } } });
+  if (which.endsWith('-timer')) return [one('a', 'platos', 12), one('b', 'aspirar', 8)];
+  if (which.endsWith('-paused')) return [one('a', 'aspirar', 75, 5), one('b', '', 95, 3)];
+  if (which.endsWith('-other')) return [one('b', 'aspirar', 8)];
+  return [];
 }
 
 /** Two weeks of invented nights for the two of them, for Kaji > Sleep. */

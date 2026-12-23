@@ -30,6 +30,7 @@ import { watchAwards, addNotToday, answerSwap, clearAway, createHousehold, invit
   watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchFood, adjustPortions, saveDish, saveReserve, watchSettings, watchSurvey, watchSwaps, watchTasks,
   type BusyDoc, type HouseholdDoc, type NotToday, type PlanDoc, type Swap } from './store';
 import { dayKey, MIN, weekday } from './time';
+import { finishRun } from './timerstore';
 import { TodayScreen } from './TodayScreen';
 import type { KajiActions, KajiData } from './ui';
 import { WeekScreen } from './WeekScreen';
@@ -172,9 +173,13 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       logDone: async (taskId, minutes, r, o) => {
         const f = forBonus.current;
         const bonus = suggestFor(taskId, Date.now(), f.log, f.tasks, f.members, f.plan)?.uid === uid;
-        await logEvent(hid, { ...(bonus ? { bonus } : {}), taskId, uid, kind: 'done', at: Date.now(), minutes, planned: o?.planned ?? false, ...(o?.start !== undefined ? { start: o.start } : {}), ...(o?.custom ? { custom: o.custom.slice(0, 80) } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.dislike ? { dislike: r.dislike } : {}), ...(r.enjoyment ? { enjoyment: r.enjoyment } : {}), ...(r.note?.trim() ? { note: r.note.trim().slice(0, 500) } : {}) });
+        const at = o?.run?.at ?? Date.now();
+        const main: Omit<LogEvent, 'id'> = { ...(bonus ? { bonus } : {}), taskId, uid, kind: 'done', at, minutes, planned: o?.planned ?? false, ...(o?.start !== undefined ? { start: o.start } : {}), ...(o?.custom ? { custom: o.custom.slice(0, 80) } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.dislike ? { dislike: r.dislike } : {}), ...(r.enjoyment ? { enjoyment: r.enjoyment } : {}), ...(r.note?.trim() ? { note: r.note.trim().slice(0, 500) } : {}) };
         // a bundled chore done in the same go is logged as done by the same person, so its frequency and the balance stay right
-        for (const w of o?.with ?? []) await logEvent(hid, { taskId: w.taskId, uid, kind: 'done', at: Date.now(), minutes: w.minutes, planned: true, ...(o?.start !== undefined ? { start: o.start } : {}) });
+        const riders = (o?.with ?? []).map((w): Omit<LogEvent, 'id'> => ({ taskId: w.taskId, uid, kind: 'done', at, minutes: w.minutes, planned: true, ...(o?.start !== undefined ? { start: o.start } : {}) }));
+        // all sent at once: with no signal a write is only confirmed later, and waiting for the first would lose the others
+        if (o?.run) await finishRun(hid, uid, o.run.id, [main, ...riders], o.run.end);
+        else await Promise.all([main, ...riders].map((e) => logEvent(hid, e)));
       },
       rate: async (id, r) => rateEvent(hid, id, r),
       undo: async (id) => undoLog(hid, id),

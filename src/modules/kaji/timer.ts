@@ -1,7 +1,18 @@
 import type { LogEvent } from './model';
 
-/** One running timer per device. Kept in localStorage so a reload does not lose it. */
-export interface Running { taskId: string; itemId?: string | undefined; start: number; pausedAt?: number | undefined }
+/**
+ * One running timer. The shared one lives in the household (sharedtimer.ts); this is the copy each device keeps in localStorage, so a
+ * reload or no signal does not lose it. The first four fields are what older app versions read and write: keep them.
+ */
+export interface Running {
+  taskId: string; itemId?: string | undefined; start: number; pausedAt?: number | undefined;
+  /** Its id in the shared document, whose it is, and when it was first started. */
+  run?: string; uid?: string; created?: number;
+  /** The server has it: if it is missing there later, it ended elsewhere. */
+  synced?: boolean;
+  /** Started by an app version that did not share timers. */
+  legacy?: boolean;
+}
 const KEY = 'kaji.timer';
 
 export function loadTimer(): Running | null {

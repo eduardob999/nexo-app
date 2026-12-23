@@ -22,14 +22,17 @@ export interface KajiData {
   now: number;
   /** Food documents (food.ts); absent until they have been read, so nothing reads as an empty kitchen. */
   food?: import('./food').FoodDoc[];
+  /** Preview only: invented shared timers, kept in memory and never written. */
+  timers?: import('./sharedtimer').TimerDoc[];
 }
 
 export interface Ratings { effort?: number; dislike?: number; enjoyment?: number; note?: string; minutes?: number }
 
 /** What the screens can do. The live module wires these to Firestore; the preview wires them to nothing. */
 export interface KajiActions {
-  /** `with`: chores done in the same go (a wash that carried the sink), each logged as done by the same person with its share of the minutes. */
-  logDone: (taskId: string, minutes: number, ratings: Ratings, opts?: { start?: number; planned?: boolean; custom?: string; with?: { taskId: string; minutes: number }[] }) => Promise<void>;
+  /** `with`: chores done in the same go (a wash that carried the sink), each logged as done by the same person with its share of the minutes.
+   * `run`: the shared timer this finishes. Its end is written with the entry, and the entry's id comes from it, so it is logged once. */
+  logDone: (taskId: string, minutes: number, ratings: Ratings, opts?: { start?: number; planned?: boolean; custom?: string; with?: { taskId: string; minutes: number }[]; run?: { id: string; at: number; end: import('./sharedtimer').RunPatch } }) => Promise<void>;
   /** Fill in or change the ratings and the comment of something already logged (the person's own entry only). */
   rate: (eventId: string, ratings: Ratings) => Promise<void>;
   undo: (eventId: string) => Promise<void>;

@@ -45,6 +45,7 @@ export function kajiFixture(now = NOW): { data: KajiData; actions: KajiActions }
   const data: KajiData = {
     hid: 'h', me: 'a', house: { name: 'Casa', members: { a: 'owner', b: 'member' }, createdAt: now - 30 * DAY, names: { a: 'Eduardo', b: 'Mia' } },
     members, tasks: SEED, log, survey, settings: DEFAULT_SETTINGS, away, presence, busy, plan: out.items, unplaced: out.unplaced, swaps: [], estimates, now,
+    timers: [],
     food: [
       { id: 'food-pizza', kind: 'kaji-food', dishId: 'pizza', freezer: 2 },
       { id: 'food-chicken-soup', kind: 'kaji-food', dishId: 'chicken-soup', fridge: 2, freezer: 1 },

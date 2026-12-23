@@ -8,23 +8,26 @@ import { isActionAsk, previewActions, type ActionAsk } from './actions';
 import type { StoredAsk } from './asks';
 import { requestUndo, sendAction, watchAsks, type KList } from './store';
 import { HowLongSheet, KindSheet, LogSheet, RateSheet } from './Sheets';
-import { customTask, eventFromTimer, isOpenTimer, startOpenTimer, type Kind } from './quicklog';
+import { customTask, eventFromTimer, isOpenTimer, OPEN_TASK, type Kind } from './quicklog';
 import { DismissSheet, RescheduleSheet } from './MoveSheets';
 import { FoodStrip } from './FoodStrip';
 import { HomeStrip } from './HomeStrip';
-import { clockText, elapsedMin, endAt, loadTimer, pauseTimer, recentAnswers, resumeTimer, saveTimer, type Running } from './timer';
+import { capMinutes, logIdOf } from './sharedtimer';
+import { clockText, elapsedMin, endAt, recentAnswers, type Running } from './timer';
+import { useTimer } from './useTimer';
 import { bundleSplit, nexoPick, swapItem } from './planner';
 import { clockLabel } from './time';
 import type { KajiActions, KajiData, Ratings } from './ui';
 import { latestSwap, memberColor, recentDone, swapButtonState, taskName, todayFor, withNames as withLabel } from './view';
 
-type Flow = { step: 'minutes'; task: TaskType; item: PlannedItem | null; start?: number; est?: number } | { step: 'rate'; task: TaskType; item: PlannedItem | null; minutes: number; start?: number } | { step: 'log' } | { step: 'kind'; start: number; end: number } | { step: 'later'; task: TaskType; event: LogEvent; minutes?: number } | { step: 'reschedule'; task: TaskType; item: PlannedItem } | { step: 'dismiss'; task: TaskType; item: PlannedItem } | null;
+type Flow = { step: 'minutes'; task: TaskType; item: PlannedItem | null; start?: number; est?: number } | { step: 'rate'; task: TaskType; item: PlannedItem | null; minutes: number } | { step: 'timed'; task: TaskType; item: PlannedItem | null; minutes: number; logged: number; run: string } | { step: 'log' } | { step: 'kind'; run: Running; end: number } | { step: 'later'; task: TaskType; event: LogEvent; minutes?: number } | { step: 'reschedule'; task: TaskType; item: PlannedItem } | { step: 'dismiss'; task: TaskType; item: PlannedItem } | null;
 
 /** `askPreview` marks the preview harness: asks are invented and nothing is written. `actionPreview` picks which invented guest actions
  * show ('off' is tonight's truth: the backend switch is off). */
 export function TodayScreen({ data, actions, lang, rand = Math.random, askPreview, actionPreview = 'off', previewLists, onFood }: { data: KajiData; actions: KajiActions; lang: Lang; rand?: () => number; askPreview?: StoredAsk[]; actionPreview?: 'off' | 'on'; previewLists?: KList[]; onFood?: () => void }) {
-  const [running, setRunning] = useState<Running | null>(() => loadTimer());
-  const [tick, setTick] = useState(() => Date.now());
+  const timer = useTimer(data.hid, data.me, data.log, data.timers);
+  const { running, others: othersTiming } = timer;
+  const [, setTick] = useState(0);
   const [flow, setFlow] = useState<Flow>(null);
   const [undo, setUndo] = useState<{ id: string; label: string } | null>(null);
   const [sendingSwap, setSendingSwap] = useState<string | null>(null);
@@ -58,11 +61,13 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
     }
     await requestUndo(data.hid, id);
   };
+  // the clock on screen moves by itself; nothing is written while a timer runs
+  const every = running ? (running.pausedAt === undefined ? 1000 : 0) : othersTiming.length ? 20_000 : 0;
   useEffect(() => {
-    if (!running) return undefined;
-    const i = window.setInterval(() => setTick(Date.now()), 1000);
+    if (!every) return undefined;
+    const i = window.setInterval(() => setTick((n) => n + 1), every);
     return () => window.clearInterval(i);
-  }, [running]);
+  }, [every]);
   useEffect(() => {
     if (!undo) return undefined;
     const i = window.setTimeout(() => setUndo(null), 8000);
@@ -86,27 +91,41 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   };
   const nexoSlot = (item: PlannedItem) => nexoPick({ now: Math.max(Date.now(), data.now), horizonDays: 7, tasks: data.tasks, members: data.members, estimates: data.estimates, log: data.log, busy: data.busy, existing: data.plan, settings: data.settings, awayUntil: data.away, presence: data.presence }, item);
 
-  const start = (item: PlannedItem) => { const r = { taskId: item.taskId, itemId: item.id, start: Date.now() }; saveTimer(r); setRunning(r); };
-  const startOpen = () => { const r = startOpenTimer(Date.now()); saveTimer(r); setRunning(r); };
-  const kindPicked = async (k: Kind, r: Running, end: number) => {
+  const start = (item: PlannedItem) => timer.start(item.taskId, item.id);
+  const startOpen = () => timer.start(OPEN_TASK);
+  /** Logged the moment he presses Finish, so nothing is lost if the form is never filled in; the form then adds to that same entry. */
+  const finishTimed = (r: Running, end: number, task: TaskType, item: PlannedItem | null, custom?: string) => {
+    const minutes = capMinutes(elapsedMin(r.start, end));
+    const split = bundleSplit(item, minutes);
+    void actions.logDone(task.id, capMinutes(split.main), {}, { planned: item !== null, start: r.start, ...(custom ? { custom } : {}), ...(split.with.length ? { with: split.with.map((w) => ({ ...w, minutes: capMinutes(w.minutes) })) } : {}), run: timer.finish(r) })
+      .catch(() => { /* finished on another device first: that entry stands, and the form still adds to it */ });
+    if (custom) setUndo({ id: '', label: `${custom} · ${minutes} ${t(lang, 'minutes')}` });
+    else setFlow({ step: 'timed', task, item, minutes, logged: minutes, run: r.run as string });       // he asked: finishing a timed chore always opens the form
+  };
+  const amend = (f: { task: TaskType; item: PlannedItem | null; minutes: number; logged: number; run: string }, r: Ratings) => {
     setFlow(null);
-    const ev = eventFromTimer(r, end, data.me, k);
-    if (k.kind === 'custom') { stop(); await actions.logDone(ev.taskId, ev.minutes, {}, { planned: false, start: r.start, custom: ev.custom ?? k.name }); setUndo({ id: '', label: `${k.name} · ${ev.minutes} ${t(lang, 'minutes')}` }); return; }
+    const changed = f.minutes !== f.logged;
+    const split = bundleSplit(f.item, f.minutes);
+    if (changed || r.effort || r.dislike || r.enjoyment || r.note?.trim()) void actions.rate(logIdOf(f.run), { ...r, ...(changed ? { minutes: capMinutes(split.main) } : {}) }).catch(() => {});
+    if (changed) split.with.forEach((w) => void actions.rate(logIdOf(f.run, w.taskId), { minutes: capMinutes(w.minutes) }).catch(() => {}));
+    setUndo({ id: '', label: taskName(f.task, lang) });
+  };
+  const kindPicked = (k: Kind, r: Running, end: number) => {
+    setFlow(null);
+    const { custom } = eventFromTimer(r, end, data.me, k);
+    if (custom !== undefined) { finishTimed(r, end, customTask(custom), null, custom); return; }
+    if (k.kind === 'custom') return;
     const task = k.kind === 'new' ? k.task : byId.get(k.taskId);
     if (!task) return;
-    if (k.kind === 'new') await actions.saveTask(task);
-    stop();
-    maybeRate(task, null, ev.minutes, 1, r.start);
+    if (k.kind === 'new') void actions.saveTask(task);       // not waited for: with no signal it is only confirmed later
+    finishTimed(r, end, task, null);
   };
-  const stop = () => { saveTimer(null); setRunning(null); };
-  const togglePause = () => { if (!running) return; const r = running.pausedAt === undefined ? pauseTimer(running, Date.now()) : resumeTimer(running, Date.now()); saveTimer(r); setRunning(r); };
 
-  const finish = (task: TaskType, item: PlannedItem | null, startedAt?: number) => {
+  const finish = (task: TaskType, item: PlannedItem | null, timed?: Running | null) => {
+    if (timed) { finishTimed(timed, endAt(timed, timer.now()), task, item); return; }
     const est = data.estimates[task.id];
     const mat = est ? maturity(est, task, data.log, data.now) : 'new';
     const rates = askRates(mat, drifted(data.log, task.id), task, data.settings);
-    const timed = startedAt !== undefined && running?.taskId === task.id;
-    if (timed) { stop(); maybeRate(task, item, elapsedMin(startedAt as number, endAt(running, Date.now())), 1, startedAt); return; }       // he asked: finishing a timed chore always opens the form
     // a wash that carried the sink: the planned length of both is the guess, and the split happens on commit
     const both = item?.with?.length ? Math.round((item.end - item.start) / 60000) : undefined;
     if (task.mode === 'measured' && shouldAsk(rates.timer, rand)) { setFlow({ step: 'minutes', task, item, ...(both ? { est: both } : {}) }); return; }
@@ -120,40 +139,51 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
     if (task.mode === 'measured') { setFlow({ step: 'minutes', task, item: null, est: guess }); return; }
     finish(task, null);
   };
-  const maybeRate = (task: TaskType, item: PlannedItem | null, minutes: number, p: number, startedAt?: number) => {
-    if (shouldAsk(p, rand)) setFlow({ step: 'rate', task, item, minutes, ...(startedAt !== undefined ? { start: startedAt } : {}) });
-    else void commit(task, item, minutes, {}, startedAt);
+  const maybeRate = (task: TaskType, item: PlannedItem | null, minutes: number, p: number) => {
+    if (shouldAsk(p, rand)) setFlow({ step: 'rate', task, item, minutes });
+    else void commit(task, item, minutes, {});
   };
-  const commit = async (task: TaskType, item: PlannedItem | null, minutes: number, r: Ratings, startedAt?: number) => {
+  const commit = async (task: TaskType, item: PlannedItem | null, minutes: number, r: Ratings) => {
     setFlow(null);
     const split = bundleSplit(item, minutes);
-    await actions.logDone(task.id, split.main, r, { planned: item !== null, ...(startedAt !== undefined ? { start: startedAt } : {}), ...(split.with.length ? { with: split.with } : {}) });
+    await actions.logDone(task.id, split.main, r, { planned: item !== null, ...(split.with.length ? { with: split.with } : {}) });
     setUndo({ id: '', label: taskName(task, lang) });
   };
 
   const pick = flow?.step === 'reschedule' ? nexoSlot(flow.item) : null;
   const runTask = running ? byId.get(running.taskId) : undefined;
-  const open = isOpenTimer(running);
+  // no chore yet, or one that is no longer in the list: Finish then asks what it was, so a timer can always be ended
+  const open = isOpenTimer(running) || (running !== null && !runTask && data.tasks.length > 0);
   return (
     <>
       {open && running ? (
         <div className="panel kaji-run" role="status">
           <div><small className="mut">{running.pausedAt === undefined ? t(lang, 'running') : t(lang, 'paused')}</small><b>{t(lang, 'quickRunning')}</b></div>
-          <span className="kaji-clock">{clockText(endAt(running, tick) - running.start)}</span>
-          <button className="copy-main" onClick={() => setFlow({ step: 'kind', start: running.start, end: endAt(running, Date.now()) })}>{t(lang, 'finish')}</button>
-          <button className="chip-btn" onClick={togglePause}>{running.pausedAt === undefined ? t(lang, 'pause') : t(lang, 'resume')}</button>
-          <button className="chip-btn" onClick={stop}>{t(lang, 'discard')}</button>
+          <span className="kaji-clock">{clockText(endAt(running, timer.now()) - running.start)}</span>
+          <button className="copy-main" onClick={() => setFlow({ step: 'kind', run: running, end: endAt(running, timer.now()) })}>{t(lang, 'finish')}</button>
+          <button className="chip-btn" onClick={timer.toggle}>{running.pausedAt === undefined ? t(lang, 'pause') : t(lang, 'resume')}</button>
+          <button className="chip-btn" onClick={timer.cancel}>{t(lang, 'discard')}</button>
         </div>
       ) : null}
       {running && runTask ? (
         <div className="panel kaji-run" role="status">
           <div><small className="mut">{running.pausedAt === undefined ? t(lang, 'running') : t(lang, 'paused')}</small><b>{runTask.icon} {taskName(runTask, lang)}</b></div>
-          <span className="kaji-clock">{clockText(endAt(running, tick) - running.start)}</span>
-          <button className="copy-main" onClick={() => finish(runTask, mine.find((i) => i.id === running.itemId) ?? null, running.start)}>{t(lang, 'finish')}</button>
-          <button className="chip-btn" onClick={togglePause}>{running.pausedAt === undefined ? t(lang, 'pause') : t(lang, 'resume')}</button>
-          <button className="chip-btn" onClick={stop}>{t(lang, 'stop')}</button>
+          <span className="kaji-clock">{clockText(endAt(running, timer.now()) - running.start)}</span>
+          <button className="copy-main" onClick={() => finish(runTask, mine.find((i) => i.id === running.itemId) ?? null, running)}>{t(lang, 'finish')}</button>
+          <button className="chip-btn" onClick={timer.toggle}>{running.pausedAt === undefined ? t(lang, 'pause') : t(lang, 'resume')}</button>
+          <button className="chip-btn" onClick={timer.cancel}>{t(lang, 'stop')}</button>
         </div>
       ) : null}
+      {othersTiming.map((o) => {
+        const task = o.taskId ? byId.get(o.taskId) : undefined;
+        const time = o.minutes >= 60 ? `${Math.floor(o.minutes / 60)} ${t(lang, 'hourShort')} ${o.minutes % 60} ${t(lang, 'minutes')}` : `${o.minutes} ${t(lang, 'minutes')}`;
+        return (
+          <p className="panel kaji-other mut" key={o.uid}>
+            <i className="kaji-dot" style={{ background: memberColor(data.members.findIndex((x) => x.uid === o.uid)) }} />
+            <span>{nameOf(o.uid)} {task ? `${t(lang, o.paused ? 'otherPaused' : 'otherDoing')} ${taskName(task, lang)}` : t(lang, 'otherTiming')}, {time}{!task && o.paused ? ` (${t(lang, 'paused').toLowerCase()})` : ''}</span>
+          </p>
+        );
+      })}
       {openSwaps.map((s) => (
         <div className="panel kaji-swap" key={s.id}>
           <span>{nameOf(s.fromUid)} {t(lang, 'swapFromName')}: {byId.get(s.taskId)?.icon} {taskName(byId.get(s.taskId), lang, s.taskId)} {clockLabel(s.start)}</span>
@@ -180,7 +210,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
                   <small className="mut">{clockLabel(i.start)}–{clockLabel(i.end)} · {task.mode === 'fixed' ? t(lang, 'fixedWindow') : `${Math.round((i.end - i.start) / 60000)} ${t(lang, 'minutes')}`}</small></span>
                 <span className="kaji-acts">
                   {on ? (
-                    <button className="copy-main" onClick={() => finish(task, i, running?.start)}>{t(lang, 'finish')}</button>
+                    <button className="copy-main" onClick={() => finish(task, i, running)}>{t(lang, 'finish')}</button>
                   ) : (
                     <button className="copy-main" disabled={running !== null} onClick={() => start(i)}>{t(lang, 'start')}</button>
                   )}
@@ -247,7 +277,8 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
       {running ? null : <p className="kaji-nolog"><button className="chip-btn small" onClick={() => setFlow({ step: 'log' })}>{t(lang, 'logNoTimer')}</button></p>}
       {undo ? <div className="kaji-toast" role="status">{t(lang, 'saved')}: {undo.label}</div> : null}
       {flow?.step === 'log' ? <LogSheet lang={lang} tasks={data.tasks} onCancel={() => setFlow(null)} onPick={(task) => { setFlow(null); logWithoutTimer(task); }} /> : null}
-      {flow?.step === 'kind' && running ? <KindSheet lang={lang} tasks={data.tasks} minutes={elapsedMin(flow.start, flow.end)} now={flow.end} onCancel={() => setFlow(null)} onPick={(k) => void kindPicked(k, running, flow.end)} /> : null}
+      {/* gone by itself when the timer is finished or discarded on another device meanwhile */}
+      {flow?.step === 'kind' && running?.run === flow.run.run ? <KindSheet lang={lang} tasks={data.tasks} minutes={elapsedMin(flow.run.start, flow.end)} now={flow.end} onCancel={() => setFlow(null)} onPick={(k) => kindPicked(k, flow.run, flow.end)} /> : null}
       {flow?.step === 'minutes' ? (
         <HowLongSheet lang={lang} task={flow.task} choices={recentAnswers(data.log, flow.task.id, flow.est ?? flow.task.priorMinutes)} onCancel={() => setFlow(null)}
           onPick={(m) => { const est = data.estimates[flow.task.id]; const mat = est ? maturity(est, flow.task, data.log, data.now) : 'new'; maybeRate(flow.task, flow.item, m, (mat === 'new' || mat === 'learning' || drifted(data.log, flow.task.id)) ? 1 : 0); }} />
@@ -264,8 +295,11 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
         <DismissSheet lang={lang} task={flow.task} onCancel={() => setFlow(null)}
           onConfirm={(reason, note) => { void actions.dismiss(flow.item, reason, note); setFlow(null); setUndo({ id: '', label: `${taskName(flow.task, lang)} · ${t(lang, 'dismissed')}` }); }} />
       ) : null}
+      {flow?.step === 'timed' ? (
+        <RateSheet lang={lang} task={flow.task} minutes={flow.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: capMinutes(m) })} onSkip={() => amend(flow, {})} onSave={(r) => amend(flow, r)} />
+      ) : null}
       {flow?.step === 'rate' ? (
-        <RateSheet lang={lang} task={flow.task} minutes={flow.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: Math.max(1, m), ...(flow.start !== undefined ? { start: Date.now() - Math.max(1, m) * 60_000 } : {}) })} onSkip={() => void commit(flow.task, flow.item, flow.minutes, {}, flow.start)} onSave={(r) => void commit(flow.task, flow.item, flow.minutes, r, flow.start)} />
+        <RateSheet lang={lang} task={flow.task} minutes={flow.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: Math.max(1, m) })} onSkip={() => void commit(flow.task, flow.item, flow.minutes, {})} onSave={(r) => void commit(flow.task, flow.item, flow.minutes, r)} />
       ) : null}
     </>
   );
