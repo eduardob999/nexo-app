@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FindButton } from './find/FindButton';
 import type { Card } from './types';
 import { bandOf, dueText } from './urgency';
 import { ringClass } from './cardmeta';
@@ -49,6 +50,7 @@ export function Upcoming({ cards, now, onDone }: Props) {
           <span className="kicker">{now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase()}</span>
           <h1>Upcoming</h1>
         </div>
+        <FindButton />
       </header>
       <div className="strip" role="group" aria-label="Week">
         {week.map((d) => {

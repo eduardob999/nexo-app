@@ -5,6 +5,7 @@
  *   UI_SCREENS=today,thread npm run ui  a subset
  *   UI_OUT=/some/dir npm run ui         PNGs somewhere other than .ui/
  *   UI_BASE=http://127.0.0.1:5173 ...   audit a server that is already running instead of starting one
+ *   UI_JOBS=4 ...                       pages open at once (8 by default); the checks and the report order do not change
  *
  * It starts its own dev server on a fixed port with --strictPort and stops it at the end, so it can never audit a stale
  * server left over from earlier. Only the preview harness (#/preview/...) is loaded: invented fixtures, never signed in,
@@ -44,6 +45,9 @@ const SCREENS = {
   thread: 'thread',
   kaji: 'sky-1200-clear-1120-subtle',
   browse: 'browse',
+  find: 'find',
+  'find-typed': 'find-q-form',
+  upcoming: 'upcoming',
   notes: 'notes',
   drafts: 'drafts',
   join: 'join',
@@ -119,7 +123,7 @@ function keyboardState(selector) {
   }
   const field = document.querySelector(selector);
   if (!field) return found.concat(`no ${selector}`);
-  const bar = field.closest('.reply-bar, .sheet') ?? field;
+  const bar = field.closest('.reply-bar, .sheet, .find-sheet') ?? field;
   const b = bar.getBoundingClientRect();
   if (b.bottom > fold + 1) found.push(`${bar.className.split(' ')[0]} bottom ${Math.round(b.bottom)} is ${Math.round(b.bottom - fold)}px into the keyboard`);
   if (b.top < 0) found.push(`${bar.className.split(' ')[0]} cut off at the top`);
@@ -158,109 +162,121 @@ async function open(vp, route, { reducedMotion = 'no-preference', before } = {})
   return { ctx, page, errors };
 }
 
+/** Each render is one job. Jobs run UI_JOBS at a time; `slot` keeps the report in the order they were listed. */
+const jobs = [];
+const job = (run) => { const slot = jobs.length; jobs.push(() => run((r) => { (report[slot] ??= []).push(r); })); };
+
+for (const [screen, route] of Object.entries(SCREENS)) {
+  if (wanted && !wanted.has(screen)) continue;
+  for (const vp of VIEWPORTS) job(async (say) => {
+    const { ctx, page, errors } = await open(vp, route);
+    const found = await page.evaluate(inspect, [MIN_TAP, MIN_FONT]);
+    await page.screenshot({ path: resolve(OUT, `${screen}-${vp.name}.png`), fullPage: false });
+    if (found.hscroll || errors.length) failures += 1;
+    say({ screen, vp: vp.name, ...found, errors });
+    await ctx.close();
+  });
+}
+
+/* Keyboard, both browser behaviours, on the two places he types most: a card's reply bar and the Add sheet. */
+const kb = [['thread', 'thread', '#reply'], ['add', 'add', '#add-text'], ['notes', 'notes', '#memo-text'], ['find', 'find', '.find-field input']];
+for (const [screen, route, sel] of kb) {
+  if (wanted && !wanted.has(screen)) continue;
+  const vp = VIEWPORTS[0];
+  job(async (say) => {
+    const { ctx, page, errors } = await open(vp, route);
+    await page.focus(sel);
+    await page.setViewportSize({ width: vp.width, height: Math.round(vp.height * (1 - KEYBOARD_FRACTION)) });
+    await page.waitForTimeout(300);
+    await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: 'nearest' }), sel);
+    const found = await page.evaluate(keyboardState, sel);
+    await page.screenshot({ path: resolve(OUT, `${screen}-keyboard-390x${Math.round(vp.height * (1 - KEYBOARD_FRACTION))}.png`) });
+    if (found.length || errors.length) failures += 1;
+    say({ screen, vp: 'keyboard resizes-content', keyboard: found, errors });
+    await ctx.close();
+  });
+  job(async (say) => {
+    const before = (page) => page.addInitScript((f) => {
+      const vv = window.visualViewport; if (!vv) return; let up = false;
+      Object.defineProperty(vv, 'height', { configurable: true, get: () => (up ? window.innerHeight - Math.round(window.innerHeight * f) : window.innerHeight) });
+      window.__kb = () => { up = true; vv.dispatchEvent(new Event('resize')); };
+    }, KEYBOARD_FRACTION);
+    const { ctx, page, errors } = await open(vp, route, { before });
+    await page.focus(sel);
+    await page.evaluate(() => window.__kb?.());
+    await page.waitForTimeout(300);
+    const found = await page.evaluate(keyboardState, sel);
+    await page.screenshot({ path: resolve(OUT, `${screen}-keyboard-ios-390.png`) });
+    if (found.length || errors.length) failures += 1;
+    say({ screen, vp: 'keyboard resizes-visual', keyboard: found, errors });
+    await ctx.close();
+  });
+}
+
+/* Keyboard Tab walk on Today: every control that takes focus must show a ring. */
+if (!wanted || wanted.has('today')) job(async (say) => {
+  const { ctx, page } = await open({ ...VIEWPORTS[2] }, '');
+  const noRing = new Set();
+  const clippedRing = new Set();
+  let visited = 0;
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press('Tab');
+    const r = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const s = getComputedStyle(el);
+      const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || /\d+px \d+px 0px [1-9]/.test(s.boxShadow);
+      // A ring drawn outside the box is cut off by an ancestor that clips its overflow.
+      const reach = Math.max(0, parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset));
+      const b = el.getBoundingClientRect();
+      let clipped = false;
+      for (let n = el.parentElement; n && n !== document.body && reach > 0; n = n.parentElement) {
+        const o = getComputedStyle(n);
+        if (!/hidden|clip|auto|scroll/.test(o.overflowX + o.overflowY)) continue;
+        const p = n.getBoundingClientRect();
+        if (b.left - reach < p.left - 0.5 || b.right + reach > p.right + 0.5 || b.top - reach < p.top - 0.5 || b.bottom + reach > p.bottom + 0.5) { clipped = true; break; }
+      }
+      return { ring, clipped, what: `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.textContent ?? '').trim().slice(0, 18)}"` };
+    });
+    if (!r) continue;
+    visited += 1;
+    if (!r.ring) noRing.add(r.what);
+    else if (r.clipped) clippedRing.add(r.what);
+    if (i === 3) await page.screenshot({ path: resolve(OUT, 'today-focus-1440-light.png') });
+  }
+  if (noRing.size || clippedRing.size) failures += 1;
+  say({ screen: 'today', vp: 'tab walk', visited, noRing: [...noRing], clippedRing: [...clippedRing] });
+  await ctx.close();
+});
+
+/* One reduced-motion render, for anything animated (the toast). */
+if (!wanted || wanted.has('toast')) job(async (say) => {
+  const { ctx, page, errors } = await open(VIEWPORTS[0], 'toast', { reducedMotion: 'reduce' });
+  await page.screenshot({ path: resolve(OUT, 'toast-390-light-reduced.png') });
+  if (errors.length) failures += 1;
+  say({ screen: 'toast', vp: 'reduced motion', errors });
+  await ctx.close();
+});
+
+const started = Date.now();
 try {
-  for (const [screen, route] of Object.entries(SCREENS)) {
-    if (wanted && !wanted.has(screen)) continue;
-    for (const vp of VIEWPORTS) {
-      const { ctx, page, errors } = await open(vp, route);
-      const found = await page.evaluate(inspect, [MIN_TAP, MIN_FONT]);
-      await page.screenshot({ path: resolve(OUT, `${screen}-${vp.name}.png`), fullPage: false });
-      if (found.hscroll || errors.length) failures += 1;
-      report.push({ screen, vp: vp.name, ...found, errors });
-      await ctx.close();
-    }
-  }
-
-  /* Keyboard, both browser behaviours, on the two places he types most: a card's reply bar and the Add sheet. */
-  const kb = [['thread', 'thread', '#reply'], ['add', 'add', '#add-text'], ['notes', 'notes', '#memo-text']];
-  for (const [screen, route, sel] of kb) {
-    if (wanted && !wanted.has(screen)) continue;
-    const vp = VIEWPORTS[0];
-    {
-      const { ctx, page, errors } = await open(vp, route);
-      await page.focus(sel);
-      await page.setViewportSize({ width: vp.width, height: Math.round(vp.height * (1 - KEYBOARD_FRACTION)) });
-      await page.waitForTimeout(300);
-      await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: 'nearest' }), sel);
-      const found = await page.evaluate(keyboardState, sel);
-      await page.screenshot({ path: resolve(OUT, `${screen}-keyboard-390x${Math.round(vp.height * (1 - KEYBOARD_FRACTION))}.png`) });
-      if (found.length || errors.length) failures += 1;
-      report.push({ screen, vp: 'keyboard resizes-content', keyboard: found, errors });
-      await ctx.close();
-    }
-    {
-      const before = (page) => page.addInitScript((f) => {
-        const vv = window.visualViewport; if (!vv) return; let up = false;
-        Object.defineProperty(vv, 'height', { configurable: true, get: () => (up ? window.innerHeight - Math.round(window.innerHeight * f) : window.innerHeight) });
-        window.__kb = () => { up = true; vv.dispatchEvent(new Event('resize')); };
-      }, KEYBOARD_FRACTION);
-      const { ctx, page, errors } = await open(vp, route, { before });
-      await page.focus(sel);
-      await page.evaluate(() => window.__kb?.());
-      await page.waitForTimeout(300);
-      const found = await page.evaluate(keyboardState, sel);
-      await page.screenshot({ path: resolve(OUT, `${screen}-keyboard-ios-390.png`) });
-      if (found.length || errors.length) failures += 1;
-      report.push({ screen, vp: 'keyboard resizes-visual', keyboard: found, errors });
-      await ctx.close();
-    }
-  }
-
-  /* Keyboard Tab walk on Today: every control that takes focus must show a ring. */
-  if (!wanted || wanted.has('today')) {
-    const { ctx, page } = await open({ ...VIEWPORTS[2] }, '');
-    const noRing = new Set();
-    const clippedRing = new Set();
-    let visited = 0;
-    for (let i = 0; i < 60; i += 1) {
-      await page.keyboard.press('Tab');
-      const r = await page.evaluate(() => {
-        const el = document.activeElement;
-        if (!el || el === document.body) return null;
-        const s = getComputedStyle(el);
-        const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || /\d+px \d+px 0px [1-9]/.test(s.boxShadow);
-        // A ring drawn outside the box is cut off by an ancestor that clips its overflow.
-        const reach = Math.max(0, parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset));
-        const b = el.getBoundingClientRect();
-        let clipped = false;
-        for (let n = el.parentElement; n && n !== document.body && reach > 0; n = n.parentElement) {
-          const o = getComputedStyle(n);
-          if (!/hidden|clip|auto|scroll/.test(o.overflowX + o.overflowY)) continue;
-          const p = n.getBoundingClientRect();
-          if (b.left - reach < p.left - 0.5 || b.right + reach > p.right + 0.5 || b.top - reach < p.top - 0.5 || b.bottom + reach > p.bottom + 0.5) { clipped = true; break; }
-        }
-        return { ring, clipped, what: `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.textContent ?? '').trim().slice(0, 18)}"` };
-      });
-      if (!r) continue;
-      visited += 1;
-      if (!r.ring) noRing.add(r.what);
-      else if (r.clipped) clippedRing.add(r.what);
-      if (i === 3) await page.screenshot({ path: resolve(OUT, 'today-focus-1440-light.png') });
-    }
-    if (noRing.size || clippedRing.size) failures += 1;
-    report.push({ screen: 'today', vp: 'tab walk', visited, noRing: [...noRing], clippedRing: [...clippedRing] });
-    await ctx.close();
-  }
-
-  /* One reduced-motion render, for anything animated (the toast). */
-  if (!wanted || wanted.has('toast')) {
-    const { ctx, page, errors } = await open(VIEWPORTS[0], 'toast', { reducedMotion: 'reduce' });
-    await page.screenshot({ path: resolve(OUT, 'toast-390-light-reduced.png') });
-    if (errors.length) failures += 1;
-    report.push({ screen: 'toast', vp: 'reduced motion', errors });
-    await ctx.close();
-  }
+  // One page first, alone: it makes the dev server transform the modules once instead of eight times at the same moment.
+  { const { ctx } = await open(VIEWPORTS[0], ''); await ctx.close(); }
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.max(1, Number(process.env.UI_JOBS ?? 8)) }, async () => {
+    while (next < jobs.length) { const run = jobs[next]; next += 1; await run(); }
+  }));
 } finally {
   await browser.close();
   server.stop();
 }
 
-for (const r of report) {
+for (const r of report.flat()) {
   const lines = [];
   for (const k of ['overflow', 'taps', 'small', 'faint', 'keyboard', 'noRing', 'clippedRing', 'errors']) if (r[k]?.length) lines.push(`    ${k}: ${r[k].slice(0, 6).join(' | ')}${r[k].length > 6 ? ` (+${r[k].length - 6})` : ''}`);
   if (r.hscroll) lines.push('    PAGE SCROLLS SIDEWAYS');
   if (r.visited !== undefined) lines.push(`    tab stops visited: ${r.visited}`);
   console.log(`${r.screen} @ ${r.vp}${lines.length ? '\n' + lines.join('\n') : ': clean'}`);
 }
-console.log(`\nPNGs in ${OUT}. ${failures ? `${failures} blocking problem(s): sideways scroll, console errors, keyboard or focus.` : 'No blocking problems.'}`);
+console.log(`\n${jobs.length} renders in ${Math.round((Date.now() - started) / 1000)} s. PNGs in ${OUT}. ${failures ? `${failures} blocking problem(s): sideways scroll, console errors, keyboard or focus.` : 'No blocking problems.'}`);
 process.exit(failures ? 1 : 0);

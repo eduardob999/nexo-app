@@ -34,7 +34,7 @@ function Mirror({ text, tokens }: { text: string; tokens: { start: number; end: 
 
 export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '' }: Props) {
   const [text, setText] = usePersisted('add');
-  useEffect(() => { if (initialText) setText(initialText); // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (initialText && text.trim() !== initialText.trim()) setText(text.trim() ? `${text.trimEnd()}\n${initialText}` : initialText); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [forWho, setForWho] = useState<'you' | 'nexo'>('nexo');
   // Soon, not Now: a card he types or shares in is usually something to know or do later, and 'high' put

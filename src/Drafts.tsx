@@ -1,3 +1,4 @@
+import { FindButton } from './find/FindButton';
 import { ConfirmButton } from './ConfirmButton';
 import { knownAddresses, Recipients, type Lists } from './Recipients';
 import { useState } from 'react';
@@ -375,6 +376,7 @@ export function Drafts({ drafts, onCopied, onSent, onDiscard, onSend, onEdit, on
           <span className="kicker">READY TO SEND</span>
           <h1>Drafts</h1>
         </div>
+        <FindButton />
       </header>
       {onMailCheck ? (
         <div className="mailbar">

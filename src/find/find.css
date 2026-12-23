@@ -1,0 +1,43 @@
+/* The search sheet: full height, field on top, the list scrolls under it. */
+dialog.eco-sheet.nx-sheet.find-sheet { overflow: hidden; block-size: calc(100dvh - var(--eco-keyboard-inset, 0px) - 24px); max-block-size: none; background: var(--bg); }
+.find { display: flex; flex-direction: column; block-size: calc(100% - 28px); min-height: 0; }
+.find-bar { display: flex; align-items: center; gap: 4px; padding: 0 4px 10px 12px; border-bottom: 1px solid var(--line); }
+.find-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 2px 0 14px; border: 1px solid var(--edge); border-radius: 24px; background: var(--surface); color: var(--muted); }
+.find-field:focus-within { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.find-field svg { flex: none; }
+.find-field input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); font: 500 17px var(--sans); outline: none; }
+.eco .find-field input:focus-visible { outline: none; }
+.find-field input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
+.find-clear { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.find-close { flex: none; height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: var(--accent); font: 600 16px var(--sans); }
+.find-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+
+.find-quick { display: flex; gap: 8px; overflow-x: auto; padding: 12px 12px 4px; scrollbar-width: none; }
+.find-quick::-webkit-scrollbar { display: none; }
+.find-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); color: var(--ink); font: 600 15px var(--sans); white-space: nowrap; }
+.find-chip svg { color: var(--accent); }
+.find-chip:active { background: var(--chip); }
+
+.find-head { margin: 0; padding: 16px 20px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.find-head span { font: 500 12px var(--mono); margin-left: 4px; }
+.find-row { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; width: calc(100% - 16px); min-height: 56px; margin: 0 8px; padding: 9px 12px; border-radius: 14px; cursor: pointer; }
+.find-row[aria-selected='true'] { background: var(--chip); }
+.find-row:active { background: var(--accent-tint); }
+.find-icon { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; color: var(--muted); }
+.g-open .find-icon { color: var(--today-ring); } .g-draft .find-icon { color: var(--accent); } .g-action .find-icon { color: var(--accent); } .g-done .find-icon { color: var(--later-ring); }
+.find-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.find-title { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.g-done .find-title { font-weight: 500; }
+.find-sub { font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-more { font-size: 14px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.find mark { background: var(--accent-tint); color: var(--accent); border-radius: 3px; box-shadow: 0 0 0 1px var(--accent-tint); }
+.find-row[aria-selected='true'] mark { background: transparent; box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.find-all { all: unset; box-sizing: border-box; display: flex; align-items: center; min-height: 44px; margin: 0 8px; padding: 0 12px 0 48px; border-radius: 14px; color: var(--accent); font-size: 15px; font-weight: 600; cursor: pointer; }
+.find-all:focus-visible, .find-row:focus-visible { outline: var(--eco-focus-width) solid var(--eco-brand); outline-offset: -3px; }
+.find-add { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.find-none { margin: 32px 20px 20px; text-align: center; color: var(--muted); }
+.find-wait { margin: 12px 20px; color: var(--muted); font-size: 14px; }
+@media (min-width: 720px) {
+  dialog.eco-sheet.nx-sheet.find-sheet { block-size: min(680px, 80dvh); inline-size: min(100% - 32px, 640px); }
+  .find-quick { flex-wrap: wrap; overflow: visible; }
+}

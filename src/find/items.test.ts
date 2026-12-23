@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Card, Draft } from '../types';
+import { parseHead, parseRows, stale, FRESH_MS } from './history';
+import { buildItems, screenItems, search, type Doers, type HistoryRow } from './items';
+import { parseHash } from '../useHash';
+import { tabInHash } from '../modules/kaji';
+import { revealId } from './reveal';
+import { pushRecent } from '../recent';
+
+const now = new Date('2026-12-23T12:00:00+09:00');
+const doers: Doers = { newCard: vi.fn(), callNexo: vi.fn(), checkMail: vi.fn(), settings: { theme: 'auto', compact: false, start: 'today', sky: 'off', study: 30 }, onSettings: vi.fn() };
+const cards: Card[] = [
+  { id: 'a', status: 'open', for: 'you', title: 'Reply to the housing office', last: { by: 'nexo', text: 'Draft ready', ts: '' } },
+  { id: 'b', status: 'open', for: 'nexo', title: 'Call the clinic', place: '北駅' },
+];
+const drafts: Draft[] = [{ id: 'd1', status: 'drafted', to: ['tanaka@example.org'], subject: 'Re: Lease form', text: 'Dear Tanaka-san' }];
+const hist: HistoryRow[] = [
+  { id: 'a', title: 'Old copy of an open card', status: 'open', type: 'TASK', due: '', day: '2026-12-20', text: '' },
+  { id: 'z', title: 'Housing contract signed', status: 'done', type: 'TASK', due: '', day: '2026-12-01', text: 'The key code is on the form' },
+  { id: 'y', title: 'Closed after the index', status: 'open', type: '', due: '', day: '2026-12-23', text: '' },
+];
+const items = buildItems(cards, drafts, hist, doers, now);
+const find = (q: string) => search(items, q).flatMap((s) => s.items.map((i) => i.key));
+
+describe('what the search holds', () => {
+  it('uses the live card over the index copy, and calls the rest done', () => {
+    expect(items.filter((i) => i.key === 'card:a')).toHaveLength(1);
+    expect(items.find((i) => i.key === 'card:a')?.group).toBe('open');
+    expect(items.find((i) => i.key === 'card:y')?.group).toBe('done');
+  });
+  it('finds cards open and done, drafts by person, screens in three languages, and actions', () => {
+    expect(find('housing').slice(0, 2)).toEqual(['card:a', 'card:z']);
+    expect(find('tanaka')[0]).toBe('draft:d1');
+    expect(find('北駅')).toContain('card:b');
+    for (const q of ['money', 'dinero', '家計']) expect(find(q)[0]).toBe('go:#/kaji/money');
+    expect(find('drafts')[0]).toBe('go:#/drafts');
+    expect(find('kaji lists')[0]).toBe('go:#/kaji/lists');
+    expect(find('new card')[0]).toBe('do:new');
+    expect(find('check mail')[0]).toBe('do:mail');
+    expect(find('jlpt')[0]).toBe('do:jlpt');
+    expect(find('key code')).toContain('card:z');
+  });
+  it('cuts long groups and says how many there are', () => {
+    const many = buildItems([], [], Array.from({ length: 50 }, (_, i) => ({ id: `q${i}`, title: `Receipt ${i}`, status: 'done', type: '', due: '', day: '', text: '' })), doers, now);
+    const s = search(many, 'receipt 1').find((x) => x.group === 'done');
+    expect(s?.items.length).toBeLessThan(s?.total as number);
+    expect(search(many, 'receipt', new Set(['done']))[0]?.items).toHaveLength(50);
+  });
+  it('gives every screen an address the router knows', () => {
+    for (const i of screenItems()) {
+      const r = parseHash(i.href as string);
+      if (i.href !== '#/') expect(r.name, i.href).not.toBe('today');
+      const tab = /^#\/kaji\/(.+)$/.exec(i.href as string)?.[1];
+      if (tab) expect(tabInHash(i.href as string)).toBe(tab);
+    }
+  });
+  it('searches 1,500 rows well inside a frame', () => {
+    const big = buildItems([], [], Array.from({ length: 1500 }, (_, i) => ({ id: `r${i}`, title: `家賃の支払い and the housing form ${i}`, status: 'done', type: 'TASK', due: '', day: '2026-12-01', text: 'The office confirmed the date and the room. 受付は2階です。'.repeat(4) })), doers, now);
+    search(big, 'warm');
+    const t = performance.now();
+    for (const q of ['f', 'fo', 'form', 'form room', '支払']) search(big, q);
+    expect((performance.now() - t) / 5).toBeLessThan(40);   // about 3 ms on the PC; the margin is for a busy machine
+  });
+});
+
+describe('the server index', () => {
+  it('reads good rows and skips anything malformed', () => {
+    expect(parseRows('[["n1","T","done","TASK",null,"2026-12-01","x"],["n2"],[5],"no",null]')).toEqual([
+      { id: 'n1', title: 'T', status: 'done', type: 'TASK', due: '', day: '2026-12-01', text: 'x' },
+      { id: 'n2', title: '', status: '', type: '', due: '', day: '', text: '' },
+    ]);
+    expect(parseRows('{broken')).toEqual([]);
+    expect(parseRows(undefined)).toEqual([]);
+  });
+  it('accepts only a head it understands', () => {
+    expect(parseHead({ v: 1, updatedAt: 5, parts: 2 })).toEqual({ updatedAt: 5, parts: 2 });
+    for (const x of [undefined, {}, { v: 2, parts: 1 }, { v: 1, parts: 0 }, { v: 1, parts: '2' }]) expect(parseHead(x)).toBeNull();
+  });
+  it('asks again after 30 minutes', () => {
+    expect(stale(0, 1000)).toBe(true);
+    expect(stale(1000, 1000 + FRESH_MS)).toBe(false);
+    expect(stale(1000, 1001 + FRESH_MS)).toBe(true);
+  });
+});
+
+describe('addresses and recents', () => {
+  it('names the part of a screen to scroll to', () => {
+    expect(revealId('#/drafts/d1')).toBe('draft-d1');
+    expect(revealId('#/browse/secrets')).toBe('browse-secrets');
+    expect(revealId('#/drafts')).toBeNull();
+  });
+  it('keeps the last opened first, once each', () => {
+    const r = (k: string) => ({ key: k, title: k, href: k });
+    expect(pushRecent([r('a'), r('b')], r('b')).map((x) => x.key)).toEqual(['b', 'a']);
+    expect(pushRecent([r('a'), r('b')], r('c'), 2).map((x) => x.key)).toEqual(['c', 'a']);
+  });
+});

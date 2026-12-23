@@ -1,3 +1,4 @@
+import { FindButton } from './find/FindButton';
 import { useInstall } from './install';
 import { sleepOptions, untilLabel } from './sleep';
 import { STUDY_PER_DAY, type Settings } from './settings';
@@ -12,7 +13,6 @@ import type { UsageDoc } from './claudeUsage';
 interface Props { uid?: string; usage?: UsageDoc | null | undefined; nexoCount: number; draftCount: number; settings: Settings; onSettings: (s: Settings) => void; onSleep?: (until: Date) => void }
 
 const ITEMS = [
-  { id: 'search', label: 'Search', hint: 'Find an open card', href: '#/search' },
   { id: 'nexo', label: 'Nexo', hint: 'What the assistant is working on', href: '#/nexo' },
   { id: 'notes', label: 'Notes', hint: 'Things worth keeping', href: '#/notes' },
   { id: 'sleep', label: 'Sleep', hint: 'Nights, averages and tonight\'s plan', href: '#/sleep' },
@@ -28,10 +28,10 @@ export function Browse({ uid, usage, nexoCount, draftCount, settings, onSettings
   const apps = MODULES.filter((m) => m.external);
   return (
     <main className="screen">
-      <header className="top"><div><span className="kicker">EVERYTHING ELSE</span><h1>Browse</h1></div></header>
+      <header className="top"><div><span className="kicker">EVERYTHING ELSE</span><h1>Browse</h1></div><FindButton /></header>
       {/* First thing on Browse, one tap from the tab bar: he checks it often (nmxr6xn79zh8). Browse exists only in the
           owner app, so a guest never sees it. */}
-      <ClaudeUsage uid={uid} initial={usage} />
+      <div id="browse-usage"><ClaudeUsage uid={uid} initial={usage} /></div>
       <ul className="browse panel">
         {[...ITEMS, ...inside.map((m) => ({ id: m.id, label: m.name, hint: m.hint, href: `#/${m.route}` }))].map((i) => (
           <li key={i.id}>
@@ -70,7 +70,7 @@ export function Browse({ uid, usage, nexoCount, draftCount, settings, onSettings
         </>
       ) : null}
       {onSleep ? (
-        <>
+        <div id="browse-pause">
           <h2 className="group-title">Pause Nexo</h2>
           <div className="panel settings">
             <div className="sleep-opts">
@@ -82,12 +82,12 @@ export function Browse({ uid, usage, nexoCount, draftCount, settings, onSettings
             </div>
             <p className="notice">While paused it makes no calls at all, so it costs nothing. Mail checks and the nightly check-in are skipped, not queued.</p>
           </div>
-        </>
+        </div>
       ) : null}
-      {uid ? <Notifications uid={uid} /> : null}
-      {uid ? <Secrets uid={uid} /> : null}
+      {uid ? <div id="browse-notifications"><Notifications uid={uid} /></div> : null}
+      {uid ? <div id="browse-secrets"><Secrets uid={uid} /></div> : null}
       <h2 className="group-title">Display</h2>
-      <div className="panel settings">
+      <div className="panel settings" id="browse-settings">
         <div className="setting"><span>Theme</span>
           <div className="seg" role="group" aria-label="Theme">
             {(['auto', 'light', 'dark'] as const).map((t) => (

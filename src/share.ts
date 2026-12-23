@@ -1,5 +1,5 @@
 import type { Card } from './types';
-import { searchCards } from './search';
+import { fold, tokens } from './find/rank';
 import { bandOf, onTodayBoard, sortQueue } from './urgency';
 
 /** What another app handed over: the service worker keeps it in the `nexo-share` cache until the page has dealt with it. */
@@ -36,7 +36,8 @@ export function isShareLoad(search: string): boolean {
  * to list cards as they came from Firestore, "disordered and nothing like" Today (2026-11-19, nmwn6gykt872).
  */
 export function shareTargets(cards: Card[], query: string, now: Date = new Date()): Card[] {
-  const found = query.trim() ? searchCards(cards, query) : cards;
+  const ts = tokens(query);
+  const found = ts.length ? cards.filter((c) => { const hay = fold(`${c.title ?? ''} ${c.place ?? ''} ${c.type ?? ''} ${c.last?.text ?? ''}`); return ts.every((t) => hay.includes(t)); }) : cards;
   const onBoard = (c: Card) => onTodayBoard(c, now) && bandOf(c, now) !== 'other';
   return [...sortQueue(found.filter(onBoard), now), ...sortQueue(found.filter((c) => !onBoard(c)), now)];
 }

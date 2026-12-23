@@ -11,7 +11,7 @@ import { Sky } from '../sky/Sky';
 import { classify, skyState } from '../sky/sky';
 import { housingFixture, kajiFixture } from '../modules/kaji/fixture';
 import { Drafts } from '../Drafts';
-import { Search } from '../Search';
+import { FindPreview } from './FindPreview';
 import { Money } from '../Money';
 import { MoneyScreen, MoneyTab } from '../modules/kaji/MoneyScreen';
 import { Notes } from '../Notes';
@@ -596,9 +596,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       : WORKING;
     return (<><NexoShell status={st} /><TabBar current="today" draftCount={DRAFTS.length} /></>);
   }
-  if (which === 'search') {
-    return (<><Search cards={FIXTURES} now={NOW} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
-  }
+  if (which === 'find' || which.startsWith('find-')) return <FindPreview which={which} cards={FIXTURES} drafts={DRAFTS} now={NOW} />;
   if (which === 'receipt') {
     const receipt = { id: 'sandi', amount: 1459, cat: 'food', vendor: 'サンディ 北駅店', ts: '2026-11-05T18:42:00+09:00', subtotal: 1351, taxTotal: 108, paid: 10000, change: 8541, files: [{ id: 'p1', name: 'receipt.jpg', thumb: PHOTO }],
       lines: [

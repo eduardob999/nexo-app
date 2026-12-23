@@ -50,6 +50,12 @@ type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chore
 // Food is new on 2026-12-23 (PM/projects/kaji-menus.md). Ten tabs, two even rows.
 const TABS: Tab[] = ['today', 'food', 'balance', 'stats', 'awards', 'sleep', 'chores', 'lists', 'money', 'more'];
 
+/** The tab an address names, or null when it names none (`#/kaji`, a join link, another screen). */
+export function tabInHash(hash: string): Tab | null {
+  const k = /^#\/kaji\/([a-z]+)$/.exec(hash)?.[1];
+  return k && ([...TABS, 'week', 'history', 'house'] as string[]).includes(k) ? (k as Tab) : null;
+}
+
 /** Kaji is English only. */
 export function initialLang(): Lang {
   return 'en';
@@ -57,10 +63,16 @@ export function initialLang(): Lang {
 
 /** The screens, with no Firebase in them: the live module and the preview both feed this. */
 export function KajiView({ data, actions, lang, link, tab: forced, onOpen, sleep = [], previewLists, previewLedger, previewAsks, previewHousing }: { data: KajiData; actions: KajiActions; lang: Lang; onLang?: (l: Lang) => void; link: string; tab?: Tab; onOpen?: (part: string) => void; sleep?: SharedNight[]; previewLists?: { lists: import('./store').KList[]; items: import('./store').KItem[] }; previewLedger?: import('./ledger').LedgerEntry[]; previewAsks?: import('./asks').Ask[]; previewHousing?: import('./housing').HAny[] }) {
-  const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
+  const [tab, setTab] = useState<Tab>(() => forced ?? tabInHash(window.location.hash) ?? (wantsMoney() ? 'money' : 'today'));
   // every Kaji tab opened is counted (PM/nexo/usage.py): a tab is a feature, and counting only the whole Kaji screen is why the weekly
   // report never saw that House was not used (his words, 2026-12-20, nmxvvsfzn2d8)
   useEffect(() => { onOpen?.(`kaji/${tab}`); }, [tab, onOpen]);
+  // #/kaji/<tab> opens that tab, also while Kaji is already on screen (the search links to every tab).
+  useEffect(() => {
+    const on = () => { const k = tabInHash(window.location.hash); if (k) setTab(k); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   return (
     <main className="screen kaji">
       <header className="top"><div><span className="kicker">KAJI</span><h1>{t(lang, 'kajiSub')}</h1></div></header>

@@ -8,6 +8,7 @@ import { Nearby } from './Nearby';
 import { Clipboard } from './Clipboard';
 import { isNewCard } from './seen';
 import { untilLabel } from './sleep';
+import { FindButton } from './find/FindButton';
 import { TodayStrip } from './TodayStrip';
 import { BringList, TripTicket } from './TripTicket';
 import { TripWalk } from './TripWalk';
@@ -316,7 +317,10 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
           ? <i className="health-dot" role="img" aria-label="Nexo is online" title="Nexo is online" />
           : <span className={`health health-${nexo.health.state}`} title={nexo.health.note || undefined}> · {HEALTH_LABEL[nexo.health.state]}</span>) : null}</span>
         <h1>{lane === 'you' ? 'Today' : 'Nexo'}</h1>
-        {onJoin && count > 1 && !selecting ? <button className="chip-btn small sel-btn" onClick={() => setSelecting(true)}>Select</button> : null}
+        <div className="top-tools">
+          {onJoin && count > 1 && !selecting ? <button className="chip-btn small sel-btn" onClick={() => setSelecting(true)}>Select</button> : null}
+          <FindButton />
+        </div>
         <div className="deck">
           <div className={`call-split${mail ? ' mail-on' : ''}`}>
             <button className="call" onClick={press}

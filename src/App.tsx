@@ -1,5 +1,5 @@
 declare const __APP_VERSION__: string | undefined;
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import { AddSheet } from './AddSheet';
 import type { WakeDoc } from './alarm';
@@ -15,9 +15,9 @@ import type { RestRec } from './restmodel';
 import { isFirebaseConfigured, reconnect } from './firebase';
 import { retryDelay } from './idle';
 import { nexoSection } from './nexo';
-import { Notes } from './Notes';
-import { Search } from './Search';
-import { Shelf } from './Shelf';
+import { FIND_EVENT, openFind } from './find/FindButton';
+import { goTo, reveal, revealId } from './find/reveal';
+import { noteRecent } from './recent';
 import { useRole } from './role';
 import { applySettings, loadSettings, saveSettings, type Settings } from './settings';
 import { TabBar } from './TabBar';
@@ -32,7 +32,6 @@ import { UpdateBar } from './UpdateBar';
 import { flash } from './toast';
 import { queueSend } from './quicksend';
 import { uploadFailText } from './addfiles';
-import { ShareSheet } from './ShareSheet';
 import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
 import { Upcoming } from './Upcoming';
@@ -70,7 +69,12 @@ const Browse = lazyScreen(() => import('./Browse').then((m) => m.Browse));
 const Drafts = lazyScreen(() => import('./Drafts').then((m) => m.Drafts));
 const Chat = lazyScreen(() => import('./Chat').then((m) => m.Chat));
 const WebTab = lazyScreen(() => import('./Web').then((m) => m.WebTab));
+const Notes = lazyScreen(() => import('./Notes').then((m) => m.Notes));
+const Shelf = lazyScreen(() => import('./Shelf').then((m) => m.Shelf));
+const ShareSheet = lazyScreen(() => import('./ShareSheet').then((m) => m.ShareSheet));
 const Trips = lazyScreen(() => import('./Trips').then((m) => m.Trips));
+const loadFind = () => import('./find/FindSheet').then((m) => m.FindSheet);
+const FindSheet = lazyScreen(loadFind);
 const openForCard = (...a: Parameters<typeof import('./modules/fude/api').openForCard>) => import('./modules/fude/api').then((m) => m.openForCard(...a));
 
 function Loading() {
@@ -92,8 +96,8 @@ function SignIn({ error, onSignIn }: { error: string; onSignIn: () => void }) {
 /** A card that is not among the open ones: read it directly, so a finished card's thread opens and can be reopened. */
 function ClosedThread({ uid, id, drafts, fromCache }: { uid: string; id: string; drafts: Draft[]; fromCache: boolean }) {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
-  useEffect(() => watchCard(uid, id, setCard), [uid, id]);
-  if (card) return <ThreadView uid={uid} card={card} drafts={drafts} />;
+  useEffect(() => { setCard(undefined); return watchCard(uid, id, setCard); }, [uid, id]);
+  if (card) return <ThreadView key={card.id} uid={uid} card={card} drafts={drafts} />;
   return <main className="screen center"><p className="notice">{card === undefined || fromCache ? 'Loading' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
@@ -104,6 +108,8 @@ function ThreadView({ uid, card, drafts, onDone }: { uid: string; card: Card; dr
   useEffect(() => watchFiles(uid, card.id, setPics, (e) => console.warn('[files]', e)), [uid, card.id]);
   const [calls, setCalls] = useState<CardCall[]>([]);
   useEffect(() => watchCardCalls(uid, card.id, setCalls, (e) => console.warn('[cardcalls]', e)), [uid, card.id]);
+  // Whatever way a card was opened, the search offers it again under Recent.
+  useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
   return (
     <Thread card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
       widget={(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}
@@ -133,6 +139,9 @@ function OwnerApp() {
   const [fromCache, setFromCache] = useState(true);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
+  /** The one search (src/find/). `addText` is what was typed there when he chose to make a card of it. */
+  const [finding, setFinding] = useState(false);
+  const [addText, setAddText] = useState('');
   const [confirmDone, setConfirmDone] = useState<{ card: Card; discarding: string[]; claim: string; body: string } | null>(null);
   /** What another app shared in; the picker shows while it is set. `addingShared` is the same thing on its way into a new card. */
   const [shared, setShared] = useState<Shared | null>(null);
@@ -286,7 +295,7 @@ function OwnerApp() {
 
   // Which screens he opens, for the weekly report. An offline write is queued by Firestore.
   useEffect(() => {
-    if (!user) return;
+    if (!user || route.name === 'search') return;   // the search counts itself when it opens
     void countScreen(user.uid, route.name).catch((e: unknown) => console.warn('[usage]', e));
   }, [user, route.name]);
 
@@ -316,6 +325,37 @@ function OwnerApp() {
     const stops = [showOlderDone ? watchDoneCards(user.uid, setDoneCards, warn) : watchRecentDoneCards(user.uid, doneCutoff(new Date(), 30), setDoneCards, warn), watchClosedRelays(user.uid, setClosedRelays, warn), watchResources(user.uid, setResources, warn)];
     return () => stops.forEach((s) => s());
   }, [user, onShelf, showOlderDone]);
+
+  // Search: "/" or Ctrl+K on a keyboard, the button in a screen's header, or the old #/search address.
+  const signedIn = !!user;
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const open = () => { if (!document.querySelector('dialog[open]')) setFinding(true); };
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = !!t?.closest?.('input, textarea, select, [contenteditable]');
+      if ((e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) || (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) { e.preventDefault(); open(); }
+    };
+    window.addEventListener(FIND_EVENT, open);
+    window.addEventListener('keydown', onKey);
+    // Fetched once the first screen is up, so the first press opens it at once.
+    const warm = window.setTimeout(() => { void loadFind().catch(() => {}); }, 4000);
+    return () => { window.removeEventListener(FIND_EVENT, open); window.removeEventListener('keydown', onKey); window.clearTimeout(warm); };
+  }, [signedIn]);
+  useEffect(() => {
+    if (!signedIn || route.name !== 'search') return;
+    window.location.replace('#/');
+    openFind();
+  }, [signedIn, route.name]);
+  const uid = user?.uid;
+  useEffect(() => {
+    if (uid && finding) void countScreen(uid, 'search').catch((e: unknown) => console.warn('[usage]', e));
+  }, [uid, finding]);
+  // An address that names one draft, or one part of Browse, scrolls to it.
+  useEffect(() => {
+    const id = revealId(window.location.hash);
+    return id ? reveal(id) : undefined;
+  }, [route]);
 
   // No effect closes a Ready card when its time passes any more: that took a trip card off his board at departure
   // (nmxvituy9jtc, 2026-12-20). A Ready card stays until he marks it done himself. For the same reason, marking a draft
@@ -361,14 +401,27 @@ function OwnerApp() {
         browseCount={cards.filter((c) => c.for === 'nexo' && ['nexo', 'close'].includes(nexoSection(c, new Date()))).length + answeredRelays.length} current={barTab} draftCount={drafts.filter((d) => d.status !== 'sent').length} />
   );
 
-  if (route.name === 'web') return <><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense>{tabBar}</>;
+  const checkMail = () => { void callNexo(user.uid); void requestMailCheck(user.uid); flash('Nexo called, mail check included'); };
+  const findSheet = finding ? (
+    <Suspense fallback={null}>
+      <FindSheet uid={user.uid} cards={cards} drafts={drafts} now={new Date()} onGo={goTo} onClose={() => setFinding(false)}
+        doers={{ newCard: (t) => { setAddText(t ?? ''); setAdding(true); }, callNexo: () => { void callNexo(user.uid); flash('Nexo called'); }, checkMail,
+          wakeNexo: nexo?.sleepUntil && Date.parse(nexo.sleepUntil) > Date.now() ? () => { void setSleep(user.uid, null); flash('Waking Nexo'); } : undefined,
+          settings, onSettings: changeSettings }} />
+    </Suspense>
+  ) : null;
+  const addSheet = adding ? <AddSheet initialText={addText} onClose={() => { setAdding(false); setAddText(''); }} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null;
+  // Messages, the search and the Add sheet sit beside the screen, not in it, so a change of screen does not take them away.
+  const shell = (screen: ReactNode) => <><ToastHost />{screen}{addSheet}{findSheet}</>;
+
+  if (route.name === 'web') return shell(<><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense>{tabBar}</>);
 
   if (route.name === 'chat') {
-    return <Suspense fallback={<Loading />}><Chat msgs={chat} onBack={() => { window.location.hash = '#/'; }} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense>;
+    return shell(<Suspense fallback={<Loading />}><Chat msgs={chat} onBack={() => { window.location.hash = '#/'; }} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense>);
   }
 
   if (route.name === 'card') {
-    return card ? <><ThreadView uid={user.uid} card={card} drafts={drafts} onDone={done} />{confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />;
+    return shell(card ? <><ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} />{confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />);
   }
 
   const tab = route.name;
@@ -379,9 +432,8 @@ function OwnerApp() {
   const syncLate = syncAt !== undefined && (syncCache.cache
     ? clock - syncCache.since > 20_000
     : syncAt === null || clock - syncAt > 5 * 60_000);
-  return (
+  return shell(
     <>
-      <ToastHost />
       <UpdateBar />
       <PendingUploads />
       {sky ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
@@ -411,8 +463,6 @@ function OwnerApp() {
           onAdd={(r) => { void addResource(user.uid, r); }} onArchive={(r, a) => { void archiveResource(user.uid, r, a); }}
           onReopen={(c) => { void reopenCard(user.uid, c.id); flash('Reopened'); }}
           onClearDone={(ids) => { void clearDoneCards(user.uid, ids); flash(`Cleared ${ids.length} done cards`); }} />
-      ) : tab === 'search' ? (
-        <Search cards={cards} now={new Date()} />
       ) : tab === 'upcoming' ? (
         <Upcoming cards={cards} now={new Date()} onDone={done} />
       ) : tab === 'browse' ? (
@@ -469,7 +519,7 @@ function OwnerApp() {
       ) : null}
       {tabBar}
       {shared && !addingShared ? (
-        <ShareSheet shared={shared} cards={cards} busy={shareBusy} onClose={() => setShared(null)}
+        <Suspense fallback={null}><ShareSheet shared={shared} cards={cards} busy={shareBusy} onClose={() => setShared(null)}
           onNew={() => { setAddingShared(shared); setShared(null); }}
           onAttach={(card) => {
             if (shared.files.length > 0) warmDrive();
@@ -484,13 +534,12 @@ function OwnerApp() {
               } catch (e) { flash(uploadFailText(e), 'warn'); }
               setShareBusy('');
             })();
-          }} />
+          }} /></Suspense>
       ) : null}
       {addingShared ? <AddSheet initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null}
       {confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard"
         onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}
-      {adding ? <AddSheet onClose={() => setAdding(false)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null}
-    </>
+    </>,
   );
 }
 
