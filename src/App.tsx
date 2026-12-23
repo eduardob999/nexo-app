@@ -1,5 +1,5 @@
 declare const __APP_VERSION__: string | undefined;
-import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import { AddSheet } from './AddSheet';
 import type { WakeDoc } from './alarm';
@@ -586,10 +586,15 @@ export function App() {
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   useEffect(() => watchAuthState((u) => setUid(u ? u.uid : null)), []);
   const { role, offline } = useRole(uid);
-  const [anyway, setAnyway] = useState(false);
+  /** Who chose to open the full app without knowing. */
+  const [chose, setChose] = useState('');
+  const anyway = !!uid && chose === uid;
+  // Another account on the same phone starts from an empty app: nothing the last person had on screen is carried over.
+  const person = useRef({ uid: '', n: 0 });
+  if (uid && person.current.uid !== uid) person.current = { uid, n: person.current.uid ? person.current.n + 1 : 0 };
   // The owner's phone remembers that it is his, so he is never held here; on a new phone he can open it empty.
-  if (uid && offline && role !== 'owner' && !anyway) return <FirstTime onAnyway={role === 'guest' ? undefined : () => setAnyway(true)} />;
+  if (uid && offline && role !== 'owner' && !anyway) return <FirstTime onAnyway={role === 'guest' ? undefined : () => setChose(uid)} />;
   if (uid && !(offline && anyway) && role === 'unknown') return <main className="screen"><p className="empty">…</p></main>;
   if (uid && role === 'guest') return <Suspense fallback={<Loading />}><GuestApp uid={uid} /></Suspense>;
-  return <OwnerApp />;
+  return <OwnerApp key={person.current.n} />;
 }

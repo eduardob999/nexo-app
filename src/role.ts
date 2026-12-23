@@ -29,10 +29,14 @@ function cached(uid: string): Role {
 export function useRole(uid: string | null | undefined): { role: Role; offline: boolean } {
   const [offline, setOffline] = useState(false);
   const joining = typeof window !== 'undefined' && window.location.hash.startsWith('#/kaji/join-');
-  const [hid, setHid] = useState<string | null | undefined>(undefined);
-  const [house, setHouse] = useState<HouseholdDoc | null | undefined>(undefined);
-  const [saved, setSaved] = useState<Role>(() => (uid ? cached(uid) : 'unknown'));
-  useEffect(() => { if (uid) setSaved(cached(uid)); }, [uid]);
+  // Kept with the person they were read for: after a change of account, the last person's household says nothing about the next one.
+  const [mine, setMine] = useState<{ uid: string; hid: string | null | undefined }>();
+  const [home, setHome] = useState<{ uid: string; house: HouseholdDoc | null | undefined }>();
+  const hid = mine?.uid === uid ? mine?.hid : undefined;
+  const house = home?.uid === uid ? home?.house : undefined;
+  const setHid = (h: string | null | undefined) => { if (uid) setMine({ uid, hid: h }); };
+  const setHouse = (h: HouseholdDoc | null | undefined) => { if (uid) setHome({ uid, house: h }); };
+  const saved = uid ? cached(uid) : 'unknown';
   const [retry, setRetry] = useState(0);
   // A failed read leaves the answer unknown and tries again in three seconds; it never turns into "no household".
   const again = () => { setHid(undefined); setHouse(undefined); window.setTimeout(() => setRetry((n) => n + 1), 3000); };
