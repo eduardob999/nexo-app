@@ -190,6 +190,8 @@ export function isEasyToMiss(card: Card): boolean {
   const tag = (card.type ?? '').toUpperCase();
   if (['QUESTION', 'ANSWER', 'TRIP CHECK'].includes(tag)) return false;
   if (EASY_TYPES.includes(tag)) return true;
+  // News never rings for its wording (a place of "Online" did, n-claude-pay-1223); only a meeting link makes it one.
+  if (tag === 'INFO') return linkTexts(card).some((t) => LINK_HOSTS.test(t));
   if (tag === 'TASK' && (Boolean(card.calEvent && (!Array.isArray(card.calEvent) || card.calEvent.length)) || ['yes', 'queued', 'ics'].includes(card.cal ?? ''))) return true;
   if (EASY_WORDS.test([card.title, card.place, card.ask].filter(Boolean).join(' '))) return true;
   return linkTexts(card).some((t) => LINK_HOSTS.test(t));
