@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useOneTap } from './ConfirmButton';
 import { clock, fullPrefs, ymd, type WakeDoc } from './alarm';
 import { RestSheet } from './RestSheet';
 import { newestFirst, restStats, type RestRec } from './restmodel';
@@ -90,6 +91,7 @@ export function SleepScreen({ recs, cards, now, wake, rest = [], restActions }: 
 }
 
 function RestSection({ rest, now, actions, onRate }: { rest: RestRec[]; now: Date; actions: RestActions | undefined; onRate: (date: string, ask: 'wellbeing' | 'performance') => void }) {
+  const one = useOneTap();
   const today = ymd(now);
   const yesterday = addDays(today, -1);
   const st = restStats(rest);
@@ -100,14 +102,14 @@ function RestSection({ rest, now, actions, onRate }: { rest: RestRec[]; now: Dat
       {actions ? (
         <div className="sleep-opts">
           {markedToday ? (
-            <button className="chip-btn" onClick={() => actions.onUndo(today)}>Today: {markedToday.kind} rest. Undo<small>You are asked how you feel this evening.</small></button>
+            <button className="chip-btn" onClick={() => one(() => actions.onUndo(today))}>Today: {markedToday.kind} rest. Undo<small>You are asked how you feel this evening.</small></button>
           ) : (
             <>
-              <button className="chip-btn" onClick={() => actions.onMark(today, 'full')}>Full rest today<small>Nothing planned, nothing owed.</small></button>
-              <button className="chip-btn" onClick={() => actions.onMark(today, 'light')}>Light rest today<small>Slow day, a few small things.</small></button>
+              <button className="chip-btn" onClick={() => one(() => actions.onMark(today, 'full'))}>Full rest today<small>Nothing planned, nothing owed.</small></button>
+              <button className="chip-btn" onClick={() => one(() => actions.onMark(today, 'light'))}>Light rest today<small>Slow day, a few small things.</small></button>
             </>
           )}
-          {!markedYesterday ? <button className="chip-btn" onClick={() => actions.onMark(yesterday, 'full')}>Yesterday was a rest day<small>Add it after the fact.</small></button> : null}
+          {!markedYesterday ? <button className="chip-btn" onClick={() => one(() => actions.onMark(yesterday, 'full'))}>Yesterday was a rest day<small>Add it after the fact.</small></button> : null}
         </div>
       ) : null}
       {st.days === 0 ? <p className="empty">No rest days recorded yet. Mark one above and you are asked how you feel that evening and how the day after goes.</p> : (

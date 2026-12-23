@@ -31,3 +31,9 @@ export function ConfirmButton({ label, armedLabel = 'Tap again', onConfirm, clas
     </button>
   );
 }
+
+/** Runs what a tap asks for, once per double tap: where a list closes up or a button changes meaning, the second half would act on what slid under the finger. */
+export function useOneTap(): (act: () => void) => void {
+  const last = useRef(0);
+  return (act) => { if (Date.now() - last.current < DOUBLE_TAP_MS) return; last.current = Date.now(); act(); };
+}

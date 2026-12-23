@@ -1,5 +1,5 @@
-import { useMemo, useRef } from 'react';
-import { DOUBLE_TAP_MS } from '../../ConfirmButton';
+import { useMemo } from 'react';
+import { useOneTap } from '../../ConfirmButton';
 import { changedWords, diffWords, revertHunk, revertHunks } from './diff';
 
 interface Props {
@@ -15,9 +15,7 @@ interface Props {
 /** What differs from the saved version, change by change. Reverting is his; nothing here touches the text unless he taps it. */
 export function ChangesPanel({ base, text, onBase, onText }: Props) {
   const hunks = useMemo(() => (base === undefined ? [] : diffWords(base, text)), [base, text]);
-  // The list closes up after a revert, so the second half of a double tap would land on the next change.
-  const last = useRef(0);
-  const revert = (h: (typeof hunks)[number]) => { if (Date.now() - last.current < DOUBLE_TAP_MS) return; last.current = Date.now(); onText(revertHunk(text, h)); };
+  const one = useOneTap();
   if (base === undefined) {
     return (
       <details className="panel fude-changes hw-context">
@@ -40,7 +38,7 @@ export function ChangesPanel({ base, text, onBase, onText }: Props) {
           <li key={`${h.curStart}-${h.id}`}>
             {h.removed ? <del className="fude-del">{h.removed.trim()}</del> : null}
             {h.added ? <ins className="fude-ins">{h.added.trim()}</ins> : null}
-            <button type="button" className="tool-chip" onClick={() => revert(h)}>Revert</button>
+            <button type="button" className="tool-chip" onClick={() => one(() => onText(revertHunk(text, h)))}>Revert</button>
           </li>
         ))}
       </ul>

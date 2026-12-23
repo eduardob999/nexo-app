@@ -1,4 +1,4 @@
-import { ConfirmButton } from '../../ConfirmButton';
+import { ConfirmButton, useOneTap } from '../../ConfirmButton';
 import { usePersisted } from '../../persist';
 import { assemble } from './compose';
 import { LeaveBox } from './LeaveBox';
@@ -383,6 +383,7 @@ function TranslatePanel({ doc, text, onAsk, onClear, onSaveJa, onCheck, onClearC
   const outdated = !!req && req.status === 'ready' && req.text !== text;
   const box = useField(doc.translationDraft ?? '', (v) => onSaveJa?.(doc, v));
   const ja = box.value;
+  const one = useOneTap();
   const [skip, setSkip] = useState<number[]>([]);
   const chk = doc.translationCheck;
   const checking = chk?.status === 'requested' || chk?.status === 'working';
@@ -432,11 +433,11 @@ function TranslatePanel({ doc, text, onAsk, onClear, onSaveJa, onCheck, onClearC
                       <p>{n.msg}</p>
                       {n.fix ? <p className="fude-fix" lang="ja">→ {n.fix}</p> : null}
                       <div className="hw-photo-actions">
-                        {n.fix && n.find && !jaChanged ? <button type="button" className="tool-chip" onClick={() => {
+                        {n.fix && n.find && !jaChanged ? <button type="button" className="tool-chip" onClick={() => one(() => {
                           const next = applyFix(ja, n.find, n.fix);
                           if (next !== null) { box.set(next); onSaveJa?.(doc, next); setSkip((s) => [...s, i]); }
-                        }}>Use this fix</button> : null}
-                        <button type="button" className="tool-chip" onClick={() => setSkip((s) => [...s, i])}>{n.fix ? 'Keep mine' : 'Got it'}</button>
+                        })}>Use this fix</button> : null}
+                        <button type="button" className="tool-chip" onClick={() => one(() => setSkip((s) => [...s, i]))}>{n.fix ? 'Keep mine' : 'Got it'}</button>
                       </div>
                     </li>
                   ))}

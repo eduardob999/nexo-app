@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ConfirmButton } from './ConfirmButton';
+import { ConfirmButton, useOneTap } from './ConfirmButton';
 import { groupResources, isWebLink, recentDone } from './shelf';
 import type { Card, Relay, Resource } from './types';
 
@@ -46,6 +46,8 @@ export function Shelf({ done, closed, resources, onAdd, onArchive, onClearDone, 
   const [kind, setKind] = useState('link');
   const groups = groupResources(resources);
   const archived = resources.filter((r) => r.archived);
+  const one = useOneTap();
+  const archive = (r: Resource, on: boolean) => one(() => onArchive(r, on));
   const finished = recentDone(done);
   const [more, setMore] = useState(false);
   return (
@@ -58,7 +60,7 @@ export function Shelf({ done, closed, resources, onAdd, onArchive, onClearDone, 
         {groups.map((g) => (
           <div key={g.kind}>
             <h3 className="group-title">{g.label} <span className="mut">{g.items.length}</span></h3>
-            <ul className="res-list">{g.items.map((r) => <ResourceRow key={r.id} r={r} onArchive={onArchive} />)}</ul>
+            <ul className="res-list">{g.items.map((r) => <ResourceRow key={r.id} r={r} onArchive={archive} />)}</ul>
           </div>
         ))}
         <details className="shelf-sub">
@@ -75,7 +77,7 @@ export function Shelf({ done, closed, resources, onAdd, onArchive, onClearDone, 
         </details>
         {archived.length > 0 ? (
           <details className="shelf-sub"><summary>Archived <span className="mut">{archived.length}</span></summary>
-            <ul className="res-list">{archived.map((r) => <ResourceRow key={r.id} r={r} onArchive={onArchive} />)}</ul>
+            <ul className="res-list">{archived.map((r) => <ResourceRow key={r.id} r={r} onArchive={archive} />)}</ul>
           </details>
         ) : null}
       </details>
@@ -84,7 +86,7 @@ export function Shelf({ done, closed, resources, onAdd, onArchive, onClearDone, 
         <summary>Done <span className="mut">{finished.length}</span></summary>
         <ul className="res-list">
           {(more ? finished : finished.slice(0, 40)).map((c) => (
-            <li key={c.id} className="res done"><a href={`#/card/${c.id}`}>{c.title ?? c.id}</a>{onReopen ? <button className="chip-btn small" onClick={() => onReopen(c)}>Reopen</button> : null}</li>
+            <li key={c.id} className="res done"><a href={`#/card/${c.id}`}>{c.title ?? c.id}</a>{onReopen ? <button className="chip-btn small" onClick={() => one(() => onReopen(c))}>Reopen</button> : null}</li>
           ))}
         </ul>
         {finished.length > 40 && !more ? <button className="chip-btn" onClick={() => setMore(true)}>Show all {finished.length}</button> : null}
