@@ -57,6 +57,16 @@ describe('what a card puts there', () => {
     expect(clipOf({ ...rent, type: 'ANSWER' })).toBeNull();
     expect(clipOf(card({ due: '2026-12-23T09:00:00+09:00' }))).toBeNull();
   });
+  it('takes a card for its unfinished checklist, from three hours before', () => {
+    const c = card({ id: 'shop', due: '2026-12-23T15:00:00+09:00', items: [{ id: 'a', text: 'Yeast', done: true }, { id: 'b', text: 'Raisins' }, { id: 'c', text: 'Old', deleted: true }] });
+    expect(ids([c], '2026-12-23T11:59')).toEqual([]);
+    expect(ids([c], '2026-12-23T12:00')).toEqual(['shop']);
+    expect(clipOf(c)?.items).toEqual([{ id: 'a', t: 'Yeast', got: true }, { id: 'b', t: 'Raisins', got: false }]);
+    const done = c.items!.map((i) => ({ ...i, done: !i.deleted }));
+    expect(clipOf({ ...c, items: done })).toBeNull();
+    expect(clipOf({ ...c, items: done, keyFacts: [{ label: 'Code', value: '9' }] })?.items).toHaveLength(2);
+    expect(clipOf(card({ due: '2026-12-23T15:00:00+09:00', bring: [{ t: 'Passport' }] }))?.bring).toEqual([{ t: 'Passport', got: false }]);
+  });
   it('names the time', () => {
     expect(clipWhen(clipOf(rent)!, at('2026-12-22T20:00'))).toBe('Tomorrow 09:00');
     expect(clipWhen(clipOf(rent)!, at('2026-12-23T08:00'))).toBe('Today 09:00');

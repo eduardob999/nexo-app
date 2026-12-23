@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { bringLabel } from './Checklists';
 import { FactRows } from './KeyFacts';
 import { clipsAt, clipWhen, type Clip } from './nowclips';
+import { BringList } from './TripTicket';
 import type { Card, CardFile } from './types';
+
+interface Ticks {
+  onItem?: ((card: Card, itemId: string, done: boolean) => void) | undefined;
+  onBring?: ((card: Card, index: number, got: boolean) => void) | undefined;
+}
 
 /** Facts shown before "more": the rent card has four, a trip day can have ten. */
 const FACTS = 4;
@@ -27,9 +34,9 @@ function FullPicture({ src, name, onClose }: { src: string; name: string; onClos
   );
 }
 
-function ClipCard({ clip, now, thumbs, onOpen }: { clip: Clip; now: Date; thumbs: Record<string, string>; onOpen: (src: string, name: string) => void }) {
+function ClipCard({ clip, now, thumbs, onOpen, onItem, onBring }: { clip: Clip; now: Date; thumbs: Record<string, string>; onOpen: (src: string, name: string) => void } & Ticks) {
   const [all, setAll] = useState(false);
-  const { card, pics, facts, links } = clip;
+  const { card, pics, facts, links, items, bring } = clip;
   const more = facts.length - FACTS;
   return (
     <article className="clip">
@@ -43,6 +50,8 @@ function ClipCard({ clip, now, thumbs, onOpen }: { clip: Clip; now: Date; thumbs
       })}
       {facts.length ? <ul className="props"><FactRows facts={all ? facts : facts.slice(0, FACTS)} /></ul> : null}
       {more > 0 ? <button type="button" className="chip-btn small" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `${more} more`}</button> : null}
+      <BringList items={bring} label={bringLabel(card)} onTick={onBring ? (i, got) => onBring(card, i, got) : undefined} />
+      <BringList items={items} label="Checklist" onTick={onItem ? (i, got) => { const it = items[i]; if (it) onItem(card, it.id, got); } : undefined} />
       {links.length ? <div className="clip-links">{links.map((l) => <a key={l.href} className="chip-btn link" href={l.href} target="_blank" rel="noopener noreferrer">{l.text}</a>)}</div> : null}
     </article>
   );
@@ -53,7 +62,7 @@ function ClipCard({ clip, now, thumbs, onOpen }: { clip: Clip; now: Date; thumbs
  * subscription also covers cards up to a day and a half ahead: "sometimes my internet connection is slow", and the
  * counter is the worst place to find that out.
  */
-export function Clipboard({ cards, now, watchPics }: { cards: Card[]; now: Date; watchPics?: ((cardId: string, on: (f: CardFile[]) => void) => () => void) | undefined }) {
+export function Clipboard({ cards, now, watchPics, onItem, onBring }: { cards: Card[]; now: Date; watchPics?: ((cardId: string, on: (f: CardFile[]) => void) => () => void) | undefined } & Ticks) {
   const { shown, prefetch } = clipsAt(cards, now);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [full, setFull] = useState<{ src: string; name: string } | null>(null);
@@ -70,7 +79,7 @@ export function Clipboard({ cards, now, watchPics }: { cards: Card[]; now: Date;
   return (
     <section className="clipboard" aria-label="Clipboard">
       <h2 className="strip-head">Clipboard</h2>
-      {shown.map((c) => <ClipCard key={c.card.id} clip={c} now={now} thumbs={thumbs} onOpen={(src, name) => setFull({ src, name })} />)}
+      {shown.map((c) => <ClipCard key={c.card.id} clip={c} now={now} thumbs={thumbs} onOpen={(src, name) => setFull({ src, name })} onItem={onItem} onBring={onBring} />)}
       {full ? <FullPicture src={full.src} name={full.name} onClose={() => setFull(null)} /> : null}
     </section>
   );

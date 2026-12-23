@@ -1,6 +1,7 @@
 import { keyFacts, type KeyFact } from './cardmeta';
 import { contactsIn, shortUrl } from './contacts';
 import { jstDay } from './strip';
+import { bringList } from './trips';
 import type { Card, CardFile } from './types';
 
 /**
@@ -11,7 +12,8 @@ import type { Card, CardFile } from './types';
  * When: from three hours before the card's time until it is closed (or an hour after its end time, when it has one). The
  * first card of a morning, and any other that morning with a picture, shows from 18:00 the evening before. A card with a date and no time shows from 06:00 that day.
  * What: pictures made to be shown (attached by Nexo with attach.py, or named barcode, QR, ticket...), the card's key
- * facts, and the links in its facts and newest message. A photo he sent in is not one of them, and neither is an ANSWER
+ * facts, its checklists as boxes to tick while one is unfinished (n-coins-1222: "checkboxes would go well in the new
+ * clipboard feature"), and the links in its facts and newest message. A photo he sent in is not one of them, and neither is an ANSWER
  * card, which repeats what the task card holds.
  */
 export interface Clip {
@@ -23,6 +25,10 @@ export interface Clip {
   pics: CardFile[];
   facts: KeyFact[];
   links: { text: string; href: string }[];
+  /** The card's free checklist, removed items left out. The id is what a tick is saved under. */
+  items: { id: string; t: string; got: boolean }[];
+  /** The card's Bring or Steps list. The index is what a tick is saved under. */
+  bring: { t: string; got?: boolean }[];
 }
 
 const H = 3_600_000;
@@ -79,9 +85,13 @@ export function clipOf(card: Card): Clip | null {
     ...files.filter((f) => !(f.type ?? '').startsWith('image/') && f.viewUrl && SHOWN.test(f.name ?? '')).map((f) => ({ text: f.name ?? 'File', href: f.viewUrl as string })),
     ...contactsIn(`${card.place ?? ''}\n${card.last?.by === 'nexo' ? card.last.text : ''}`).filter((c) => c.kind === 'url').map((c) => ({ text: shortUrl(c), href: c.href })),
   ].filter((l) => !inFacts.has(l.href) && !seen.has(l.href) && !!seen.add(l.href));
+  const items = (Array.isArray(card.items) ? card.items : []).filter((i) => !i.deleted).map((i) => ({ id: i.id, t: i.text, got: !!i.done }));
+  const bring = bringList(card);
+  // A finished list stays beside other resources, and alone is nothing left to use.
+  const listOpen = [...items, ...bring].some((i) => !i.got);
   // A link in a message is worth a tap beside a code or an address, and is not by itself a reason to be here: with the
   // real cards, a shop page and a free game took the place of the rent barcode.
-  return pics.length || facts.length || files.some((f) => links.some((l) => l.href === f.viewUrl)) ? { card, ...w, pics, facts, links } : null;
+  return pics.length || facts.length || listOpen || files.some((f) => links.some((l) => l.href === f.viewUrl)) ? { card, ...w, pics, facts, links, items, bring } : null;
 }
 
 /** What to show now, nearest in time first, and the cards whose pictures should be on the phone before they are needed. */

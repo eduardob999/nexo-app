@@ -185,6 +185,19 @@ function LiveCallPreview({ card: start, closed = false }: { card: Card; closed?:
   return <Thread card={card} entries={entries} drafts={[]} now={NOW} calls={calls} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onCallNexo={press} />;
 }
 
+/** n-coins-1222: a shopping list ticked from the Clipboard. Ticks are kept here and in window.__ticks for the render check. */
+function ClipListPreview() {
+  const [cs, setCs] = useState<Card[]>([
+    { id: 'cl1', status: 'open', for: 'nexo', type: 'TASK', title: 'Leave at 15:00 for the bread shopping and coins', due: '2026-12-23T15:00:00+09:00',
+      items: ['Change notes for ¥100 coins (¥2,000, laundry)', 'Yeast', 'Raisins', 'Olives', 'Cream cheese', 'Ham', 'Bacon', 'Something small for the hosts (Thursday)', 'Check at home: flour 300 g, milk, egg, butter, sugar, salt'].map((text, i) => ({ id: `i${i}`, text, done: i === 1 })) },
+    { id: 'cl2', status: 'open', for: 'you', type: 'TASK', title: 'Office counter', due: '2026-12-23T16:00:00+09:00', keyFacts: [{ label: 'Room', value: '204' }], bring: [{ t: 'Passport', got: true }, { t: 'Signed form' }] },
+  ]);
+  const log = (x: unknown[]) => { ((window as unknown as { __ticks?: unknown[] }).__ticks ??= []).push(x); };
+  return (<><Today cards={cs} now={new Date('2026-12-23T14:55:00+09:00')} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}}
+    onItem={(c, id, done) => { log([c.id, id, done]); setCs((all) => all.map((x) => (x.id === c.id ? { ...x, items: (x.items ?? []).map((i) => (i.id === id ? { ...i, done } : i)) } : x))); }}
+    onBring={(c, n, got) => { log([c.id, n, got]); setCs((all) => all.map((x) => (x.id === c.id ? { ...x, bring: (x.bring ?? []).map((b, i) => (i === n ? { ...b, got } : b)) } : x))); }} /><TabBar current="today" draftCount={0} /></>);
+}
+
 export function PreviewApp({ route }: { route?: string } = {}) {
   const which = route ?? window.location.hash.replace('#/preview', '').replace(/^\//, '');
   if (which.endsWith('-queued')) {
@@ -338,6 +351,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'sleep-feedback') {
     return (<><Today cards={[]} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><SleepFeedbackPreview /></>);
   }
+  if (which === 'clipboard-list') return <ClipListPreview />;
   if (which === 'clipboard' || which === 'clipboard-late') {
     // Invented number, drawn as bars: the screen is what is under test, not the code.
     const bars = Array.from({ length: 60 }, (_, i) => `<rect x="${180 + i * 7}" y="185" width="${1 + ((i * 7) % 5)}" height="95"/>`).join('');
