@@ -7,6 +7,9 @@ import type { Draft } from './types';
 export const SEND_VALID_MS = 6 * 3600_000;
 export const sendAsked = (d: Draft, now = Date.now()): boolean => !!d.sendRequestedAt && now - Date.parse(d.sendRequestedAt) < SEND_VALID_MS;
 
+/** Everything that goes out when he presses Send. The second tap counts only for the mail the first one was for. */
+export const sendKey = (d: Draft): string => JSON.stringify([d.text ?? '', d.subject ?? '', d.to ?? [], d.cc ?? [], d.bcc ?? [], (d.attachments ?? []).map((f) => f.id)]);
+
 export interface DraftGroups { ready: Draft[]; needs: Draft[]; waiting: Draft[]; sent: Draft[] }
 
 /** Whose move it is: ready to go, missing something only he has, or with Nexo. Newest first in each; sent ones by when. */

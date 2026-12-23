@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Hunk } from './modules/fude/diff';
 import { driftWarnings, EDIT_LABEL, listItems, type EditRequest } from './modules/fude/edits';
 import { driveReady, connectDrive } from './drive';
-import { draftDiff, groupDrafts, keepAsk, lastChange, loadAsks, quickAsks, sendAsked } from './draftview';
+import { draftDiff, groupDrafts, keepAsk, lastChange, loadAsks, quickAsks, sendAsked, sendKey } from './draftview';
 import { usePersisted } from './persist';
 import './drafts.css';
 import { attachableFiles, attachmentLabel, isImage, mentionsAttachment } from './draftfiles';
@@ -296,15 +296,20 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
   const revising = Boolean(draft.revise?.at);
   const open = (m: Mode) => { setBox(m === 'edit' && !needs ? (draft.text ?? '') : ''); setMode(m); };
   const done = () => { setMode('view'); setBox(''); };
-  const [armed, setArmed] = useState(false);
+  /** What the first tap on Send was for. Anything that would go out differently since then asks again. */
+  const mail = sendKey(draft);
+  const [asked, setAsked] = useState<{ mail: string; at: number } | null>(null);
+  const armed = asked?.mail === mail;
   const requested = sendAsked(draft);
   const arm = () => {
     if (!armed) {
-      setArmed(true);
-      window.setTimeout(() => setArmed(false), 6000);
+      const ask = { mail, at: Date.now() };
+      setAsked(ask);
+      window.setTimeout(() => setAsked((a) => (a === ask ? null : a)), 6000);
       return;
     }
-    setArmed(false);
+    if (Date.now() - asked.at < 500) return;      // a double tap is one tap: it must not send a mail
+    setAsked(null);
     onSend(draft);
   };
   const body = draft.text ?? '';

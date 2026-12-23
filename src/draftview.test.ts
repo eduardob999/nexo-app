@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftDiff, groupDrafts, lastChange, quickAsks, rememberAsk, USUAL_ASKS } from './draftview';
+import { draftDiff, groupDrafts, lastChange, quickAsks, rememberAsk, sendKey, USUAL_ASKS } from './draftview';
 import type { Draft } from './types';
 
 const NOW = Date.parse('2026-12-24T09:00:00Z');
@@ -54,5 +54,13 @@ describe('one-tap changes', () => {
     expect(rememberAsk(['a'], '1. one\n2. two')).toEqual(['a']);
     expect(rememberAsk(['a'], 'Shorter')).toEqual(['a']);
     expect(rememberAsk(['a'], 'x'.repeat(80))).toEqual(['a']);
+  });
+});
+
+describe('the second tap on Send', () => {
+  const m = d('a', { text: 'Hello', subject: 'S', to: ['a@example.org'] });
+  it('counts only for the same text, subject, people and files', () => {
+    expect(sendKey({ ...m, copiedAt: 'now', translation: 'x' })).toBe(sendKey(m));
+    for (const x of [{ text: 'Hello!' }, { subject: 'T' }, { to: ['b@example.org'] }, { cc: ['b@example.org'] }, { bcc: ['b@example.org'] }, { attachments: [{ id: 'f', name: 'f.pdf' }] }] as Partial<Draft>[]) expect(sendKey({ ...m, ...x })).not.toBe(sendKey(m));
   });
 });
