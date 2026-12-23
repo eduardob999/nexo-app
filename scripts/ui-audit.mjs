@@ -54,6 +54,7 @@ const SCREENS = {
   upcoming: 'upcoming',
   notes: 'notes',
   drafts: 'drafts',
+  'drafts-day': 'drafts-day',
   join: 'join',
   add: 'add',
   toast: 'toast',

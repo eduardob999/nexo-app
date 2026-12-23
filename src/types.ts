@@ -144,6 +144,8 @@ export interface Draft {
   /** Where a reply goes when it is not an email address: a phone number, a form, a person. */
   contact?: string;
   revisedAt?: string;
+  /** Each text Nexo replaced, oldest first, with what he had asked for (PM/board/draft.py --revise). */
+  revisions?: { revisedAt?: string; previous?: string; previousTranslation?: string; instruction?: string; requestedAt?: string; by?: string }[];
   sentAt?: string;
   sentBy?: string;
   sentVia?: string;

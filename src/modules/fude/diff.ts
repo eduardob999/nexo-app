@@ -15,10 +15,10 @@ const tokens = (s: string): string[] => s.match(/\S+\s*/g) ?? [];
  * Changes from `base` to `cur`, as hunks in text order. Tokens are a word with its trailing space, so a change in
  * spacing alone counts. Adjacent insertions and deletions merge into one replacement.
  */
-export function diffWords(base: string, cur: string): Hunk[] {
+export function diffWords(base: string, cur: string, split: (s: string) => string[] = tokens): Hunk[] {
   if (base === cur) return [];
-  const a = tokens(base);
-  const b = tokens(cur);
+  const a = split(base);
+  const b = split(cur);
   const n = a.length;
   const m = b.length;
   // longest common subsequence table, from the end so the walk below runs forwards

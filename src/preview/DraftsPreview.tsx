@@ -1,0 +1,32 @@
+import { useRef, useState } from 'react';
+import { Drafts } from '../Drafts';
+import type { EditRequest } from '../modules/fude/edits';
+import type { Card, CardFile, Draft } from '../types';
+import { draftsFixture } from './draftsFixture';
+
+/** `#/preview/drafts-day`: one of each kind of draft, and every press works on the fixture. What it did is on window.__did. */
+export function DraftsPreview({ cards, thumbs }: { cards: Card[]; thumbs: CardFile[] }) {
+  const [ds, setDs] = useState<Draft[]>(() => draftsFixture());
+  const subs = useRef(new Map<string, (r: EditRequest | null) => void>());
+  const did = (...x: unknown[]) => { const w = window as unknown as { __did?: unknown[] }; (w.__did ??= []).push(x); };
+  const put = (id: string, x: Partial<Draft>) => setDs((all) => all.map((d) => (d.id === id ? { ...d, ...x } : d)));
+  const now = () => new Date().toISOString();
+  return <Drafts drafts={ds} cards={cards} watchPics={(_id, on) => { on(thumbs); return () => {}; }}
+    onCopied={(id) => { did('copied', id); put(id, { copiedAt: now() }); }}
+    onSent={(id) => { did('sent', id); put(id, { status: 'sent', sentAt: now(), sentVia: 'elsewhere' }); }}
+    onDiscard={(id) => { did('discard', id); setDs((all) => all.filter((d) => d.id !== id)); }}
+    onSend={(d) => { did('send', d.id); put(d.id, { sendRequestedAt: now() }); }}
+    onEdit={(d, t) => { did('edit', d.id, t); put(d.id, { text: t, editedAt: now(), status: 'drafted' }); }}
+    onRevise={(d, t) => { did('revise', d.id, t); put(d.id, { revise: { text: t, at: now(), by: 'eduardo' } }); }}
+    onAnswer={(d, t) => { did('answer', d.id, t); put(d.id, { answeredAt: now() }); }}
+    onRecipients={(d, l) => { did('to', d.id, l); put(d.id, l); }}
+    onMailCheck={() => { did('mail'); }} onDetach={() => {}} onAttachExisting={() => {}} onUpload={async () => {}}
+    watchEdits={(id, on) => { subs.current.set(id, on); on(null); return () => { subs.current.delete(id); }; }}
+    onClearEdits={(id) => { subs.current.get(id)?.(null); }}
+    onAskEdits={async (d, list) => {
+      did('ask', d.id, list);
+      const text = d.text ?? '';
+      subs.current.get(d.id)?.({ status: 'working', text, instructions: list, at: now() });
+      window.setTimeout(() => subs.current.get(d.id)?.({ status: 'ready', text, instructions: list, at: now(), result: text.replace('works well for me', 'works for me'), items: [{ n: 1, instruction: list.slice(0, 60), status: 'applied', note: '' }] }), 700);
+    }} />;
+}

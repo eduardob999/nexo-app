@@ -1,0 +1,61 @@
+import { diffWords, type Hunk } from './modules/fude/diff';
+import { listItems } from './modules/fude/edits';
+import { newestFirst } from './draftorder';
+import type { Draft } from './types';
+
+/** How long a pressed Send counts as asked. */
+export const SEND_VALID_MS = 6 * 3600_000;
+export const sendAsked = (d: Draft, now = Date.now()): boolean => !!d.sendRequestedAt && now - Date.parse(d.sendRequestedAt) < SEND_VALID_MS;
+
+export interface DraftGroups { ready: Draft[]; needs: Draft[]; waiting: Draft[]; sent: Draft[] }
+
+/** Whose move it is: ready to go, missing something only he has, or with Nexo. Newest first in each; sent ones by when. */
+export function groupDrafts(drafts: Draft[], now = Date.now()): DraftGroups {
+  const g: DraftGroups = { ready: [], needs: [], waiting: [], sent: [] };
+  for (const d of newestFirst(drafts.filter((x) => x.status !== 'sent'))) {
+    if (d.status === 'needs-info') (d.answeredAt ? g.waiting : g.needs).push(d);
+    else (d.revise?.at || sendAsked(d, now) ? g.waiting : g.ready).push(d);
+  }
+  g.sent = drafts.filter((d) => d.status === 'sent').sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''));
+  return g;
+}
+
+const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
+/** Japanese has no spaces, so whole paragraphs would count as one changed word. Its words come from the browser. */
+function jaWords(s: string): string[] {
+  try { return [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(s)].map((x) => x.segment); } catch { return [...s]; }
+}
+export function draftDiff(before: string, after: string): Hunk[] {
+  return CJK.test(before + after) ? diffWords(before, after, jaWords) : diffWords(before, after);
+}
+
+export interface LastChange { before: string; asked?: string | undefined; at?: string | undefined }
+/** What the text was before Nexo's last revision and what he had asked for. Null when he has rewritten it himself since. */
+export function lastChange(d: Draft): LastChange | null {
+  const r = Array.isArray(d.revisions) ? d.revisions[d.revisions.length - 1] : undefined;
+  if (!r || typeof r.previous !== 'string' || !r.previous || r.previous === d.text) return null;
+  if (d.editedAt && Date.parse(d.editedAt) > Date.parse(r.revisedAt ?? d.revisedAt ?? '')) return null;
+  return { before: r.previous, asked: r.instruction, at: r.revisedAt };
+}
+
+/** Changes offered as one tap. */
+export const USUAL_ASKS = ['Shorter', 'More polite', 'Simpler words', 'Warmer'];
+const MAX_ASK = 48;
+/** His own recent wordings first, then the usual ones. A long or many-part list is about one mail and is not offered again. */
+export function quickAsks(recent: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return [...recent.slice(0, 4), ...USUAL_ASKS].filter((a) => { const k = a.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+export function rememberAsk(recent: readonly string[], list: string): string[] {
+  const items = listItems(list);
+  const one = (items[0] ?? '').trim();
+  if (items.length !== 1 || !one || one.length > MAX_ASK || USUAL_ASKS.some((u) => u.toLowerCase() === one.toLowerCase())) return [...recent];
+  return [one, ...recent.filter((r) => r.toLowerCase() !== one.toLowerCase())].slice(0, 6);
+}
+const KEY = 'nexo-draft-asks';
+export function loadAsks(): string[] {
+  try { const v: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; }
+}
+export function keepAsk(list: string): void {
+  try { window.localStorage.setItem(KEY, JSON.stringify(rememberAsk(loadAsks(), list))); } catch { /* storage blocked */ }
+}

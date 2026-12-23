@@ -13,6 +13,7 @@ import { Sky } from '../sky/Sky';
 import { classify, skyState } from '../sky/sky';
 import { housingFixture, kajiFixture } from '../modules/kaji/fixture';
 import { Drafts } from '../Drafts';
+import { DraftsPreview } from './DraftsPreview';
 import { FindPreview } from './FindPreview';
 import { Money } from '../Money';
 import { MoneyScreen, MoneyTab } from '../modules/kaji/MoneyScreen';
@@ -566,6 +567,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
         window.setTimeout(() => subs.get(d.id)?.({ status: 'ready', text: d.text ?? '', instructions: list, at, result: `${d.text ?? ''} Thank you again for organising it.`, items: [{ n: 1, instruction: list.slice(0, 60), status: 'applied', note: 'Added a closing thanks.' }] }), 1000); }}
       onClearEdits={(id) => subs.get(id)?.(null)} /><TabBar current="drafts" draftCount={2} /></>);
   }
+  if (which === 'drafts-day') return <><DraftsPreview cards={FIXTURES} thumbs={[{ id: 'f1', thumb: svgThumb('#4a7') }]} /><TabBar current="drafts" draftCount={7} /></>;
   if (which === 'drafts-ja') {
     // A Japanese draft carries its English below the copyable text (nmx6zjri8dzd); the second one was edited after it was translated.
     const ds: Draft[] = [

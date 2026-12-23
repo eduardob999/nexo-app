@@ -1,12 +1,13 @@
 import { FindButton } from './find/FindButton';
 import { ConfirmButton } from './ConfirmButton';
 import { knownAddresses, Recipients, type Lists } from './Recipients';
-import { useState } from 'react';
-import { useEffect, useMemo } from 'react';
-import { diffWords, type Hunk } from './modules/fude/diff';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Hunk } from './modules/fude/diff';
 import { driftWarnings, EDIT_LABEL, listItems, type EditRequest } from './modules/fude/edits';
 import { driveReady, connectDrive } from './drive';
-import { newestFirst } from './draftorder';
+import { draftDiff, groupDrafts, keepAsk, lastChange, loadAsks, quickAsks, sendAsked } from './draftview';
+import { usePersisted } from './persist';
+import './drafts.css';
 import { attachableFiles, attachmentLabel, isImage, mentionsAttachment } from './draftfiles';
 import type { Card, CardFile, Draft, DraftAttachment, NexoStatus } from './types';
 
@@ -52,16 +53,25 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function CopyChip({ label, text }: { label: string; text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button className="chip-btn small" onClick={() => { void copyText(text).then((ok) => setDone(ok)); }}>
-      {done ? 'Copied' : label}
-    </button>
-  );
+const COPY = 'M9 9h11v11H9zM5 15H4V4h11v1';
+const TICK = 'm5 12.5 4.5 4.5L19 7.5';
+function Glyph({ d }: { d: string }) {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
 
-const SEND_VALID_MS = 6 * 3600_000;
+/** One line of the message head: what it is, its value, and a button that copies exactly that. */
+function Field({ label, copyLabel, value, onEdit, big }: { label: string; copyLabel?: string; value: string; onEdit?: (() => void) | undefined; big?: boolean }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return undefined; const t = window.setTimeout(() => setDone(false), 2000); return () => window.clearTimeout(t); }, [done]);
+  const text = big ? <h3 className="draft-title">{value}</h3> : <span className="d-val">{value}</span>;
+  return (
+    <div className="d-field">
+      {big ? null : <span className="d-lbl">{label}</span>}
+      {onEdit ? <button type="button" className="d-valbtn" aria-label={`${label} ${value}, change recipients`} onClick={onEdit}>{text}</button> : text}
+      {copyLabel ? <button type="button" className={`d-copy${done ? ' ok' : ''}`} aria-label={done ? `${label} copied` : copyLabel} title={copyLabel} onClick={() => { void copyText(value).then(setDone); }}><Glyph d={done ? TICK : COPY} /></button> : null}
+    </div>
+  );
+}
 
 function hhmm(iso?: string): string {
   const d = iso ? new Date(iso) : null;
@@ -75,20 +85,28 @@ function dayHm(iso?: string): string {
   return today ? hhmm(iso) : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${hhmm(iso)}`;
 }
 
+/** One sent message: when, what and to whom on a line; the text one tap away. */
 function SentLine({ draft }: { draft: Draft }) {
-  const to = (draft.to ?? []).join(', ');
+  const to = (draft.to ?? []).join(', ') || draft.contact || '';
   const names = (draft.attachments ?? []).map((f) => f.name).join(', ');
   return (
-    <li className="draft sent-line">
-      <span className="who">SENT · {dayHm(draft.sentAt)}{draft.sentVia === 'elsewhere' ? ' · by you, elsewhere' : ''}</span>
-      <span>{draft.subject ?? draft.topic ?? draft.id}{to ? ` to ${to}` : ''}</span>
-      {names ? <span className="mut">Attached: {names}</span> : null}
+    <li>
+      <details className="d-sent" id={`draft-${draft.id}`}>
+        <summary><span className="d-sent-t">{draft.subject ?? draft.topic ?? draft.id}</span><span className="d-sent-s">{dayHm(draft.sentAt)}{to ? ` · ${to}` : ''}{draft.sentVia === 'elsewhere' ? ' · sent by you' : ''}</span></summary>
+        {draft.text ? <div className="draft-body">{draft.text}</div> : null}
+        {names ? <p className="d-sends">Attached: {names}</p> : null}
+        {draft.text ? <CopyText text={draft.text} /> : null}
+      </details>
     </li>
   );
 }
 
-function Attachments({ draft, card, watchPics, onAttachExisting, onDetach, onUpload }: { draft: Draft; card?: Card | undefined } & Pick<Props, 'watchPics' | 'onAttachExisting' | 'onDetach' | 'onUpload'>) {
-  const [pane, setPane] = useState(false);
+function CopyText({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return <button type="button" className="chip-btn small" onClick={() => { void copyText(text).then(setDone); }}>{done ? 'Copied' : 'Copy text'}</button>;
+}
+
+function Attachments({ draft, card, pane, onPane, watchPics, onAttachExisting, onDetach, onUpload }: { draft: Draft; card?: Card | undefined; pane: boolean; onPane: (open: boolean) => void } & Pick<Props, 'watchPics' | 'onAttachExisting' | 'onDetach' | 'onUpload'>) {
   const [busy, setBusy] = useState('');
   const [drive, setDrive] = useState(driveReady());
   const [pics, setPics] = useState<CardFile[]>([]);
@@ -104,9 +122,9 @@ function Attachments({ draft, card, watchPics, onAttachExisting, onDetach, onUpl
     const files = Array.from(fl ?? []);
     if (files.length === 0 || !onUpload) return;
     setBusy(`Uploading ${files.length} file${files.length > 1 ? 's' : ''}`);
-    onUpload(draft, files).then(() => { setBusy(''); setPane(false); }, (e: unknown) => { setBusy(e instanceof Error ? e.message : 'Upload failed'); setDrive(driveReady()); });
+    onUpload(draft, files).then(() => { setBusy(''); onPane(false); }, (e: unknown) => { setBusy(e instanceof Error ? e.message : 'Upload failed'); setDrive(driveReady()); });
   };
-  const canAttach = Boolean(draft.linkedNote && onUpload);
+  if (!list.length && !pane) return null;
   return (
     <div className="d-attach">
       {list.length > 0 ? (
@@ -124,7 +142,6 @@ function Attachments({ draft, card, watchPics, onAttachExisting, onDetach, onUpl
           })}
         </ul>
       ) : null}
-      {canAttach ? <button type="button" className="chip-btn small" onClick={() => setPane((p) => !p)}>{pane ? 'Close' : 'Attach'}</button> : null}
       {pane ? (
         <section className="join-pane" aria-label="Attach to this draft">
           {options.length > 0 ? (
@@ -160,9 +177,31 @@ function Translation({ draft }: { draft: Draft }) {
   const old = Boolean(draft.translationOutdated);
   return (
     <section className={`d-tr${old ? ' old' : ''}`} aria-label="English translation">
-      <span className="d-tr-lbl">{old ? 'English translation of the earlier text, not updated after your edit' : 'English translation · for you to read, not copied or sent'}</span>
+      <span className="d-tr-lbl">{old ? 'English of the earlier text, not updated after your edit' : 'In English, for you to read. Not copied or sent'}</span>
       <p className="d-tr-text">{draft.translation}</p>
     </section>
+  );
+}
+
+/** The message, whole when it is short. A long one, and its English, show their first lines and one button for the rest: nothing scrolls inside. */
+function Fold({ parts, watch }: { parts: ReactNode[]; watch: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState<boolean[]>([]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || open) return undefined;
+    const check = () => setLong([...el.children].map((c) => c.scrollHeight > c.clientHeight + 4));
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [open, watch]);
+  const shown = parts.filter(Boolean);
+  return (
+    <div className="d-foldwrap">
+      <div ref={ref} className={`d-folds${shown.length > 1 ? ' two' : ''}`}>{shown.map((p, i) => <div key={i} className={`d-fold${open ? ' open' : long[i] ? ' cut' : ''}`}>{p}</div>)}</div>
+      {long.some(Boolean) ? <button type="button" className="chip-btn small d-foldbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all of it'}</button> : null}
+    </div>
   );
 }
 
@@ -189,7 +228,8 @@ const STUCK_MS = 120_000;
  * path as typing it himself, so Copy and Send use it. "Ask Nexo to revise" stays for changes that need the loop's knowledge.
  */
 function ModifyBox({ draft, onAskEdits, watchEdits, onClearEdits, onEdit }: { draft: Draft; onAskEdits: NonNullable<Props['onAskEdits']>; watchEdits: NonNullable<Props['watchEdits']>; onClearEdits: NonNullable<Props['onClearEdits']>; onEdit: Props['onEdit'] }) {
-  const [list, setList] = useState('');
+  const [list, setList] = usePersisted(`changes-${draft.id}`);
+  const [recent] = useState(loadAsks);
   const [req, setReq] = useState<EditRequest | null>(null);
   const [now, setNow] = useState(Date.now());
   // Keyed on the draft only: the host passes a fresh closure every render, and re-subscribing on each one is waste.
@@ -205,20 +245,23 @@ function ModifyBox({ draft, onAskEdits, watchEdits, onClearEdits, onEdit }: { dr
   const stuck = busy && now - Date.parse(req?.at ?? '') > STUCK_MS;
   const ready = req?.status === 'ready' && req.text === text && typeof req.result === 'string';
   const result = ready ? (req?.result as string) : '';
-  const hunks = useMemo(() => (ready ? diffWords(text, result) : []), [ready, text, result]);
+  const hunks = useMemo(() => (ready ? draftDiff(text, result) : []), [ready, text, result]);
   const warns = ready ? driftWarnings(text, result).filter((w) => !w.startsWith('The length moved')) : [];
   const items = listItems(list);
+  const ask = (l: string) => { setNow(Date.now()); keepAsk(l); void onAskEdits(draft, l); };
   const accept = () => { onEdit(draft, result.trim()); onClearEdits(draft.id); setList(''); };
   return (
     <section className="d-modify" aria-label="Changes to this draft">
+      {busy || ready ? null : <div className="qchips" role="group" aria-label="Change it in one tap">
+        {quickAsks(recent).map((q) => <button key={q} type="button" className="qchip" disabled={!text.trim()} onClick={() => ask(q)}>{q}</button>)}
+      </div>}
       <label className="sr" htmlFor={`md-${draft.id}`}>Changes to make</label>
-      <textarea id={`md-${draft.id}`} className="relay-answer" rows={Math.min(8, Math.max(2, list.split('\n').length + (list ? 1 : 0)))} value={list} autoCorrect="off"
-        placeholder="Changes to make, e.g. 1. thank her first 2. shorter" onChange={(e) => setList(e.target.value)} />
-      <div className="draft-actions">
-        {busy ? <span className="mut" role="status">{stuck ? 'No answer yet. The helper may be off; discard and try again.' : 'Applying the changes…'}</span>
-          : <button type="button" className="copy-main alt" disabled={!items.length || !text.trim()} onClick={() => { setNow(Date.now()); void onAskEdits(draft, list.trim()); }}>{items.length ? `Apply ${items.length} change${items.length === 1 ? '' : 's'}` : 'Apply changes'}</button>}
-        {stuck ? <button type="button" className="chip-btn small" onClick={() => onClearEdits(draft.id)}>Discard</button> : null}
-      </div>
+      <textarea id={`md-${draft.id}`} className="relay-answer" rows={Math.min(8, list ? list.split('\n').length + 1 : 1)} value={list} autoCorrect="off"
+        placeholder="Changes to make, one per line" onChange={(e) => setList(e.target.value)} />
+      {busy ? (
+        <div className="draft-more"><span className="mut" role="status">{stuck ? 'No answer yet. The helper may be off; discard and try again.' : `Applying: ${(req?.instructions ?? '').replace(/\s+/g, ' ').slice(0, 60)}`}</span>
+          {stuck ? <button type="button" className="chip-btn small" onClick={() => onClearEdits(draft.id)}>Discard</button> : null}</div>
+      ) : items.length ? <button type="button" className="copy-main alt" disabled={!text.trim()} onClick={() => ask(list.trim())}>{`Apply ${items.length} change${items.length === 1 ? '' : 's'}`}</button> : null}
       {req?.status === 'error' ? <p className="d-warn" role="alert">{req.message ?? 'That could not run. Try again.'} <button type="button" className="chip-btn small" onClick={() => onClearEdits(draft.id)}>Dismiss</button></p> : null}
       {req?.status === 'stale' || (req?.status === 'ready' && !ready) ? <p className="d-warn">The draft changed while it was working. Apply the list again. <button type="button" className="chip-btn small" onClick={() => onClearEdits(draft.id)}>Dismiss</button></p> : null}
       {ready ? (
@@ -239,18 +282,22 @@ function ModifyBox({ draft, onAskEdits, watchEdits, onClearEdits, onEdit }: { dr
   );
 }
 
+type Mode = 'view' | 'edit' | 'revise';
 function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevise, onAnswer, cards, watchPics, onAttachExisting, onDetach, onUpload, onAskEdits, watchEdits, onClearEdits, onRecipients, known }: { draft: Draft; known: string[] } & Omit<Props, 'drafts'>) {
   const card = cards?.find((c) => c.id === draft.linkedNote);
-  const attachProps = { draft, card, watchPics, onAttachExisting, onDetach, onUpload };
+  const [pane, setPane] = useState(false);
+  const [editTo, setEditTo] = useState(false);
+  const [diff, setDiff] = useState(false);
   const nAtt = (draft.attachments ?? []).length;
   const [flash, setFlash] = useState(false);
-  const [mode, setMode] = useState<'view' | 'edit' | 'revise'>('view');
+  const [mode, setMode] = useState<Mode>('view');
   const [box, setBox] = useState('');
+  const needs = draft.status === 'needs-info';
   const revising = Boolean(draft.revise?.at);
-  const open = (m: 'edit' | 'revise') => { setBox(m === 'edit' && draft.status !== 'needs-info' ? (draft.text ?? '') : ''); setMode(m); };
+  const open = (m: Mode) => { setBox(m === 'edit' && !needs ? (draft.text ?? '') : ''); setMode(m); };
   const done = () => { setMode('view'); setBox(''); };
   const [armed, setArmed] = useState(false);
-  const requested = draft.sendRequestedAt && Date.now() - Date.parse(draft.sendRequestedAt) < SEND_VALID_MS;
+  const requested = sendAsked(draft);
   const arm = () => {
     if (!armed) {
       setArmed(true);
@@ -262,6 +309,9 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
   };
   const body = draft.text ?? '';
   const to = (draft.to ?? []).join(', ');
+  const contact = draft.contact && draft.contact !== to ? draft.contact : '';
+  const title = draft.subject ?? draft.topic ?? draft.id;
+  const copied = flash || Boolean(draft.copiedAt);
   const copy = () => {
     void copyText(body).then((ok) => {
       if (!ok) return;
@@ -269,111 +319,117 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
       onCopied(draft.id);
     });
   };
+  const change = needs || revising ? null : lastChange(draft);
+  const hunks = useMemo(() => (diff && change ? draftDiff(change.before, body) : []), [diff, change?.before, body]); // eslint-disable-line react-hooks/exhaustive-deps
+  const state = draft.editedAt && !(Date.parse(draft.revisedAt ?? '') > Date.parse(draft.editedAt)) ? `Edited by you ${dayHm(draft.editedAt)}`
+    : draft.revisedAt && !revising ? `Revised ${dayHm(draft.revisedAt)}` : draft.ts ? `Written ${dayHm(draft.ts)}` : '';
+  const attach = <Attachments draft={draft} card={card} pane={pane} onPane={setPane} watchPics={watchPics} onAttachExisting={onAttachExisting} onDetach={onDetach} onUpload={onUpload} />;
+  const attachBtn = draft.linkedNote && onUpload ? <button type="button" className="chip-btn small" aria-expanded={pane} onClick={() => setPane(!pane)}>{pane ? 'Close files' : 'Attach'}</button> : null;
+  const discard = <ConfirmButton label="Discard" onConfirm={() => onDiscard(draft.id)} />;
+  const copyBtn = (cls: string) => <button className={cls} onClick={copy}>{copied ? 'Copy again' : 'Copy'}</button>;
+  const sendBtn = (cls: string) => <button className={`${cls}${armed ? ' armed' : ''}`} onClick={arm}>{armed ? 'Tap again to send' : 'Send'}</button>;
   return (
     <li className="draft" id={`draft-${draft.id}`}>
-      <div className="draft-head">
-        <div>
-          {card ? <a className="draft-card-link" href={`#/card/${card.id}`}>Card: {card.title ?? card.id}</a> : null}
-          {to ? <span className="who">TO · {to}</span> : null}
-          {draft.contact && draft.contact !== to ? <span className="who">REPLY TO · {draft.contact}</span> : null}
-          <h2 className="draft-title">{draft.subject ?? draft.topic ?? draft.id}</h2>
-        </div>
-        {flash || draft.copiedAt ? <span className="pill-ok">COPIED</span> : null}
+      {card || copied || state ? <div className="d-meta">
+        {card ? <a className="draft-card-link" href={`#/card/${card.id}`}>Card: {card.title ?? card.id}</a> : null}
+        {copied ? <span className="pill-ok">COPIED</span> : <span className="d-when">{state}</span>}
+      </div> : null}
+      <div className="d-head">
+        {contact ? <Field label="Reply to" value={contact} copyLabel="Copy reply-to" /> : null}
+        {to || onRecipients ? <Field label="To" value={to || 'Add an address'} {...(to ? { copyLabel: 'Copy address' } : {})} onEdit={onRecipients ? () => setEditTo(!editTo) : undefined} /> : null}
+        {draft.cc?.length ? <Field label="Cc" value={draft.cc.join(', ')} copyLabel="Copy Cc" /> : null}
+        {draft.bcc?.length ? <Field label="Bcc" value={draft.bcc.join(', ')} copyLabel="Copy Bcc" /> : null}
+        {editTo && onRecipients ? <Recipients draft={draft} known={known} onSave={(l) => onRecipients(draft, l)} onClose={() => setEditTo(false)} /> : null}
+        <Field label="Subject" big value={title} {...(draft.subject && !needs ? { copyLabel: 'Copy subject' } : {})} />
       </div>
-      {onRecipients ? <Recipients draft={draft} known={known} onSave={(l) => onRecipients(draft, l)} /> : null}
-      {mode === 'view' && draft.status !== 'needs-info' && (draft.subject || to || (draft.contact && draft.contact !== to)) ? (
-        <div className="d-copyrow">
-          {draft.subject ? <CopyChip label="Copy subject" text={draft.subject} /> : null}
-          {to ? <CopyChip label="Copy address" text={to} /> : null}
-          {draft.contact && draft.contact !== to ? <CopyChip label="Copy reply-to" text={draft.contact} /> : null}
-        </div>
-      ) : null}
-      {draft.editedAt ? <p className="d-sends">Edited by you {dayHm(draft.editedAt)}</p> : null}
-      {draft.revisedAt && !revising ? <p className="d-sends">Revised by Nexo {dayHm(draft.revisedAt)}</p> : null}
-      {draft.status === 'needs-info' && draft.answeredAt ? <p className="d-sends">You answered {dayHm(draft.answeredAt)}, Nexo redrafts it next</p> : null}
-      {revising ? (
-        <p className="revise-wait">Waiting for Nexo to revise since {hhmm(draft.revise?.at)}: “{draft.revise?.text}”</p>
-      ) : null}
-      {mode === 'edit' ? (
+      {needs && draft.answeredAt ? <p className="revise-wait">You answered {dayHm(draft.answeredAt)}, Nexo redrafts it next</p> : null}
+      {revising ? <p className="revise-wait">Waiting for Nexo to revise since {hhmm(draft.revise?.at)}: “{draft.revise?.text}”</p> : null}
+      {requested && !needs ? <p className="send-wait">Send requested {hhmm(draft.sendRequestedAt)}. Nexo sends it on its next run; press Call Nexo to hurry it.</p> : null}
+      {needs ? (
         <div className="editor">
-          {draft.status === 'needs-info' ? <p className="need">Needs from you: {draft.need ?? 'more information'}</p> : null}
+          <p className="need" id={`nd-${draft.id}`}><b>Needs from you</b> {draft.need ?? 'more information'}</p>
+          <label className="sr" htmlFor={`ed-${draft.id}`}>{draft.linkedNote ? 'Your answer, or the whole reply' : 'The reply'}</label>
+          <textarea id={`ed-${draft.id}`} className="relay-answer" aria-describedby={`nd-${draft.id}`} rows={Math.min(14, box ? box.split('\n').length + 1 : 1)} value={box}
+            placeholder={draft.linkedNote ? 'Your answer, or the whole reply' : 'Write the reply'} onChange={(e) => setBox(e.target.value)} />
+          <div className="draft-actions">
+            {draft.linkedNote ? <button className="copy-main" disabled={!box.trim()} onClick={() => { onAnswer(draft, box.trim()); done(); }}>Answer Nexo</button> : null}
+            <button className={draft.linkedNote ? 'chip-btn' : 'copy-main'} disabled={!box.trim()} onClick={() => { onEdit(draft, box.trim()); done(); }}>Use as reply</button>
+          </div>
+          {attach}
+          <div className="draft-more">{attachBtn}{discard}</div>
+        </div>
+      ) : mode === 'edit' ? (
+        <div className="editor">
           <label className="sr" htmlFor={`ed-${draft.id}`}>Draft text</label>
-          <textarea id={`ed-${draft.id}`} className="relay-answer" rows={Math.min(14, Math.max(5, box.split('\n').length + 1))} value={box} autoFocus
-            placeholder={draft.status === 'needs-info' ? 'Write the reply yourself, or just the missing detail' : 'The text Copy and Send will use'}
-            onChange={(e) => setBox(e.target.value)} />
+          <textarea id={`ed-${draft.id}`} className="relay-answer d-edit" rows={Math.max(5, box.split('\n').length + 1)} value={box} autoFocus
+            placeholder="The text Copy and Send will use" onChange={(e) => setBox(e.target.value)} />
           <div className="draft-actions">
-            <button className="copy-main alt" disabled={!box.trim()} onClick={() => { onEdit(draft, box.trim()); done(); }}>
-              {draft.status === 'needs-info' ? 'Use as reply' : 'Save'}
-            </button>
-            <button className="chip-btn" onClick={done}>Cancel</button>
-          </div>
-          {draft.status === 'needs-info' && draft.linkedNote ? (
-            <button className="chip-btn small" disabled={!box.trim()} onClick={() => { onAnswer(draft, box.trim()); done(); }}>Answer for Nexo instead</button>
-          ) : null}
-        </div>
-      ) : mode === 'revise' ? (
-        <div className="editor">
-          <div className="draft-body">{body}</div>
-          <label className="sr" htmlFor={`rv-${draft.id}`}>What to change</label>
-          <textarea id={`rv-${draft.id}`} className="relay-answer" rows={3} value={box} autoFocus
-            placeholder="What to change. For example: shorter, mention Thursday, drop the apology" onChange={(e) => setBox(e.target.value)} />
-          <div className="draft-actions">
-            <button className="copy-main alt" disabled={!box.trim()} onClick={() => { onRevise(draft, box.trim()); done(); }}>Ask Nexo to revise</button>
+            <button className="copy-main alt" disabled={!box.trim()} onClick={() => { onEdit(draft, box.trim()); done(); }}>Save</button>
             <button className="chip-btn" onClick={done}>Cancel</button>
           </div>
         </div>
-      ) : draft.status === 'needs-info' ? (
-        <>
-          <p className="need">Needs from you: {draft.need ?? 'more information'}</p>
-          <Attachments {...attachProps} />
-          <div className="draft-more">
-            <button className="chip-btn small" onClick={() => open('edit')}>Write it</button>
-            <ConfirmButton label="Discard" onConfirm={() => onDiscard(draft.id)} />
-          </div>
-        </>
       ) : (
         <>
-          <div className="draft-body">{body}</div>
-          <Translation draft={draft} />
-          {revising || !onAskEdits || !watchEdits || !onClearEdits ? null : <ModifyBox draft={draft} onAskEdits={onAskEdits} watchEdits={watchEdits} onClearEdits={onClearEdits} onEdit={onEdit} />}
-          <Attachments {...attachProps} />
-          {nAtt > 0 ? <p className="d-sends">{attachmentLabel(nAtt)}</p> : mentionsAttachment(body) ? <p className="d-warn">The text mentions an attachment but none is attached.</p> : null}
-          {requested ? (
-            <p className="send-wait">Send requested {hhmm(draft.sendRequestedAt)}. Nexo sends it on its next run; press Call Nexo to hurry it.</p>
-          ) : revising ? null : (
-            <button className={`send-main ${armed ? 'armed' : ''}`} onClick={arm}>
-              {armed ? 'Tap again to send' : 'Send'}
-            </button>
+          {change ? (
+            <div className={`d-changed${diff ? ' open' : ''}`}>
+              <span>{change.asked ? <>You asked: “{change.asked}”</> : 'Nexo rewrote this one'}</span>
+              <button type="button" className="chip-btn small" aria-pressed={diff} onClick={() => setDiff(!diff)}>{diff ? 'Hide changes' : 'Show changes'}</button>
+            </div>
+          ) : null}
+          {diff && change ? <MarkedText text={body} hunks={hunks} /> : <Fold watch={body} parts={[<div className="draft-body">{body}</div>, draft.translation ? <Translation draft={draft} /> : null]} />}
+          {mode === 'revise' ? (
+            <div className="editor">
+              <label className="sr" htmlFor={`rv-${draft.id}`}>What to change</label>
+              <textarea id={`rv-${draft.id}`} className="relay-answer" rows={3} value={box} autoFocus
+                placeholder="What to change. For example: shorter, mention Thursday, drop the apology" onChange={(e) => setBox(e.target.value)} />
+              <div className="draft-actions">
+                <button className="copy-main alt" disabled={!box.trim()} onClick={() => { keepAsk(box); onRevise(draft, box.trim()); done(); }}>Ask Nexo to revise</button>
+                <button className="chip-btn" onClick={done}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {revising || requested || !onAskEdits || !watchEdits || !onClearEdits ? null : <ModifyBox draft={draft} onAskEdits={onAskEdits} watchEdits={watchEdits} onClearEdits={onClearEdits} onEdit={onEdit} />}
+              {attach}
+              {nAtt > 0 ? <p className="d-sends">{attachmentLabel(nAtt)}</p> : mentionsAttachment(body) ? <p className="d-warn">The text mentions an attachment but none is attached.</p> : null}
+              {/* Send leads when there is an address to send to; a message for a chat or a form is copied, so there Copy leads. */}
+              {requested || revising ? <div className="d-go one">{copyBtn('copy-main alt')}</div>
+                : to ? <div className="d-go">{sendBtn('send-main')}{copyBtn('copy-main alt')}</div>
+                  : <div className="d-go">{copyBtn('send-main')}{sendBtn('copy-main alt')}</div>}
+              {armed ? <p className="send-confirm">{to ? `To ${to}` : 'No address on this draft'}{draft.cc?.length ? ` · Cc ${draft.cc.join(', ')}` : ''}{draft.bcc?.length ? ` · Bcc ${draft.bcc.join(', ')}` : ''}{draft.subject ? ` · ${draft.subject}` : ''}</p> : null}
+              <div className="draft-more">
+                <button className={`chip-btn small${copied ? ' d-next' : ''}`} onClick={() => onSent(draft.id)}>I sent it</button>
+                {revising ? null : <button className="chip-btn small" onClick={() => open('edit')}>Edit</button>}
+                {revising ? null : <button className="chip-btn small" onClick={() => open('revise')}>Ask Nexo to revise</button>}
+                {attachBtn}
+                {discard}
+              </div>
+            </>
           )}
-          {armed ? <p className="send-confirm">{to ? `To ${to}` : 'No address on this draft'}{draft.cc?.length ? ` · Cc ${draft.cc.join(', ')}` : ''}{draft.bcc?.length ? ` · Bcc ${draft.bcc.join(', ')}` : ''}{draft.subject ? ` · ${draft.subject}` : ''}</p> : null}
-          <div className="draft-actions">
-            <button className="copy-main alt" onClick={copy}>{flash || draft.copiedAt ? 'Copy again' : 'Copy'}</button>
-            <button className="chip-btn" onClick={() => onSent(draft.id)}>I sent it</button>
-          </div>
-          <div className="draft-more">
-            {revising ? null : <button className="chip-btn small" onClick={() => open('edit')}>Edit</button>}
-            {revising ? null : <button className="chip-btn small" onClick={() => open('revise')}>Ask Nexo to revise</button>}
-            <ConfirmButton label="Discard" onConfirm={() => onDiscard(draft.id)} />
-          </div>
         </>
       )}
     </li>
   );
 }
 
-export function Drafts({ drafts, onCopied, onSent, onDiscard, onSend, onEdit, onRevise, onAnswer, onMailCheck, nexo, cards, watchPics, onAttachExisting, onDetach, onUpload, onAskEdits, watchEdits, onClearEdits, onRecipients }: Props) {
+export function Drafts({ drafts, onMailCheck, nexo, ...on }: Props) {
   const [asked, setAsked] = useState(0);
   const pending = Boolean(nexo?.mailCheckSince) || Date.now() - asked < 60_000;
   const known = knownAddresses(drafts);
-  const waiting = newestFirst(drafts.filter((d) => d.status !== 'sent'));
-  const dayAgo = Date.now() - 24 * 3600_000;
-  const sent = drafts.filter((d) => d.status === 'sent' && Date.parse(d.sentAt ?? '') > dayAgo).sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''));
-  const earlier = drafts.filter((d) => d.status === 'sent' && !(Date.parse(d.sentAt ?? '') > dayAgo)).sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''));
+  const { ready, needs, waiting, sent } = groupDrafts(drafts);
+  const kinds = [ready, needs, waiting].filter((g) => g.length).length;
+  const last = sent[0];
+  const group = (title: string, list: Draft[]) => (list.length ? (
+    <section aria-label={title}>
+      {kinds > 1 ? <h2 className="d-group">{title} <span className="mut">{list.length}</span></h2> : null}
+      <ul className="drafts">{list.map((d) => <DraftCard key={d.id} draft={d} known={known} {...on} />)}</ul>
+    </section>
+  ) : null);
   return (
-    <main className="screen">
+    <main className="screen drafts-screen">
       <header className="top">
         <div>
-          <span className="kicker">READY TO SEND</span>
+          <span className="kicker">{[ready.length ? `${ready.length} READY` : '', needs.length ? `${needs.length} ${needs.length === 1 ? 'NEEDS' : 'NEED'} YOU` : '', waiting.length ? `${waiting.length} WITH NEXO` : ''].filter(Boolean).join(' · ') || 'NOTHING WAITING'}</span>
           <h1>Drafts</h1>
         </div>
         <FindButton />
@@ -386,14 +442,13 @@ export function Drafts({ drafts, onCopied, onSent, onDiscard, onSend, onEdit, on
           <span className="mut">{pending ? `since ${hhmm(nexo?.mailCheckSince ?? new Date(asked).toISOString())}, waiting for Nexo` : 'Drafts replies; sends nothing'}</span>
         </div>
       ) : null}
-      {waiting.length === 0 ? <p className="empty">No drafts waiting.</p> : null}
-      <ul className="drafts">
-        {waiting.map((d) => <DraftCard key={d.id} draft={d} onCopied={onCopied} onSent={onSent} onDiscard={onDiscard} onSend={onSend} onEdit={onEdit} onRevise={onRevise} onAnswer={onAnswer} cards={cards} watchPics={watchPics} onAttachExisting={onAttachExisting} onDetach={onDetach} onUpload={onUpload} onAskEdits={onAskEdits} watchEdits={watchEdits} onClearEdits={onClearEdits} onRecipients={onRecipients} known={known} />)}
-        {sent.map((d) => <SentLine key={d.id} draft={d} />)}
-      </ul>
-      {earlier.length > 0 ? (
-        <details className="shelf-fold"><summary>Sent earlier <span className="mut">{earlier.length}</span></summary>
-          <ul className="drafts">{earlier.slice(0, 60).map((d) => <SentLine key={d.id} draft={d} />)}</ul>
+      {kinds === 0 ? <p className="empty">No drafts waiting.</p> : null}
+      {group('Ready', ready)}
+      {group('Needs you', needs)}
+      {group('With Nexo', waiting)}
+      {last ? (
+        <details className="shelf-fold d-sentfold"><summary>Sent <span className="mut">{sent.length} · last {dayHm(last.sentAt)}, {last.subject ?? last.topic ?? last.id}</span></summary>
+          <ul className="d-sentlist">{sent.slice(0, 80).map((d) => <SentLine key={d.id} draft={d} />)}</ul>
         </details>
       ) : null}
     </main>
