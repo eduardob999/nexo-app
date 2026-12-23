@@ -1,5 +1,6 @@
 import { onEnterSend } from './enterkey';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { MoveTitle } from './ui/Move';
 import { usePersisted } from './persist';
 import { markSeen } from './seen';
 import type { Card, CardCall, CardFile, Draft, Entry } from './types';
@@ -207,7 +208,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         <span className="kicker">{dueText(card, now)}{cardTags(card).length ? ` · ${cardTags(card).join(' · ')}` : ''}</span>
         {card.status !== 'done' && onDone ? <button type="button" className="done-btn" aria-label={`Mark done: ${card.title ?? card.id}`} onClick={onDone}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>Mark done</button> : null}
       </header>
-      <h1 className="thread-title">{card.title ?? card.id}</h1>
+      <MoveTitle id={card.id}><h1 className="thread-title">{card.title ?? card.id}</h1></MoveTitle>
       {holidayLine(card, now) ? <p className="row-hol thread-hol">{holidayLine(card, now)}</p> : null}
       {widget}
       {card.status === 'done' ? (

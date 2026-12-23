@@ -17,6 +17,8 @@ import { retryDelay } from './idle';
 import { nexoSection } from './nexo';
 import { FIND_EVENT, openFind } from './find/FindButton';
 import { goTo, reveal, revealId } from './find/reveal';
+import { goBack, screenKey } from './nav';
+import { MoveScreen } from './ui/Move';
 import { noteRecent } from './recent';
 import { whenText } from './later';
 import { useRole } from './role';
@@ -115,7 +117,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: 
   return (
     <Thread card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
       widget={(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}
-      onBack={() => { window.location.hash = '#/'; }}
+      onBack={goBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
       onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
@@ -423,14 +425,14 @@ function OwnerApp() {
   // Messages, the search and the Add sheet sit beside the screen, not in it, so a change of screen does not take them away.
   const shell = (screen: ReactNode) => <><ToastHost />{screen}{addSheet}{findSheet}{moving ? <Suspense fallback={null}><LaterSheet card={moving} now={new Date()} onMove={(due) => move(moving, due)} onClose={() => setMoving(null)} /></Suspense> : null}</>;
 
-  if (route.name === 'web') return shell(<><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense>{tabBar}</>);
+  if (route.name === 'web') return shell(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);
 
   if (route.name === 'chat') {
-    return shell(<Suspense fallback={<Loading />}><Chat msgs={chat} onBack={() => { window.location.hash = '#/'; }} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense>);
+    return shell(<MoveScreen key="chat"><Suspense fallback={<Loading />}><Chat msgs={chat} onBack={goBack} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense></MoveScreen>);
   }
 
   if (route.name === 'card') {
-    return shell(card ? <><ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} />{confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />);
+    return shell(<><MoveScreen key={`card:${route.id}`}>{card ? <ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} /> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />}</MoveScreen>{card && confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</>);
   }
 
   const tab = route.name;
@@ -448,6 +450,7 @@ function OwnerApp() {
       <PendingUploads />
       {sky ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
       {syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : null}
+      <MoveScreen key={screenKey(route)}>
       <Suspense fallback={<Loading />}>
       {tab === 'notes' ? (
         <Notes memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} />
@@ -515,6 +518,7 @@ function OwnerApp() {
           onDone={done} onLater={setMoving} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
       )}
       </Suspense>
+      </MoveScreen>
       {tab === 'today' ? (
         <label className="fab fab-camera" aria-label="Add a photo card">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>

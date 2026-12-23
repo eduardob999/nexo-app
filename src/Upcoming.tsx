@@ -3,6 +3,7 @@ import { FindButton } from './find/FindButton';
 import type { Card } from './types';
 import { bandOf, dueText } from './urgency';
 import { ringClass } from './cardmeta';
+import { MoveTitle } from './ui/Move';
 import { useSwipe } from './ui/swipe';
 import { SwipeHints } from './ui/SwipeHints';
 
@@ -32,7 +33,7 @@ function DayRow({ card, band, meta, onDone, onLater, hasDraft }: { card: Card; b
       <SwipeHints />
       <button className="ring" aria-label={`Mark done: ${card.title ?? card.id}`} onClick={() => onDone(card)} />
       <a className="row-main link" href={`#/card/${card.id}`} draggable={false}>
-        <span className="row-title">{card.title ?? card.id}</span>
+        <MoveTitle id={card.id}><span className="row-title">{card.title ?? card.id}</span></MoveTitle>
         {meta ? <span className="row-meta">{meta}</span> : null}
       </a>
     </li>

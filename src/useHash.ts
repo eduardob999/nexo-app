@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { addTransitionType, startTransition, useEffect, useState } from 'react';
+import { canAnimate, navigate, screenKey, startAt } from './nav';
 
 export type Route =
   | { name: 'today' }
@@ -47,9 +48,26 @@ export function wantsMoney(hash = typeof window === 'undefined' ? '' : window.lo
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
   useEffect(() => {
-    const on = () => setRoute(parseHash(window.location.hash));
+    let key = screenKey(parseHash(window.location.hash));
+    startAt(key);
+    // The phone's own back gesture may have moved the screen already; then it is not moved twice. popstate comes first.
+    let moved = false;
+    const onPop = (e: PopStateEvent) => { moved = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; };
+    const on = () => {
+      const next = parseHash(window.location.hash);
+      const already = moved;
+      moved = false;
+      const to = screenKey(next);
+      if (to === key || next.name === 'search') { setRoute(next); return; }
+      const dir = navigate(to, window.scrollY);
+      key = to;
+      // Tabs switch at once: he does it all day, and a transition there only adds a wait.
+      if (dir !== 'across' && !already && canAnimate()) startTransition(() => { addTransitionType(dir); setRoute(next); });
+      else setRoute(next);
+    };
+    window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', on); };
   }, []);
   return route;
 }
