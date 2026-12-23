@@ -69,6 +69,7 @@ const SleepScreen = lazyScreen(() => import('./SleepScreen').then((m) => m.Sleep
 const Browse = lazyScreen(() => import('./Browse').then((m) => m.Browse));
 const Drafts = lazyScreen(() => import('./Drafts').then((m) => m.Drafts));
 const Chat = lazyScreen(() => import('./Chat').then((m) => m.Chat));
+const WebTab = lazyScreen(() => import('./Web').then((m) => m.WebTab));
 const Trips = lazyScreen(() => import('./Trips').then((m) => m.Trips));
 const openForCard = (...a: Parameters<typeof import('./modules/fude/api').openForCard>) => import('./modules/fude/api').then((m) => m.openForCard(...a));
 
@@ -354,6 +355,14 @@ function OwnerApp() {
   };
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
+  const barTab = ['nexo', 'search', 'shelf', 'trips', 'notes', 'sleep', 'homework'].includes(route.name) ? 'browse' : route.name;
+  const tabBar = (
+    <TabBar todayCount={cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length}
+        browseCount={cards.filter((c) => c.for === 'nexo' && ['nexo', 'close'].includes(nexoSection(c, new Date()))).length + answeredRelays.length} current={barTab} draftCount={drafts.filter((d) => d.status !== 'sent').length} />
+  );
+
+  if (route.name === 'web') return <><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense>{tabBar}</>;
+
   if (route.name === 'chat') {
     return <Suspense fallback={<Loading />}><Chat msgs={chat} onBack={() => { window.location.hash = '#/'; }} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense>;
   }
@@ -458,8 +467,7 @@ function OwnerApp() {
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       ) : null}
-      <TabBar todayCount={cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length}
-        browseCount={cards.filter((c) => c.for === 'nexo' && ['nexo', 'close'].includes(nexoSection(c, new Date()))).length + answeredRelays.length} current={tab === 'nexo' || tab === 'search' || tab === 'shelf' || tab === 'trips' || tab === 'notes' || tab === 'sleep' || tab === 'homework' ? 'browse' : tab} draftCount={drafts.filter((d) => d.status !== 'sent').length} />
+      {tabBar}
       {shared && !addingShared ? (
         <ShareSheet shared={shared} cards={cards} busy={shareBusy} onClose={() => setShared(null)}
           onNew={() => { setAddingShared(shared); setShared(null); }}

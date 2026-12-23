@@ -1,0 +1,34 @@
+/* The Web tab: a window onto the browser on the PC. Everything stacks above the tab bar; the picture takes what is left. */
+.web { position: fixed; inset: 0 0 calc(var(--eco-nav-height) + env(safe-area-inset-bottom, 0px) + 6px); display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+[data-keyboard='open'] .web { bottom: var(--eco-keyboard-inset, 0px); }
+.web-bar { display: flex; align-items: center; gap: 2px; padding: calc(6px + env(safe-area-inset-top, 0px)) 4px 6px; flex: none; }
+.web-bar .icon-btn { flex: none; } .web .icon-btn:disabled { opacity: .4; } .web-bar .icon-btn[aria-pressed='true'], .web-bar .icon-btn[aria-expanded='true'] { background: var(--accent-tint); color: var(--accent); }
+.web .reply-input { height: 44px; border-radius: 22px; min-width: 0; }
+.web-url { text-overflow: ellipsis; }
+.web-count { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border: 2px solid currentColor; border-radius: 7px; font: 600 13px var(--mono); }
+.web-progress { height: 2px; flex: none; background: var(--line); overflow: hidden; }
+.web-progress.on::after { content: ''; display: block; width: 40%; height: 100%; background: var(--accent); animation: web-run 1.1s infinite ease-in-out; }
+@keyframes web-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.web-stage { position: relative; flex: 1 1 0; min-height: 90px; overflow: hidden; background: var(--chip); touch-action: none; user-select: none; -webkit-user-select: none; }
+.web-stage img { display: block; width: 100%; height: auto; transform-origin: 0 0; pointer-events: none; }
+.web-blank { margin: 0; padding: 64px 24px; text-align: center; color: var(--muted); }
+.web-dot { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: var(--accent); opacity: 0; pointer-events: none; animation: web-dot .45s ease-out; }
+@keyframes web-dot { from { opacity: .45; transform: scale(.3); } to { opacity: 0; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .web-progress.on::after, .web-dot { animation: none; } .web-progress.on::after { width: 100%; } }
+.web-row { display: flex; align-items: center; gap: 8px; } .web-end { margin-left: auto; }
+.web-ask { flex: none; padding: 10px 14px; background: var(--accent-tint); border-bottom: 1px solid var(--accent); display: grid; gap: 8px; }
+.web-ask p, .web-panel p { margin: 0; font-size: 15px; overflow-wrap: anywhere; } .web-ask .web-row, .web-panel[role='alertdialog'] .web-row { justify-content: flex-end; }
+.web-notice { flex: none; margin: 0; padding: 8px 14px; font-size: 14px; background: var(--today-tint); color: var(--today); }
+.web-cover { position: absolute; inset: 58px 0 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: var(--bg); z-index: 2; }
+.web-type, .web-panel, .web-chat { flex: none; background: var(--surface); border-top: 1px solid var(--edge); padding: 8px 12px 10px; display: grid; gap: 8px; }
+.web-type > *, .web-panel > * { min-width: 0; }
+.web-type .chip-btn { flex: none; } .web-type .reply-input { flex: 1; width: 100%; background: var(--bg); } .web-type textarea { height: auto; padding: 10px 16px; resize: none; }
+.web-type-top { min-height: 44px; } .web-type-top label, .web-type-top strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web .chip-btn.small { height: 44px; }
+.web-panel { max-height: 50%; overflow-y: auto; } .web-panel ul { list-style: none; margin: 0; padding: 0; }
+.web-panel li > button:first-child { flex: 1; width: 100%; min-width: 0; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 12px; background: transparent; text-align: left; font-size: 16px; overflow-wrap: anywhere; }
+.web-panel li > button[aria-pressed='true'] { background: var(--accent-tint); color: var(--accent); font-weight: 600; }
+.web-panel small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+.web-chat { flex: 0 1 46%; min-height: 0; grid-template-rows: 1fr auto; } .web-chat .bubbles { margin: 0; overflow-y: auto; min-height: 0; align-content: start; gap: 10px; }
+.web-chat .reply-input { height: auto; min-height: 44px; background: var(--bg); } .web-chat .send.small { width: 44px; height: 44px; flex: none; }
+[data-keyboard='open'] .web-chat { flex-basis: 60%; }

@@ -1,0 +1,342 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { Bytes, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { sendChat, watchChat } from './cards';
+import { chatNote, chatState, outgoing, type ChatMsg } from './chatlogic';
+import { onEnterSend } from './enterkey';
+import { db } from './firebase';
+import { Linkified } from './Linkified';
+import { usePersisted } from './persist';
+import { fit, FULL, hostOf, pan, showField, toPage, WebSession, zoomAt, type Box, type View, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
+import './web.css';
+
+const Icon = ({ d, size = 22 }: { d: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+
+interface ViewProps {
+  state: WebState;
+  send: (ev: WebEvent) => void;
+  onSize: (w: number, h: number) => void;
+  onRetry: () => void;
+  msgs: ChatMsg[];
+  onSay: (text: string) => void;
+  chatOpen: boolean;
+  onChat: (open: boolean) => void;
+}
+
+/** The tab itself: everything it knows comes in through props, so it renders the same in the preview. */
+export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, onChat }: ViewProps) {
+  const { meta, phase } = state;
+  const [tabsOpen, setTabsOpen] = useState(false);
+  // An answered question goes at once, so a second press cannot land on the next one by mistake.
+  const [answered, setAnswered] = useState('');
+  const tab = meta?.tabs.find((t) => t.id === meta.tab);
+  const live = phase === 'live' && !meta?.starting;
+  const field = meta?.field;
+  const ask = meta?.ask && meta.ask.id !== answered ? meta.ask : null;
+  const answer = (ok: boolean) => { if (ask) { setAnswered(ask.id); send({ t: 'answer', id: ask.id, ok }); } };
+  return (
+    <main className="web" data-chat={chatOpen || undefined}>
+      <AddressBar url={tab?.url ?? ''} count={meta?.tabs.length ?? 0} send={send} live={live} tabsOpen={tabsOpen} onTabs={() => setTabsOpen(!tabsOpen)} chatOpen={chatOpen} onChat={() => onChat(!chatOpen)} />
+      <div className={`web-progress ${phase === 'connecting' || meta?.starting || state.busy ? 'on' : ''}`} aria-hidden="true" />
+      {ask ? (
+        <section className="web-ask" role="alertdialog" aria-label="Nexo needs you">
+          <p><strong>{ask.kind === 'allow' ? 'Allow this?' : 'Nexo needs you'}</strong> {ask.text}</p>
+          <div className="web-row">
+            <button type="button" className="chip-btn" onClick={() => answer(false)}>{ask.kind === 'allow' ? 'No' : 'Stop'}</button>
+            <button type="button" className="chip-btn primary" onClick={() => answer(true)}>{ask.kind === 'allow' ? 'Allow' : 'Continue'}</button>
+          </div>
+        </section>
+      ) : null}
+      {meta?.notice ? <p className="web-notice" role="status">{meta.notice}</p> : null}
+      <Stage state={state} send={send} onSize={onSize} blank={live && !tab?.url} holdSize={chatOpen} />
+      {phase === 'silent' || phase === 'elsewhere' || phase === 'failed' ? (
+        <div className="web-cover" role="status">
+          <p>{phase === 'elsewhere' ? 'The browser is open on another device.' : phase === 'silent' ? 'The PC is not answering. It has to be on.' : 'This phone cannot open a protected session.'}</p>
+          {phase === 'failed' ? null : <button type="button" className="chip-btn primary" onClick={onRetry}>{phase === 'elsewhere' ? 'Use it here' : 'Try again'}</button>}
+        </div>
+      ) : null}
+      {tabsOpen && meta ? <Tabs meta={meta} send={send} onClose={() => setTabsOpen(false)} /> : null}
+      {meta?.dialog ? <PageBox key={meta.dialog.text} dialog={meta.dialog} send={send} />
+        : field?.kind === 'select' ? <Options field={field} send={send} />
+          : field?.kind === 'text' && live ? <TypeBar key={`${tab?.id}|${tab?.url}|${field.label}|${Math.round(field.y)}`} field={field} send={send} /> : null}
+      {chatOpen ? <ChatPanel msgs={msgs} onSay={onSay} /> : null}
+    </main>
+  );
+}
+
+function AddressBar({ url, count, send, live, tabsOpen, onTabs, chatOpen, onChat }: { url: string; count: number; send: ViewProps['send']; live: boolean; tabsOpen: boolean; onTabs: () => void; chatOpen: boolean; onChat: () => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const ref = useRef<HTMLInputElement>(null);
+  const go = (e: FormEvent) => {
+    e.preventDefault();
+    const t = (text ?? '').trim();
+    if (t && t !== url) send({ t: 'open', url: t });
+    ref.current?.blur();
+  };
+  return (
+    <form className="web-bar" onSubmit={go}>
+      <button type="button" className="icon-btn" aria-label="Back" disabled={!live} onClick={() => send({ t: 'back' })}><Icon d="m15 5-7 7 7 7" /></button>
+      <button type="button" className="icon-btn" aria-label="Reload" disabled={!live} onClick={() => send({ t: 'reload' })}><Icon d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6" size={20} /></button>
+      <label className="sr" htmlFor="web-url">Address or search</label>
+      <input id="web-url" ref={ref} className="reply-input web-url" inputMode="url" enterKeyHint="go" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={!live}
+        placeholder="Address or search" value={text ?? hostOf(url)} onFocus={(e) => { setText(url); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onBlur={() => setText(null)} onChange={(e) => setText(e.target.value)} />
+      <button type="button" className="icon-btn" aria-label={`Tabs, ${count} open`} aria-expanded={tabsOpen} disabled={!live} onClick={onTabs}><span className="web-count">{count}</span></button>
+      <button type="button" className="icon-btn" aria-label={chatOpen ? 'Close the chat' : 'Chat with Nexo'} aria-pressed={chatOpen} onClick={onChat}><Icon d="M4 5h16v11H9l-5 4z" /></button>
+    </form>
+  );
+}
+
+function Stage({ state, send, onSize, blank, holdSize }: { state: WebState; send: ViewProps['send']; onSize: ViewProps['onSize']; blank: boolean; holdSize: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [view, setView] = useState<View>(FULL);
+  const [pull, setPull] = useState(0);
+  const [dot, setDot] = useState<{ x: number; y: number; k: number } | null>(null);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const drag = useRef({ moved: false, rest: 0, at: 0, speed: 0, pinch: 0, x: 0, y: 0 });
+  const wheel = useRef({ dy: 0, timer: 0 });
+  const { meta, frame } = state;
+  const box: Box = { stageW: size.w || 1, stageH: size.h || 1, pageW: meta?.w ?? (size.w || 1), pageH: meta?.h ?? (size.h || 1) };
+
+  // The page is laid out for the window at rest. The keyboard and the chat only cover part of it, so the page does not jump.
+  const hold = useRef(holdSize);
+  hold.current = holdSize;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      setSize({ w, h });
+      const typing = document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea');
+      if (!hold.current && !typing && !document.querySelector('.web-type') && w > 0 && h > 0) onSize(w, h);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { setPull(0); }, [frame]);
+  const field = meta?.field;
+  useEffect(() => { setView((v) => (field ? showField(v, field, box) : fit(v, box))); }, [field?.y, field?.label, size.h, size.w, box.pageH]); // eslint-disable-line react-hooks/exhaustive-deps
+  const at = meta?.tabs.find((t) => t.id === meta.tab)?.url;
+  useEffect(() => { setView(FULL); }, [at, meta?.tab]);
+
+  const spot = (e: { clientX: number; clientY: number }) => { const r = ref.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const apart = () => { const [a, b] = [...fingers.current.values()]; return a && b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; };
+  const down = (e: PointerEvent) => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const p = spot(e);
+    fingers.current.set(e.pointerId, p);
+    drag.current = { moved: fingers.current.size > 1, rest: 0, at: e.timeStamp, speed: 0, pinch: apart()?.d ?? 0, ...p };
+  };
+  const move = (e: PointerEvent) => {
+    const was = fingers.current.get(e.pointerId);
+    if (!was) return;
+    const now = spot(e);
+    const d = drag.current;
+    fingers.current.set(e.pointerId, now);
+    const two = apart();
+    if (two) {
+      if (d.pinch > 0) { const k = two.d / d.pinch; setView((v) => zoomAt(v, v.z * k, two.x, two.y, box)); }
+      d.pinch = two.d;
+      return;
+    }
+    if (!d.moved && Math.hypot(now.x - d.x, now.y - d.y) < 10) { fingers.current.set(e.pointerId, was); return; }
+    d.moved = true;
+    const dy = was.y - now.y;
+    d.speed = 0.7 * d.speed + 0.3 * (dy / Math.max(1, e.timeStamp - d.at));
+    d.at = e.timeStamp;
+    const r = pan(view, was.x - now.x, dy, box);
+    d.rest += r.rest;
+    setView(r.view);
+    setPull(d.rest * (box.stageW / box.pageW) * view.z);
+  };
+  const up = (e: PointerEvent) => {
+    if (!fingers.current.delete(e.pointerId) || fingers.current.size > 0) return;
+    const d = drag.current;
+    const p = spot(e);
+    const on = toPage(view, p.x, p.y, box);
+    if (!d.moved && on) {
+      setDot({ ...p, k: e.timeStamp });
+      send({ t: 'tap', ...on });
+      return;
+    }
+    // One event for the whole swipe, with a little of its speed carried on.
+    const push = Math.abs(d.rest) > 4 && Math.abs(d.speed) > 0.3 ? d.speed * 300 : 0;
+    const dy = Math.round(d.rest + push);
+    const from = toPage(view, Math.min(Math.max(d.x, 1), box.stageW - 1), Math.min(Math.max(d.y, 1), box.stageH - 1), box);
+    if (Math.abs(dy) > 4 && from) { send({ t: 'scroll', ...from, dy }); window.setTimeout(() => setPull(0), 1500); } else setPull(0);
+  };
+  const cancel = (e: PointerEvent) => { fingers.current.delete(e.pointerId); setPull(0); };
+
+  return (
+    <div className="web-stage" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
+      onWheel={(e) => {
+        const on = toPage(view, spot(e).x, spot(e).y, box);
+        wheel.current.dy += e.deltaY;
+        if (wheel.current.timer || !on) return;
+        wheel.current.timer = window.setTimeout(() => { send({ t: 'scroll', ...on, dy: Math.round(wheel.current.dy) }); wheel.current = { dy: 0, timer: 0 }; }, 180);
+      }}>
+      {blank ? <p className="web-blank">Type an address or a search above.</p>
+        : frame ? <img src={frame} alt={`The page ${hostOf(at ?? '')}`} draggable={false} style={{ transform: `translate(${-view.x}px, ${-view.y - pull}px) scale(${view.z})` }} />
+          : <p className="web-blank">Opening the browser on the PC</p>}
+      {dot ? <i key={dot.k} className="web-dot" style={{ left: dot.x, top: dot.y }} /> : null}
+    </div>
+  );
+}
+
+/** What he types goes to the page and is not kept: no draft, no autofill, and hidden when the page's own field is hidden. */
+function TypeBar({ field, send }: { field: WebField; send: ViewProps['send'] }) {
+  const [text, setText] = useState('');
+  const [show, setShow] = useState(false);
+  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
+  const type = (enter: boolean) => {
+    if (text) send({ t: 'type', text, enter }); else if (enter) send({ t: 'key', k: 'Enter' });
+    setText('');
+  };
+  const common = {
+    id: 'web-type', ref, className: 'reply-input', value: text, autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'off', spellCheck: false,
+    placeholder: field.filled ? 'Add to what is there' : 'Type here', onChange: (e: { target: { value: string } }) => setText(e.target.value),
+  };
+  return (
+    <form className="web-type" onSubmit={(e) => { e.preventDefault(); type(false); }}>
+      <div className="web-row web-type-top">
+        <label htmlFor="web-type">{field.label || 'Field on the page'}</label>
+        {field.secret ? <button type="button" className="chip-btn small" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button> : null}
+        {field.filled ? <button type="button" className="chip-btn small" onClick={() => send({ t: 'type', text: '', replace: true })}>Clear</button> : null}
+        <button type="button" className="icon-btn" aria-label="Leave this field" onClick={() => send({ t: 'blur' })}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
+      </div>
+      <div className="web-row">
+        {field.multiline && !field.secret ? <textarea rows={2} {...common} />
+          : <input type={field.secret && !show ? 'password' : 'text'} inputMode={field.mode ?? 'text'} enterKeyHint="done" {...common} />}
+        <button type="submit" className="chip-btn primary" disabled={!text}>Type</button>
+        <button type="button" className="chip-btn" aria-label={text ? 'Type and press Enter' : 'Press Enter'} onClick={() => type(true)}><Icon d="M20 5v7H5M9 8l-4 4 4 4" size={20} /></button>
+      </div>
+    </form>
+  );
+}
+
+function Options({ field, send }: { field: WebField; send: ViewProps['send'] }) {
+  return (
+    <section className="web-panel" aria-label={field.label || 'Options'}>
+      <div className="web-row web-type-top"><strong>{field.label || 'Choose one'}</strong><button type="button" className="icon-btn" aria-label="Close the list" onClick={() => send({ t: 'blur' })}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button></div>
+      <ul>{field.options?.map((o, i) => <li key={i}><button type="button" aria-pressed={i === field.index} onClick={() => send({ t: 'select', i })}>{o || '(empty)'}</button></li>)}</ul>
+    </section>
+  );
+}
+
+function PageBox({ dialog, send }: { dialog: { type: string; text: string }; send: ViewProps['send'] }) {
+  const [text, setText] = useState('');
+  return (
+    <section className="web-panel" role="alertdialog" aria-label="Message from the page">
+      <p>{dialog.text}</p>
+      {dialog.type === 'prompt' ? <input className="reply-input" aria-label="Your answer" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} /> : null}
+      <div className="web-row">
+        {dialog.type === 'alert' ? null : <button type="button" className="chip-btn" onClick={() => send({ t: 'dialog', ok: false })}>Cancel</button>}
+        <button type="button" className="chip-btn primary" onClick={() => send({ t: 'dialog', ok: true, text })}>OK</button>
+      </div>
+    </section>
+  );
+}
+
+function Tabs({ meta, send, onClose }: { meta: WebMeta; send: ViewProps['send']; onClose: () => void }) {
+  const act = (ev: WebEvent) => { send(ev); onClose(); };
+  return (
+    <section className="web-panel" aria-label="Open tabs">
+      <div className="web-row">
+        <button type="button" className="chip-btn primary" onClick={() => act({ t: 'new' })}>New tab</button>
+        <button type="button" className="chip-btn" onClick={() => act({ t: 'forward' })}>Forward</button>
+        <button type="button" className="icon-btn web-end" aria-label="Close the list" onClick={onClose}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
+      </div>
+      <ul>{meta.tabs.map((t) => (
+        <li key={t.id} className="web-row">
+          <button type="button" aria-pressed={t.id === meta.tab} onClick={() => act({ t: 'tab', id: t.id })}>{t.title || hostOf(t.url) || 'New tab'}<small>{hostOf(t.url)}</small></button>
+          <button type="button" className="icon-btn" aria-label={`Close ${t.title || 'tab'}`} onClick={() => send({ t: 'close', id: t.id })}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
+        </li>
+      ))}</ul>
+    </section>
+  );
+}
+
+function ChatPanel({ msgs, onSay }: { msgs: ChatMsg[]; onSay: (t: string) => void }) {
+  const [text, setText] = usePersisted('web-chat');
+  const list = useRef<HTMLOListElement>(null);
+  const state = chatState(msgs);
+  const note = chatNote(msgs);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs.length, state, note]);
+  const say = () => { const t = outgoing(text); if (t) { onSay(t); setText(''); } };
+  return (
+    <section className="web-chat" aria-label="Chat with Nexo">
+      <ol className="bubbles" ref={list}>
+        {msgs.length === 0 ? <li className="who">Ask Nexo to read this page or do something on it.</li> : null}
+        {msgs.slice(-20).map((m) => (
+          <li key={m.id} className={`bubble-wrap ${m.by === 'you' ? 'you' : 'nexo'}`}>{m.text ? <div className="bubble"><Linkified text={m.text} /></div> : <span className="did-chip">Attachment</span>}</li>
+        ))}
+        {state === 'thinking' ? <li className="who" role="status">{note || 'Nexo is thinking'}</li> : state === 'error' ? <li className="chat-error">Nexo did not answer, try again</li> : null}
+      </ol>
+      <form className="reply-form" onSubmit={(e) => { e.preventDefault(); say(); }}>
+        <label className="sr" htmlFor="web-say">Message to Nexo</label>
+        <textarea id="web-say" className="reply-input chat-ta" rows={1} placeholder="Ask Nexo about this page" enterKeyHint="enter" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onEnterSend(e, say)} />
+        <button type="submit" className="send small" aria-label="Send message" disabled={!text.trim()}><Icon d="M5 12h14M13 6l6 6-6 6" size={20} /></button>
+      </form>
+    </section>
+  );
+}
+
+const START: WebState = { phase: 'connecting', meta: null, frame: null, busy: false };
+
+function wireFor(uid: string): Wire {
+  const at = (name: string) => doc(db, 'users', uid, 'browser', name);
+  const plain = <T,>(d: Record<string, unknown> | undefined): T | null => (d ? { ...d, d: (d.d as Bytes).toUint8Array() } as T : null);
+  const warn = (e: Error) => console.warn('[web]', e.message);
+  return {
+    put: (d) => setDoc(at('client'), { ...d, q: d.q.map((i) => ({ n: i.n, d: Bytes.fromUint8Array(i.d) })) }),
+    watchPc: (on) => onSnapshot(at('pc'), (s) => { if (s.exists() || !s.metadata.fromCache) on(plain(s.data())); }, warn),
+    watchFrame: (on) => onSnapshot(at('frame'), (s) => on(plain(s.data())), warn),
+  };
+}
+
+/** Opens a session while the tab is on screen. The pages stay open on the PC when he leaves it. */
+export function WebTab({ uid }: { uid: string }) {
+  const [state, setState] = useState<WebState>(START);
+  const [round, setRound] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [msgs, setMsgs] = useState<ChatMsg[]>([]);
+  const session = useRef<WebSession | null>(null);
+  const size = useRef({ w: Math.min(window.innerWidth, 1200), h: Math.max(240, window.innerHeight - 150) });
+  const [shown, setShown] = useState(() => document.visibilityState === 'visible');
+
+  // A minute in the background ends it, so copying a code from another app does not, and a forgotten phone does.
+  useEffect(() => {
+    let t = 0;
+    const on = () => {
+      window.clearTimeout(t);
+      if (document.visibilityState === 'visible') setShown(true); else t = window.setTimeout(() => setShown(false), 60_000);
+    };
+    document.addEventListener('visibilitychange', on);
+    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', on); };
+  }, []);
+
+  useEffect(() => {
+    if (!shown) return undefined;
+    setState(START);
+    const s = new WebSession(wireFor(uid), size.current, setState);
+    s.onLost = () => setRound((n) => n + 1);
+    session.current = s;
+    void s.start();
+    return () => { session.current = null; s.stop(); };
+  }, [uid, round, shown]);
+
+  useEffect(() => (chatOpen ? watchChat(uid, setMsgs, (e) => console.warn('[chat]', e)) : undefined), [uid, chatOpen]);
+
+  return (
+    <WebView state={state} send={(ev) => session.current?.send(ev)} onRetry={() => setRound((n) => n + 1)}
+      onSize={(w, h) => { size.current = { w, h }; session.current?.resize(w, h); }}
+      msgs={msgs} onSay={(t) => { void sendChat(uid, t, [], 'browser').catch(() => {}); }} chatOpen={chatOpen} onChat={setChatOpen} />
+  );
+}

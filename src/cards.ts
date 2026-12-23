@@ -688,10 +688,10 @@ export function watchChat(uid: string, onMsgs: (m: ChatMsg[]) => void, onError: 
   return onSnapshot(q, (snap) => onMsgs(sortChat(snap.docs.map((d) => ({ ...(d.data() as Omit<ChatMsg, 'id'>), id: d.id })))), onError);
 }
 
-/** One message from him. Firestore queues the write offline, so this resolves when it is saved or synced. */
-export function sendChat(uid: string, text: string, files: ChatFile[] = []): Promise<void> {
+/** One message from him. `via` says it was written beside the open page in the Web tab. Firestore queues the write offline, so this resolves when it is saved or synced. */
+export function sendChat(uid: string, text: string, files: ChatFile[] = [], via?: 'browser'): Promise<void> {
   const id = String(Date.now());
-  return setDoc(doc(db, ...root(uid), 'chat', id), { by: 'you', text, ts: new Date().toISOString(), status: 'new', ...(files.length ? { files } : {}) });
+  return setDoc(doc(db, ...root(uid), 'chat', id), { by: 'you', text, ts: new Date().toISOString(), status: 'new', ...(via ? { via } : {}), ...(files.length ? { files } : {}) });
 }
 
 // ---- Ask: deep search ----------------------------------------------------------------------------

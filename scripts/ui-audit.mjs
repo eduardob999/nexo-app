@@ -56,6 +56,11 @@ const SCREENS = {
   'compose-submit': 'fude-compose-submit',
   incoming: 'incoming',
   clipboard: 'clipboard',
+  web: 'web',
+  'web-type': 'web-type',
+  'web-ask': 'web-ask',
+  'web-chat': 'web-chat',
+  'web-tabs': 'web-tabs',
 };
 
 /** Pre-existing findings this package did not introduce are still reported; the run fails only on overflow and console errors. */

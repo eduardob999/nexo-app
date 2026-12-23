@@ -1,3 +1,4 @@
+import { WebPreview } from './WebPreview';
 import { PendingBar } from '../PendingUploads';
 import { AddSheet } from '../AddSheet';
 import { SheetPreview } from '../ui/SheetPreview';
@@ -427,6 +428,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'window') {
     return <Thread card={{ ...card, due: '2026-11-05T17:00:00+09:00', dueEnd: '18:00' }} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} />;
   }
+  if (which.startsWith('web')) return <><WebPreview which={which} /><TabBar current="web" draftCount={2} /></>;
   if (which === 'chat' || which === 'chat-empty') {
     const at = (min: number) => new Date(new Date('2026-11-05T09:00:00+09:00').getTime() + min * 60_000).toISOString();
     const msgs: ChatMsg[] = which === 'chat-empty' ? [] : [
