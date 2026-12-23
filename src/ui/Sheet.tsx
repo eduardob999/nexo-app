@@ -15,6 +15,12 @@ export function dragCloses(dy: number, height: number, ms: number): boolean {
   return ms > 0 && dy / ms > DRAG_CLOSE_SPEED && dy > 24;
 }
 
+/** Whether a click is the second half of the double tap that closed a sheet: same spot, straight after. */
+export function isEcho(a: { x: number; y: number; t: number }, b: { x: number; y: number; t: number }): boolean {
+  return b.t - a.t < 350 && Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 30;
+}
+const spot = (e: { clientX: number; clientY: number }) => ({ x: e.clientX, y: e.clientY, t: performance.now() });
+
 function reducedMotion(): boolean {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
@@ -75,6 +81,12 @@ export function Sheet({ label, onClose, className = '', role = 'dialog', childre
       d.removeEventListener('close', onClosed);
       if (d.open) d.close();
       if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+      // A choice closes the sheet at once, so the second tap of a double tap would press what is behind it: a ring, a tab.
+      const was = tapped.current;
+      if (!was || performance.now() - was.t > 100) return;
+      const eat = (e: MouseEvent) => { if (isEcho(was, spot(e))) { e.preventDefault(); e.stopPropagation(); } };
+      window.addEventListener('click', eat, true);
+      window.setTimeout(() => window.removeEventListener('click', eat, true), 350);
     };
   // Mount and unmount only: the dialog opens once per sheet.
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -82,7 +94,9 @@ export function Sheet({ label, onClose, className = '', role = 'dialog', childre
   // Backdrop: a press that starts and ends on the <dialog> itself, outside the body, which fills the dialog's box.
   const downOnBackdrop = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => { downOnBackdrop.current = e.target === ref.current; };
+  const tapped = useRef<ReturnType<typeof spot> | null>(null);
   const onClick = (e: React.MouseEvent) => {
+    tapped.current = spot(e);
     if (e.target === ref.current && downOnBackdrop.current) dismiss();
     downOnBackdrop.current = false;
   };
