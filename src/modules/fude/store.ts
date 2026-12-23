@@ -119,6 +119,11 @@ export function setDocBase(uid: string, id: string, base: string | null): Promis
   return updateDoc(dref(uid, id), { base: base === null ? deleteField() : base });
 }
 
+/** Replace the whole text, keeping the old one as the version to compare against, in one write: apart, the text waited for the server. */
+export function replaceDocText(uid: string, id: string, text: string, base: string | undefined, now: Date): Promise<void> {
+  return updateDoc(dref(uid, id), { text, updatedAt: now.toISOString(), ...(base === undefined ? {} : { base }) });
+}
+
 /** The fact sheet the reviewer checks claims against. Its own field, so the text is not touched. */
 export function saveDocFacts(uid: string, id: string, facts: string): Promise<void> {
   return updateDoc(dref(uid, id), { facts });

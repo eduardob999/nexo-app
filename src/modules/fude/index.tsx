@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import { queueFiles } from '../../pending';
 import { PendingUploads } from '../../PendingUploads';
+import { flash } from '../../toast';
 import type { ModuleProps } from '../types';
 import { newDoc, type FudeDoc, type Note } from './documents';
 import { newSet, type ChatMsg, type ExportRec, type HomeworkSet } from './model';
 import { Homework } from './Screen';
 import type { FlowApi } from './Flow';
-import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
+import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, replaceDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
 
 export { fudeManifest } from './manifest';
 export { openForCard, openForDraft } from './api';
 export { FudeCardWidget } from './CardWidget';
+
+/** A refused save must not look like a saved one. */
+const say = (p: Promise<void>): Promise<void> => { p.catch((e: unknown) => { console.warn('[fude save]', e); flash('Not saved: the server refused that change', 'warn'); }); return p; };
 
 /** The Fude module: homework sets today, whole-text documents next. It watches and saves by itself. */
 export function FudeModule({ uid, openId, host }: ModuleProps) {
@@ -39,33 +43,38 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
   const flowApi: FlowApi = {
     me, canCloseCard: !!host?.markCardDone,
     pastFinals: docs.filter((d) => d.flow?.final?.english?.trim()).map((d) => ({ id: d.id, title: d.title, text: d.flow?.final?.english ?? '' })),
-    save: (d, patch) => { void saveFlow(uid, d.id, patch); },
-    rewrite: (d, patch) => { void saveRewrite(uid, d.id, patch); },
-    facts: (d, facts) => { void saveDocFacts(uid, d.id, facts); },
-    requirements: (d, r) => { void saveDocRequirements(uid, d.id, r); },
-    askContext: (d, sources, hint) => { void requestContext(uid, d.id, sources, hint); },
-    clearContext: (d) => { void clearContextRequest(uid, d.id); },
-    submit: async (d, final) => { await saveSubmission(uid, d.id, final, new Date()); if (d.cardId && host?.markCardDone) await host.markCardDone(d.cardId); },
-    reopen: (d) => { void reopenSubmission(uid, d.id); },
+    save: (d, patch) => say(saveFlow(uid, d.id, patch)),
+    rewrite: (d, patch) => { return say(saveRewrite(uid, d.id, patch)); },
+    facts: (d, facts) => { say(saveDocFacts(uid, d.id, facts)); },
+    requirements: (d, r) => { say(saveDocRequirements(uid, d.id, r)); },
+    askContext: (d, sources, hint) => { say(requestContext(uid, d.id, sources, hint)); },
+    clearContext: (d) => { say(clearContextRequest(uid, d.id)); },
+    // With no connection the server never answers, but both writes are kept on the phone: the card closes without waiting for ever.
+    submit: async (d, final) => {
+      const soon = (p: Promise<void>) => Promise.race([p, new Promise<void>((ok) => { setTimeout(ok, navigator.onLine ? 3000 : 0); })]);
+      await soon(saveSubmission(uid, d.id, final, new Date()));
+      if (d.cardId && host?.markCardDone) await soon(Promise.resolve(host.markCardDone(d.cardId)));
+    },
+    reopen: (d) => { say(reopenSubmission(uid, d.id)); },
     // Keep the old text as the version the Changes panel compares against, unless he is already tracking from an earlier one.
-    replaceText: (d, text) => { void (d.base === undefined ? setDocBase(uid, d.id, d.text) : Promise.resolve()).then(() => saveDocText(uid, d.id, text, new Date())); },
-    askEdits: (d, text, instructions) => { void requestEdits(uid, d.id, text, instructions); },
-    clearEdits: (d) => { void clearEdits(uid, d.id); },
-    askCompare: (d, req) => { void requestCompare(uid, d.id, req); },
-    clearCompare: (d) => { void clearCompare(uid, d.id); },
-    askAssignmentCheckJa: (d, ja) => { void requestAssignmentCheckJa(uid, d.id, ja); },
-    clearAssignmentCheckJa: (d) => { void clearAssignmentCheckJa(uid, d.id); },
-    askSourcesCheck: (d, text) => { void requestSourcesCheck(uid, d.id, text); },
-    clearSourcesCheck: (d) => { void clearSourcesCheck(uid, d.id); },
+    replaceText: (d, text) => { say(replaceDocText(uid, d.id, text, d.base === undefined ? d.text : undefined, new Date())); },
+    askEdits: (d, text, instructions) => { say(requestEdits(uid, d.id, text, instructions)); },
+    clearEdits: (d) => { say(clearEdits(uid, d.id)); },
+    askCompare: (d, req) => { say(requestCompare(uid, d.id, req)); },
+    clearCompare: (d) => { say(clearCompare(uid, d.id)); },
+    askAssignmentCheckJa: (d, ja) => { say(requestAssignmentCheckJa(uid, d.id, ja)); },
+    clearAssignmentCheckJa: (d) => { say(clearAssignmentCheckJa(uid, d.id)); },
+    askSourcesCheck: (d, text) => { say(requestSourcesCheck(uid, d.id, text)); },
+    clearSourcesCheck: (d) => { say(clearSourcesCheck(uid, d.id)); },
     compose: {
-      save: (d, patch) => { void saveCompose(uid, d.id, patch); },
-      addPiece: (d, p) => { void addPiece(uid, d.id, p); },
-      patchPiece: (d, pid, patch, clean) => { void patchPiece(uid, d.id, pid, patch, clean); },
-      setText: (d, text) => { void saveDocText(uid, d.id, text, new Date()); },
-      askGaps: (d, text) => { void requestGaps(uid, d.id, text); },
-      clearGaps: (d) => { void clearGaps(uid, d.id); },
-      askAssignmentCheck: (d, text) => { void requestAssignmentCheck(uid, d.id, text); },
-      clearAssignmentCheck: (d) => { void clearAssignmentCheck(uid, d.id); },
+      save: (d, patch) => { say(saveCompose(uid, d.id, patch)); },
+      addPiece: (d, p) => { say(addPiece(uid, d.id, p)); },
+      patchPiece: (d, pid, patch, clean) => { say(patchPiece(uid, d.id, pid, patch, clean)); },
+      setText: (d, text) => { say(saveDocText(uid, d.id, text, new Date())); },
+      askGaps: (d, text) => { say(requestGaps(uid, d.id, text)); },
+      clearGaps: (d) => { say(clearGaps(uid, d.id)); },
+      askAssignmentCheck: (d, text) => { say(requestAssignmentCheck(uid, d.id, text)); },
+      clearAssignmentCheck: (d) => { say(clearAssignmentCheck(uid, d.id)); },
     },
   };
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -79,42 +88,42 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     {/* The queued count, here too because the Fude page (fude.html) has no Nexo shell; inside Nexo the shell's bar is the one shown. */}
     <PendingUploads />
     <Homework flowApi={flowApi} sets={sets} openId={openId} thumbs={thumbs} docs={docs}
-      onCreateDoc={(title, profile, due, mode) => { const d = newDoc(title, profile, new Date(), due, mode); void createDocument(uid, d).then(() => { window.location.hash = `#/homework/${d.id}`; }); }}
-      onSaveDoc={(d, text) => { void saveDocText(uid, d.id, text, new Date()); }}
-      onFactsDoc={(d, facts) => { void saveDocFacts(uid, d.id, facts); }}
-      onModeDoc={(d, mode) => { void setDocMode(uid, d.id, mode, new Date()); }}
+      onCreateDoc={(title, profile, due, mode) => { const d = newDoc(title, profile, new Date(), due, mode); say(createDocument(uid, d)); window.location.hash = `#/homework/${d.id}`; }}
+      onSaveDoc={(d, text) => say(saveDocText(uid, d.id, text, new Date()))}
+      onFactsDoc={(d, facts) => { say(saveDocFacts(uid, d.id, facts)); }}
+      onModeDoc={(d, mode) => { say(setDocMode(uid, d.id, mode, new Date())); }}
       exports={exports}
-      onExport={(set, fmt, instructions, exportId) => { void requestExport(uid, set.id, fmt, instructions, exportId); }}
+      onExport={(set, fmt, instructions, exportId) => { say(requestExport(uid, set.id, fmt, instructions, exportId)); }}
       chat={chat}
-      onChat={(set, text, n, deep) => { void sendChat(uid, set.id, text, n, deep, new Date()); }}
+      onChat={(set, text, n, deep) => { say(sendChat(uid, set.id, text, n, deep, new Date())); }}
       notes={notes}
       {...(host?.sendBackDraft ? { onSendBackDraft: host.sendBackDraft } : {})}
-      onReviewDoc={(d, profile, auto) => { void requestReview(uid, d.id, profile, new Date(), auto === true); }}
-      onSelection={(d, mode, text, question, profile) => { void requestSelection(uid, d.id, mode, text, question, profile); }}
-      onClearSelection={(d) => { void clearSelection(uid, d.id); }}
-      onRequirements={(d, r) => { void saveDocRequirements(uid, d.id, r); }}
-      onAssignmentCheck={(d, text) => { void requestAssignmentCheck(uid, d.id, text); }}
-      onClearAssignmentCheck={(d) => { void clearAssignmentCheck(uid, d.id); }}
-      onTranslate={(d, text) => { void requestTranslation(uid, d.id, text); }}
-      onClearTranslate={(d) => { void clearTranslation(uid, d.id); }}
-      onSaveTranslation={(d, ja) => { void saveTranslationDraft(uid, d.id, ja); }}
-      onCheckTranslation={(d, en, ja) => { void requestTranslationCheck(uid, d.id, en, ja); }}
-      onClearTranslationCheck={(d) => { void clearTranslationCheck(uid, d.id); }}
-      onNoteStatus={(d, n, status) => { void setNoteStatus(uid, d.id, n.id, status); }}
-      onBase={(d, base) => { void setDocBase(uid, d.id, base); }}
-      onCreate={(title, due) => { const s = newSet(title, new Date(), due); void createSet(uid, s).then(() => { window.location.hash = `#/homework/${s.id}`; }); }}
-      onAddItem={(set, n, prompt) => { void saveItems(uid, set, [{ n, prompt }], new Date()); }}
-      onAnswer={(set, item, text) => { void saveAnswer(uid, set.id, item, text, new Date()); }}
+      onReviewDoc={(d, profile, auto) => { say(requestReview(uid, d.id, profile, new Date(), auto === true)); }}
+      onSelection={(d, mode, text, question, profile) => { say(requestSelection(uid, d.id, mode, text, question, profile)); }}
+      onClearSelection={(d) => { say(clearSelection(uid, d.id)); }}
+      onRequirements={(d, r) => { say(saveDocRequirements(uid, d.id, r)); }}
+      onAssignmentCheck={(d, text) => { say(requestAssignmentCheck(uid, d.id, text)); }}
+      onClearAssignmentCheck={(d) => { say(clearAssignmentCheck(uid, d.id)); }}
+      onTranslate={(d, text) => { say(requestTranslation(uid, d.id, text)); }}
+      onClearTranslate={(d) => { say(clearTranslation(uid, d.id)); }}
+      onSaveTranslation={(d, ja) => { say(saveTranslationDraft(uid, d.id, ja)); }}
+      onCheckTranslation={(d, en, ja) => { say(requestTranslationCheck(uid, d.id, en, ja)); }}
+      onClearTranslationCheck={(d) => { say(clearTranslationCheck(uid, d.id)); }}
+      onNoteStatus={(d, n, status) => { say(setNoteStatus(uid, d.id, n.id, status)); }}
+      onBase={(d, base) => { say(setDocBase(uid, d.id, base)); }}
+      onCreate={(title, due) => { const s = newSet(title, new Date(), due); say(createSet(uid, s)); window.location.hash = `#/homework/${s.id}`; }}
+      onAddItem={(set, n, prompt) => { say(saveItems(uid, set, [{ n, prompt }], new Date())); }}
+      onAnswer={(set, item, text) => say(saveAnswer(uid, set.id, item, text, new Date()))}
       onPhotos={async (set, files) => {
         // Written to the phone first (uploadqueue.ts), so a lapsed Google token or a bad signal cannot lose a page.
         const r = await queueFiles(uid, files, { target: { homeworkSet: set.id, thumbMax: 1600 } });
         if (r.waiting > 0) throw new Error(`Saved on this phone, ${r.needsTap ? 'tap Finish now at the top to send' : 'sending when there is a connection'}. Nothing is lost.`);
       }}
-      onRead={(set) => { void requestTranscription(uid, set.id, new Date()); }}
-      onConfirm={(set, questions) => { void confirmProposal(uid, set, questions, new Date()); }}
-      onDiscard={(set) => { void dismissProposal(uid, set.id); }}
-      onCheck={(set, item, mode) => { void requestCheck(uid, set.id, item, mode); }}
-      onContext={(set, text) => { void saveContext(uid, set.id, text); }} />
+      onRead={(set) => { say(requestTranscription(uid, set.id, new Date())); }}
+      onConfirm={(set, questions) => { say(confirmProposal(uid, set, questions, new Date())); }}
+      onDiscard={(set) => { say(dismissProposal(uid, set.id)); }}
+      onCheck={(set, item, mode) => { say(requestCheck(uid, set.id, item, mode)); }}
+      onContext={(set, text) => { say(saveContext(uid, set.id, text)); }} />
     </>
   );
 }

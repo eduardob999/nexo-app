@@ -1,4 +1,8 @@
 /** The screens of the assignment flow (flow.ts). Each step is one card; the editor and the checks of step 6 and 7-8 stay in Screen.tsx. */
+import { ConfirmButton } from '../../ConfirmButton';
+import { usePersisted } from '../../persist';
+import { useField } from './field';
+import { LeaveBox } from './LeaveBox';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FudeDoc } from './documents';
 import { decodeText, chosenContext, compileContext, DEFAULT_SOURCES, draftPrompt, factSheet, firstOpenStep, headerFor, jaBudgetOf, LAST_STEP, meBlock, missingOwnInput, ownInputNeeds, ownInputTitle, researchPrompt, SOURCE_LABEL, STEPS, stepDone, styleFor, submitLang, type ContextItem, type ContextSources } from './flow';
@@ -12,9 +16,9 @@ import { addFeedback, KIND_LABEL, removeFeedback, type FeedbackKind } from './fe
 export interface FlowApi {
   /** ME.md as mirrored by the helper; empty until it arrives. */
   me: string;
-  save: (doc: FudeDoc, patch: Record<string, unknown>) => void;
+  save: (doc: FudeDoc, patch: Record<string, unknown>) => void | Promise<void>;
   /** Outside the assignment flow: save the rewrite box (rewrite, beforeRewrite) on the document itself, so it does not become an assignment. */
-  rewrite?: (doc: FudeDoc, patch: { rewrite?: string; beforeRewrite?: string }) => void;
+  rewrite?: (doc: FudeDoc, patch: { rewrite?: string; beforeRewrite?: string }) => void | Promise<void>;
   facts: (doc: FudeDoc, facts: string) => void;
   requirements: (doc: FudeDoc, text: string) => void;
   askContext: (doc: FudeDoc, sources: ContextSources, hint: string) => void;
@@ -95,15 +99,15 @@ function CopyBox({ label, text, blocked, note }: { label: string; text: string; 
 
 /** Step 1. The request, as given. Nexo fills it when it opens the card; he can edit or paste his own. */
 export function RequestStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
-  const [req, setReq] = useState(doc.requirements ?? '');
-  useEffect(() => { if (document.activeElement?.id !== 'flow-request') setReq(doc.requirements ?? ''); }, [doc.requirements]);
+  const box = useField(doc.requirements ?? '', (v) => api.requirements(doc, v));
+  const req = box.value;
   const due = dueText(doc.due);
   return (
     <section className="panel fude-tool" aria-label="Assignment request">
       {due ? <header className="fude-tool-head"><h3>Due {due}</h3></header> : null}
       <textarea id="flow-request" className="hw-answer fude-tool-box" rows={12} value={req} autoCorrect="off"
         placeholder="Paste the assignment exactly as given: every part, length, language, what to relate it to, how to submit. Then add a numbered list of requirements."
-        onChange={(e) => setReq(e.target.value)} onBlur={() => { if (req !== (doc.requirements ?? '')) api.requirements(doc, req); }} />
+        onChange={(e) => box.change(e.target.value)} onBlur={box.blur} />
       {!req.trim() ? <p className="fude-tool-warn">Nothing here yet. Nexo fills this when it opens the card; paste the instructions if it has not.</p> : <p className="mut">Saved when you leave the box. Every later prompt and check uses this text.</p>}
       <LanguageBox doc={doc} api={api} />
     </section>
@@ -140,7 +144,7 @@ export function ContextStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
   const flow = doc.flow ?? {};
   const [sources, setSources] = useState<ContextSources>({ ...DEFAULT_SOURCES, ...(flow.sources ?? {}) });
   const [hint, setHint] = useState(flow.hint ?? '');
-  const [paste, setPaste] = useState('');
+  const [paste, setPaste] = usePersisted(`fude-${doc.id}-paste`);
   const [pasteTitle, setPasteTitle] = useState('');
   const req = doc.contextRequest;
   const busy = req?.status === 'requested' || req?.status === 'working';
@@ -190,8 +194,8 @@ export function ContextStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
             return (
               <label key={n} className="flow-own">
                 <b>{n}</b>
-                <textarea className="hw-answer" rows={3} autoCorrect="off" defaultValue={have?.text ?? ''} placeholder="Your own words: what you thought, what you felt, how it relates to your work."
-                  onBlur={(e) => { if (e.target.value.trim() !== (have?.text ?? '')) saveOwn(n, e.target.value); }} />
+                <LeaveBox className="hw-answer" rows={3} autoCorrect="off" saved={have?.text ?? ''} placeholder="Your own words: what you thought, what you felt, how it relates to your work."
+                  onSave={(v) => { if (v.trim() !== (have?.text ?? '')) saveOwn(n, v); }} />
               </label>
             );
           })}
@@ -271,24 +275,22 @@ export function PromptStep({ doc, api, kind }: { doc: FudeDoc; api: FlowApi; kin
 
 /** Step 5: the style rules and his own opinion notes, both saved on the document and both placed in the draft prompt. */
 function DraftSettings({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
-  const [style, setStyle] = useState(styleFor(doc.flow?.style, doc.requirements ?? ''));
-  const [opinion, setOpinion] = useState(doc.flow?.opinion ?? '');
-  useEffect(() => { if (document.activeElement?.id !== 'flow-style') setStyle(styleFor(doc.flow?.style, doc.requirements ?? '')); }, [doc.flow?.style, doc.requirements]);
-  useEffect(() => { if (document.activeElement?.id !== 'flow-opinion') setOpinion(doc.flow?.opinion ?? ''); }, [doc.flow?.opinion]);
+  const shown = styleFor(doc.flow?.style, doc.requirements ?? '');
+  const style = useField(shown, (v) => { if (v.trim() !== shown) api.save(doc, { style: v.trim() }); });
+  const opinion = useField(doc.flow?.opinion ?? '', (v) => api.save(doc, { opinion: v }));
   const custom = !!doc.flow?.style?.trim();
   return (
     <section className="panel fude-tool" aria-label="Draft settings">
       <details open={!custom}>
         <summary>Style rules{custom ? ' (yours)' : ' (the default for this kind of assignment)'}</summary>
-        <textarea id="flow-style" className="hw-answer" rows={9} autoCorrect="off" value={style} onChange={(e) => setStyle(e.target.value)}
-          onBlur={() => { if (style.trim() !== styleFor(doc.flow?.style, doc.requirements ?? '')) api.save(doc, { style: style.trim() }); }} />
+        <textarea id="flow-style" className="hw-answer" rows={9} autoCorrect="off" value={style.value} onChange={(e) => style.change(e.target.value)} onBlur={style.blur} />
         {custom ? <div className="fude-tool-actions"><button type="button" className="tool-chip" onClick={() => api.save(doc, { style: undefined })}>Back to the default</button></div> : null}
         <p className="mut">One rule per line. They go into the draft prompt.</p>
       </details>
       <label className="flow-field"><b>My opinion notes</b>
         <small>Your own views for the part that asks for your opinion. The draft may use them and may not add views of its own.</small>
-        <textarea id="flow-opinion" className="hw-answer" rows={5} autoCorrect="off" value={opinion} placeholder="What struck you, what you would question, how it connects to your research"
-          onChange={(e) => setOpinion(e.target.value)} onBlur={() => { if (opinion !== (doc.flow?.opinion ?? '')) api.save(doc, { opinion }); }} />
+        <textarea id="flow-opinion" className="hw-answer" rows={5} autoCorrect="off" value={opinion.value} placeholder="What struck you, what you would question, how it connects to your research"
+          onChange={(e) => opinion.change(e.target.value)} onBlur={opinion.blur} />
       </label>
     </section>
   );
@@ -296,20 +298,18 @@ function DraftSettings({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
 
 /** Step 4. The Perplexity answer. Saved, and joined with the context into the fact sheet the reviewer checks claims against. */
 export function AnswerStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
-  const [txt, setTxt] = useState(doc.flow?.research ?? '');
-  useEffect(() => { if (document.activeElement?.id !== 'flow-research') setTxt(doc.flow?.research ?? ''); }, [doc.flow?.research]);
-  const save = () => {
-    if (txt === (doc.flow?.research ?? '')) return;
-    api.save(doc, { research: txt });
-    api.facts(doc, factSheet({ ...(doc.flow ?? {}), research: txt }));
-  };
+  const box = useField(doc.flow?.research ?? '', (v) => {
+    api.save(doc, { research: v });
+    api.facts(doc, factSheet({ ...(doc.flow ?? {}), research: v }));
+  });
+  const txt = box.value;
   return (
     <section className="panel fude-tool" aria-label="Research answer">
       <textarea id="flow-research" className="hw-answer fude-tool-box" rows={14} autoCorrect="off" value={txt}
-        placeholder="Paste Perplexity's whole answer, sources included." onChange={(e) => setTxt(e.target.value)} onBlur={save} />
+        placeholder="Paste Perplexity's whole answer, sources included." onChange={(e) => box.change(e.target.value)} onBlur={box.blur} />
       <div className="fude-tool-actions">
         <span className="fude-tool-count">{txt.length.toLocaleString('en-GB')} characters</span>
-        <button type="button" className="tool-chip" disabled={txt === (doc.flow?.research ?? '')} onClick={save}>Save</button>
+        <button type="button" className="tool-chip" disabled={txt === (doc.flow?.research ?? '')} onClick={box.blur}>Save</button>
       </div>
       <p className="mut">Saved with your context as the fact sheet the writing check compares every sentence against.</p>
     </section>
@@ -356,7 +356,7 @@ export function SubmitStep({ doc, api, text }: { doc: FudeDoc; api: FlowApi; tex
       {done ? (
         <>
           <p className="fude-tool-warn">Submitted {new Date(flow.submittedAt as string).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. The final version is kept for future similar works.</p>
-          <div className="fude-tool-actions"><button type="button" className="tool-chip" onClick={() => api.reopen(doc)}>Undo: not submitted</button></div>
+          <div className="fude-tool-actions"><ConfirmButton className="tool-chip" label="Undo: not submitted" onConfirm={() => api.reopen(doc)} /></div>
         </>
       ) : (
         <div className="fude-tool-actions">
@@ -373,7 +373,7 @@ export function SubmitStep({ doc, api, text }: { doc: FudeDoc; api: FlowApi; tex
 /** Step 11. What he wants changed in the workflow: a problem seen, or something he did differently and would like built in. */
 export function FeedbackStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
   const list = doc.flow?.feedback ?? [];
-  const [text, setText] = useState('');
+  const [text, setText] = usePersisted(`fude-${doc.id}-feedback`);
   const [kind, setKind] = useState<FeedbackKind>('idea');
   const [about, setAbout] = useState(6);
   const add = () => {
@@ -417,10 +417,11 @@ export function NaturalizeStep({ doc, api, text }: { doc: FudeDoc; api: FlowApi;
   const safe = doc.flow?.naturalizeSafe !== false;
   const single = doc.flow?.naturalizeMode === 'single';
   const past = api.pastFinals ?? [];
-  const [example, setExample] = useState(doc.flow?.naturalizeExample ?? '');
+  const ex = useField(doc.flow?.naturalizeExample ?? '', (v) => api.save(doc, { naturalizeExample: v }));
+  const example = ex.value;
   const prompt = naturalizePrompt(text, safe);
-  const [back, setBack] = useState(doc.flow?.naturalized ?? '');
-  useEffect(() => { if (document.activeElement?.id !== 'flow-naturalized') setBack(doc.flow?.naturalized ?? ''); }, [doc.flow?.naturalized]);
+  const box = useField(doc.flow?.naturalized ?? '', (v) => api.save(doc, { naturalized: v }));
+  const back = box.value;
   const hunks = useMemo(() => (back.trim() ? diffWords(text, back.trim()) : []), [text, back]);
   const warns = back.trim() ? driftWarnings(text, back.trim()) : [];
   const done = !!doc.flow?.naturalizeDone;
@@ -440,13 +441,12 @@ export function NaturalizeStep({ doc, api, text }: { doc: FudeDoc; api: FlowApi;
           <p className="mut">Message 1 shows the model the style you want. Take an earlier report whose paragraphs open differently, or paste one.</p>
           {past.length ? (
             <label className="flow-check"><span><b>Earlier report</b></span>
-              <select className="hw-answer" value="" onChange={(e) => { const hit = past.find((p) => p.id === e.target.value); if (hit) { setExample(hit.text); api.save(doc, { naturalizeExample: hit.text }); } }}>
+              <select className="hw-answer" value="" onChange={(e) => { const hit = past.find((p) => p.id === e.target.value); if (hit) { ex.set(hit.text); api.save(doc, { naturalizeExample: hit.text }); } }}>
                 <option value="">Choose one…</option>
                 {past.map((p) => <option key={p.id} value={p.id}>{p.title.slice(0, 60)}</option>)}
               </select></label>
           ) : null}
-          <textarea className="hw-answer fude-tool-box" rows={6} value={example} placeholder="Paste an example of the writing style you want" onChange={(e) => setExample(e.target.value)}
-            onBlur={() => { if (example !== (doc.flow?.naturalizeExample ?? '')) api.save(doc, { naturalizeExample: example }); }} />
+          <textarea className="hw-answer fude-tool-box" rows={6} value={example} placeholder="Paste an example of the writing style you want" onChange={(e) => ex.change(e.target.value)} onBlur={ex.blur} />
         </section>
         {NATURALIZE_SEQUENCE.map((m) => {
           const body = m.key === 'example' ? naturalizeExamplePrompt(example) : m.key === 'diagnose' ? naturalizeDiagnosePrompt(text) : m.key === 'check' ? naturalizeCheckPrompt() : naturalizeApplyPrompt();
@@ -456,7 +456,7 @@ export function NaturalizeStep({ doc, api, text }: { doc: FudeDoc; api: FlowApi;
       </>)}
       <section className="panel fude-tool" aria-label="What came back">
         <textarea id="flow-naturalized" className="hw-answer fude-tool-box" rows={10} autoCorrect="off" value={back} placeholder="Paste the naturalized version here"
-          onChange={(e) => setBack(e.target.value)} onBlur={() => { if (back !== (doc.flow?.naturalized ?? '')) api.save(doc, { naturalized: back }); }} />
+          onChange={(e) => box.change(e.target.value)} onBlur={box.blur} />
         {back.trim() ? (<>
           <p className="mut">{hunks.length ? `${hunks.length} changes, about ${changedWords(hunks)} words. ${enWords(text)} words before, ${enWords(back)} now.` : 'Identical to your text.'}</p>
           {warns.length ? <ul className="flow-warns" role="alert">{warns.map((w) => <li key={w} className="fude-tool-warn">{w}</li>)}</ul> : hunks.length ? <p className="mut">No numbers, headings or paragraphs were changed.</p> : null}
@@ -474,7 +474,7 @@ export function NaturalizeStep({ doc, api, text }: { doc: FudeDoc; api: FlowApi;
 
 /** Step 6: a pasted list of modifications applied to the text as a proposal. */
 export function EditsBox({ doc, api, text }: { doc: FudeDoc; api: FlowApi; text: string }) {
-  const [list, setList] = useState('');
+  const [list, setList] = usePersisted(`fude-${doc.id}-edits`);
   const req = doc.editRequest;
   const busy = req?.status === 'requested' || req?.status === 'working';
   const items = listItems(list);
@@ -512,13 +512,13 @@ export function EditsBox({ doc, api, text }: { doc: FudeDoc; api: FlowApi; text:
 
 /** Step 8: the header lines the Japanese submission starts with, saved on the document and placed in the translation prompt. */
 export function HeaderBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
-  const [h, setH] = useState(headerFor(doc.flow));
-  useEffect(() => { if (document.activeElement?.id !== 'flow-header') setH(headerFor(doc.flow)); }, [doc.flow?.header]);
+  const box = useField(headerFor(doc.flow), (v) => api.save(doc, { header: v }));
+  const h = box.value;
   const open = h.includes('〇〇') || h.includes('YYYY');
   return (
     <section className="panel fude-tool" aria-label="Header of the Japanese report">
       <header className="fude-tool-head"><h3>Header of the Japanese report</h3><p>Date and teacher, lecture title, your name and affiliation. Empty means no header.</p></header>
-      <textarea id="flow-header" className="hw-answer" rows={5} lang="ja" autoCorrect="off" value={h} onChange={(e) => setH(e.target.value)} onBlur={() => { if (h !== headerFor(doc.flow)) api.save(doc, { header: h }); }} />
+      <textarea id="flow-header" className="hw-answer" rows={5} lang="ja" autoCorrect="off" value={h} onChange={(e) => box.change(e.target.value)} onBlur={box.blur} />
       {open ? <p className="fude-tool-warn">Fill in the parts marked 〇〇 and the date before you copy the prompt.</p> : null}
     </section>
   );
@@ -526,7 +526,7 @@ export function HeaderBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
 
 /** Step 9: two Japanese translations compared with the English. The merged text is a proposal he can take whole. */
 export function CompareBox({ doc, api, text, ja, onUseMerged }: { doc: FudeDoc; api: FlowApi; text: string; ja: string; onUseMerged: (merged: string) => void }) {
-  const [b, setB] = useState('');
+  const [b, setB] = usePersisted(`fude-${doc.id}-ja-b`);
   const req = doc.compareRequest;
   const busy = req?.status === 'requested' || req?.status === 'working';
   const budget = jaBudgetOf(doc);

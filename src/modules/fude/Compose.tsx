@@ -5,7 +5,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from '../../ConfirmButton';
+import { usePersisted } from '../../persist';
 import type { FudeDoc } from './documents';
+import { useField, useKeptEdit } from './field';
 import { AnswerStep, ContextStep, PromptStep, RequestStep, SourcesBox, type FlowApi } from './Flow';
 import { STATUS_LABEL } from './assignment';
 import {
@@ -79,10 +81,9 @@ function Empty({ onGo }: { onGo: () => void }) {
 function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; onStart: () => void }) {
   const c = doc.compose as Compose;
   const started = !!c.slots?.length;
-  const [draft, setDraft] = useState(c.draft ?? (started ? '' : doc.text));
-  useEffect(() => { if (document.activeElement?.id !== 'cmp-draft') setDraft(c.draft ?? (started ? '' : doc.text)); }, [c.draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  const box = useField(c.draft ?? (started ? '' : doc.text), (v) => capi.save(doc, { draft: v }));
+  const draft = box.value;
   const ctx = (doc.flow?.contextItems ?? []).filter((i) => i.on).length;
-  const save = () => { if (draft !== (c.draft ?? '')) capi.save(doc, { draft }); };
   const start = () => { capi.save(doc, { draft, slots: splitDraft(draft), pieces: {}, keep: [], current: undefined, stage: 'dictate' }); onStart(); };
   return (
     <div className="cmp-prep">
@@ -105,7 +106,7 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
         <details className="cmp-inner"><summary>Draft prompt to paste into a model</summary><PromptStep doc={doc} api={api} kind="draft" /></details>
         <textarea id="cmp-draft" className="hw-answer cmp-draft" rows={12} autoCorrect="off" value={draft} readOnly={started}
           placeholder="Paste the first draft here, headings included. You will read it paragraph by paragraph and dictate your own version."
-          onChange={(e) => setDraft(e.target.value)} onBlur={save} />
+          onChange={(e) => box.change(e.target.value)} onBlur={box.blur} />
         <div className="fude-tool-actions">
           <span className="fude-tool-count">{enWords(draft)} words · {splitDraft(draft).filter((s) => s.kind === 'para').length} paragraphs</span>
           {started
@@ -147,7 +148,7 @@ function ParagraphView({ doc, capi, slot, index, total, onOpen, onCheck }: { doc
   const accepted = acceptedOf(c, slot.id);
   const live = piecesOf(c, slot.id).filter((p) => p.status !== 'accepted');
   const kept = c.keep?.includes(slot.id);
-  const [heard, setHeard] = useState('');
+  const [heard, setHeard] = usePersisted(`fude-${doc.id}-${slot.id}`);
   const box = useRef<HTMLTextAreaElement | null>(null);
   const send = () => {
     const h = heard.trim();
@@ -204,7 +205,7 @@ function ParagraphView({ doc, capi, slot, index, total, onOpen, onCheck }: { doc
 /** A piece already in the paragraph. Tap to change it or take it back out. */
 function AcceptedPiece({ doc, capi, p }: { doc: FudeDoc; capi: ComposeApi; p: Piece }) {
   const [open, setOpen] = useState(false);
-  const [edit, setEdit] = useState<string | null>(null);
+  const [edit, setEdit] = useKeptEdit(`fude-${doc.id}-${p.id}`);
   if (edit !== null) {
     return (
       <span className="cmp-edit">
@@ -232,14 +233,14 @@ function AcceptedPiece({ doc, capi, p }: { doc: FudeDoc; capi: ComposeApi; p: Pi
 
 /** A dictated piece being cleaned, or cleaned and waiting for him: the fixes with their reasons, the options, the facts. */
 function PieceCard({ doc, capi, p }: { doc: FudeDoc; capi: ComposeApi; p: Piece }) {
-  const [edit, setEdit] = useState<string | null>(null);
-  const [heardEdit, setHeardEdit] = useState<string | null>(null);
+  const [edit, setEdit] = useKeptEdit(`fude-${doc.id}-${p.id}`);
+  const [heardEdit, setHeardEdit] = useKeptEdit(`fude-${doc.id}-${p.id}-heard`);
   const busy = p.status === 'requested' || p.status === 'working';
   const setOption = (o: PieceOption, decision: 'accept' | 'reject') =>
     capi.patchPiece(doc, p.id, { options: (p.options ?? []).map((x) => (x.id === o.id ? { ...x, decision } : x)), text: undefined });
   const flagged = (p.facts ?? []).filter((f) => f.status !== 'supported');
   const supported = (p.facts ?? []).filter((f) => f.status === 'supported');
-  const accept = () => capi.patchPiece(doc, p.id, { status: 'accepted', ...(edit !== null ? { text: edit.trim() } : {}) });
+  const accept = () => { capi.patchPiece(doc, p.id, { status: 'accepted', ...(edit !== null ? { text: edit.trim() } : {}) }); setEdit(null); };
   if (busy) {
     return (
       <article className="cmp-piececard busy" aria-busy="true">
@@ -458,7 +459,7 @@ function Submit({ doc, api, capi, text }: { doc: FudeDoc; api: FlowApi; capi: Co
         {done ? (<>
           <p className="fude-tool-warn">Submitted {new Date(flow.submittedAt as string).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.
             {archive?.status === 'ready' ? ' Archived on the computer.' : archive?.status === 'error' ? ' The archive could not be written.' : ' Archiving…'}</p>
-          <div className="fude-tool-actions"><button type="button" className="tool-chip" onClick={() => api.reopen(doc)}>Undo: not submitted</button></div>
+          <div className="fude-tool-actions"><ConfirmButton className="tool-chip" label="Undo: not submitted" onConfirm={() => api.reopen(doc)} /></div>
         </>) : (
           <div className="fude-tool-actions">
             <button type="button" className="flow-primary" disabled={busy || !text.trim()} onClick={() => { void submit(); }}>{busy ? 'Saving…' : doc.cardId && api.canCloseCard ? 'Mark submitted and close the card' : 'Mark submitted'}</button>

@@ -1,6 +1,10 @@
+import { ConfirmButton } from '../../ConfirmButton';
+import { usePersisted } from '../../persist';
+import { assemble } from './compose';
+import { LeaveBox } from './LeaveBox';
 import { RewriteBox } from './Rewrite';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Autosaver, type SaveState } from './autosave';
+import { SAVE_TEXT, useField, useSavedText } from './field';
 import { Camera } from './Camera';
 import { applyFix, docMode, sortDocs, type DocMode, type FudeDoc, type Note } from './documents';
 import { lintText, PROFILES, profileById } from './profiles';
@@ -26,7 +30,7 @@ interface Props {
   onCreate: (title: string, due?: string) => void;
   onAddItem: (set: HomeworkSet, n: string, prompt: string) => void;
   /** Called with his text for one question, after a quiet time or on blur, never while a kana conversion is open. */
-  onAnswer: (set: HomeworkSet, item: HomeworkItem, text: string) => void;
+  onAnswer: (set: HomeworkSet, item: HomeworkItem, text: string) => void | Promise<void>;
   /** Small pictures of the open set's photos, by file id. */
   thumbs?: Record<string, string>;
   /** Upload the chosen or taken photos to Drive and attach them to the set. Rejects with a readable message. */
@@ -48,7 +52,7 @@ interface Props {
   /** Whole-text documents (reports, emails). */
   docs?: FudeDoc[];
   onCreateDoc?: (title: string, profile: string, due?: string, mode?: DocMode) => void;
-  onSaveDoc?: (doc: FudeDoc, text: string) => void;
+  onSaveDoc?: (doc: FudeDoc, text: string) => void | Promise<void>;
   /** Switch a document between Plain and Suggestions. */
   onModeDoc?: (doc: FudeDoc, mode: DocMode) => void;
   onFactsDoc?: (doc: FudeDoc, facts: string) => void;
@@ -101,7 +105,7 @@ function downloadExport(x: ExportRec) {
 function ExportPanel({ set, exports, onExport }: { set: HomeworkSet; exports: ExportRec[]; onExport: NonNullable<Props['onExport']> }) {
   const latest = exports.find((x) => x.id === set.exportRequest?.exportId) ?? exports[0];
   const [fmt, setFmt] = useState<'pdf' | 'docx' | 'md'>(latest?.format ?? 'pdf');
-  const [text, setText] = useState('');
+  const [text, setText] = usePersisted(`fude-${set.id}-export`);
   const req = set.exportRequest;
   const working = req?.status === 'requested' || req?.status === 'working';
   return (
@@ -141,7 +145,7 @@ function ExportPanel({ set, exports, onExport }: { set: HomeworkSet; exports: Ex
 
 /** A small conversation with the tutor: bubbles, a box, and a switch for the slower, stronger model. */
 function ChatThread({ set, msgs, n, onChat, compact }: { set: HomeworkSet; msgs: ChatMsg[]; n?: string; onChat: NonNullable<Props['onChat']>; compact?: boolean }) {
-  const [text, setText] = useState('');
+  const [text, setText] = usePersisted(`fude-${set.id}-chat-${n ?? ''}`);
   const [deep, setDeep] = useState(false);
   const mine = msgs.filter((m) => (n ? m.n === n : !m.n));
   const req = set.chatRequest;
@@ -177,17 +181,7 @@ function Answer({ set, item, onAnswer, onCheck, chat, onChat }: { set: HomeworkS
   const req = set.checkRequest;
   const waiting = !!req && (req.status === 'requested' || req.status === 'working');
   const mine = waiting && req?.n === item.n;
-  const [text, setText] = useState(item.answer);
-  const [state, setState] = useState<SaveState>('idle');
-  const latest = useRef({ set, item, onAnswer });
-  latest.current = { set, item, onAnswer };
-  const saver = useRef<Autosaver | null>(null);
-  if (saver.current === null) saver.current = new Autosaver(item.answer, (t) => latest.current.onAnswer(latest.current.set, latest.current.item, t), setState);
-  useEffect(() => () => saver.current?.dispose(), []);
-  // Another device changed this answer: follow it, unless he is typing here right now.
-  useEffect(() => {
-    if (document.activeElement?.id !== `hw-${item.n}`) { setText(item.answer); saver.current?.adopt(item.answer); }
-  }, [item.answer, item.n]);
+  const { text, setText, state, setState, saver } = useSavedText(item.answer, (t) => onAnswer(set, item, t), 700, () => document.getElementById(`hw-${item.n}`) as HTMLTextAreaElement | null);
   return (
     <li className={`hw-item hw-${item.status}`}>
       <label htmlFor={`hw-${item.n}`}><span className="hw-n">{item.n}</span><span className="hw-prompt" lang="ja">{item.prompt || 'No text for this question'}</span></label>
@@ -209,7 +203,7 @@ function Answer({ set, item, onAnswer, onCheck, chat, onChat }: { set: HomeworkS
         onBlur={() => saver.current?.blur()} />
         </>
       )}
-      <span className={`hw-save ${state}`} aria-live="polite">{state === 'dirty' ? 'Typing…' : state === 'saved' ? 'Saved' : ''}</span>
+      <span className={`hw-save ${state}`} aria-live="polite">{SAVE_TEXT[state]}</span>
       {onCheck ? (
         <div className="hw-check">
           {mine ? <span className="mut" role="status">Checking…</span> : (
@@ -337,7 +331,8 @@ function AddQuestion({ onAdd }: { onAdd: (n: string, prompt: string) => void }) 
 
 /** One whole text: a big IME-safe field with live counters and the profile's rules underneath. */
 function AssignmentPanel({ doc, text, onSaveReq, onCheck, onClear, hideRequest }: { hideRequest?: boolean | undefined; doc: FudeDoc; text: string; onSaveReq?: Props['onRequirements']; onCheck: () => void; onClear: () => void }) {
-  const [req, setReq] = useState(doc.requirements ?? '');
+  const box = useField(doc.requirements ?? '', (v) => onSaveReq?.(doc, v));
+  const req = box.value;
   const chk = doc.assignmentCheck;
   const busy = chk?.status === 'requested' || chk?.status === 'working';
   const items = chk?.status === 'ready' ? (chk.items ?? []) : [];
@@ -348,10 +343,10 @@ function AssignmentPanel({ doc, text, onSaveReq, onCheck, onClear, hideRequest }
       <summary>{chk?.status === 'ready' ? `Assignment check: ${t.met} of ${t.total} done` : 'Assignment: check the text does what it asks'}</summary>
       {hideRequest ? null : <textarea className="hw-answer" rows={5} value={req} autoCorrect="off"
         placeholder="Paste the assignment instructions exactly as given (every part, length, language, what to relate it to)."
-        onChange={(e) => setReq(e.target.value)} onBlur={() => { if (req !== (doc.requirements ?? '')) onSaveReq?.(doc, req); }} />}
+        onChange={(e) => box.change(e.target.value)} onBlur={box.blur} />}
       <div className="fude-tool-actions">
         {busy ? <span className="mut" role="status">Checking against the assignment…</span>
-          : <button type="button" className="tool-chip" disabled={!text.trim() || !(req.trim() || doc.context || doc.requirements)} onClick={() => { if (req !== (doc.requirements ?? '')) onSaveReq?.(doc, req); onCheck(); }}>Check against the assignment</button>}
+          : <button type="button" className="tool-chip" disabled={!text.trim() || !(req.trim() || doc.context || doc.requirements)} onClick={() => { box.blur(); onCheck(); }}>Check against the assignment</button>}
         {chk ? <button type="button" className="tool-chip" onClick={onClear}>Close results</button> : null}
       </div>
       {chk?.status === 'error' ? <p className="fude-tool-warn" role="alert">{chk.message}</p> : null}
@@ -386,7 +381,8 @@ function TranslatePanel({ doc, text, onAsk, onClear, onSaveJa, onCheck, onClearC
   const busy = req?.status === 'requested' || req?.status === 'working';
   const prompt = req?.status === 'ready' && req.items ? translationPrompt(req.text, req.items, { budget: doc.budget, ...(extra ?? {}) }) : '';
   const outdated = !!req && req.status === 'ready' && req.text !== text;
-  const [ja, setJa] = useState(doc.translationDraft ?? '');
+  const box = useField(doc.translationDraft ?? '', (v) => onSaveJa?.(doc, v));
+  const ja = box.value;
   const [skip, setSkip] = useState<number[]>([]);
   const chk = doc.translationCheck;
   const checking = chk?.status === 'requested' || chk?.status === 'working';
@@ -418,7 +414,7 @@ function TranslatePanel({ doc, text, onAsk, onClear, onSaveJa, onCheck, onClearC
         <section className="panel fude-tool" aria-label="Translation check">
           <header className="fude-tool-head"><h3>Check the translation</h3><p>Paste the Japanese you got back. It is compared with your English above, sentence by sentence.</p></header>
           <textarea className="hw-answer fude-tool-box" lang="ja" rows={7} value={ja} placeholder="ここに日本語訳を貼り付け" autoCorrect="off"
-            onChange={(e) => { setJa(e.target.value); setSkip([]); }} onBlur={() => { if (ja !== (doc.translationDraft ?? '')) onSaveJa?.(doc, ja); }} />
+            onChange={(e) => { box.change(e.target.value); setSkip([]); }} onBlur={box.blur} />
           <div className="fude-tool-actions">
             <span className={`fude-tool-count${extra?.jaBudget && lengthVerdict(ja, extra.jaBudget).status === 'over' ? ' bad' : ''}`}>{extra?.jaBudget ? lengthVerdict(ja, extra.jaBudget).message : `${Array.from(ja.replace(/\s+/g, '')).length} characters`}</span>
             {checking ? <span className="mut" role="status">Comparing with your English…</span>
@@ -438,7 +434,7 @@ function TranslatePanel({ doc, text, onAsk, onClear, onSaveJa, onCheck, onClearC
                       <div className="hw-photo-actions">
                         {n.fix && n.find && !jaChanged ? <button type="button" className="tool-chip" onClick={() => {
                           const next = applyFix(ja, n.find, n.fix);
-                          if (next !== null) { setJa(next); onSaveJa?.(doc, next); setSkip((s) => [...s, i]); }
+                          if (next !== null) { box.set(next); onSaveJa?.(doc, next); setSkip((s) => [...s, i]); }
                         }}>Use this fix</button> : null}
                         <button type="button" className="tool-chip" onClick={() => setSkip((s) => [...s, i])}>{n.fix ? 'Keep mine' : 'Got it'}</button>
                       </div>
@@ -455,19 +451,12 @@ function TranslatePanel({ doc, text, onAsk, onClear, onSaveJa, onCheck, onClearC
   );
 }
 
-function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, onSelection, onClearSelection, onReview, onNote, onBase, onSendBack, flowApi }: { flowApi?: FlowApi | undefined; doc: FudeDoc; notes: Note[]; onSave: (doc: FudeDoc, text: string) => void; onMode?: ((doc: FudeDoc, mode: DocMode) => void) | undefined; onFacts?: ((doc: FudeDoc, facts: string) => void) | undefined; onRequirements?: Props['onRequirements']; onAssignmentCheck?: Props['onAssignmentCheck']; onClearAssignmentCheck?: Props['onClearAssignmentCheck']; onTranslate?: ((doc: FudeDoc, text: string) => void) | undefined; onClearTranslate?: ((doc: FudeDoc) => void) | undefined; onSaveTranslation?: Props['onSaveTranslation']; onCheckTranslation?: Props['onCheckTranslation']; onClearTranslationCheck?: Props['onClearTranslationCheck']; onSelection?: Props['onSelection'] | undefined; onClearSelection?: Props['onClearSelection'] | undefined; onReview?: ((doc: FudeDoc, profile: unknown, auto?: boolean) => void) | undefined; onBase?: ((doc: FudeDoc, base: string | null) => void) | undefined; onNote?: ((doc: FudeDoc, note: Note, status: Note['status']) => void) | undefined; onSendBack?: ((draftId: string, text: string) => void) | undefined }) {
+function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, onSelection, onClearSelection, onReview, onNote, onBase, onSendBack, flowApi }: { flowApi?: FlowApi | undefined; doc: FudeDoc; notes: Note[]; onSave: (doc: FudeDoc, text: string) => void | Promise<void>; onMode?: ((doc: FudeDoc, mode: DocMode) => void) | undefined; onFacts?: ((doc: FudeDoc, facts: string) => void) | undefined; onRequirements?: Props['onRequirements']; onAssignmentCheck?: Props['onAssignmentCheck']; onClearAssignmentCheck?: Props['onClearAssignmentCheck']; onTranslate?: ((doc: FudeDoc, text: string) => void) | undefined; onClearTranslate?: ((doc: FudeDoc) => void) | undefined; onSaveTranslation?: Props['onSaveTranslation']; onCheckTranslation?: Props['onCheckTranslation']; onClearTranslationCheck?: Props['onClearTranslationCheck']; onSelection?: Props['onSelection'] | undefined; onClearSelection?: Props['onClearSelection'] | undefined; onReview?: ((doc: FudeDoc, profile: unknown, auto?: boolean) => void) | undefined; onBase?: ((doc: FudeDoc, base: string | null) => void) | undefined; onNote?: ((doc: FudeDoc, note: Note, status: Note['status']) => void) | undefined; onSendBack?: ((draftId: string, text: string) => void) | undefined }) {
   const profile = profileById(doc.profile);
-  const [text, setText] = useState(doc.text);
-  const [state, setState] = useState<SaveState>('idle');
-  const latest = useRef({ doc, onSave });
-  latest.current = { doc, onSave };
-  const saver = useRef<Autosaver | null>(null);
-  if (saver.current === null) saver.current = new Autosaver(doc.text, (t) => latest.current.onSave(latest.current.doc, t), setState, 900);
-  useEffect(() => () => saver.current?.dispose(), []);
-  useEffect(() => { if (document.activeElement?.id !== 'fude-text') { setText(doc.text); saver.current?.adopt(doc.text); } }, [doc.text]);
+  const area = useRef<HTMLTextAreaElement | null>(null);
+  const { text, setText, state, saver } = useSavedText(doc.text, (t) => onSave(doc, t), 900, () => area.current);
   const lint = lintText(text, profile, doc.budget ?? profile.budget);
   const suggest = docMode(doc) === 'suggest';
-  const area = useRef<HTMLTextAreaElement | null>(null);
   const reviewProfile = () => ({ name: profile.name, lang: profile.lang, ...(lint.budget ? { budget: lint.budget } : {}), rules: profile.rules.map((r) => ({ msg: r.msg })), ...(profile.strict ? { strict: true } : {}), ...(profile.reviewNotes ? { notes: profile.reviewNotes } : {}) });
   const reviewing = doc.review?.status === 'requested' || doc.review?.status === 'working';
   // Suggestions mode reviews by itself after he pauses, through the same request the Check button makes.
@@ -504,7 +493,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
   // The rewrite box works on every document: inside the assignment flow it saves under `flow`, outside it on the document itself.
   const rwSaved = (flowOn ? doc.flow?.rewrite : doc.rewrite) ?? '';
   const rwBefore = flowOn ? doc.flow?.beforeRewrite : doc.beforeRewrite;
-  const saveRw = (patch: { rewrite?: string; beforeRewrite?: string }) => { if (flowOn) flowApi?.save(doc, patch); else flowApi?.rewrite?.(doc, patch); };
+  const saveRw = (patch: { rewrite?: string; beforeRewrite?: string }) => (flowOn ? flowApi?.save(doc, patch) : flowApi?.rewrite?.(doc, patch));
   const rwOn = !!flowApi && (flowOn || !!flowApi.rewrite);
   const [twinOpen, setTwinOpen] = useState(() => !!rwSaved.trim());
   const twin = rwOn && show6 && twinOpen;
@@ -514,7 +503,9 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
       <header className="thread-top"><Back /><span className="kicker">{profile.name} · {dueLabel(doc.due)}</span></header>
       <h1 className="thread-title">{doc.title}</h1>
       {flowOn && flowApi ? (<>
-        {flowApi.compose ? <div className="fude-review"><button type="button" className="tool-chip" onClick={() => flowApi.compose?.save(doc, doc.compose ? { off: false } : { v: 3, stage: 'prepare', draft: doc.text })}>Use the new composer (dictate and clean)</button></div> : null}
+        {flowApi.compose ? <div className="fude-review">{doc.compose?.slots?.length && text.trim() !== assemble(doc.compose).trim()
+          ? <ConfirmButton className="tool-chip" label="Use the new composer (dictate and clean)" armedLabel="Tap again: the dictated version replaces this text" onConfirm={() => flowApi.compose?.save(doc, { off: false })} />
+          : <button type="button" className="tool-chip" onClick={() => flowApi.compose?.save(doc, doc.compose ? { off: false } : { v: 3, stage: 'prepare', draft: text })}>Use the new composer (dictate and clean)</button>}</div> : null}
         <StepBar doc={doc} step={step} onGo={goStep} />
         <StepHead step={step} />
         {step === 1 ? <RequestStep doc={doc} api={flowApi} /> : null}
@@ -587,7 +578,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
       {show6 && suggest && onSelection ? <SelectionTools doc={doc} text={text} sel={sel} asking={asking} setAsking={setAsking} question={question} setQuestion={setQuestion} onAsk={(mode, passage, q) => { onSelection(doc, mode, passage, q, reviewProfile()); setAsking(false); setQuestion(''); }} onUse={(req) => { const next = applyFix(text, req.text, req.fix ?? ''); if (next !== null) { setText(next); saver.current?.change(next); saver.current?.blur(); } onClearSelection?.(doc); }} onClose={() => onClearSelection?.(doc)} /> : null}
       {show6 ? <div className="fude-counts">
         <span className={lint.over ? 'bad' : lint.under ? 'warn' : ''}>{unit} {b?.unit ?? 'words'}{b ? ` of ${b.min ?? 0}–${b.max ?? '∞'}` : ''}</span>
-        <span className={`hw-save ${state}`} aria-live="polite">{state === 'dirty' ? 'Typing…' : state === 'saved' ? 'Saved' : ''}</span>
+        <span className={`hw-save ${state}`} aria-live="polite">{SAVE_TEXT[state]}</span>
       </div> : null}
       {show6 && onReview ? (
         <div className="fude-review">
@@ -601,9 +592,9 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
       {onFacts && !flowOn ? (
         <details className="panel hw-context">
           <summary>{doc.facts?.trim() ? 'Facts: claims are checked against this' : 'Facts: add a fact sheet to check claims'}</summary>
-          <textarea className="hw-answer" rows={6} autoCorrect="off" defaultValue={doc.facts ?? ''}
+          <LeaveBox className="hw-answer" rows={6} autoCorrect="off" saved={doc.facts ?? ''}
             placeholder="Paste what you may rely on: lecture notes, a paper's key points, the fact sheet from a search. The reviewer then flags any sentence that says more than this, or something different."
-            onBlur={(e) => { if (e.target.value !== (doc.facts ?? '')) onFacts(doc, e.target.value); }} />
+            onSave={(v) => onFacts(doc, v)} />
           <p className="mut">Saved when you leave the box. Changing it re-checks every sentence against the new facts.</p>
         </details>
       ) : null}
@@ -771,7 +762,7 @@ export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs =
         {onContext ? (
           <details className="panel hw-context">
             <summary>Lesson notes for the checker (optional)</summary>
-            <textarea className="hw-answer" lang="ja" rows={3} defaultValue={open.context ?? ''} placeholder="For example: が marks the object of 好き; て-form for requests" onBlur={(e) => { if (e.target.value !== (open.context ?? '')) onContext(open, e.target.value); }} />
+            <LeaveBox key={open.id} className="hw-answer" lang="ja" rows={3} saved={open.context ?? ''} placeholder="For example: が marks the object of 好き; て-form for requests" onSave={(v) => onContext(open, v)} />
           </details>
         ) : null}
       </main>

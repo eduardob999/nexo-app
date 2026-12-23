@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { Autosaver, type SaveState } from './autosave';
+import { SAVE_TEXT, useSavedText } from './field';
 
 /**
  * The second box beside the draft: he rewrites it in his own words while reading the original, then takes the
@@ -7,17 +6,9 @@ import { Autosaver, type SaveState } from './autosave';
  */
 export function RewriteBox({ saved, before, text, count, onSave, onUse, onRestore, onClose }: {
   saved: string; before: string | undefined; text: string; count: (t: string) => string;
-  onSave: (t: string) => void; onUse: (rewrite: string) => void; onRestore: (earlier: string) => void; onClose: () => void;
+  onSave: (t: string) => void | Promise<void>; onUse: (rewrite: string) => void; onRestore: (earlier: string) => void; onClose: () => void;
 }) {
-  const [value, setValue] = useState(saved);
-  const [state, setState] = useState<SaveState>('idle');
-  const latest = useRef(onSave);
-  latest.current = onSave;
-  const saver = useRef<Autosaver | null>(null);
-  if (saver.current === null) saver.current = new Autosaver(saved, (t) => latest.current(t), setState, 900);
-  // Leaving the step removes the box without a blur, so what is typed is saved on the way out.
-  useEffect(() => () => { saver.current?.blur(); saver.current?.dispose(); }, []);
-  useEffect(() => { if (document.activeElement?.id !== 'fude-rewrite-text') { setValue(saved); saver.current?.adopt(saved); } }, [saved]);
+  const { text: value, setText: setValue, state, saver } = useSavedText(saved, onSave, 900, () => document.getElementById('fude-rewrite-text') as HTMLTextAreaElement | null);
   const put = (t: string) => { setValue(t); saver.current?.change(t); saver.current?.blur(); };
   const ready = !!value.trim() && value.trim() !== text.trim();
   return (
@@ -29,7 +20,7 @@ export function RewriteBox({ saved, before, text, count, onSave, onUse, onRestor
         onBlur={() => saver.current?.blur()} />
       <div className="fude-counts">
         <span>My rewrite: {count(value)}</span>
-        <span className={`hw-save ${state}`} aria-live="polite">{state === 'dirty' ? 'Typing…' : state === 'saved' ? 'Saved' : ''}</span>
+        <span className={`hw-save ${state}`} aria-live="polite">{SAVE_TEXT[state]}</span>
       </div>
       <div className="fude-review">
         <button type="button" className="tool-chip" disabled={!ready} onClick={() => { saver.current?.blur(); onUse(value.trim()); }}>Use my rewrite as the text</button>

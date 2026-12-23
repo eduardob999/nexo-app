@@ -48,4 +48,23 @@ describe('Autosaver', () => {
     expect(saves).toEqual([]);
     a.blur(); expect(saves).toEqual([]);
   });
+  it('saves the last words when the screen closes, a composition still open included', () => {
+    const { a, saves } = setup('One.');
+    a.change('One. Two'); a.dispose(); expect(saves).toEqual(['One. Two']);
+    const b = setup();
+    b.a.compositionStart(); b.a.change('かんじ', true); b.a.dispose(); expect(b.saves).toEqual(['かんじ']);
+    const c = setup('same'); c.a.dispose(); expect(c.saves).toEqual([]);
+  });
+  it('flush while composing keeps the composition, whose end is saved too', () => {
+    const { a, saves } = setup();
+    a.compositionStart(); a.change('かんじ', true); a.flush();
+    a.compositionEnd('漢字'); vi.advanceTimersByTime(701);
+    expect(saves).toEqual(['かんじ', '漢字']);
+  });
+  it('a refused save is not clean, says so, and is tried again', () => {
+    const { a, saves } = setup('a');
+    a.change('ab'); a.blur(); expect(a.clean).toBe(true);
+    a.refused(); expect(a.state).toBe('refused'); expect(a.clean).toBe(false);
+    a.blur(); expect(saves).toEqual(['ab', 'ab']);
+  });
 });

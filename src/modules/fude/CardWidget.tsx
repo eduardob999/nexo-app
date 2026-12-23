@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Autosaver, type SaveState } from './autosave';
+import { useEffect, useState } from 'react';
+import { SAVE_TEXT, useSavedText } from './field';
 import type { CardLike } from './api';
 import { openForCard } from './api';
 import type { FudeDoc } from './documents';
@@ -17,7 +17,7 @@ export function FudeCardWidget({ uid, card }: { uid: string; card: CardLike }) {
   useEffect(() => watchLinked(uid, card.id, setFound), [uid, card.id]);
   const d = found.docs[0];
   const s = found.sets[0];
-  if (d) return <DocInline uid={uid} doc={d} />;
+  if (d) return <DocInline key={d.id} uid={uid} doc={d} />;
   if (s) {
     const p = progress(s);
     return (
@@ -39,12 +39,7 @@ export function FudeCardWidget({ uid, card }: { uid: string; card: CardLike }) {
 
 function DocInline({ uid, doc }: { uid: string; doc: FudeDoc }) {
   const profile = profileById(doc.profile);
-  const [text, setText] = useState(doc.text);
-  const [state, setState] = useState<SaveState>('idle');
-  const saver = useRef<Autosaver | null>(null);
-  if (saver.current === null) saver.current = new Autosaver(doc.text, (t) => { void saveDocText(uid, doc.id, t, new Date()); }, setState, 900);
-  useEffect(() => () => saver.current?.dispose(), []);
-  useEffect(() => { if (document.activeElement?.id !== `fw-${doc.id}`) { setText(doc.text); saver.current?.adopt(doc.text); } }, [doc.text, doc.id]);
+  const { text, setText, state, saver } = useSavedText(doc.text, (t) => saveDocText(uid, doc.id, t, new Date()), 900, () => document.getElementById(`fw-${doc.id}`) as HTMLTextAreaElement | null);
   const lint = lintText(text, profile, doc.budget ?? profile.budget);
   const n = lint.budget?.unit === 'chars' ? lint.chars : lint.words;
   return (
@@ -56,7 +51,7 @@ function DocInline({ uid, doc }: { uid: string; doc: FudeDoc }) {
         onCompositionEnd={(e) => saver.current?.compositionEnd(e.currentTarget.value)}
         onBlur={() => saver.current?.blur()} />
       <div className="fude-counts"><span className={lint.over ? 'bad' : lint.under ? 'warn' : ''}>{n} {lint.budget?.unit ?? 'words'}{lint.budget ? ` of ${lint.budget.min ?? 0}–${lint.budget.max ?? '∞'}` : ''}</span>
-        <span className={`hw-save ${state}`} aria-live="polite">{state === 'dirty' ? 'Typing…' : state === 'saved' ? 'Saved' : ''}</span></div>
+        <span className={`hw-save ${state}`} aria-live="polite">{SAVE_TEXT[state]}</span></div>
     </section>
   );
 }
