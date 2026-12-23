@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dayKey } from './time';
 import { SEED } from './catalog';
 import { balance, burdenOf, weightOf } from './burden';
 import { DEFAULT_SETTINGS as S, type Estimate, type LogEvent, type Member } from './model';
@@ -58,5 +59,15 @@ describe('balance', () => {
     const b = balance(log, tasks, {}, [A, B], NOW, S, { b: 14 });
     expect(b.target.b).toBeLessThan(0.5);
     expect(Object.values(b.target).reduce((x, y) => x + y, 0)).toBeCloseTo(1);
+  });
+});
+
+describe('a day off', () => {
+  it('counts what is done that day half for each, so the balance does not move', () => {
+    const log = [ev('1', 'aspirar', 'a', 20, 1)];
+    const day = dayKey(log[0]!.at);
+    const b = balance(log, SEED, {}, [A, B], NOW, { ...S, restDays: [day] });
+    expect(b.weekDiff.a).toBeCloseTo(0);
+    expect(b.weekDiff.b).toBeCloseTo(0);
   });
 });

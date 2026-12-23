@@ -104,6 +104,7 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
   }, [saved, periods, hid]);
   const name = (uid?: string | null) => members.find((m) => m.uid === uid)?.name ?? '';
   const prizes = lists.prizes ?? DEFAULT_PRIZES;
+  const only = prizes.length === 1 ? prizes[0] : undefined;
   return (
     <>
       <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 3 } as React.CSSProperties}>
@@ -125,14 +126,17 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
             ? <MedalPad lang={lang} onCancel={() => setDrawing(null)} onSave={(medal) => { put(p, { medal, medalBy: me, medalAt: Date.now() }); setDrawing(null); }} />
             : <div className="aw-row"><button type="button" className="chip-btn" onClick={() => setDrawing(p.id)}>{t(lang, a?.medal ? 'redrawMedal' : 'drawMedal')}</button></div>) : null}
           {p.winner && me === p.winner && !a?.medal ? <p className="mut kaji-line">{t(lang, 'medalWaiting')}</p> : null}
-          {p.winner && me === p.winner && !a?.usedAt ? (
+          {p.winner && me === p.winner && !a?.usedAt && only !== undefined ? (
+            <div className="aw-row"><span className="kaji-line">{t(lang, 'prize')} · <b>{only}</b></span>
+              <button type="button" className="chip-btn" onClick={() => put(p, { prize: only, prizeAt: Date.now(), usedAt: Date.now() })}>{t(lang, 'takeToday')}</button></div>
+          ) : p.winner && me === p.winner && !a?.usedAt ? (
             <label className="aw-prize">{t(lang, 'prize')}
               <select value={a?.prize ?? ''} onChange={(e) => put(p, { prize: e.target.value, prizeAt: Date.now() })}>
                 <option value="" disabled>{t(lang, 'pickPrize')}</option>
                 {(a?.prize && !prizes.includes(a.prize) ? [a.prize, ...prizes] : prizes).map((x) => <option key={x}>{x}</option>)}
               </select></label>
           ) : a?.prize ? <p className="kaji-line">{t(lang, 'prize')} · <b>{a.prize}</b></p> : null}
-          {a?.prize ? <div className="aw-row">
+          {a?.prize && (only === undefined || a.usedAt) ? <div className="aw-row">
             {a.usedAt ? <span className="mut">{t(lang, 'prizeUsed')} {dayKey(a.usedAt)}</span> : null}
             {me === p.winner ? <button type="button" className="chip-btn" onClick={() => put(p, { usedAt: a.usedAt ? null : Date.now() })}>{t(lang, a.usedAt ? 'undo' : 'markUsed')}</button> : null}
           </div> : null}

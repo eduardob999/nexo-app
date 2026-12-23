@@ -5,6 +5,7 @@ import { estimateFor } from './adapt';
 import { suggestFor } from './board';
 import { currentTasks } from './catalog';
 import { AwardsScreen } from './AwardsScreen';
+import { type Award, restDaysOf } from './awards';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
 import { HistoryScreen } from './HistoryScreen';
@@ -23,7 +24,7 @@ import type { SharedNight } from './sharedsleep';
 import { useSharedSleep } from './useSharedSleep';
 import { Setup } from './Setup';
 import { backHome, goOut, type Presence } from './home';
-import { addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, saveSettings, saveSurvey, savePlan, saveTask, setAway, setPresence,
+import { watchAwards, addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, saveSettings, saveSurvey, savePlan, saveTask, setAway, setPresence,
   watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchSettings, watchSurvey, watchSwaps, watchTasks,
   type BusyDoc, type HouseholdDoc, type NotToday, type PlanDoc, type Swap } from './store';
 import { dayKey, MIN, weekday } from './time';
@@ -92,7 +93,10 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   const [storedTasks, setTasks] = useState<TaskType[]>([]);
   const [log, setLog] = useState<LogEvent[]>([]);
   const [survey, setSurvey] = useState<Record<string, Record<string, number>>>({});
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [stored, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [awards, setAwards] = useState<Award[]>([]);
+  // days off come from the used prizes, so the balance and the planner read them without anything extra being saved
+  const settings = useMemo<Settings>(() => ({ ...stored, restDays: restDaysOf(awards) }), [stored, awards]);
   const [awayDocs, setAwayDocs] = useState<Record<string, Presence>>({});
   // the planner's away-until map and the Go out / Back home presses come from the same documents
   const away = useMemo(() => Object.fromEntries(Object.entries(awayDocs).map(([u, d]) => [u, d.until ?? 0])), [awayDocs]);
@@ -106,7 +110,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   useEffect(() => {
     if (!hid) return undefined;
     const subs = [watchHousehold(hid, setHouse), watchTasks(hid, setTasks), watchLog(hid, setLog), watchSurvey(hid, setSurvey), watchSettings(hid, setSettings), watchAwayDocs(hid, setAwayDocs),
-      watchBusy(hid, setBusy), watchPlan(hid, setPlanDoc), watchSwaps(hid, setSwaps), watchNotToday(hid, setNotToday)];
+      watchBusy(hid, setBusy), watchPlan(hid, setPlanDoc), watchSwaps(hid, setSwaps), watchNotToday(hid, setNotToday), watchAwards(hid, setAwards)];
     return () => subs.forEach((u) => u());
   }, [hid]);
 
@@ -177,14 +181,14 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
         }
       },
       saveTask: async (task, before) => saveTask(hid, uid, task, before),
-      saveSettings: async (s) => saveSettings(hid, uid, s, settings),
+      saveSettings: async ({ restDays: _days, ...s }) => saveSettings(hid, uid, s, stored),
       saveSurvey: async (a) => saveSurvey(hid, uid, a),
       setAway: async (until) => (until === null ? clearAway(hid, uid) : setAway(hid, uid, until)),
       setPresence: async (who, out) => setPresence(hid, who, out ? goOut(Date.now(), settings) : backHome(Date.now())),
       invite: async (email) => invite(hid, email, uid),
       ask: async (kind, text, when) => sendAsk(hid, { kind, text, when, by: uid, byName: membersOf(house).find((m) => m.uid === uid)?.name ?? '' }),
     };
-  }, [hid, uid, settings, house]);
+  }, [hid, uid, settings, stored, house]);
 
   const data = useMemo<KajiData | null>(() => (hid && house && members.length ? {
     hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, swaps, estimates, now: slot * 5 * MIN,

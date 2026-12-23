@@ -9,7 +9,7 @@ const en: Dict = {
   statEvery: 'Done every', statPlannedEvery: 'planned every', statWas: 'list said', statSkipped: 'moved or dismissed', statNever: 'Never logged', statTotal: 'all time',
   statTrend: 'Last 28 days; the arrow compares the last 14 with the 14 before', statWeekday: 'By weekday', statTime: 'By time of day', legacyChore: 'old, split',
   awards: 'Awards', winners: 'Winners', won: 'won', noWinners: 'No finished week yet.', drawMedal: 'Draw the medal', redrawMedal: 'Draw it again', medalBy: 'medal by', medalWaiting: 'The other person draws your medal.',
-  ink: 'Colour', clearDrawing: 'Start over', prize: 'Prize', prizes: 'Prizes', pickPrize: 'Pick your prize', prizeUsed: 'Used', markUsed: 'Mark as used', prizesProposed: 'These are proposals. Edit them to agree on your own.', prizesAbout: 'The winner picks one of these.',
+  ink: 'Colour', clearDrawing: 'Start over', prize: 'Prize', prizes: 'Prizes', pickPrize: 'Pick your prize', prizeUsed: 'Used', markUsed: 'Mark as used', prizesProposed: 'The same prize for every winner.', prizesAbout: 'Every winner gets the same prize.', takeToday: 'Take it today',
   rules: 'Rules', rulesAbout: 'How Kaji works. Either of you can edit this text; it does not change how the scores are counted.', onePerLine: 'One per line.', awardFailed: 'That was not saved. Try again.',
   legacy: 'Legacy', legacyAbout: 'Features that were not used. Kept with their data, out of the way.', openHouse: 'House (moving and contracts)',
   shareOfTama: 'Of the fair part', shareAbout: '100% is your fair part of the tama done this week. Above is more than your part, below is less.',

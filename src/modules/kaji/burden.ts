@@ -1,3 +1,4 @@
+import { dayKey } from './time';
 import { CUSTOM_ID, customTask } from './quicklog';
 import { karmaFor } from './karma';
 import { carryPosition, CARRY, seasonOf, WEEK, weekStartsThrough } from './cycles';
@@ -100,7 +101,10 @@ function weekBalance(log: LogEvent[], tasks: TaskType[], estimates: Record<strin
   s: Settings, from: number, to: number, awayDays: Record<string, number>): WeekBalance {
   const end = Math.min(to - 1, now);
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  const perUid: Record<string, Share> = Object.fromEntries(members.map((m) => [m.uid, { uid: m.uid, weight: 0, burden: 0, minutes: 0, credit: 0, karma: karmaFor(log, tasks, (t) => weightOf(t, estimates[t.id]), m.uid, end, s, from).total }]));
+  const rest = new Set(s.restDays ?? []);
+  // a chore left undone on a day off owes nothing
+  const owing = rest.size ? log.filter((e) => e.kind === 'done' || !rest.has(dayKey(e.at))) : log;
+  const perUid: Record<string, Share> = Object.fromEntries(members.map((m) => [m.uid, { uid: m.uid, weight: 0, burden: 0, minutes: 0, credit: 0, karma: karmaFor(owing, tasks, (t) => weightOf(t, estimates[t.id]), m.uid, end, s, from).total }]));
   for (const ev of log) {
     if (ev.kind !== 'done' || ev.at < from || ev.at > end) continue;
     const task = byId.get(ev.taskId) ?? (ev.taskId === CUSTOM_ID ? customTask(ev.custom ?? '') : undefined);
@@ -117,7 +121,9 @@ function weekBalance(log: LogEvent[], tasks: TaskType[], estimates: Record<strin
       row.weight += w;
       row.minutes += p.minutes;
       // the bonus for doing what was suggested to you (the day board) goes to whoever logged it
-      row.burden += burdenOf(w, own, s) * (ev.bonus && p.uid === ev.uid ? 1 + (s.pickBonus ?? 0.2) : 1);
+      const got = burdenOf(w, own, s) * (ev.bonus && p.uid === ev.uid ? 1 + (s.pickBonus ?? 0.2) : 1);
+      if (rest.has(dayKey(ev.at))) for (const r of Object.values(perUid)) r.burden += got / members.length;
+      else row.burden += got;
       for (const other of members) {
         if (other.uid === p.uid) continue;
         const theirs = est?.dislike[other.uid] ?? 3;

@@ -10,9 +10,9 @@ function gearLine(items: { item: string; why: string }[]) {
 
 type WxDay = NonNullable<NonNullable<ReturnType<typeof buildStrip>>['weather']>['days'][number];
 
-function wxDay(d: WxDay) {
+function wxDay(d: WxDay, open = false) {
   return (
-    <details key={d.date} className={`wx-day ${d.label === 'Today' ? 'today' : ''} ${d.wet ? 'wet' : ''}`}>
+    <details key={d.date} open={open || undefined} className={`wx-day ${d.label === 'Today' ? 'today' : ''} ${d.wet ? 'wet' : ''}`}>
       <summary>
         <span className="wx-label">{d.label}</span>
         <span className="wx-feels">{d.feels ? <><small>feels</small> {d.feels}</> : d.air}</span>
@@ -69,14 +69,14 @@ export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null |
           ) : null}
           {s.weather?.days.length ? (
             <div className="wx">
-              {s.weather.days.filter((d) => d.label === 'Today').map(wxDay)}
+              {s.weather.days.filter((d) => d.label === 'Today').map((d) => wxDay(d))}
               {later.length ? (
                 <details className="wx-rest">
                   <summary>
                     <span className="wx-label">Next {later.length === 1 ? 'day' : `${later.length} days`}</span>
                     {wetLater.length ? <span className="wx-rain wet">Rain {wetLater.map((d) => d.label).join(', ')}</span> : null}
                   </summary>
-                  {later.map(wxDay)}
+                  {later.map((d) => wxDay(d, true))}
                 </details>
               ) : null}
             </div>

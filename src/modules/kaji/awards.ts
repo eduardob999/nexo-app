@@ -18,14 +18,18 @@ export interface AwardLists { prizes?: string[]; rules?: string[] }
 const LOG_DAYS = 119;
 const WEEKS_SHOWN = 12;
 
-export const DEFAULT_PRIZES = ['A day with no chores', 'A few hours off chores', 'Choose who does the next dish wash'];
+export const REST_PRIZE = 'A day with no chores';
+export const DEFAULT_PRIZES = [REST_PRIZE];
+/** The days taken off, read from the used prizes. */
+export const restDaysOf = (saved: Award[]): string[] => saved.filter((a) => a.prize === REST_PRIZE && a.usedAt).map((a) => dayKey(a.usedAt as number));
 export const DEFAULT_RULES = [
   'Chores count in tama, not only in minutes. A chore you mind more counts more when you do it.',
   '100% is your fair part of the week. Above it you did more, below it you did less.',
   'The week runs from Monday to Sunday and starts from zero. Half of any gap carries into the next week.',
   'A season is 13 weeks. At its end the balance starts again from zero.',
   'Whoever did most above their fair part wins the week or the season. Less than 1 tama above it is even, with no winner.',
-  'The other person draws the medal. The winner picks the prize.',
+  'The other person draws the medal. The prize is the same for every winner: a day with no chores.',
+  'On the day it is taken, every chore done counts half for each of you, and nothing skipped that day is owed.',
   'Doing the chore suggested to you counts 20% extra.',
   'Skipping a chore because you dislike it owes half its weight, doubling if you skip it again within 14 days. Doing it once clears it.',
   'If you do a chore together, its tama are split by the minutes each of you did.',
