@@ -1,6 +1,7 @@
 import type { IconName } from './icons';
 import { dueText } from '../urgency';
 import { cardTags } from '../cardmeta';
+import { draftName } from '../draftorder';
 import type { Card, Draft } from '../types';
 import type { Settings } from '../settings';
 import { STUDY_START } from '../eco/Study';
@@ -126,7 +127,7 @@ function draftItem(d: Draft): Item {
   const to = d.to?.length ? d.to.join(', ') : d.contact ?? '';
   const state = d.status === 'sent' ? 'Sent' : d.status === 'needs-info' ? 'Needs info' : 'Ready to send';
   return {
-    key: `draft:${d.id}`, group: 'draft', icon: 'mail', title: d.subject ?? d.topic ?? d.id, sub: [state, to].filter(Boolean).join(' · '),
+    key: `draft:${d.id}`, group: 'draft', icon: 'mail', title: draftName(d), sub: [state, to].filter(Boolean).join(' · '),
     alias: [to, d.topic, d.cc?.join(' ')].filter(Boolean).join(' '), text: d.text ?? d.need ?? '', href: `#/drafts/${encodeURIComponent(d.id)}`, boost: d.status === 'sent' ? 4 : 20,
   };
 }

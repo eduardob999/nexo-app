@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newestFirst } from './draftorder';
+import { draftName, newestFirst } from './draftorder';
 import type { Draft } from './types';
 
 const d = (id: string, extra: Partial<Draft> = {}): Draft => ({ id, status: 'drafted', ...extra });
@@ -21,5 +21,17 @@ describe('newestFirst', () => {
     const list = [d('a', { ts: '2026-12-01T10:00:00Z' }), d('b', { ts: '2026-12-02T10:00:00Z' })];
     newestFirst(list);
     expect(list.map((x) => x.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('draftName', () => {
+  it('is the subject, then the topic, then who it goes to', () => {
+    expect(draftName({ subject: 'Lease form', topic: 'lease' })).toBe('Lease form');
+    expect(draftName({ subject: ' ', topic: 'lease' })).toBe('lease');
+    expect(draftName({ to: ['tanaka@example.org'] })).toBe('Mail to tanaka@example.org');
+    expect(draftName({ to: [], contact: 'the front desk' })).toBe('Mail to the front desk');
+  });
+  it('never shows the id', () => {
+    expect(draftName(d('dq81x0'))).toBe('Mail with no subject');
   });
 });

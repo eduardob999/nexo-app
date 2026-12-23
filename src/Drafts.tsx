@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Hunk } from './modules/fude/diff';
 import { driftWarnings, EDIT_LABEL, listItems, type EditRequest } from './modules/fude/edits';
 import { driveReady, connectDrive } from './drive';
+import { draftName } from './draftorder';
 import { draftDiff, groupDrafts, keepAsk, lastChange, loadAsks, quickAsks, sendAsked, sendKey } from './draftview';
 import { usePersisted } from './persist';
 import './drafts.css';
@@ -92,7 +93,7 @@ function SentLine({ draft }: { draft: Draft }) {
   return (
     <li>
       <details className="d-sent" id={`draft-${draft.id}`}>
-        <summary><span className="d-sent-t">{draft.subject ?? draft.topic ?? draft.id}</span><span className="d-sent-s">{dayHm(draft.sentAt)}{to ? ` · ${to}` : ''}{draft.sentVia === 'elsewhere' ? ' · sent by you' : ''}</span></summary>
+        <summary><span className="d-sent-t">{draftName(draft)}</span><span className="d-sent-s">{dayHm(draft.sentAt)}{to ? ` · ${to}` : ''}{draft.sentVia === 'elsewhere' ? ' · sent by you' : ''}</span></summary>
         {draft.text ? <div className="draft-body">{draft.text}</div> : null}
         {names ? <p className="d-sends">Attached: {names}</p> : null}
         {draft.text ? <CopyText text={draft.text} /> : null}
@@ -315,7 +316,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
   const body = draft.text ?? '';
   const to = (draft.to ?? []).join(', ');
   const contact = draft.contact && draft.contact !== to ? draft.contact : '';
-  const title = draft.subject ?? draft.topic ?? draft.id;
+  const title = draft.subject?.trim() || draft.topic?.trim() || 'No subject';
   const copied = flash || Boolean(draft.copiedAt);
   const copy = () => {
     void copyText(body).then((ok) => {
@@ -452,7 +453,7 @@ export function Drafts({ drafts, onMailCheck, nexo, ...on }: Props) {
       {group('Needs you', needs)}
       {group('With Nexo', waiting)}
       {last ? (
-        <details className="shelf-fold d-sentfold"><summary>Sent <span className="mut">{sent.length} · last {dayHm(last.sentAt)}, {last.subject ?? last.topic ?? last.id}</span></summary>
+        <details className="shelf-fold d-sentfold"><summary>Sent <span className="mut">{sent.length} · last {dayHm(last.sentAt)}, {draftName(last)}</span></summary>
           <ul className="d-sentlist">{sent.slice(0, 80).map((d) => <SentLine key={d.id} draft={d} />)}</ul>
         </details>
       ) : null}

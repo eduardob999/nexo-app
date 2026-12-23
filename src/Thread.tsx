@@ -1,3 +1,4 @@
+import { draftName } from './draftorder';
 import { onEnterSend } from './enterkey';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePersisted } from './persist';
@@ -316,7 +317,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
       {mine.map((d) => (
         <a key={d.id} className="draft-link" href="#/drafts"
           onClick={() => { window.setTimeout(() => document.getElementById(`draft-${d.id}`)?.scrollIntoView({ block: 'start' }), 120); }}>
-          Open draft: {d.subject ?? d.topic ?? d.id}{d.status === 'sent' ? ' (sent)' : d.status === 'needs-info' ? ' (needs info)' : ''}
+          Open draft: {draftName(d)}{d.status === 'sent' ? ' (sent)' : d.status === 'needs-info' ? ' (needs info)' : ''}
         </a>
       ))}
 
