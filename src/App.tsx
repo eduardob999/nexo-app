@@ -8,7 +8,7 @@ import { warmDrive } from './drive';
 import { queueFiles } from './pending';
 import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
-import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, markLater, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchDoneTrips, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
+import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchDoneTrips, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
 import { doneCutoff } from './shelf';
 import { refreshPush } from './push';
 import type { RestRec } from './restmodel';
@@ -18,6 +18,7 @@ import { nexoSection } from './nexo';
 import { FIND_EVENT, openFind } from './find/FindButton';
 import { goTo, reveal, revealId } from './find/reveal';
 import { noteRecent } from './recent';
+import { whenText } from './later';
 import { useRole } from './role';
 import { applySettings, loadSettings, saveSettings, type Settings } from './settings';
 import { TabBar } from './TabBar';
@@ -73,6 +74,7 @@ const Notes = lazyScreen(() => import('./Notes').then((m) => m.Notes));
 const Shelf = lazyScreen(() => import('./Shelf').then((m) => m.Shelf));
 const ShareSheet = lazyScreen(() => import('./ShareSheet').then((m) => m.ShareSheet));
 const Trips = lazyScreen(() => import('./Trips').then((m) => m.Trips));
+const LaterSheet = lazyScreen(() => import('./LaterSheet').then((m) => m.LaterSheet));
 const loadFind = () => import('./find/FindSheet').then((m) => m.FindSheet);
 const FindSheet = lazyScreen(loadFind);
 const openForCard = (...a: Parameters<typeof import('./modules/fude/api').openForCard>) => import('./modules/fude/api').then((m) => m.openForCard(...a));
@@ -101,7 +103,7 @@ function ClosedThread({ uid, id, drafts, fromCache }: { uid: string; id: string;
   return <main className="screen center"><p className="notice">{card === undefined || fromCache ? 'Loading' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
-function ThreadView({ uid, card, drafts, onDone }: { uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void }) {
+function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   useEffect(() => watchEntries(uid, card.id, setEntries, (e) => console.warn('[entries]', e)), [uid, card.id]);
   const [pics, setPics] = useState<CardFile[]>([]);
@@ -118,7 +120,7 @@ function ThreadView({ uid, card, drafts, onDone }: { uid: string; card: Card; dr
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
       onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
       onReopen={() => { void reopenCard(uid, card.id); flash('Reopened'); }}
-      {...(onDone ? { onDone: () => onDone(card) } : {})}
+      {...(onDone ? { onDone: () => onDone(card) } : {})} {...(onMove ? { onMove: () => onMove(card) } : {})}
       onDelete={() => { void deleteCard(uid, card.id); window.location.hash = '#/'; flash('Card deleted'); }}
       onAttach={async (files) => { const r = await queueFiles(uid, files, { target: { cardId: card.id }, announce: { id: card.id, ...(card.for ? { for: card.for } : {}), ...(card.status ? { status: card.status } : {}), ...(card.type ? { type: card.type } : {}) } }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached'); return []; }} />
   );
@@ -142,6 +144,8 @@ function OwnerApp() {
   /** The one search (src/find/). `addText` is what was typed there when he chose to make a card of it. */
   const [finding, setFinding] = useState(false);
   const [addText, setAddText] = useState('');
+  /** The card whose new day is being chosen. */
+  const [moving, setMoving] = useState<Card | null>(null);
   const [confirmDone, setConfirmDone] = useState<{ card: Card; discarding: string[]; claim: string; body: string } | null>(null);
   /** What another app shared in; the picker shows while it is set. `addingShared` is the same thing on its way into a new card. */
   const [shared, setShared] = useState<Shared | null>(null);
@@ -378,7 +382,12 @@ function OwnerApp() {
     if (discarding.length) flash('Marked done, its unsent drafts discarded');
     else flash('Marked done', 'ok', { label: 'Undo', run: () => { void reopenCard(user.uid, c.id); flash('Reopened'); } });
   };
-  const later = (c: Card) => { void markLater(user.uid, c); flash('Moved one day on'); };
+  // Later, from the row, a swipe or the card itself: choose the day first. Undo puts the old date back; a card that had none has no date to go back to.
+  const move = (c: Card, due: string) => {
+    const old = c.due;
+    void moveCard(user.uid, c, due);
+    flash(`Moved to ${whenText(due)}`, 'ok', old ? { label: 'Undo', run: () => { void moveCard(user.uid, c, old); flash('Moved back'); } } : undefined);
+  };
   // A suggested reply tapped from the list goes through addEntry, the same path as a reply typed in the card, after a
   // short wait so Undo can still take it back (quicksend.ts).
   const quickReply = (c: Card, t: string) => {
@@ -412,7 +421,7 @@ function OwnerApp() {
   ) : null;
   const addSheet = adding ? <AddSheet initialText={addText} onClose={() => { setAdding(false); setAddText(''); }} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).then(() => uploadNewCardFiles(user.uid, id, files)); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null;
   // Messages, the search and the Add sheet sit beside the screen, not in it, so a change of screen does not take them away.
-  const shell = (screen: ReactNode) => <><ToastHost />{screen}{addSheet}{findSheet}</>;
+  const shell = (screen: ReactNode) => <><ToastHost />{screen}{addSheet}{findSheet}{moving ? <Suspense fallback={null}><LaterSheet card={moving} now={new Date()} onMove={(due) => move(moving, due)} onClose={() => setMoving(null)} /></Suspense> : null}</>;
 
   if (route.name === 'web') return shell(<><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense>{tabBar}</>);
 
@@ -421,10 +430,11 @@ function OwnerApp() {
   }
 
   if (route.name === 'card') {
-    return shell(card ? <><ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} />{confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />);
+    return shell(card ? <><ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} />{confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />);
   }
 
   const tab = route.name;
+  const withDraft = new Set(drafts.filter((d) => d.status !== 'sent').map((d) => d.linkedNote ?? ''));
   // The sync service writes a heartbeat every minute. Five minutes without one means changes made here
   // are saved but not reaching Nexo, and the screen should say so rather than look healthy.
   // A heartbeat that is only the saved copy is not evidence the sync stopped: give the server 20 seconds to answer
@@ -464,7 +474,7 @@ function OwnerApp() {
           onReopen={(c) => { void reopenCard(user.uid, c.id); flash('Reopened'); }}
           onClearDone={(ids) => { void clearDoneCards(user.uid, ids); flash(`Cleared ${ids.length} done cards`); }} />
       ) : tab === 'upcoming' ? (
-        <Upcoming cards={cards} now={new Date()} onDone={done} />
+        <Upcoming cards={cards} now={new Date()} onDone={done} onLater={setMoving} withDraft={withDraft} />
       ) : tab === 'browse' ? (
         <Browse uid={user.uid} nexoCount={cards.filter((c) => c.for === 'nexo').length} draftCount={drafts.filter((d) => d.status !== 'sent').length} settings={settings} onSettings={changeSettings}
           onSleep={(until) => { void setSleep(user.uid, until); }} />
@@ -488,7 +498,7 @@ function OwnerApp() {
           onAnswer={(d, t) => { void answerDraft(user.uid, d, t); }} />
       ) : (
         <Today cards={cards} now={new Date()} fromCache={fromCache} watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))} onTripSelect={(c, side, id) => { void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { void tickBring(user.uid, c, i, g); }} onFude={(c) => { void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }} lane={tab === 'nexo' ? 'nexo' : 'you'}
-          withDraft={new Set(drafts.filter((d) => d.status !== 'sent').map((d) => d.linkedNote ?? ''))}
+          withDraft={withDraft}
           waiting={cards.filter((c) => c.status === 'open' && c.last?.by === 'eduardo').length} nexo={nexo} info={info} wake={wake} sleep={sleep}
           rest={rest} onRateRest={(d, p) => { void rateRest(user.uid, d, p); flash('Rest saved'); }}
           sleepActions={{
@@ -502,7 +512,7 @@ function OwnerApp() {
           }}
           onRecordWake={(d, r) => { void recordWake(user.uid, d, r); }} onAnswerWake={(d, r, f, p) => { void answerWake(user.uid, d, r, f, p); flash('Thanks, noted'); }}
           relays={relays} answeredRelays={answeredRelays} onAnswerRelay={(r, t) => { void answerRelay(user.uid, r, t); }} onCloseRelay={(r) => { void closeRelay(user.uid, r); }}
-          onDone={done} onLater={later} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
+          onDone={done} onLater={setMoving} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
       )}
       </Suspense>
       {tab === 'today' ? (

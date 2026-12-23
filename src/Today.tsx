@@ -9,6 +9,8 @@ import { Clipboard } from './Clipboard';
 import { isNewCard } from './seen';
 import { untilLabel } from './sleep';
 import { FindButton } from './find/FindButton';
+import { useSwipe } from './ui/swipe';
+import { SwipeHints } from './ui/SwipeHints';
 import { TodayStrip } from './TodayStrip';
 import { BringList, TripTicket } from './TripTicket';
 import { TripWalk } from './TripWalk';
@@ -206,9 +208,12 @@ function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickRe
   const link = band === 'incoming' ? meetingLink(card) : null;
   const hol = holidayLine(card, now);
   const heat = band === 'assignment' ? assignmentHeat(card, now) : null;
+  // Right marks it done (Done asks first when a draft is unsent, so the row stays), left picks another day.
+  const swipe = useSwipe({ onRight: () => onDone(card), onLeft: () => onLater(card), leaves: !hasDraft, off: pick.selecting });
   const approaching = !!heat && (heat.level === 'soon' || heat.level === 'critical' || heat.level === 'overdue');
   return (
-    <li className={`row band-${band}${ringClass(card)}${heat ? ` heat-${heat.level}` : ''}${approaching ? ' approaching' : ''}${isNewCard(card) ? ' is-new' : ''}${pick.picked ? ' picked' : ''}`}>
+    <li {...swipe} className={`row swipes band-${band}${ringClass(card)}${heat ? ` heat-${heat.level}` : ''}${approaching ? ' approaching' : ''}${isNewCard(card) ? ' is-new' : ''}${pick.picked ? ' picked' : ''}`}>
+      <SwipeHints />
       {pick.selecting
         ? <input type="checkbox" className="pickbox" checked={pick.picked} aria-label={`Select: ${title}`} onChange={() => pick.onPick(card)} />
         : <button className="ring" aria-label={`Mark done: ${title}`} onClick={() => onDone(card)} />}

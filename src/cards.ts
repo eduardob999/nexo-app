@@ -4,7 +4,7 @@ import { db } from './firebase';
 import { checklistLines } from './checklistlines';
 import type { Ask, AskMode } from './asklogic';
 import type { DraftAttachment, Alloc, Market, Receipt, Card, CardCall, CardFile, Draft, Entry, NexoStatus, Memo, Relay, Resource, TodayInfo } from './types';
-import { postpone, todayYmd } from './urgency';
+import { todayYmd } from './urgency';
 import { onlyDone } from './shelf';
 import type { RestRec } from './restmodel';
 import type { EditRequest } from './modules/fude/edits';
@@ -159,8 +159,8 @@ export function attachFile(uid: string, target: { cardId?: string; receiptId?: s
   return batch.commit();
 }
 
-export function markLater(uid: string, card: Card): Promise<void> {
-  const due = postpone(card.due, new Date());
+/** Move a card to another day. `due` is a date or a date with a time and offset, the two forms the sync accepts. */
+export function moveCard(uid: string, card: Card, due: string): Promise<void> {
   const batch = writeBatch(db);
   batch.update(doc(db, ...root(uid), 'cards', card.id), { due });
   intent(batch, uid, { type: 'later', cardId: card.id, due });

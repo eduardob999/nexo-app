@@ -1,0 +1,27 @@
+/* Rows that swipe (src/ui/swipe.ts). The sides hang off the row and come in with it; the panel around clips them. */
+.row.swipes { position: relative; touch-action: pan-y pinch-zoom; }
+.row.swipes[data-swipe] { user-select: none; will-change: transform; }
+.swipe-side { position: absolute; top: 0; bottom: 0; width: 100%; display: none; align-items: center; gap: 8px; padding: 0 20px; font: 700 15px var(--sans); }
+[data-swipe='right'] > .swipe-done, [data-swipe='left'] > .swipe-later { display: flex; }
+.swipe-done { right: 100%; justify-content: flex-end; background: var(--later-tint); color: var(--later); }
+.swipe-later { left: 100%; background: var(--today-tint); color: var(--today); }
+.swipe-side svg { flex: none; transition: transform 140ms cubic-bezier(.3, 1.6, .5, 1); }
+[data-armed] > .swipe-done { background: #2f7a43; color: #fff; }
+[data-armed] > .swipe-later { background: #96560a; color: #fff; }
+[data-armed] > .swipe-side svg { transform: scale(1.25); }
+/* The ring draws 28 px; what a finger can hit is 48. */
+.row .ring { position: relative; }
+.row .ring::after { content: ''; position: absolute; inset: -12px; border-radius: 50%; }
+
+.later-sheet { gap: 14px; }
+.later-head { display: grid; gap: 2px; } .later-head b { font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; } .later-head span { color: var(--muted); font-size: 14px; }
+.later-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.later-opt { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 16px; background: var(--bg); color: var(--ink); text-align: left; }
+.later-opt svg { flex: none; color: var(--accent); } .later-opt span { display: grid; min-width: 0; } .later-opt b { font-size: 16px; } .later-opt small { color: var(--muted); font-size: 13px; }
+.later-more:nth-child(odd) { grid-column: 1 / -1; }
+.later-opt:active { background: var(--chip); }
+.later-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.later-pick label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); min-width: 0; }
+.later-pick input { min-width: 0; width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--bg); color: var(--ink); font: 16px var(--sans); }
+.later-pick .copy-main { grid-column: 1 / -1; } .later-pick .copy-main:disabled { opacity: .45; }
+@media (max-width: 340px) { .later-grid, .later-pick { grid-template-columns: 1fr; } }

@@ -3,11 +3,16 @@ import { FindButton } from './find/FindButton';
 import type { Card } from './types';
 import { bandOf, dueText } from './urgency';
 import { ringClass } from './cardmeta';
+import { useSwipe } from './ui/swipe';
+import { SwipeHints } from './ui/SwipeHints';
 
 interface Props {
   cards: Card[];
   now: Date;
   onDone: (card: Card) => void;
+  onLater?: ((card: Card) => void) | undefined;
+  /** Ids of cards with an unsent draft: Done asks first on those. */
+  withDraft?: Set<string>;
 }
 
 const DAY = 86_400_000;
@@ -19,11 +24,26 @@ function dueDay(card: Card): string | null {
   return Number.isNaN(d.getTime()) ? null : key(d);
 }
 
+/** One card: a tap opens it, the ring or a swipe right marks it done, a swipe left picks another day. */
+function DayRow({ card, band, meta, onDone, onLater, hasDraft }: { card: Card; band: string; meta: string; onDone: Props['onDone']; onLater?: Props['onLater']; hasDraft: boolean }) {
+  const swipe = useSwipe({ onRight: () => onDone(card), onLeft: onLater ? () => onLater(card) : undefined, leaves: !hasDraft });
+  return (
+    <li {...swipe} className={`row swipes band-${band}${ringClass(card)}`}>
+      <SwipeHints />
+      <button className="ring" aria-label={`Mark done: ${card.title ?? card.id}`} onClick={() => onDone(card)} />
+      <a className="row-main link" href={`#/card/${card.id}`} draggable={false}>
+        <span className="row-title">{card.title ?? card.id}</span>
+        {meta ? <span className="row-meta">{meta}</span> : null}
+      </a>
+    </li>
+  );
+}
+
 /**
  * Todoist's Upcoming: a week strip with a dot under each day that has cards,
  * and the list grouped by day. Tapping a day starts the list there.
  */
-export function Upcoming({ cards, now, onDone }: Props) {
+export function Upcoming({ cards, now, onDone, onLater, withDraft }: Props) {
   const mine = cards.filter((c) => c.for === 'you');
   const [from, setFrom] = useState(key(now));
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
@@ -71,13 +91,7 @@ export function Upcoming({ cards, now, onDone }: Props) {
           <h2 className="day-title">{label(k)}</h2>
           <ul className="rows panel-flat">
             {(byDay.get(k) ?? []).map((c) => (
-              <li key={c.id} className={`row band-${bandOf(c, now)}${ringClass(c)}`}>
-                <button className="ring" aria-label={`Mark done: ${c.title ?? c.id}`} onClick={() => onDone(c)} />
-                <a className="row-main link" href={`#/card/${c.id}`}>
-                  <span className="row-title">{c.title ?? c.id}</span>
-                  <span className="row-meta">{dueText(c, now)}{c.place ? ` · ${c.place}` : ''}</span>
-                </a>
-              </li>
+              <DayRow key={c.id} card={c} band={bandOf(c, now)} meta={`${dueText(c, now)}${c.place ? ` · ${c.place}` : ''}`} onDone={onDone} onLater={onLater} hasDraft={withDraft?.has(c.id) ?? false} />
             ))}
           </ul>
         </section>
@@ -87,10 +101,7 @@ export function Upcoming({ cards, now, onDone }: Props) {
           <h2 className="day-title">No date</h2>
           <ul className="rows panel-flat">
             {undated.map((c) => (
-              <li key={c.id} className={`row band-later${ringClass(c)}`}>
-                <button className="ring" aria-label={`Mark done: ${c.title ?? c.id}`} onClick={() => onDone(c)} />
-                <a className="row-main link" href={`#/card/${c.id}`}><span className="row-title">{c.title ?? c.id}</span></a>
-              </li>
+              <DayRow key={c.id} card={c} band="later" meta="" onDone={onDone} onLater={onLater} hasDraft={withDraft?.has(c.id) ?? false} />
             ))}
           </ul>
         </section>
