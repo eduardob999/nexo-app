@@ -244,16 +244,18 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   if (which.startsWith('guest')) {
     // guest-<tab>-<lang>: the app a household member gets, as Mia.
-    const fx = kajiFixture();
+    const fx = kajiVariant(which);
     const data = { ...fx.data, me: 'b', timers: previewTimers(which) };
     const [, tab = 'today', lang = 'es'] = which.split('-');
     const lists = { lists: [{ id: 'l0', title: 'Daiso', at: 0, by: 'a' }, { id: 'l1', title: 'Compras', at: 1, by: 'a' }], items: [{ id: 'd1', listId: 'l0', text: 'El coagulante para el aceite', done: false, by: 'a', at: 1, price: 110 }, { id: 'i1', listId: 'l1', text: 'Leche', done: false, by: 'a', at: 1 }, { id: 'i2', listId: 'l1', text: 'Arroz', done: true, by: 'b', at: 0, doneAt: 5 }] };
     const ledger = [{ id: 'm1', at: Date.parse('2026-11-18T12:00:00+09:00'), by: 'a', paidBy: 'a', amount: 4280, text: 'Supermercado', kind: 'expense' as const }];
     const asks = [{ id: 'q1', kind: 'plan' as const, text: 'Cena en la estación el sábado 28', when: 1, by: 'b', byName: 'Mia', at: 1, state: 'sent' as const }, { id: 'q3', kind: 'call' as const, text: 'I marked that I made the dinner but it did not update', by: 'b', byName: 'Mia', at: 0, state: 'done' as const, answer: 'Nexo here. It is fixed: a finished chore now shows at once.' }];
-    return <GuestView sleep={previewSleep()} recording={{ open: null, onBed: () => {}, onUp: () => {}, onAdd: () => {} }} data={data} actions={fx.actions} lang={lang as 'en' | 'es' | 'ja'} onLang={() => {}} link="" tab={tab as 'today'} onSignOut={() => {}} previewLists={lists} previewLedger={ledger} previewAsks={asks} previewHousing={housingFixture()} />;
+    const none = which.endsWith('-empty');
+    return <GuestView sleep={none ? [] : previewSleep()} recording={{ open: null, onBed: () => {}, onUp: () => {}, onAdd: () => {} }} data={data} actions={fx.actions} lang={lang as 'en' | 'es' | 'ja'} onLang={() => {}} link="" tab={tab as 'today'} onSignOut={() => {}} previewLists={none ? { lists: [], items: [] } : lists} previewLedger={none ? [] : ledger} previewAsks={none ? [] : asks} previewHousing={housingFixture()} />;
   }
   if (which.startsWith('kaji')) {
-    const fx = kajiFixture();
+    const fx = kajiVariant(which);
+    const none = which.endsWith('-empty');
     const member = which.includes('member');
     const data = { ...fx.data, ...(member ? { me: 'b' } : {}), timers: previewTimers(which) };
     const actions = fx.actions;
@@ -265,7 +267,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       { id: 'i1', listId: 'l1', text: 'Leche', done: false, by: 'a', at: 1 }, { id: 'i2', listId: 'l1', text: 'Huevos x10', done: false, by: 'b', at: 2 }, { id: 'i3', listId: 'l1', text: 'Detergente para ropa', done: false, by: 'a', at: 3 },
       { id: 'i4', listId: 'l1', text: 'Arroz', done: true, by: 'b', at: 0, doneAt: 5 }, { id: 'i5', listId: 'l1', text: 'Jabón de platos', done: true, by: 'a', at: 0, doneAt: 4 }] };
     const lang = (which.split('-')[2] ?? 'en') as 'en' | 'es' | 'ja';
-    return (<><KajiView data={data} actions={actions} lang={lang} onLang={() => {}} link="https://example.test/#/kaji/join-h" tab={tab} sleep={previewSleep()} previewLists={previewLists} previewLedger={previewLedger} previewHousing={housingFixture()} {...(previewAsks ? { previewAsks } : {})} /><TabBar current="browse" draftCount={0} /></>);
+    return (<><KajiView data={data} actions={actions} lang={lang} onLang={() => {}} link="https://example.test/#/kaji/join-h" tab={tab} sleep={none ? [] : previewSleep()} previewLists={none ? { lists: [], items: [] } : previewLists} previewLedger={none ? [] : previewLedger} previewHousing={housingFixture()} {...(previewAsks ? { previewAsks } : {})} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which.startsWith('fude-compose-')) {
     const st = which.slice('fude-compose-'.length);
@@ -678,6 +680,16 @@ function ToastFire() {
     return () => window.clearTimeout(id);
   }, []);
   return null;
+}
+
+/** The household on its first day (`-empty`: nothing logged, planned, counted or bought) or with very long names (`-long`). */
+function kajiVariant(which: string): ReturnType<typeof kajiFixture> {
+  const fx = kajiFixture();
+  if (which.endsWith('-empty')) return { ...fx, data: { ...fx.data, log: [], plan: [], unplaced: [], survey: {}, presence: {}, away: {}, food: [], estimates: {} } };
+  if (!which.endsWith('-long')) return fx;
+  const long = 'Bartholomew-Alexandrina';
+  return { ...fx, data: { ...fx.data, members: fx.data.members.map((m) => ({ ...m, name: m.uid === 'b' ? long : m.name })), house: { ...fx.data.house, names: { ...fx.data.house.names, b: long } },
+    tasks: fx.data.tasks.map((x) => ({ ...x, names: { ...x.names, en: `${x.names.en}, and everything else that belongs to it in the kitchen and the hallway` } })) } };
 }
 
 /** Shared chore timers, invented: `kaji-today-en-timer` (both timing), `-paused` (mine paused, theirs without a chore), `-other` (only theirs). */

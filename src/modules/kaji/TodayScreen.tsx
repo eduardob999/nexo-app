@@ -22,6 +22,9 @@ import { latestSwap, memberColor, recentDone, swapButtonState, taskName, todayFo
 
 type Flow = { step: 'minutes'; task: TaskType; item: PlannedItem | null; start?: number; est?: number } | { step: 'rate'; task: TaskType; item: PlannedItem | null; minutes: number } | { step: 'timed'; task: TaskType; item: PlannedItem | null; minutes: number; logged: number; run: string } | { step: 'forgot'; task: TaskType; item: PlannedItem | null; run: Running; end: number; ran: number; choices: number[]; custom?: string; isNew?: boolean } | { step: 'log' } | { step: 'kind'; run: Running; end: number } | { step: 'later'; task: TaskType; event: LogEvent; minutes?: number } | { step: 'reschedule'; task: TaskType; item: PlannedItem } | { step: 'dismiss'; task: TaskType; item: PlannedItem } | null;
 
+/** How many finished chores Today shows before the rest is folded. */
+const RECENT_SHOWN = 4;
+
 /** `askPreview` marks the preview harness: asks are invented and nothing is written. `actionPreview` picks which invented guest actions
  * show ('off' is tonight's truth: the backend switch is off). */
 export function TodayScreen({ data, actions, lang, rand = Math.random, askPreview, actionPreview = 'off', previewLists, onFood }: { data: KajiData; actions: KajiActions; lang: Lang; rand?: () => number; askPreview?: StoredAsk[]; actionPreview?: 'off' | 'on'; previewLists?: KList[]; onFood?: () => void }) {
@@ -33,6 +36,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   const [sendingSwap, setSendingSwap] = useState<string | null>(null);
   const [swapErr, setSwapErr] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
+  const [allDone, setAllDone] = useState(false);
   const owner = data.members.find((m) => data.house.members[m.uid] === 'owner');
   const guest = !!owner && owner.uid !== data.me;
   const [asks, setAsks] = useState<StoredAsk[]>(() => (askPreview ? [...previewActions(actionPreview, Date.now(), data.me, data.members.find((m) => m.uid === data.me)?.name), ...askPreview] : []));
@@ -162,6 +166,8 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
     setUndo({ id: '', label: taskName(task, lang) });
   };
 
+  const recent = recentDone(data.log, data.me, data.now);
+  const unplaced = data.unplaced.filter((u) => !u.reason.startsWith('waiting'));
   const pick = flow?.step === 'reschedule' ? nexoSlot(flow.item) : null;
   const runTask = running ? byId.get(running.taskId) : undefined;
   // no chore yet, or one that is no longer in the list: Finish then asks what it was, so a timer can always be ended
@@ -266,25 +272,26 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
           </ul>
         </>
       ) : null}
-      {recentDone(data.log, data.me, data.now).length ? (
+      {recent.length ? (
         <>
           <h2 className="group-title">{t(lang, 'recentDone')}</h2>
           <ul className="kaji-list panel">
-            {recentDone(data.log, data.me, data.now).map(({ event, rated }) => {
+            {(allDone ? recent : recent.slice(0, RECENT_SHOWN)).map(({ event, rated }) => {
               const task = byId.get(event.taskId) ?? (event.custom ? customTask(event.custom) : undefined);
               return task ? (
                 <li key={event.id} className="kaji-item">
                   <span className="kaji-ic">{task.icon}</span>
                   <span className="kaji-main"><b>{taskName(task, lang)}</b><small className="mut"><button type="button" className="chip-btn small" aria-label={`${t(lang, 'edit')} ${event.minutes} ${t(lang, 'minutes')}`} onClick={() => setFlow({ step: 'later', task, event })}>{event.minutes} {t(lang, 'minutes')} ✎</button>{event.note ? ` · ${event.note.length > 40 ? event.note.slice(0, 40) + '…' : event.note}` : ''}</small></span>
-                  <button className={rated ? 'chip-btn' : 'copy-main'} onClick={() => setFlow({ step: 'later', task, event })}>{rated ? t(lang, 'edit') : t(lang, 'rate')}</button>
+                  <button className="chip-btn" onClick={() => setFlow({ step: 'later', task, event })}>{rated ? t(lang, 'edit') : t(lang, 'rate')}</button>
                 </li>
               ) : null;
             })}
+            {recent.length > RECENT_SHOWN + 1 ? <li className="kaji-item"><button type="button" className="chip-btn" aria-expanded={allDone} onClick={() => setAllDone(!allDone)}>{allDone ? t(lang, 'showLess') : t(lang, 'showMore').replace('{n}', String(recent.length - RECENT_SHOWN))}</button></li> : null}
           </ul>
         </>
       ) : null}
       {/* a chore waiting for room later in the week is not a problem to report (adaptive schedule, 2026-12-20) */}
-      {data.unplaced.some((u) => !u.reason.startsWith('waiting')) ? <p className="notice">{t(lang, 'unplaced')}: {data.unplaced.filter((u) => !u.reason.startsWith('waiting')).slice(0, 4).map((u) => byId.get(u.taskId)?.icon ?? u.taskId).join(' ')}</p> : null}
+      {unplaced.length ? <p className="notice">{t(lang, 'unplaced')}: {[...new Set(unplaced.map((u) => { const x = byId.get(u.taskId); return `${x ? `${x.icon} ` : ''}${taskName(x, lang, u.taskId)}`; }))].slice(0, 4).join(', ')}</p> : null}
       {running ? null : <button className="kaji-fab" aria-label={t(lang, 'startTimer')} onClick={startOpen}>+</button>}
       {running ? null : <p className="kaji-nolog"><button className="chip-btn small" onClick={() => setFlow({ step: 'log' })}>{t(lang, 'logNoTimer')}</button></p>}
       {undo ? <div className="kaji-toast" role="status">{t(lang, 'saved')}: {undo.label}</div> : null}

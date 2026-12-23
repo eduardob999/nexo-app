@@ -38,7 +38,7 @@ export function HistoryScreen({ data, actions, lang }: { data: KajiData; actions
                 <li key={e.id} className={`kaji-item${e.kind === 'done' ? '' : ' kaji-dim'}`}>
                   <span className="kaji-ic">{task?.icon ?? '•'}</span>
                   <span className="kaji-main"><b>{taskName(task, lang, e.taskId)}</b><small className="mut">{name} · {clockLabel(e.at)} · {what}{e.note ? ` · ${e.note.slice(0, 60)}` : ''}</small></span>
-                  <span className="kaji-acts">
+                  <span className="kaji-end">
                     <i className="kaji-dot" style={{ background: memberColor(data.members.findIndex((m) => m.uid === e.uid)) }} />
                     {e.uid === data.me && e.kind === 'done' ? <ConfirmButton label="Remove" ariaLabel={`Remove ${taskName(task, lang, e.taskId)}`} onConfirm={() => void actions.undo(e.id)} /> : null}
                   </span>

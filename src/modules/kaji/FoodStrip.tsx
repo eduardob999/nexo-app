@@ -43,7 +43,7 @@ export function FoodStrip({ data, lang, onOpen }: { data: KajiData; lang: Lang; 
                 const s = row.find((x) => x.meal === meal);
                 return s
                   ? <span key={meal} className={`food-cell ${s.need === 0 ? 'off' : s.missing ? 'bad' : 'ok'}`}><small>{t(lang, meal)}</small>{state(s)}</span>
-                  : <span key={meal} className="food-cell off"><small>{t(lang, meal)}</small>·</span>;
+                  : <span key={meal} className="food-cell off"><small>{t(lang, meal)}</small>{t(lang, 'foodPast')}</span>;
               })}
             </div>
           );

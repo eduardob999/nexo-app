@@ -6,3 +6,5 @@
 .kaji-metrics tbody tr { border-top: 1px solid var(--line); }
 .kaji-metrics small { font-size: 11px; }
 .kaji-findings { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }
+.kaji-stat-head b { white-space: nowrap; }
+.kaji-cell small { opacity: 1; }

@@ -13,7 +13,7 @@ function Strip({ counts, labels, title }: { counts: number[]; labels: readonly s
   return (
     <span className="kaji-strip" role="img" aria-label={`${title}: ${counts.map((c, i) => `${labels[i]} ${c}`).join(', ')}`}>
       {counts.map((c, i) => (
-        <span key={i} className="kaji-cell" title={`${labels[i]}: ${c}`} style={{ background: c ? `color-mix(in srgb, var(--accent) ${Math.round(20 + 80 * (c / max))}%, transparent)` : 'var(--line)' }}>
+        <span key={i} className="kaji-cell" title={`${labels[i]}: ${c}`} style={{ background: c ? `color-mix(in srgb, var(--accent) ${Math.round(12 + 38 * (c / max))}%, transparent)` : 'var(--line)' }}>
           <small>{labels[i]?.slice(0, 1)}</small>
         </span>
       ))}
@@ -174,7 +174,7 @@ export function StatsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
           return (
             <li key={r.task.id} className="panel">
               <div className="kaji-stat-head"><span>{r.task.icon} {taskName(r.task, lang)}{r.legacy ? <small className="mut"> · {t(lang, 'legacyChore')}</small> : null}</span>
-                <b title={t(lang, 'statTrend')}>{r.n28}{up > 0 ? ' ↑' : up < 0 ? ' ↓' : ''}</b></div>
+                <b title={t(lang, 'statTrend')}>{r.n28}{up > 0 ? '\u00a0↑' : up < 0 ? '\u00a0↓' : ''}</b></div>
               <small className="mut">
                 {t(lang, 'statEvery')} {days(r.gapDays)}
                 {r.planEvery !== null ? ` · ${t(lang, 'statPlannedEvery')} ${days(r.planEvery)}` : ''}

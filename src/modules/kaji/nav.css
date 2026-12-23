@@ -1,7 +1,42 @@
 /* Kaji's tab row. His words, 2026-12-21 (nmxwz7p9isfl): "the tab selection board in kaji looks crammed". Nine tabs in one sideways
    scrolling strip cut "More" off at 390px and gave each a 38px target. Now a grid that wraps into even rows, every cell 44px tall. */
 .seg.kaji-tabs.kaji-nav { display: grid; grid-template-columns: repeat(var(--kaji-cols, 4), 1fr); gap: 4px; width: 100%; overflow: visible; padding: 4px; margin: 4px 0 12px; box-sizing: border-box; }
-.seg.kaji-tabs.kaji-nav button { min-width: 0; height: 44px; padding: 0 4px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg.kaji-tabs.kaji-nav button { min-width: 0; height: 44px; padding: 0 1px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The other person's running timer: one quiet line, nothing to press. On a panel, since the live sky behind can be any colour. */
 .kaji-other { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 10px 16px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .kaji-other > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* The heading on one line, clear of what is under it. */
+.kaji > .top { margin-bottom: 10px; }
+.kaji:not(.guest) > .top h1 { font-size: min(34px, 7.4vw); }
+/* A planned chore's buttons: one height, one line. */
+.kaji .kaji-acts { align-items: center; }
+@media (max-width: 480px) { .kaji .kaji-acts { padding-left: 0; } }
+.kaji .kaji-acts .copy-main { height: 44px; padding: 0 13px; }
+.kaji .kaji-acts .chip-btn.small { height: 44px; padding: 0 12px; }
+@media (max-width: 380px) { .kaji .kaji-acts .chip-btn.small { padding: 0 7px; } }
+.kaji .kaji-end .chip-btn.small { height: 44px; padding: 0 12px; }
+.kaji .kaji-acts .kaji-more { min-width: 44px; }
+.kaji .panel .copy-main:not(.big) { padding: 0 16px; }
+/* What stands at the end of a row stays on the row. */
+.kaji-end { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.kaji > .kaji-chips { margin-top: 12px; }
+/* Money */
+.kaji-ledger { margin-top: 12px; }
+.kaji-x { min-width: 44px; }
+/* Lists */
+.kaji .kaji-plus { flex: none; width: 48px; padding: 0; font-size: 22px; align-self: center; }
+.kaji-tobuy { padding: 6px 8px 8px; }
+.kaji-tobuy + .kaji-list { margin-top: 0; }
+.kaji-cleardone { margin: 10px 0 16px; }
+/* Chores: who can do it, in one row under the chore. */
+.kaji-item > .kaji-who { flex: 1 1 calc(100% - 44px); margin: 0 0 0 44px; flex-wrap: nowrap; max-width: calc(100% - 44px); }
+.kaji-item > .kaji-who button { flex: 1 1 auto; height: 44px; min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kaji-item > .kaji-who button:first-child { flex: 0 0 auto; padding: 0 12px; }
+@media (min-width: 700px) { .kaji-item > .kaji-who { flex: 0 1 auto; } }
+/* Settings: a slider as wide as the panel. */
+.kaji .secret-form .kaji-slider input[type='range'] { max-width: none; width: 100%; height: 44px; padding: 0; border: 0; accent-color: var(--accent); }
+.kaji .settings .setting > .kaji-chips { flex-wrap: nowrap; }
+.kaji-sleep-row [role='cell']:first-child { font-size: 13px; white-space: nowrap; }
+.kaji-sleep-row [role='columnheader'] { display: flex; align-items: center; gap: 6px; }
+.kaji-chorebar .chip-btn { height: auto; min-height: 44px; }
