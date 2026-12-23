@@ -9,7 +9,6 @@ import { Clipboard } from './Clipboard';
 import { isNewCard } from './seen';
 import { untilLabel } from './sleep';
 import { FindButton } from './find/FindButton';
-import { MoveTitle } from './ui/Move';
 import { useSwipe } from './ui/swipe';
 import { SwipeHints } from './ui/SwipeHints';
 import { TodayStrip } from './TodayStrip';
@@ -221,7 +220,7 @@ function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickRe
       <div className="row-body">
         <button className="row-main" aria-expanded={open} onClick={() => (pick.selecting ? pick.onPick(card) : setOpen(!open))}>
           {approaching ? <span className="deadline-kicker">{heat?.level === 'overdue' ? 'Overdue' : 'Due soon'}</span> : null}
-          <MoveTitle id={card.id}><span className="row-title">{isNewCard(card) ? <i className="new-dot" aria-label="New message from Nexo" /> : null}{title}</span></MoveTitle>
+          <span className="row-title">{isNewCard(card) ? <i className="new-dot" aria-label="New message from Nexo" /> : null}{title}</span>
           <span className="row-meta">
             {cardTags(card).map((t) => <span key={t} className={`tagchip tag-${tagKey(t)}`}>{t}</span>)}
             {card.ready ? <span className="tagchip tag-progress">In progress</span> : null}

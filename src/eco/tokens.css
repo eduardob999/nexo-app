@@ -232,5 +232,4 @@ dialog.eco-sheet::backdrop { background: var(--eco-scrim); }
 /* ---------- reduced motion: everything above stops moving ---------- */
 @media (prefers-reduced-motion: reduce) {
   :root { --eco-dur-out: 0ms; --eco-dur-in: 0ms; --eco-dur-emph: 0ms; --eco-dur-reveal: 0ms; --eco-shift-screen: 0px; --eco-shift-reveal: 0px; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

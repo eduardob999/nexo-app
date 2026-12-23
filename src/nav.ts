@@ -57,7 +57,12 @@ export function placeScroll(): () => void {
   return stop;
 }
 
-/** Transitions need the browser API and no wish for less motion. */
+/** The way the next screen should arrive. Taken once, by the screen that arrives, so nothing moves later on data. */
+let move: 'forward' | 'back' | null = null;
+export function willMove(dir: 'forward' | 'back' | null): void { move = dir; }
+export function takeMove(): 'forward' | 'back' | null { const m = move; move = null; return m; }
+
+/** No movement in the background or when he asked for less motion. */
 export function canAnimate(): boolean {
-  try { return 'startViewTransition' in document && document.visibilityState === 'visible' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+  try { return document.visibilityState === 'visible' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }

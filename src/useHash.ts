@@ -1,5 +1,5 @@
-import { addTransitionType, startTransition, useEffect, useState } from 'react';
-import { canAnimate, navigate, screenKey, startAt } from './nav';
+import { useEffect, useState } from 'react';
+import { canAnimate, navigate, screenKey, startAt, willMove } from './nav';
 
 export type Route =
   | { name: 'today' }
@@ -68,9 +68,9 @@ export function useRoute(): Route {
       if (to === key || next.name === 'search') { setRoute(next); return; }
       const dir = navigate(to, window.scrollY);
       key = to;
-      // Tabs switch at once: he does it all day, and a transition there only adds a wait.
-      if (dir !== 'across' && !already && canAnimate()) startTransition(() => { addTransitionType(dir); setRoute(next); });
-      else setRoute(next);
+      // Tabs switch at once: he does it all day, and movement there only adds a wait.
+      willMove(dir !== 'across' && !already && canAnimate() ? dir : null);
+      setRoute(next);
     };
     window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', on);
