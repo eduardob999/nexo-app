@@ -564,6 +564,17 @@ function OwnerApp() {
   );
 }
 
+/** First opening on this phone with no connection: which app this person gets is not known, and neither is guessed. */
+function FirstTime({ onAnyway }: { onAnyway?: (() => void) | undefined }) {
+  return (
+    <main className="screen center signin">
+      <h1>This needs a connection the first time.</h1>
+      <p className="lede">Nothing is saved on this phone yet. It opens by itself when the connection is back, and works offline after that.</p>
+      {onAnyway ? <button className="chip-btn" onClick={onAnyway}>Open my own Nexo without it</button> : null}
+    </main>
+  );
+}
+
 /**
  * Which app this person gets. Someone who belongs to a household as a plain member gets the guest app (the house and nothing else);
  * everyone else gets the full app. The answer is saved on the device so the right app opens at once the next time.
@@ -571,8 +582,11 @@ function OwnerApp() {
 export function App() {
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   useEffect(() => watchAuthState((u) => setUid(u ? u.uid : null)), []);
-  const role = useRole(uid);
-  if (uid && role === 'unknown') return <main className="screen"><p className="empty">…</p></main>;
+  const { role, offline } = useRole(uid);
+  const [anyway, setAnyway] = useState(false);
+  // The owner's phone remembers that it is his, so he is never held here; on a new phone he can open it empty.
+  if (uid && offline && role !== 'owner' && !anyway) return <FirstTime onAnyway={role === 'guest' ? undefined : () => setAnyway(true)} />;
+  if (uid && !(offline && anyway) && role === 'unknown') return <main className="screen"><p className="empty">…</p></main>;
   if (uid && role === 'guest') return <Suspense fallback={<Loading />}><GuestApp uid={uid} /></Suspense>;
   return <OwnerApp />;
 }

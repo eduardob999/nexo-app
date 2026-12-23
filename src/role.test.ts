@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { roleOf } from './role';
+import { answered } from './modules/kaji/answered';
 import type { HouseholdDoc } from './modules/kaji/store';
 
 const house = (m: Record<string, 'owner' | 'member'>): HouseholdDoc => ({ name: 'Casa', members: m, createdAt: 1 });
@@ -24,4 +25,16 @@ describe('which app a person gets', () => {
   it('treats a person not listed in the household as the full app', () => {
     expect(roleOf('z', 'casa', house({ a: 'owner', b: 'member' }), false)).toBe('owner');
   });
+});
+
+describe('a document missing from the phone', () => {
+  it('is no answer until the server says it is missing', () => {
+    expect(answered(null, false, true)).toBeUndefined();
+    expect(answered(null, false, false)).toBeNull();
+  });
+  it('leaves the role unknown offline, so a guest never gets the full app and nothing is saved', () => {
+    expect(roleOf('b', answered<string>(null, false, true), undefined, false)).toBe('unknown');
+    expect(roleOf('b', 'casa', answered<HouseholdDoc>(null, false, true), false)).toBe('unknown');
+  });
+  it('counts a saved copy as an answer', () => { expect(answered('casa', true, true)).toBe('casa'); });
 });

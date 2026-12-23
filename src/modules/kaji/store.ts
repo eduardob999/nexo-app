@@ -1,6 +1,7 @@
 import { collection, deleteDoc, doc, getDoc, getDocFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import type { Award, AwardLists } from './awards';
+import { answered } from './answered';
 import { SEED } from './catalog';
 import type { FoodDoc, Place } from './food';
 import type { LedgerEntry } from './ledger';
@@ -277,11 +278,12 @@ export function sendAsk(hid: string, a: Omit<import('./asks').Ask, 'id' | 'state
 }
 
 /** Like watchMyHousehold and watchHousehold, but a failed read is reported as a failure and not as "no household", so a guest is never mistaken for the owner. */
-export function watchMyHouseholdStrict(uid: string, on: (hid: string | null) => void, onError: () => void): () => void {
-  return onSnapshot(doc(db, 'users', uid, 'meta', 'household'), (s) => on((s.data() as { id?: string } | undefined)?.id ?? null), onError);
+/** Both answer `undefined` when the document is only absent from the phone's own copy: that is not an answer from the server. */
+export function watchMyHouseholdStrict(uid: string, on: (hid: string | null | undefined) => void, onError: () => void): () => void {
+  return onSnapshot(doc(db, 'users', uid, 'meta', 'household'), { includeMetadataChanges: true }, (s) => on(answered(s.exists() ? (s.data() as { id?: string }).id ?? null : null, s.exists(), s.metadata.fromCache)), onError);
 }
-export function watchHouseholdStrict(hid: string, on: (h: HouseholdDoc | null) => void, onError: () => void): () => void {
-  return onSnapshot(house(hid), (s) => on(s.exists() ? (s.data() as HouseholdDoc) : null), onError);
+export function watchHouseholdStrict(hid: string, on: (h: HouseholdDoc | null | undefined) => void, onError: () => void): () => void {
+  return onSnapshot(house(hid), { includeMetadataChanges: true }, (s) => on(answered(s.exists() ? (s.data() as HouseholdDoc) : null, s.exists(), s.metadata.fromCache)), onError);
 }
 
 /** The doer fills in or changes how it went, later. Only these fields can change on a log entry (the rules enforce it). */

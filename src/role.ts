@@ -22,8 +22,12 @@ function cached(uid: string): Role {
   try { const v = window.localStorage.getItem(KEY(uid)); return v === 'guest' || v === 'owner' ? v : 'unknown'; } catch { return 'unknown'; }
 }
 
-/** Resolves the role from Firestore, answers at once from the last answer saved on this device, and keeps that copy fresh. */
-export function useRole(uid: string | null | undefined): Role {
+/**
+ * Resolves the role from Firestore, answers at once from the last answer saved on this device, and keeps that copy fresh.
+ * `offline` is true while the household is not on the phone and the server cannot be asked: the first opening without a connection.
+ */
+export function useRole(uid: string | null | undefined): { role: Role; offline: boolean } {
+  const [offline, setOffline] = useState(false);
   const joining = typeof window !== 'undefined' && window.location.hash.startsWith('#/kaji/join-');
   const [hid, setHid] = useState<string | null | undefined>(undefined);
   const [house, setHouse] = useState<HouseholdDoc | null | undefined>(undefined);
@@ -32,14 +36,14 @@ export function useRole(uid: string | null | undefined): Role {
   const [retry, setRetry] = useState(0);
   // A failed read leaves the answer unknown and tries again in three seconds; it never turns into "no household".
   const again = () => { setHid(undefined); setHouse(undefined); window.setTimeout(() => setRetry((n) => n + 1), 3000); };
-  useEffect(() => (uid ? watchMyHouseholdStrict(uid, setHid, again) : undefined), [uid, retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (uid ? watchMyHouseholdStrict(uid, (h) => { setHid(h); setOffline(h === undefined); }, again) : undefined), [uid, retry]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!hid) { setHouse(undefined); return undefined; }
-    return watchHouseholdStrict(hid, setHouse, again);
+    return watchHouseholdStrict(hid, (h) => { setHouse(h); setOffline(h === undefined); }, again);
   }, [hid, retry]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = uid ? roleOf(uid, hid, hid ? house : null, joining) : 'unknown';
   useEffect(() => {
     if (uid && live !== 'unknown') { try { window.localStorage.setItem(KEY(uid), live); } catch { /* private mode */ } }
   }, [uid, live]);
-  return live !== 'unknown' ? live : saved;
+  return { role: live !== 'unknown' ? live : saved, offline: live === 'unknown' && offline };
 }
