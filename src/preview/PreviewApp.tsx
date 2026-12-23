@@ -414,7 +414,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   if (which === 'thread') {
     // nmxwrxndo7mg: key facts in the header box, and the linked drafts' current text in the thread.
-    const facts: Card = { ...card, keyFacts: [{ label: 'Amount', value: '¥254,850' }, { label: 'Account (普通)', value: '0936365' }, { label: 'Payee', value: '(株)京都ライフ' }, { label: 'Deadline', value: 'Fri 25 Dec' }, { label: 'Join', value: 'https://kyoto-u-edu.zoom.us/j/82662702726?pwd=example' }] };
+    const facts: Card = { ...card, keyFacts: [{ label: 'Amount', value: '¥120,000' }, { label: 'Account (普通)', value: '1234567' }, { label: 'Payee', value: '(株)サンプル不動産' }, { label: 'Deadline', value: 'Fri 25 Dec' }, { label: 'Join', value: 'https://kyoto-u-edu.zoom.us/j/00000000000?pwd=example' }] };
     return <Thread card={facts} entries={ENTRIES} drafts={DRAFTS.map((d) => d.id === 'd1' ? { ...d, linkedNote: card.id, revisedAt: '2026-11-02T09:10:00+09:00' } : d)} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} onDone={() => {}} />;
   }
   if (which === 'thread-call-closed') return <LiveCallPreview card={card} closed />;

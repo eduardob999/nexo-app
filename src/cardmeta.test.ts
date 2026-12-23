@@ -79,8 +79,8 @@ describe('tag colours', () => {
 
 describe('keyFacts', () => {
   it('keeps labelled values in order, numbers as text, copy on unless turned off', () => {
-    const card = { id: 'k', keyFacts: [{ label: 'Amount', value: '¥254,850' }, { label: ' ', value: 'x' }, { label: 'Code', value: 4468, copy: false }, { label: 'Empty', value: '' }] } as Card;
-    expect(keyFacts(card)).toEqual([{ label: 'Amount', value: '¥254,850', copy: true }, { label: 'Code', value: '4468', copy: false }]);
+    const card = { id: 'k', keyFacts: [{ label: 'Amount', value: '¥120,000' }, { label: ' ', value: 'x' }, { label: 'Code', value: 4468, copy: false }, { label: 'Empty', value: '' }] } as Card;
+    expect(keyFacts(card)).toEqual([{ label: 'Amount', value: '¥120,000', copy: true }, { label: 'Code', value: '4468', copy: false }]);
   });
   it('is empty for a card without them or with a malformed field', () => {
     expect(keyFacts({ id: 'a' } as Card)).toEqual([]);
