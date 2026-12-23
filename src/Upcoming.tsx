@@ -53,7 +53,7 @@ function When({ item, lead, dated }: { item: Item; lead: boolean; dated: boolean
   }
   return (
     <span className={`ag-when${kind === 'due' ? ' is-due' : kind === 'trip' ? ' is-trip' : ''}`}>
-      {kind === 'due' ? <span>due</span> : kind === 'trip' ? <span>leave</span> : null}
+      {kind === 'due' ? <span>due</span> : kind === 'trip' && item.planned === undefined ? <span>leave</span> : null}
       <b>{hm(start)}</b>
       {end !== null ? <span><span className="sr">to </span>{hm(end)}</span> : null}
     </span>
@@ -69,6 +69,7 @@ const Row = memo(function Row({ item, now, lead = true, dated = false, draft, on
   const place = placeLabel(card);
   const tags = cardTags(card).filter((t) => t !== 'TASK' && !(t === 'TRIP' && trip));   // "leave" in front of the time says it already
   const way = trip ? [trip.arrive !== undefined ? `arrive ${hm(trip.arrive)}` : '', trip.backLeave !== undefined ? `back ${hm(trip.backLeave)}${trip.backArrive !== undefined ? ` to ${hm(trip.backArrive)}` : ''}` : ''].filter(Boolean).join(', ') : '';
+  const old = item.planned !== undefined ? `plan was to leave ${hm(item.planned)}` : '';
   return (
     <li {...swipe} className={`row swipes ag-row band-${bandOf(card, now)}${ringClass(card)}${heat ? ` ag-due heat-${heat.level}` : ''}`}>
       <SwipeHints />
@@ -76,13 +77,14 @@ const Row = memo(function Row({ item, now, lead = true, dated = false, draft, on
       <button className="ring" aria-label={`Mark done: ${title}`} onClick={() => onDone(card)} />
       <a className="row-main link" href={`#/card/${card.id}`} draggable={false}>
         <span className="row-title">{isNewCard(card) ? <i className="new-dot" role="img" aria-label="New message from Nexo" /> : null}{title}</span>
-        {tags.length || heat || card.ready || draft || way || place || item.until ? (
+        {tags.length || heat || card.ready || draft || way || old || place || item.until ? (
           <span className="ag-meta">
             {tags.map((t) => <span key={t} className={`tagchip tag-${tagKey(t)}`}>{t}</span>)}
             {card.ready ? <span className="tagchip tag-progress">In progress</span> : null}
             {heat ? <span className={`heat-chip heat-${heat.level}`}>{heat.label}</span> : null}
             {item.until ? <span>until {shortDay(item.until)}</span> : null}
             {way ? <span className="ag-way">{way}</span> : null}
+            {old ? <span className="ag-way">{old}</span> : null}
             {place ? <span>{place}</span> : null}
             {draft ? <span className="draft-flag">Draft</span> : null}
           </span>

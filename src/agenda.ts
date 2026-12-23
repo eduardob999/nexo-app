@@ -1,7 +1,7 @@
 import { isHis } from './nexo';
 import { effective } from './tripOptions';
 import { isTrip } from './trips';
-import type { Card } from './types';
+import type { Card, PlanSide } from './types';
 import { windowEnd } from './urgency';
 
 /**
@@ -52,12 +52,20 @@ export interface Item {
   end: number | null;
   /** Last day of something that runs over several. */
   until?: string;
+  /** The leave time in the plan when the card has since moved to another hour: the plan is for that one, not for `start`. */
+  planned?: number;
   trip?: { arrive?: number; backLeave?: number; backArrive?: number };
   /** One line when it collides with something else that day, from what the cards say. */
   clash?: string;
 }
 
 const tagOf = (c: Card): string => (c.type ?? '').trim().toUpperCase();
+
+/** A card's hour and its plan's leave time are written together. Further apart than this and the card has been moved since. */
+const MOVED_MIN = 15;
+/** Every time the plan could have him set off at: the one planned and each route offered. */
+const leaves = (s: PlanSide | null | undefined): number[] =>
+  [s?.leave, ...(Array.isArray(s?.options) ? s.options.flatMap((o) => [o?.start, o?.leave]) : [])].map(minutes).filter((m): m is number => m !== null);
 
 export function itemOf(card: Card): Item | null {
   const w = when(card.due);
@@ -72,6 +80,9 @@ export function itemOf(card: Card): Item | null {
     const back = effective(card.plan?.back);
     const start = minutes(out?.start ?? card.plan?.out?.leave) ?? w.min;
     if (start === null) return { ...base, kind: 'any' };
+    const at = w.min;
+    const known = leaves(card.plan?.out);
+    if (at !== null && known.length && !known.some((m) => Math.abs(m - at) <= MOVED_MIN)) return { ...base, kind: 'trip', start: at, planned: start };
     const arrive = after(start, minutes(out?.arrive ?? card.plan?.out?.arrive) ?? minutes(windowEnd(card.dueEnd)));
     const backLeave = after(start, minutes(back?.start ?? card.plan?.back?.leave));
     const backArrive = after(backLeave ?? start, minutes(back?.arrive ?? card.plan?.back?.arrive));

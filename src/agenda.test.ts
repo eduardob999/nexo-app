@@ -104,6 +104,14 @@ describe('trips', () => {
     const i = itemOf(c('t', jst('2026-12-24', '16:20'), { type: 'TRIP', plan: { out: { selected: 'b', options: [{ id: 'a', leave: '16:20', arrive: '17:10', pick: true }, { id: 'b', start: '15:50', leave: '16:00', arrive: '16:50' }] } } }));
     expect(i).toMatchObject({ start: 950, trip: { arrive: 1010 } });
   });
+  it('moved to another hour, stands at that hour and names the time the plan was for', () => {
+    const i = itemOf(c('t', jst('2026-12-24', '20:00'), { type: 'TRIP', plan }));
+    expect(i).toMatchObject({ kind: 'trip', start: 1200, planned: 980 });
+    expect(i?.trip).toBeUndefined();
+  });
+  it('moved to another day at the same hour, keeps its plan', () => {
+    expect(itemOf(c('t', jst('2026-12-26', '16:20'), { type: 'TRIP', plan }))).toMatchObject({ start: 980, trip: { arrive: 1030 } });
+  });
   it('with only a date is any time that day', () => {
     expect(itemOf(c('t', '2026-12-24', { type: 'TRIP' }))).toMatchObject({ kind: 'any', start: null });
   });
