@@ -43,6 +43,7 @@ const VIEWPORTS = [
 const SCREENS = {
   today: '',
   thread: 'thread',
+  'thread-multi': 'thread-multi',
   kaji: 'sky-1200-clear-1120-subtle',
   browse: 'browse',
   study: 'study-eco-page-full',
@@ -182,7 +183,7 @@ for (const [screen, route] of Object.entries(SCREENS)) {
 }
 
 /* Keyboard, both browser behaviours, on the two places he types most: a card's reply bar and the Add sheet. */
-const kb = [['thread', 'thread', '#reply'], ['add', 'add', '#add-text'], ['notes', 'notes', '#memo-text'], ['find', 'find', '.find-field input']];
+const kb = [['thread', 'thread', '#reply'], ['thread-multi', 'thread-multi', '#reply'], ['add', 'add', '#add-text'], ['notes', 'notes', '#memo-text'], ['find', 'find', '.find-field input']];
 for (const [screen, route, sel] of kb) {
   if (wanted && !wanted.has(screen)) continue;
   const vp = VIEWPORTS[0];

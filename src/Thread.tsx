@@ -174,7 +174,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         if (!drive) { setAttaching(true); setBusy('Connect Google Drive, then paste again'); return; }
         pick(files);
       } else if (t) setText(text ? `${text}\n${t}` : t);
-      else setBusy('The clipboard is empty or not readable. Long press the box to paste.');
+      else setHint('The clipboard is empty or not readable. Long press the box to paste.');
     });
   };
   const onPaste = (e: React.ClipboardEvent) => {
@@ -326,8 +326,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
       <div className="reply-bar" ref={barRef}>
         {card.ask ? (
           <aside className="ask-block" aria-label="What Nexo needs from you">
-            <b>What I need from you</b>
-            <p><Linkified text={card.ask} /></p>
+            <AskText text={card.ask} />
             {choices ? (
               <div className="ask-options" role="group" aria-label={choices.mode === 'multi' ? 'Choose any that apply' : 'Choose one'}>
                 {choices.options.map((o) => choices.mode === 'multi'
@@ -338,15 +337,6 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             ) : null}
           </aside>
         ) : null}
-        <div className="reply-actions">
-          {onAttach ? <button className="tool-chip" type="button" aria-expanded={attaching} onClick={() => setAttaching((a) => !a)}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>Attach</button> : null}
-          <button className="tool-chip" type="button" onClick={pasteButton}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg>Paste</button>
-          {/* nmxo8jcx7ri5 put it here, once he has answered on the card; nmxo90hic4u9 made it a live answer. */}
-          {canCall ? <button className="call-nexo" type="button" disabled={answering && !text.trim()} onClick={callNexo}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /></svg>Call Nexo</button> : null}
-        </div>
         {hint ? <p className="call-hint" role="status">{hint}</p> : null}
         {attaching && onAttach ? (
           <section className="join-pane" aria-label="Attach a photo or file">
@@ -367,14 +357,46 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             <button key={q} type="button" className="qchip" onClick={() => setText(q)}>{q}</button>
           ))}
         </div>}
-        <form className="reply-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <form className="reply-form compact" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="sr" htmlFor="reply">Reply to this card</label>
-          <textarea id="reply" className="reply-input chat-ta" rows={1} enterKeyHint="enter" autoComplete="off" placeholder="Reply" onPaste={onPaste} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onEnterSend(e, send)} />
-          <button type="submit" className="send small" aria-label="Send reply" disabled={!text.trim()}>
+          <div className="reply-field">
+            <textarea id="reply" className="reply-input chat-ta" rows={1} enterKeyHint="enter" autoComplete="off" placeholder="Reply" onPaste={onPaste} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => onEnterSend(e, send)} />
+            {/* Paste leaves once he types: the field takes a long-press paste, and the text needs the width. */}
+            {text ? null : <button type="button" className="field-btn" aria-label="Paste" title="Paste" onClick={pasteButton}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg></button>}
+            {onAttach ? <button type="button" className="field-btn" aria-label="Attach a photo or file" title="Attach" aria-expanded={attaching} onClick={() => setAttaching((a) => !a)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg></button> : null}
+          </div>
+          {/* nmxo8jcx7ri5 put Call Nexo here, once he has answered on the card; nmxo90hic4u9 made it a live answer.
+              With nothing typed it takes the place of Send, which would do nothing; with text both are there. */}
+          {canCall ? <button className={`call-nexo${text.trim() ? ' icon' : ''}`} type="button" aria-label="Call Nexo" title="Call Nexo" disabled={answering && !text.trim()} onClick={callNexo}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /></svg>{text.trim() ? null : 'Call Nexo'}</button> : null}
+          {canCall && !text.trim() ? null : <button type="submit" className="send small" aria-label="Send reply" disabled={!text.trim()}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          </button>
+          </button>}
         </form>
       </div>
     </main>
+  );
+}
+
+/** What Nexo asks, in two lines; the rest one tap away when it is longer. */
+function AskText({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || open) return undefined;
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 2);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [text, open]);
+  return (
+    <div className={`ask-text${open ? ' open' : ''}`}>
+      <p ref={ref}><b>Nexo asks</b> <Linkified text={text} /></p>
+      {long || open ? <button type="button" className="ask-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Less' : 'More'}</button> : null}
+    </div>
   );
 }

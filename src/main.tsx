@@ -16,6 +16,7 @@ import '@fontsource/dm-mono/latin-500.css';
 import './styles.css';
 import './ui/swipe.css';
 import './transitions.css';
+import './replybar.css';
 
 // Before the first render, so a field focused on load (the Add sheet) is measured from the start.
 watchKeyboard();

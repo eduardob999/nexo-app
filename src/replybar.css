@@ -1,0 +1,31 @@
+/* The card's reply area, kept low so the conversation has the screen. One line to write on, everything one tap away. */
+.thread .reply-bar { gap: 6px; padding-top: 6px; grid-template-columns: minmax(0, 1fr); }
+.thread-top button { white-space: nowrap; }
+.reply-bar .ask-block { padding: 8px 12px; }
+.reply-bar .ask-text { display: flex; align-items: flex-end; gap: 8px; }
+.reply-bar .ask-text p { flex: 1; min-width: 0; -webkit-line-clamp: 2; line-height: 1.35; }
+.reply-bar .ask-text.open p { display: block; -webkit-line-clamp: none; max-height: 34vh; overflow-y: auto; }
+.reply-bar .ask-text b { display: inline; margin: 0 4px 0 0; font-size: 15px; letter-spacing: 0; text-transform: none; }
+.ask-more { position: relative; flex: none; border: 0; background: none; padding: 0; color: var(--accent); font: 600 14px/20px var(--sans); }
+.ask-more::after { content: ''; position: absolute; inset: -12px -10px; }
+.reply-bar .ask-options { gap: 6px; margin-top: 8px; }
+.reply-bar .ask-opt { padding: 6px 14px; }
+
+.reply-form.compact { gap: 6px; align-items: flex-end; }
+.reply-field { flex: 1; min-width: 0; display: flex; align-items: flex-end; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); }
+.reply-field:focus-within { outline: var(--eco-focus-width, 2px) solid var(--accent); outline-offset: -1px; }
+.reply-field .reply-input, .reply-field .reply-input:focus { flex: 1; min-width: 0; border: 0; background: none; outline: none; box-shadow: none; }
+.field-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 22px; background: none; color: var(--muted); }
+.field-btn + .field-btn { margin-left: -4px; }
+.field-btn[aria-expanded='true'] { color: var(--accent); background: var(--accent-tint); }
+.thread .reply-bar .call-nexo { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; height: 46px; padding: 0 16px 0 14px; border-radius: 23px; white-space: nowrap; }
+.thread .reply-bar .call-nexo.icon { width: 46px; padding: 0; background: var(--accent-tint); color: var(--accent); }
+.thread .reply-bar .send.small { flex: none; width: 46px; height: 46px; }
+/* With the keyboard open there is half a screen: the question keeps one line and the choices one row that scrolls. */
+@media (max-height: 560px) {
+  .reply-bar .ask-text:not(.open) p { -webkit-line-clamp: 1; }
+  .reply-bar .ask-options { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .reply-bar .ask-options > * { flex: none; }
+  .reply-bar .ask-send { position: sticky; right: 0; opacity: 1; }
+  .reply-bar .ask-send:disabled { display: none; }
+}
