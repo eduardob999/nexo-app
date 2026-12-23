@@ -10,6 +10,7 @@ import { isNewCard } from './seen';
 import { untilLabel } from './sleep';
 import { TodayStrip } from './TodayStrip';
 import { BringList, TripTicket } from './TripTicket';
+import { TripWalk } from './TripWalk';
 import { bringList, currentTrip } from './trips';
 import { effective } from './tripOptions';
 import { cardContacts } from './contacts';
@@ -189,6 +190,8 @@ function TripAlarm({ card, now, onDone, onSelect, onBring }: { card: Card; now: 
       {items.length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null}
       <ContactChips items={cardContacts(card)} />
       <div className="ta-actions"><button type="button" className="chip-btn" onClick={() => onDone(card)}>Trip finished</button><a className="chip-btn" href={`#/card/${card.id}`}>Open the card</a></div>
+      {/* Last, because it arrives a moment later and must not push a button from under his finger. */}
+      <TripWalk card={card} now={now} />
     </section>
   );
 }

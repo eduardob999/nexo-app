@@ -3,7 +3,6 @@ import { directionsUrl, distanceText, findNearby, findSpot, geoErrorText, KIND_L
 
 type State =
   | { s: 'idle' }
-  | { s: 'asking' } // the panel is open for a place name, and his position has not been requested
   | { s: 'locating' }
   | { s: 'searching' }
   | { s: 'done'; got: Nearest; at: Date; accuracy: number; label: string | null }
@@ -67,7 +66,6 @@ export function Nearby() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7" /></svg>
           Find nearby
         </button>
-        <button type="button" className="chip-btn" onClick={() => setSt({ s: 'asking' })}>Somewhere else</button>
       </section>
     );
   }
@@ -76,14 +74,9 @@ export function Nearby() {
       <div className="nearby-head">
         <span className="strip-head">Nearby</span>
         {st.s === 'done' ? <span className="strip-up">{st.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{st.accuracy > 200 ? ` · ±${Math.round(st.accuracy)} m` : ''}</span> : null}
-        {st.s === 'asking' ? null : <button type="button" className="chip-btn small" disabled={busy} onClick={() => (asked ? runThere(asked) : run())}>{busy ? (st.s === 'locating' ? 'Locating…' : 'Searching…') : 'Refresh'}</button>}
+        <button type="button" className="chip-btn small" disabled={busy} onClick={() => (asked ? runThere(asked) : run())}>{busy ? (st.s === 'locating' ? 'Locating…' : 'Searching…') : 'Refresh'}</button>
         <button type="button" className="chip-btn small" aria-label="Close nearby" onClick={() => { gen.current++; abort.current?.abort(); abort.current = null; setQuery(''); setAsked(null); setSt({ s: 'idle' }); }}>Close</button>
       </div>
-      <form className="nearby-else" onSubmit={submit}>
-        <input type="search" autoFocus={st.s === 'asking'} enterKeyHint="search" autoComplete="off" aria-label="Somewhere else" placeholder="Somewhere else" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button type="submit" className="chip-btn" disabled={busy || !query.trim()}>Search</button>
-        {asked || st.s === 'asking' ? <button type="button" className="chip-btn" disabled={busy} onClick={() => { setQuery(''); run(); }}>Near me</button> : null}
-      </form>
       {st.s === 'done' && st.label ? <p className="nearby-where">Around <strong>{st.label}</strong></p> : null}
       {st.s === 'error' ? <p className="nearby-err">{st.text}</p> : null}
       {st.s === 'done' ? (
@@ -123,6 +116,12 @@ export function Nearby() {
         </>
       ) : null}
       {st.s === 'done' ? <p className="nearby-credit mut">{st.got.walkPartial ? 'From the backup map, which leaves out places with no name and does not say which sights are well known, so something closer or better may be missing. ' : ''}Straight-line distance. Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors</p> : null}
+      {/* At the foot of the opened panel: he does not expect to use it himself (nmxyqfymfy1s, 2026-12-23). */}
+      <form className="nearby-else" onSubmit={submit}>
+        <input type="search" enterKeyHint="search" autoComplete="off" aria-label="Somewhere else" placeholder="Somewhere else" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button type="submit" className="chip-btn" disabled={busy || !query.trim()}>Search</button>
+        {asked ? <button type="button" className="chip-btn" disabled={busy} onClick={() => { setQuery(''); run(); }}>Near me</button> : null}
+      </form>
     </section>
   );
 }

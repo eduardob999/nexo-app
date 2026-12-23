@@ -7,6 +7,7 @@ import { calendarLabel, cardTags, holidayLine, placeLabel, placeUrl, priorityLab
 import { Checklists } from './Checklists';
 import { Linkified } from './Linkified';
 import { TripTicket } from './TripTicket';
+import { TripWalk } from './TripWalk';
 import { cardContacts } from './contacts';
 import { ContactChips } from './ContactChips';
 import { KeyFactRows } from './KeyFacts';
@@ -260,6 +261,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
       })()}
       {card.plan ? <TripTicket plan={card.plan} {...(onTripSelect ? { onSelect: onTripSelect } : {})} /> : null}
       <div className="cl-wrap"><Checklists card={card} onBring={onBring} onItem={onItem} onAdd={onAddItem} onRemove={onRemoveItem} /></div>
+      <TripWalk card={card} now={now} />
 
       <ol className="bubbles" ref={bubblesRef}>
         {entries.map((e) => {
