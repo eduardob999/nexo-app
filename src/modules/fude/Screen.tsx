@@ -749,7 +749,7 @@ export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs =
           )
         ) : null}
         <ul className="panel hw-items">
-          {orderedItems(open).map((it) => <Answer key={it.n} set={open} item={it} onAnswer={onAnswer} onCheck={onCheck} chat={chat} onChat={onChat} />)}
+          {orderedItems(open).map((it) => <Answer key={`${open.id}-${it.n}`} set={open} item={it} onAnswer={onAnswer} onCheck={onCheck} chat={chat} onChat={onChat} />)}
           {orderedItems(open).length === 0 ? <li className="hw-empty mut">No questions yet. Add them below.</li> : null}
         </ul>
         <AddQuestion onAdd={(n, prompt) => onAddItem(open, n, prompt)} />
