@@ -1,0 +1,26 @@
+/* Food: portions per dish, the three-day strip and the gap notice (PM/projects/kaji-menus.md). */
+.food-gap { padding: 12px 16px; border-left: 4px solid var(--urgent); }
+.food-gap ul { margin: 6px 0; padding-left: 18px; }
+.food-gap p { margin: 0; color: var(--muted); font-size: 14px; }
+.food-strip { padding: 12px; }
+.food-day { display: grid; grid-template-columns: 84px 1fr 1fr; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 14px; }
+.food-cell { display: flex; flex-direction: column; min-width: 0; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--edge); font-weight: 600; }
+.food-cell small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.food-cell.bad { border-color: var(--urgent); color: var(--urgent); }
+.food-cell.off { color: var(--muted); font-weight: 400; }
+.food-reserve { margin: 8px 4px 0; font-size: 13px; color: var(--muted); }
+.food-reserve.bad { color: var(--urgent); }
+.food-open { margin: 10px 0 0; }
+.food-head { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.food-dish { list-style: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.food-dish:first-child { border-top: 0; }
+.food-counts, .food-edit { display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+.food-count { display: flex; flex-direction: column; gap: 2px; }
+.food-count small { color: var(--muted); font-size: 12px; }
+.food-step { display: inline-flex; align-items: center; gap: 6px; }
+.food-step .chip-btn { width: 44px; padding: 0; font-size: 20px; }
+.food-step .chip-btn:disabled { opacity: .35; }
+.food-step b { min-width: 28px; text-align: center; font-size: 18px; }
+.food-input, .food-edit select { height: 44px; min-width: 0; padding: 0 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.food-add { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
+.food-reserve-set { flex-direction: row; align-items: center; justify-content: space-between; }

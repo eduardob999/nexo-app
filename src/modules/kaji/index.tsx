@@ -8,6 +8,8 @@ import { AwardsScreen } from './AwardsScreen';
 import { type Award, restDaysOf } from './awards';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
+import type { FoodDoc } from './food';
+import { FoodScreen } from './FoodScreen';
 import { HistoryScreen } from './HistoryScreen';
 import { ListsScreen } from './ListsScreen';
 import { HousingScreen } from './HousingScreen';
@@ -25,7 +27,7 @@ import { useSharedSleep } from './useSharedSleep';
 import { Setup } from './Setup';
 import { backHome, goOut, type Presence } from './home';
 import { watchAwards, addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, saveSettings, saveSurvey, savePlan, saveTask, setAway, setPresence,
-  watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchSettings, watchSurvey, watchSwaps, watchTasks,
+  watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchFood, adjustPortions, saveDish, saveReserve, watchSettings, watchSurvey, watchSwaps, watchTasks,
   type BusyDoc, type HouseholdDoc, type NotToday, type PlanDoc, type Swap } from './store';
 import { dayKey, MIN, weekday } from './time';
 import { TodayScreen } from './TodayScreen';
@@ -34,7 +36,7 @@ import { WeekScreen } from './WeekScreen';
 
 export { kajiManifest } from './manifest';
 
-type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chores' | 'lists' | 'money' | 'house' | 'awards' | 'more';
+type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chores' | 'lists' | 'money' | 'house' | 'awards' | 'food' | 'more';
 /**
  * The top row. His words, 2026-12-15 (nmxnw94wgzmm): "Merge the [Today] and the board tabs on Kaji, set the history to another [tab]
  * instead." So Today carries the week board under its own list, and History opens from More. 'week' and 'history' stay valid values
@@ -45,7 +47,8 @@ type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chore
 // Leisure left the row (his words, 2026-12-21, nmxwz7p9isfl: "the leisure tab in kaji is very useless, keep what you need from it to
 // yourself"). leisure.ts and the free-games feed stay for Nexo; nothing they logged is deleted. Eight tabs, two even rows (nav.css).
 // Awards came out of More (his words, 2026-12-23, nmxyrste1m3r: "place them at somewhere more accessible, not so nested"). Nine tabs, three even rows.
-const TABS: Tab[] = ['today', 'balance', 'stats', 'awards', 'sleep', 'chores', 'lists', 'money', 'more'];
+// Food is new on 2026-12-23 (PM/projects/kaji-menus.md). Ten tabs, two even rows.
+const TABS: Tab[] = ['today', 'food', 'balance', 'stats', 'awards', 'sleep', 'chores', 'lists', 'money', 'more'];
 
 /** Kaji is English only. */
 export function initialLang(): Lang {
@@ -61,15 +64,16 @@ export function KajiView({ data, actions, lang, link, tab: forced, onOpen, sleep
   return (
     <main className="screen kaji">
       <header className="top"><div><span className="kicker">KAJI</span><h1>{t(lang, 'kajiSub')}</h1></div></header>
-      <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 3 } as React.CSSProperties}>
+      <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 5 } as React.CSSProperties}>
         {TABS.map((k) => {
           const on = tab === k || (k === 'today' && tab === 'week') || (k === 'more' && (tab === 'history' || tab === 'house'));
           return <button key={k} role="tab" aria-pressed={on} onClick={() => setTab(k)} style={{ textTransform: 'none' }}>{t(lang, k)}</button>;
         })}
       </div>
-      {tab === 'today' || tab === 'week' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks } : {})} /> : null}
+      {tab === 'today' || tab === 'week' ? <TodayScreen data={data} actions={actions} lang={lang} onFood={() => setTab('food')} {...(previewAsks ? { askPreview: previewAsks } : {})} /> : null}
       {tab === 'today' || tab === 'week' ? <><h2 className="kaji-week-head">{t(lang, 'thisWeek')}</h2><WeekScreen data={data} lang={lang} actions={actions} merged /></> : null}
       {tab === 'history' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('more')}>{t(lang, 'backToMore')}</button></div><HistoryScreen data={data} actions={actions} lang={lang} /></> : null}
+      {tab === 'food' ? <FoodScreen data={data} actions={actions} lang={lang} /> : null}
       {tab === 'awards' ? <AwardsScreen data={data} lang={lang} /> : null}
       {tab === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
       {tab === 'stats' ? <StatsScreen data={data} lang={lang} /> : null}
@@ -104,13 +108,14 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   const [planDoc, setPlanDoc] = useState<PlanDoc | null>(null);
   const [swaps, setSwaps] = useState<Swap[]>([]);
   const [notToday, setNotToday] = useState<NotToday[]>([]);
+  const [food, setFood] = useState<FoodDoc[] | undefined>(undefined);
   const [slot, setSlot] = useState(() => Math.floor(Date.now() / (5 * MIN)));
   useEffect(() => watchMyHousehold(uid, setHid), [uid]);
   useEffect(() => { const i = window.setInterval(() => setSlot(Math.floor(Date.now() / (5 * MIN))), 60_000); return () => window.clearInterval(i); }, []);
   useEffect(() => {
     if (!hid) return undefined;
     const subs = [watchHousehold(hid, setHouse), watchTasks(hid, setTasks), watchLog(hid, setLog), watchSurvey(hid, setSurvey), watchSettings(hid, setSettings), watchAwayDocs(hid, setAwayDocs),
-      watchBusy(hid, setBusy), watchPlan(hid, setPlanDoc), watchSwaps(hid, setSwaps), watchNotToday(hid, setNotToday), watchAwards(hid, setAwards)];
+      watchBusy(hid, setBusy), watchPlan(hid, setPlanDoc), watchSwaps(hid, setSwaps), watchNotToday(hid, setNotToday), watchAwards(hid, setAwards), watchFood(hid, setFood)];
     return () => subs.forEach((u) => u());
   }, [hid]);
 
@@ -186,13 +191,16 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       setAway: async (until) => (until === null ? clearAway(hid, uid) : setAway(hid, uid, until)),
       setPresence: async (who, out) => setPresence(hid, who, out ? goOut(Date.now(), settings) : backHome(Date.now())),
       invite: async (email) => invite(hid, email, uid),
+      foodAdjust: async (dishId, place, delta, current) => adjustPortions(hid, dishId, place, delta, current),
+      foodSave: async (dishId, patch) => saveDish(hid, dishId, patch),
+      foodReserve: async (n) => saveReserve(hid, n),
       ask: async (kind, text, when) => sendAsk(hid, { kind, text, when, by: uid, byName: membersOf(house).find((m) => m.uid === uid)?.name ?? '' }),
     };
   }, [hid, uid, settings, stored, house]);
 
   const data = useMemo<KajiData | null>(() => (hid && house && members.length ? {
-    hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, swaps, estimates, now: slot * 5 * MIN,
-  } : null), [hid, house, members, tasks, log, survey, settings, away, awayDocs, busy, computed, swaps, estimates, slot, uid]);
+    hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, swaps, estimates, now: slot * 5 * MIN, ...(food ? { food } : {}),
+  } : null), [hid, house, members, tasks, log, survey, settings, away, awayDocs, busy, computed, swaps, estimates, slot, uid, food]);
   return { hid, data, actions };
 }
 

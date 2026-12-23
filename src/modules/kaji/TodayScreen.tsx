@@ -10,6 +10,7 @@ import { requestUndo, sendAction, watchAsks, type KList } from './store';
 import { HowLongSheet, KindSheet, LogSheet, RateSheet } from './Sheets';
 import { customTask, eventFromTimer, isOpenTimer, startOpenTimer, type Kind } from './quicklog';
 import { DismissSheet, RescheduleSheet } from './MoveSheets';
+import { FoodStrip } from './FoodStrip';
 import { HomeStrip } from './HomeStrip';
 import { clockText, elapsedMin, endAt, loadTimer, pauseTimer, recentAnswers, resumeTimer, saveTimer, type Running } from './timer';
 import { bundleSplit, nexoPick, swapItem } from './planner';
@@ -21,7 +22,7 @@ type Flow = { step: 'minutes'; task: TaskType; item: PlannedItem | null; start?:
 
 /** `askPreview` marks the preview harness: asks are invented and nothing is written. `actionPreview` picks which invented guest actions
  * show ('off' is tonight's truth: the backend switch is off). */
-export function TodayScreen({ data, actions, lang, rand = Math.random, askPreview, actionPreview = 'off', previewLists }: { data: KajiData; actions: KajiActions; lang: Lang; rand?: () => number; askPreview?: StoredAsk[]; actionPreview?: 'off' | 'on'; previewLists?: KList[] }) {
+export function TodayScreen({ data, actions, lang, rand = Math.random, askPreview, actionPreview = 'off', previewLists, onFood }: { data: KajiData; actions: KajiActions; lang: Lang; rand?: () => number; askPreview?: StoredAsk[]; actionPreview?: 'off' | 'on'; previewLists?: KList[]; onFood?: () => void }) {
   const [running, setRunning] = useState<Running | null>(() => loadTimer());
   const [tick, setTick] = useState(() => Date.now());
   const [flow, setFlow] = useState<Flow>(null);
@@ -160,6 +161,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
         </div>
       ))}
       {swapErr ? <p className="notice" role="alert">{t(lang, 'swapFailed')}</p> : null}
+      <FoodStrip data={data} lang={lang} {...(onFood ? { onOpen: onFood } : {})} />
       <AskButton data={data} lang={lang} actions={actions} asks={asks} />
       {guest && owner ? <DoItNow data={data} lang={lang} owner={owner.name} asks={actionAsks} pending={pendingIds} send={sendAct} undo={undoAct} {...(previewLists ? { previewLists } : {})} /> : null}
       <h2 className="group-title">{t(lang, 'yourChores')}</h2>

@@ -45,9 +45,14 @@ export function kajiFixture(now = NOW): { data: KajiData; actions: KajiActions }
   const data: KajiData = {
     hid: 'h', me: 'a', house: { name: 'Casa', members: { a: 'owner', b: 'member' }, createdAt: now - 30 * DAY, names: { a: 'Eduardo', b: 'Mia' } },
     members, tasks: SEED, log, survey, settings: DEFAULT_SETTINGS, away, presence, busy, plan: out.items, unplaced: out.unplaced, swaps: [], estimates, now,
+    food: [
+      { id: 'food-pizza', kind: 'kaji-food', dishId: 'pizza', freezer: 2 },
+      { id: 'food-chicken-soup', kind: 'kaji-food', dishId: 'chicken-soup', fridge: 2, freezer: 1 },
+      { id: 'food-ramen', kind: 'kaji-food', dishId: 'ramen', shelf: 3 },
+    ],
   };
   const noop = async () => {};
-  return { data, actions: { logDone: noop, rate: noop, undo: noop, notToday: noop, reschedule: noop, dismiss: noop, move: noop, askSwap: noop, answerSwap: noop, saveTask: noop, saveSettings: noop, saveSurvey: noop, setAway: noop, setPresence: noop, invite: noop, ask: noop } };
+  return { data, actions: { logDone: noop, rate: noop, undo: noop, notToday: noop, reschedule: noop, dismiss: noop, move: noop, askSwap: noop, answerSwap: noop, saveTask: noop, saveSettings: noop, saveSurvey: noop, setAway: noop, setPresence: noop, invite: noop, ask: noop, foodAdjust: noop, foodSave: noop, foodReserve: noop } };
 }
 export { MIN };
 

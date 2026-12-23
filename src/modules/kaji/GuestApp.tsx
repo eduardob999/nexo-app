@@ -14,6 +14,7 @@ import type { Ask } from './asks';
 import { AwardsScreen } from './AwardsScreen';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
+import { FoodScreen } from './FoodScreen';
 import { HistoryScreen } from './HistoryScreen';
 import { t } from './i18n';
 import { initialLang, useKaji } from './index';
@@ -31,9 +32,10 @@ import { TodayScreen } from './TodayScreen';
 import type { KajiActions, KajiData } from './ui';
 import { WeekScreen } from './WeekScreen';
 
-type Tab = 'today' | 'week' | 'awards' | 'lists' | 'money' | 'sleep' | 'house' | 'more';
+type Tab = 'today' | 'food' | 'week' | 'awards' | 'lists' | 'money' | 'sleep' | 'house' | 'more';
 const NAV: { id: Tab; d: string }[] = [
   { id: 'today', d: 'M4 4h16v16H4zM9 12l2 2 4-4' },
+  { id: 'food', d: 'M5 3v7a3 3 0 006 0V3M8 3v18M17 3c-2 1-3 4-3 7s1 4 3 4v7' },
   { id: 'week', d: 'M4 6h16v14H4zM4 11h16M9 3v5M15 3v5' },
   { id: 'awards', d: 'M12 14a5 5 0 100-10 5 5 0 000 10zM9 13l-2 8 5-3 5 3-2-8' },
   { id: 'lists', d: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01' },
@@ -41,7 +43,7 @@ const NAV: { id: Tab; d: string }[] = [
   { id: 'sleep', d: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z' },
   { id: 'more', d: 'M4 6h16M4 12h16M4 18h10' },
 ];
-const LABEL: Record<Tab, string> = { today: 'today', week: 'week', awards: 'awards', lists: 'lists', money: 'money', sleep: 'sleep', house: 'house', more: 'more' };
+const LABEL: Record<Tab, string> = { today: 'today', food: 'food', week: 'week', awards: 'awards', lists: 'lists', money: 'money', sleep: 'sleep', house: 'house', more: 'more' };
 
 /** Preview only: `#/preview/guest-today-es-on` shows every guest-action result; without `-on`, the switched-off state. */
 function actionVariant(): 'off' | 'on' {
@@ -77,7 +79,8 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
     <>
       <main className="screen kaji guest">
         <header className="top"><div><span className="kicker">{data.house.name.toUpperCase()} · {dateLine}</span><h1>{greeting(me?.name ?? '', data.now)}</h1></div></header>
-        {tab === 'today' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks, actionPreview: actionVariant(), ...(previewLists ? { previewLists: previewLists.lists } : {}) } : {})} /> : null}
+        {tab === 'today' ? <TodayScreen data={data} actions={actions} lang={lang} onFood={() => setTab('food')} {...(previewAsks ? { askPreview: previewAsks, actionPreview: actionVariant(), ...(previewLists ? { previewLists: previewLists.lists } : {}) } : {})} /> : null}
+        {tab === 'food' ? <FoodScreen data={data} actions={actions} lang={lang} /> : null}
         {tab === 'week' ? <WeekScreen data={data} lang={lang} actions={actions} /> : null}
         {tab === 'awards' ? <AwardsScreen data={data} lang={lang} /> : null}
         {tab === 'lists' ? <ListsScreen data={data} lang={lang} {...(previewLists ? { preview: previewLists } : {})} /> : null}
@@ -104,7 +107,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
           </>
         ) : null}
       </main>
-      <nav className="tabs tabs-7" aria-label="Sections">
+      <nav className="tabs tabs-8" aria-label="Sections">
         {NAV.map((n) => (
           <a key={n.id} href={`#/g/${n.id}`} aria-current={tab === n.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab(n.id); window.scrollTo(0, 0); }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={n.d} /></svg>

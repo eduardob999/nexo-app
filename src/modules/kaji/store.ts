@@ -1,7 +1,8 @@
-import { collection, deleteDoc, doc, getDoc, getDocFromServer, limit as limitTo, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import type { Award, AwardLists } from './awards';
 import { SEED } from './catalog';
+import type { FoodDoc, Place } from './food';
 import type { LedgerEntry } from './ledger';
 import type { Interval, LogEvent, Member, PlannedItem, Settings, SwapRecord, TaskType } from './model';
 import { DEFAULT_SETTINGS } from './model';
@@ -338,4 +339,22 @@ export function watchLeisure(hid: string, on: (list: import('./leisure').Leisure
 }
 export function saveLeisure(hid: string, items: import('./leisure').LeisureItem[]): Promise<void> {
   return setDoc(doc(sub(hid, 'settings'), 'leisure'), clean({ id: 'leisure', kind: 'kaji-leisure', items, at: Date.now() }));
+}
+
+// ---- food (food.ts): households/{hid}/settings, kind 'kaji-food', one document per dish, so the existing rules cover it
+export function watchFood(hid: string, on: (docs: FoodDoc[]) => void): () => void {
+  return onSnapshot(query(sub(hid, 'settings'), where('kind', '==', 'kaji-food')), (s) => on(s.docs.map((d) => d.data() as FoodDoc)), () => on([]));
+}
+export function saveDish(hid: string, dishId: string, patch: Partial<FoodDoc>): Promise<void> {
+  const id = `food-${dishId}`;
+  return setDoc(doc(sub(hid, 'settings'), id), clean({ ...patch, id, dishId, kind: 'kaji-food' }), { merge: true });
+}
+/** One portion more or less. Counted with increment, so two phones pressing at once are both kept. */
+export function adjustPortions(hid: string, dishId: string, place: Place, delta: number, current: number): Promise<void> {
+  const id = `food-${dishId}`;
+  const value = current < 0 ? Math.max(0, delta) : increment(delta);
+  return setDoc(doc(sub(hid, 'settings'), id), { id, dishId, kind: 'kaji-food', [place]: value }, { merge: true });
+}
+export function saveReserve(hid: string, reserve: number): Promise<void> {
+  return setDoc(doc(sub(hid, 'settings'), 'food-config'), { id: 'food-config', kind: 'kaji-food', reserve: Math.max(0, reserve) }, { merge: true });
 }

@@ -20,6 +20,8 @@ export interface KajiData {
   swaps: Swap[];
   estimates: Record<string, Estimate>;
   now: number;
+  /** Food documents (food.ts); absent until they have been read, so nothing reads as an empty kitchen. */
+  food?: import('./food').FoodDoc[];
 }
 
 export interface Ratings { effort?: number; dislike?: number; enjoyment?: number; note?: string; minutes?: number }
@@ -46,5 +48,9 @@ export interface KajiActions {
   /** Go out (true) or Back home (false), for this person. */
   setPresence: (uid: string, out: boolean) => Promise<void>;
   invite: (email: string) => Promise<void>;
+  /** One portion more or less of a dish; `current` is the stored number. */
+  foodAdjust: (dishId: string, place: import('./food').Place, delta: number, current: number) => Promise<void>;
+  foodSave: (dishId: string, patch: Partial<import('./food').FoodDoc>) => Promise<void>;
+  foodReserve: (reserve: number) => Promise<void>;
   ask: (kind: import('./asks').AskKind, text: string, when: number | null) => Promise<void>;
 }

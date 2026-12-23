@@ -1011,6 +1011,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 
 /* Kaji: the shared-house search (HousingScreen.tsx) */
 .tabs-7 { grid-template-columns: repeat(7, 1fr); left: 8px; right: 8px; } .tabs-7 a { padding-left: 0; padding-right: 0; font-size: 10.5px; }
+.tabs-8 { grid-template-columns: repeat(8, 1fr); left: 6px; right: 6px; gap: 0; } .tabs-8 a { padding-left: 0; padding-right: 0; font-size: 10.5px; }
 .tabs-6 { grid-template-columns: repeat(6, 1fr); } .tabs-6 a { padding-left: 1px; padding-right: 1px; font-size: 11px; }
 .kaji-hs-risk { padding: 12px 16px; border-color: #d9822b; background: color-mix(in srgb, #d9822b 12%, var(--surface)); } .kaji-hs-risk b { color: #a85a12; } .kaji-hs-risk p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .kaji-hs-risk b { color: #f0a85a; } }
