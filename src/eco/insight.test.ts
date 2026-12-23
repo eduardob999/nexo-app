@@ -107,3 +107,9 @@ it('leaves out a JLPT headline written on an earlier day, since it says "today"'
   expect(at(NOW)).toContain('Dojo 12/45 questions today');
   expect(at(NOW - D)).not.toContain('Dojo 12/45 questions today');
 });
+
+it('shows a row for a plan entry with no note', () => {
+  const plan = buildStudyPlan({}, [], { minutesPerDay: 30 }, NOW);
+  const bare = { ...plan, apps: { kanjiba: { minutes: 15 } } } as unknown as typeof plan;
+  expect(studyView({}, bare, NOW).rows[0]?.lines.every((l) => typeof l === 'string')).toBe(true);
+});

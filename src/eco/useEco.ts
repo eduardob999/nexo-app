@@ -18,10 +18,13 @@ export type EcoSource = (uid: string, onDocs: (docs: EcoDocs, plan?: NexoStudyPl
 /** Writes the plan doc. Replaced by tests and the preview harness, which never touch Firestore. */
 export type PlanWriter = (uid: string, plan: NexoStudyPlan) => Promise<void>;
 
+/** A time the calendar functions accept. They throw on anything else, and one throw takes Today down. */
+const isTime = (x: unknown) => typeof x === 'number' && Math.abs(x) < 8e15;
+
 /** Keeps only valid docs, keyed by their own app field. */
 export function pickDocs(raw: { id: string; data: unknown }[]): EcoDocs {
   const out: EcoDocs = {};
-  for (const r of raw) if (isEcoSummary(r.data) && r.data.app === r.id) out[r.data.app] = r.data;
+  for (const r of raw) if (isEcoSummary(r.data) && r.data.app === r.id && isTime(r.data.updatedAt) && (r.data.lastAnswerAt == null || isTime(r.data.lastAnswerAt))) out[r.data.app] = r.data;
   return out;
 }
 

@@ -53,7 +53,7 @@ export function studyView(summaries: StudySummaries, plan: NexoStudyPlan, now: n
     // Never synced means the app was never opened signed in on any device: say the one step that fixes it.
     if (!s) lines.push(page ? 'No numbers from it yet' : app === 'jlpt' ? 'Open it once and sign in' : 'Not synced yet');
     const planned = (p?.minutes ?? 0) > 0;
-    if (p && (planned || page)) lines.push(p.note);
+    if (p?.note && (planned || page)) lines.push(p.note);
     return {
       app, name: app === 'jlpt' ? ECO_JLPT.name : ECO_APPS[app].name, done, target, met: target > 0 && done >= target, planned,
       lines, stale, asOf: s ? asOfLabel(s.updatedAt) : '', synced: !!s, href: STUDY_START[app],

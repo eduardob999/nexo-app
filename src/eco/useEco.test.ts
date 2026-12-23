@@ -59,6 +59,10 @@ describe('ecoLine', () => {
 });
 
 describe('pickDocs', () => {
+  it('drops a doc whose times would make the calendar throw', () => {
+    for (const bad of [doc({ updatedAt: NaN }), doc({ updatedAt: Infinity }), doc({ lastAnswerAt: Infinity })]) expect(pickDocs([{ id: 'kanjiba', data: bad }])).toEqual({});
+    expect(pickDocs([{ id: 'kanjiba', data: doc({ lastAnswerAt: null }) }]).kanjiba).toBeDefined();
+  });
   it('keeps valid docs under their own id and drops invalid, foreign or misfiled ones', () => {
     const ok = doc();
     expect(pickDocs([{ id: 'kanjiba', data: ok }, { id: 'gre', data: ok }, { id: 'nexo', data: { v: 2 } },
