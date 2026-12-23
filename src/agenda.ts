@@ -131,7 +131,7 @@ function order(a: Item, b: Item): number {
 }
 
 export interface DaySection { type: 'day'; day: string; untimed: Item[]; timed: Item[]; /** A break that is on that day and began earlier. */ during: Item[] }
-export interface GapSection { type: 'gap'; day: string; last: string | null; }
+export interface GapSection { type: 'gap'; day: string; last: string | null; /** The next day with something on it; null when none is left. */ until: string | null }
 export type Section = DaySection | GapSection;
 export interface Agenda {
   today: string;
@@ -188,8 +188,8 @@ export function buildAgenda(cards: Card[], now: Date, pick?: string | null): Age
     }
     sections.push({ type: 'day', day, untimed: items.filter((i) => i.start === null), timed, during: long.filter((i) => i.day < day && (i.until as string) >= day && day !== today) });
     const next = list[k + 1];
-    if (next === undefined) sections.push({ type: 'gap', day: addDays(day, 1), last: null });
-    else if (daysBetween(day, next) > 1) sections.push({ type: 'gap', day: addDays(day, 1), last: addDays(next, -1) });
+    if (next === undefined) sections.push({ type: 'gap', day: addDays(day, 1), last: null, until: null });
+    else if (daysBetween(day, next) > 1) sections.push({ type: 'gap', day: addDays(day, 1), last: addDays(next, -1), until: list.slice(k + 1).find((d) => byDay.has(d)) ?? null });
   });
   return { today, min, sections, overdue, passed, undated, marks, lastDay: list[list.length - 1] as string };
 }
@@ -197,7 +197,9 @@ export function buildAgenda(cards: Card[], now: Date, pick?: string | null): Age
 /** "Free until Thu", with the date once a weekday alone could mean another week. */
 export function freeText(gap: GapSection, today: string): string {
   if (gap.last === null) return `Nothing after ${dayText(addDays(gap.day, -1), { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}`;
-  const next = addDays(gap.last, 1);
+  // An empty day he tapped splits a stretch; what he is free until is still the next day with something.
+  const next = gap.until;
+  if (next === null) return 'Free';
   return `Free until ${dayText(next, daysBetween(today, next) < 7 ? { weekday: 'short' } : { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}`;
 }
 export function gapDates(gap: GapSection): string {

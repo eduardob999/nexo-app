@@ -72,6 +72,9 @@ describe('sections', () => {
     const a = buildAgenda([c('x', '2026-12-31')], NOW, '2026-12-28');
     expect(days(a).map((d) => d.day)).toContain('2026-12-28');
     expect(gaps(a).slice(0, 2).map(gapDates)).toEqual(['25 to 27 Dec', '29 to 30 Dec']);
+    expect(gaps(a).slice(0, 2).map((g) => freeText(g, a.today))).toEqual(['Free until Thu 31 Dec', 'Free until Thu 31 Dec']);
+    const far = buildAgenda([], NOW, '2026-12-28');
+    expect(freeText(gaps(far)[0] as GapSection, far.today)).toBe('Free');
     expect(days(buildAgenda([], NOW, '2026-12-20'))).toHaveLength(1);
   });
   it('shows his cards and every trip, not Nexo’s lane, done or deleted ones', () => {
