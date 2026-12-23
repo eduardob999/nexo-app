@@ -23,6 +23,8 @@ describe('documents', () => {
   });
   it('applies a fix to the first occurrence only, and refuses when it cannot', () => {
     expect(applyFix('A step do not remove. A step do not remove.', 'do not remove', 'does not remove')).toBe('A step does not remove. A step do not remove.');
+    expect(applyFix('it was good. it was good.', 'good', 'useful', 21)).toBe('it was good. it was useful.');
+    expect(applyFix('it was good. it was good.', 'good', 'useful', 5)).toBe('it was useful. it was good.');
     expect(applyFix('abc', 'x', 'y')).toBeNull();
     expect(applyFix('abc', 'b', '')).toBeNull();
   });

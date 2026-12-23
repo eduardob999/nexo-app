@@ -576,7 +576,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
           {doc.draftId && onSendBack ? <button type="button" className="tool-chip" disabled={!text.trim()} onClick={() => { saver.current?.change(text); saver.current?.blur(); onSendBack(doc.draftId as string, text.trim()); }}>Send text back to the draft</button> : null}
         </div>
       ) : null)}
-      {show6 && suggest && onSelection ? <SelectionTools doc={doc} text={text} sel={sel} asking={asking} setAsking={setAsking} question={question} setQuestion={setQuestion} onAsk={(mode, passage, q) => { onSelection(doc, mode, passage, q, reviewProfile()); setAsking(false); setQuestion(''); }} onUse={(req) => { const next = applyFix(text, req.text, req.fix ?? ''); if (next !== null) { setText(next); saver.current?.change(next); saver.current?.blur(); } onClearSelection?.(doc); }} onClose={() => onClearSelection?.(doc)} /> : null}
+      {show6 && suggest && onSelection ? <SelectionTools doc={doc} text={text} sel={sel} asking={asking} setAsking={setAsking} question={question} setQuestion={setQuestion} onAsk={(mode, passage, q) => { onSelection(doc, mode, passage, q, reviewProfile()); setAsking(false); setQuestion(''); }} onUse={(req) => { const next = applyFix(text, req.text, req.fix ?? '', sel?.start ?? 0); if (next !== null) { setText(next); saver.current?.change(next); saver.current?.blur(); } onClearSelection?.(doc); }} onClose={() => onClearSelection?.(doc)} /> : null}
       {show6 ? <div className="fude-counts">
         <span className={lint.over ? 'bad' : lint.under ? 'warn' : ''}>{unit} {b?.unit ?? 'words'}{b ? ` of ${b.min ?? 0}–${b.max ?? '∞'}` : ''}</span>
         <span className={`hw-save ${state}`} aria-live="polite">{SAVE_TEXT[state]}</span>
