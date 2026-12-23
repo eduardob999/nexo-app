@@ -12,7 +12,7 @@ import { customTask, eventFromTimer, isOpenTimer, OPEN_TASK, type Kind } from '.
 import { DismissSheet, RescheduleSheet } from './MoveSheets';
 import { FoodStrip } from './FoodStrip';
 import { HomeStrip } from './HomeStrip';
-import { capMinutes, logIdOf } from './sharedtimer';
+import { capMinutes, isStartEcho, logIdOf } from './sharedtimer';
 import { clockText, elapsedMin, endAt, recentAnswers, type Running } from './timer';
 import { useTimer } from './useTimer';
 import { bundleSplit, nexoPick, swapItem } from './planner';
@@ -98,7 +98,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
     const minutes = capMinutes(elapsedMin(r.start, end));
     const split = bundleSplit(item, minutes);
     void actions.logDone(task.id, capMinutes(split.main), {}, { planned: item !== null, start: r.start, ...(custom ? { custom } : {}), ...(split.with.length ? { with: split.with.map((w) => ({ ...w, minutes: capMinutes(w.minutes) })) } : {}), run: timer.finish(r) })
-      .catch(() => { /* finished on another device first: that entry stands, and the form still adds to it */ });
+      .catch(() => timer.refused(r));      // finished on another device first: that entry stands, and the form still adds to it
     if (custom) setUndo({ id: '', label: `${custom} · ${minutes} ${t(lang, 'minutes')}` });
     else setFlow({ step: 'timed', task, item, minutes, logged: minutes, run: r.run as string });       // he asked: finishing a timed chore always opens the form
   };
@@ -122,7 +122,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   };
 
   const finish = (task: TaskType, item: PlannedItem | null, timed?: Running | null) => {
-    if (timed) { finishTimed(timed, endAt(timed, timer.now()), task, item); return; }
+    if (timed) { if (!isStartEcho(timed, timer.now())) finishTimed(timed, endAt(timed, timer.now()), task, item); return; }
     const est = data.estimates[task.id];
     const mat = est ? maturity(est, task, data.log, data.now) : 'new';
     const rates = askRates(mat, drifted(data.log, task.id), task, data.settings);

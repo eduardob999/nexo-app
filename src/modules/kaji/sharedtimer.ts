@@ -64,6 +64,19 @@ export function applyPatch(doc: TimerDoc | null | undefined, uid: string, patch:
   return { id: timerDocId(uid), kind: TIMER_KIND, uid, v: 1, runs };
 }
 
+/** The snapshot as it was before this device's finish was refused, until the listener says what really holds. */
+export function unfinish(snap: Snap | null, uid: string, runId: string): Snap | null {
+  return snap && { ...snap, docs: snap.docs.map((d) => {
+    const run = d.uid === uid ? d.runs[runId] : undefined;
+    if (!run) return d;
+    const { ended: _e, endedAt: _a, ...rest } = run;
+    return { ...d, runs: { ...d.runs, [runId]: rest } };
+  }) };
+}
+
+/** The second half of a double tap on Start: the button under the finger has just become Finish. */
+export const isStartEcho = (r: Running, now: number): boolean => r.pausedAt === undefined && Math.abs(now - (r.created ?? r.start)) < 800;
+
 // ---- the four changes
 const mark = (now: number, device: string) => ({ changedAt: now, device });
 

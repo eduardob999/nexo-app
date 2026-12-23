@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LogEvent } from './model';
-import { applyPatch, capMinutes, endPatch, isLogged, KEEP_ENDED, logIdOf, newRunId, openRuns, othersRunning, settle, skewFrom, startPatch, toggle, type RunPatch, type Snap, type TimerDoc } from './sharedtimer';
+import { applyPatch, capMinutes, endPatch, isLogged, isStartEcho, KEEP_ENDED, logIdOf, newRunId, openRuns, othersRunning, settle, skewFrom, startPatch, toggle, unfinish, type RunPatch, type Snap, type TimerDoc } from './sharedtimer';
 import { elapsedMin, endAt, type Running } from './timer';
 
 const MIN = 60_000, T0 = 1_800_000_000_000;
@@ -214,6 +214,30 @@ describe('older app versions and saved copies', () => {
   it('has nothing at the top that the awards or other settings readers would take for theirs', () => {
     const doc = applyPatch(null, 'a', startPatch({ taskId: 'platos', start: T0, run: 'r1' }, null, T0, 'd'));
     expect(Object.keys(doc).sort()).toEqual(['id', 'kind', 'runs', 'uid', 'v']);
+  });
+});
+
+describe('a finish the server refuses', () => {
+  const r: Running = { taskId: 'platos', start: T0, run: 'r1', uid: 'a', created: T0 };
+  const ended = applyPatch(applyPatch(null, 'a', startPatch(r, null, T0, 'd')), 'a', endPatch('r1', 'done', T0 + MIN, 'd'));
+  const snap: Snap = { docs: [ended], fromServer: true, settled: true };
+  it('puts the timer back, also when the start was never stored', () => {
+    expect(settle('a', r, unfinish(snap, 'a', 'r1'), [], T0 + MIN).running).toMatchObject({ run: 'r1', taskId: 'platos' });
+    expect(settle('a', r, unfinish({ ...snap, docs: [] }, 'a', 'r1'), [], T0 + MIN)).toMatchObject({ running: r, upload: r });
+    expect(unfinish(null, 'a', 'r1')).toBeNull();
+  });
+  it('leaves it ended when another device had finished it', () => {
+    expect(settle('a', r, snap, [], T0 + MIN)).toMatchObject({ running: null, upload: null });
+    expect(unfinish(snap, 'b', 'r1')).toEqual(snap);
+  });
+});
+
+describe('a double tap on Start', () => {
+  const r: Running = { taskId: 'platos', start: T0, run: 'r1', created: T0 };
+  it('does not finish the chore it has just started', () => {
+    expect(isStartEcho(r, T0 + 300)).toBe(true);
+    expect(isStartEcho(r, T0 + 900)).toBe(false);
+    expect(isStartEcho({ ...r, start: T0 + 5 * MIN }, T0 + 5 * MIN + 100)).toBe(false);
   });
 });
 

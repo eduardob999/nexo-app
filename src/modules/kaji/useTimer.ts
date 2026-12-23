@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LogEvent } from './model';
-import { applyPatch, endPatch, newRunId, othersRunning, settle, skewFrom, startPatch, toggle as toggleRun, type OtherRun, type RunPatch, type Snap, type TimerDoc } from './sharedtimer';
+import { applyPatch, endPatch, newRunId, othersRunning, settle, skewFrom, startPatch, toggle as toggleRun, unfinish, type OtherRun, type RunPatch, type Snap, type TimerDoc } from './sharedtimer';
 import { patchTimer, watchTimers } from './timerstore';
 import { loadTimer, saveTimer, type Running } from './timer';
 
@@ -44,6 +44,8 @@ export interface KajiTimer {
   cancel: () => void;
   /** Take the timer off this screen as finished. The caller writes the returned end together with the log entry. */
   finish: (r: Running) => { id: string; at: number; end: RunPatch };
+  /** The finish was refused. Back on screen, so the chore is not lost; gone again by itself if it was finished on another device. */
+  refused: (r: Running) => void;
 }
 
 /**
@@ -117,6 +119,11 @@ export function useTimer(hid: string, uid: string, log: LogEvent[], preview?: Ti
       const at = now(), id = r.run as string, end = endPatch(id, 'done', at, device);
       put(null, end);
       return { id, at, end };
+    },
+    refused: (r) => {
+      if (live && !loadTimer()) saveTimer(r);
+      setLocal((x) => x ?? r);
+      setSnap((s) => unfinish(s, uid, r.run as string));
     },
   };
 }
