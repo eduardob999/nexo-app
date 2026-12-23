@@ -1,3 +1,4 @@
+import type { IconName } from './icons';
 import { dueText } from '../urgency';
 import { cardTags } from '../cardmeta';
 import type { Card, Draft } from '../types';
@@ -7,7 +8,6 @@ import { MODULES } from '../modules/registry';
 import { foldHay, score, tokens, fold, type Folded } from './rank';
 
 export type Group = 'open' | 'done' | 'draft' | 'screen' | 'action';
-export type IconName = 'card' | 'done' | 'mail' | 'plus' | 'bell' | 'chat' | 'book' | 'moon' | 'screen' | 'home' | 'pen' | 'clock' | 'note' | 'trip' | 'shelf' | 'globe' | 'gear' | 'nexo' | 'today' | 'week';
 
 export interface Item {
   /** Unique across groups: `card:<id>`, `draft:<id>`, `go:<href>`, `do:<name>`. */

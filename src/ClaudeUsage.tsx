@@ -11,11 +11,10 @@ export function ClaudeUsage({ uid, initial }: { uid?: string | undefined; initia
   const v = usageView(d, now);
   return (
     <>
-      <h2 className="group-title usage-title">Claude usage</h2>
-      <div className="panel usage">
+      <div className="panel usage" role="group" aria-label="Claude usage">
         {!v || v.bars.length === 0 ? <p className="notice">No numbers yet. The sync service reads them every five minutes.</p> : v.bars.map((b) => (
           <div key={b.label} className="usage-row">
-            <div className="usage-head"><b>{b.label}</b><span className="usage-pct">{b.pct}% used</span></div>
+            <div className="usage-head"><b>{b.label.startsWith('5') ? 'Claude, 5 h' : 'Claude, week'}</b><span className="usage-pct">{b.pct}%</span></div>
             <div className="usage-track" role="progressbar" aria-label={b.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={b.pct}>
               <i className={`usage-fill ${b.level}`} style={{ width: `${b.width}%` }} />
             </div>

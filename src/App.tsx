@@ -476,7 +476,7 @@ function OwnerApp() {
       ) : tab === 'upcoming' ? (
         <Upcoming cards={cards} now={new Date()} onDone={done} onLater={setMoving} withDraft={withDraft} />
       ) : tab === 'browse' ? (
-        <Browse uid={user.uid} nexoCount={cards.filter((c) => c.for === 'nexo').length} draftCount={drafts.filter((d) => d.status !== 'sent').length} settings={settings} onSettings={changeSettings}
+        <Browse uid={user.uid} cards={cards} memos={memos.length} settings={settings} onSettings={changeSettings}
           onSleep={(until) => { void setSleep(user.uid, until); }} />
       ) : tab === 'drafts' ? (
         <Drafts drafts={drafts} cards={cards}

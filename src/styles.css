@@ -1176,7 +1176,6 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .usage-reset { color: var(--muted); font-size: 13px; }
 .usage-asof { color: var(--muted); font-size: 13px; margin: 0; }
 .usage-asof.stale { color: var(--now); }
-.usage-title { margin-top: 8px; }
 .panel.usage { margin-top: 0; }
 
 /* Suggested replies under an expanded row (tc-trip-dojo-1219): they wrap rather than scroll, so every option is seen. */
