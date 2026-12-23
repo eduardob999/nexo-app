@@ -105,7 +105,7 @@ function ClosedThread({ uid, id, drafts, fromCache }: { uid: string; id: string;
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   useEffect(() => { setCard(undefined); return watchCard(uid, id, setCard); }, [uid, id]);
   if (card) return <ThreadView key={card.id} uid={uid} card={card} drafts={drafts} />;
-  return <main className="screen center"><p className="notice">{card === undefined || fromCache ? 'Loading' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
+  return <main className="screen center"><p className="notice">{card === undefined ? 'Loading' : fromCache ? 'This card is not saved on this phone. It opens when there is a connection.' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
 function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void }) {
