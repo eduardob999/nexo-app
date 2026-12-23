@@ -8,6 +8,8 @@ import { warmDrive } from './drive';
 import { queueFiles } from './pending';
 import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
+import { OutboxLine } from './OutboxLine';
+import type { OutboxInfo } from './outbox';
 import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchDoneTrips, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
 import { doneCutoff } from './shelf';
 import { refreshPush } from './push';
@@ -169,6 +171,7 @@ function OwnerApp() {
   const [memos, setMemos] = useState<Memo[]>([]);
   const [syncAt, setSyncAt] = useState<number | null | undefined>(undefined);
   /** True while the heartbeat shown is the copy saved on the phone; `since` is when the app started waiting. */
+  const [outbox, setOutbox] = useState<OutboxInfo | null>(null);
   const [syncCache, setSyncCache] = useState<{ cache: boolean; since: number }>({ cache: true, since: Date.now() });
   const [clock, setClock] = useState(() => Date.now());
   const route = useRoute();
@@ -264,8 +267,9 @@ function OwnerApp() {
   useEffect(() => {
     if (!user) return undefined;
     const cacheRef = { cache: true, since: Date.now() };
-    const stop = watchSync(user.uid, (ms, cache) => {
+    const stop = watchSync(user.uid, (ms, cache, box) => {
       setSyncAt(ms);
+      setOutbox(box ?? null);
       if (cache !== cacheRef.cache) cacheRef.since = Date.now();
       cacheRef.cache = cache;
       setSyncCache({ cache, since: cacheRef.since });
@@ -450,7 +454,7 @@ function OwnerApp() {
       <UpdateBar />
       <PendingUploads />
       {sky ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
-      {syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : null}
+      {syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : <OutboxLine info={outbox} now={clock} />}
       <MoveScreen key={screenKey(route)}>
       <Suspense fallback={<Loading />}>
       {tab === 'notes' ? (

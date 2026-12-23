@@ -253,6 +253,8 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .more-link { display: flex; align-items: center; justify-content: center; min-height: 48px; margin: 12px 8px 0; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; }
 
 .sync-warn { position: sticky; top: 0; z-index: 20; margin: 0; padding: 10px 16px; background: var(--today-tint); color: var(--today); font-size: 14px; font-weight: 600; text-align: center; }
+.outbox-line { display: flex; justify-content: center; align-items: center; gap: 10px; padding-block: 0; line-height: 1.3; }
+.outbox-line :is(a, button) { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
 .call-count { min-width: 22px; height: 22px; padding: 0 6px; margin-left: 2px; border-radius: 11px; background: var(--accent); color: var(--on-accent); font: 600 12px/22px var(--mono); text-align: center; }
 

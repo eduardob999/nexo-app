@@ -1,3 +1,4 @@
+import { OutboxLine } from '../OutboxLine';
 import { WebPreview } from './WebPreview';
 import { PendingBar } from '../PendingUploads';
 import { AddSheet } from '../AddSheet';
@@ -627,6 +628,11 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     // N4: real open/close state for the sheets on <dialog>, and Done with unsent drafts. Card 'b' has two, 'c' gets one.
     const one: Draft = { id: 'd9', linkedNote: 'c', status: 'drafted', to: ['seminar-office@example.org'], subject: 'Re: Seminar room', text: 'I will be there at 15:00.' };
     return <SheetPreview which={which} cards={FIXTURES} drafts={[...DRAFTS, one]} now={NOW} />;
+  }
+  if (which === 'outbox-failed' || which === 'outbox-wait') {
+    const at = isoLocal(new Date(NOW.getTime() - 25 * 60_000));
+    const info = which === 'outbox-wait' ? { waiting: 1, oldestAt: at, oldestCard: 'b', held: 'tick' } : { failed: [{ cardId: 'b', kind: 'reply', at }], failedCount: 1 };
+    return (<><OutboxLine info={info} now={NOW.getTime()} /><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which === 'add') {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><AddSheet onAdd={() => {}} onClose={() => {}} /></>);

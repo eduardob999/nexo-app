@@ -1,5 +1,6 @@
 import { applyFeedback, type WakeDoc, type WakeFeedback, type WakePrefs, type WakeRecord } from './alarm';
 import { arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocs, increment, limit, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
+import type { OutboxInfo } from './outbox';
 import { db } from './firebase';
 import { checklistLines } from './checklistlines';
 import type { Ask, AskMode } from './asklogic';
@@ -400,10 +401,11 @@ export function requestSend(uid: string, draft: Draft): Promise<void> {
  * value is the one saved on the phone and the server has not answered yet, so the screen can tell
  * "still connecting" from "the heartbeat really stopped".
  */
-export function watchSync(uid: string, onTime: (ms: number | null, fromCache: boolean) => void): () => void {
+export function watchSync(uid: string, onTime: (ms: number | null, fromCache: boolean, outbox?: OutboxInfo) => void): () => void {
   return onSnapshot(doc(db, ...root(uid), 'meta', 'sync'), { includeMetadataChanges: true }, (snap) => {
-    const t = snap.exists() ? Date.parse(String((snap.data() as { lastCycleAt?: string }).lastCycleAt ?? '')) : NaN;
-    onTime(Number.isNaN(t) ? null : t, snap.metadata.fromCache);
+    const d = snap.data() as { lastCycleAt?: string; outbox?: OutboxInfo } | undefined;
+    const t = Date.parse(String(d?.lastCycleAt ?? ''));
+    onTime(Number.isNaN(t) ? null : t, snap.metadata.fromCache, d?.outbox);
   }, () => onTime(null, false));
 }
 
