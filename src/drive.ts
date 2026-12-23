@@ -137,6 +137,10 @@ export async function uploadToDrive(file: File, interactive = true): Promise<Upl
   const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${file.type || 'application/octet-stream'}\r\n\r\n`, file, `\r\n--${boundary}--`]);
   const res = (await (await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink', {
     method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
-  }, token)).json()) as { id: string; name: string; mimeType: string; size?: string; webViewLink?: string };
+  }, token).catch((e: unknown) => {
+    // The remembered folder was deleted in Drive: forget it, so the next try finds or makes one instead of failing for ever.
+    if (e instanceof Error && /\b404$/.test(e.message)) try { localStorage.removeItem(FOLDER_KEY); } catch { /* ignore */ }
+    throw e;
+  })).json()) as { id: string; name: string; mimeType: string; size?: string; webViewLink?: string };
   return { id: `f${res.id.slice(0, 10)}`, name: res.name, type: res.mimeType, size: Number(res.size ?? file.size), driveId: res.id, viewUrl: res.webViewLink ?? `https://drive.google.com/file/d/${res.id}/view` };
 }
