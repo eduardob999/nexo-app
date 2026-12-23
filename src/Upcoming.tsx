@@ -24,7 +24,9 @@ interface Props {
 
 const NONE = new Set<string>();
 const still = (): boolean => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-const longDay = (d: string) => dayText(d, { weekday: 'long', day: 'numeric', month: 'long' });
+/** Writing a date out is slow on a phone, and the strip writes the same ones again on every day the list passes. */
+const written = new Map<string, string>();
+const longDay = (d: string) => { let t = written.get(d); if (!t) { t = dayText(d, { weekday: 'long', day: 'numeric', month: 'long' }); written.set(d, t); } return t; };
 const shortDay = (d: string) => dayText(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 
 /** What he had opened here, so coming back from a card finds the same list and the page lands where he left it. */
@@ -174,6 +176,31 @@ const List = memo(function List({ a, late, onLate, onAdd, ...list }: ListProps &
   );
 });
 
+interface WeekProps { monday: string; near: boolean; away: boolean; today: string; marks: Agenda['marks']; /** The day the list is on, and the one Tab stops at; empty when in another week. */ at: string; stop: string; onDay: (day: string) => void }
+
+/** One week of the strip. While the list scrolls only the weeks the mark leaves and enters are drawn again. */
+const Week = memo(function Week({ monday, near, away, today, marks, at, stop, onDay }: WeekProps) {
+  return (
+    <div className="ag-week" {...(away ? { 'aria-hidden': true } : {})}>
+      {near ? Array.from({ length: 7 }, (_x, i) => {
+        const d = addDays(monday, i);
+        const m = marks.get(d);
+        const gone = d < today;
+        return (
+          <button key={d} type="button" data-d={d} tabIndex={d === stop ? 0 : -1} onClick={() => onDay(d)}
+            className={`ag-d${d === at ? ' sel' : ''}${d === today ? ' today' : ''}${gone ? ' gone' : ''}`}
+            aria-pressed={d === at} aria-disabled={gone && !m} {...(d === today ? { 'aria-current': 'date' as const } : {})}
+            aria-label={`${longDay(d)}${m ? `, ${m.n} ${m.n === 1 ? 'card' : 'cards'}${m.due ? ', a deadline' : ''}` : ''}`}>
+            <span className="dow">{'MTWTFSS'[i]}</span>
+            <span className="dom">{Number(d.slice(8))}</span>
+            <span className="marks">{m && (m.n > 1 || !m.due) ? <i /> : null}{m?.due ? <i className="due" /> : null}</span>
+          </button>
+        );
+      }) : null}
+    </div>
+  );
+});
+
 /** The most weeks the strip runs to. A card further out is still in the list. */
 const MAX_WEEKS = 156;
 
@@ -238,6 +265,9 @@ function Weeks({ a, at, onDay }: { a: Agenda; at: string; onDay: (day: string) =
     redraw((n) => n + 1);
   };
   const away = at !== a.today || shown !== 0;
+  const go = useRef(onDay);
+  go.current = onDay;
+  const pick = useCallback((d: string) => go.current(d), []);
 
   return (
     <div className="ag-bar">
@@ -250,23 +280,8 @@ function Weeks({ a, at, onDay }: { a: Agenda; at: string; onDay: (day: string) =
       <div className="ag-weeks" ref={box} role="group" aria-label="Days" onKeyDown={onKey}
         onScroll={(e) => { const el = e.currentTarget; if (el.clientWidth) { const w = Math.round(el.scrollLeft / el.clientWidth); if (w !== shown) setShown(w); } }}>
         {Array.from({ length: count }, (_, w) => (
-          <div key={w} className="ag-week" {...(w === shown ? {} : { 'aria-hidden': true })}>
-            {Math.abs(w - shown) > 2 ? null : Array.from({ length: 7 }, (_x, i) => {
-              const d = addDays(first, w * 7 + i);
-              const m = a.marks.get(d);
-              const gone = d < a.today;
-              return (
-                <button key={d} type="button" data-d={d} tabIndex={w === shown && d === stop ? 0 : -1} onClick={() => onDay(d)}
-                  className={`ag-d${d === at ? ' sel' : ''}${d === a.today ? ' today' : ''}${gone ? ' gone' : ''}`}
-                  aria-pressed={d === at} aria-disabled={gone && !m} {...(d === a.today ? { 'aria-current': 'date' as const } : {})}
-                  aria-label={`${longDay(d)}${m ? `, ${m.n} ${m.n === 1 ? 'card' : 'cards'}${m.due ? ', a deadline' : ''}` : ''}`}>
-                  <span className="dow">{dayText(d, { weekday: 'narrow' })}</span>
-                  <span className="dom">{Number(d.slice(8))}</span>
-                  <span className="marks">{m && (m.n > 1 || !m.due) ? <i /> : null}{m?.due ? <i className="due" /> : null}</span>
-                </button>
-              );
-            })}
-          </div>
+          <Week key={w} monday={addDays(first, w * 7)} near={Math.abs(w - shown) <= 2} away={w !== shown} today={a.today} marks={a.marks}
+            at={w === weekAt ? at : ''} stop={w === shown ? stop : ''} onDay={pick} />
         ))}
       </div>
     </div>
