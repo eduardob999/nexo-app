@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildQuery, directionsUrl, distanceText, findNearby, geoErrorText, haversine, kindOf, nameOf, pickNearest, walkMinutes, type FetchLike, OVERPASS_URLS, PHOTON_URL } from './nearby';
+import { buildQuery, directionsUrl, distanceText, findNearby, findSpot, geoErrorText, haversine, kindOf, nameOf, pickNearest, pickWalk, sightOf, walkMinutes, type FetchLike, OVERPASS_URLS, PHOTON_URL } from './nearby';
 
 const UJI = { lat: 34.8844, lon: 135.8 };
 
@@ -16,11 +16,12 @@ describe('haversine', () => {
 });
 
 describe('buildQuery', () => {
-  it('asks for all four kinds within 1500 m in one query', () => {
+  it('asks for all four kinds within 1500 m, and the walk list within 2000 m, in one query', () => {
     const q = buildQuery(UJI);
     expect(q).toContain('around:1500,34.884400,135.800000');
     for (const t of ['"shop"="convenience"', '"railway"="station"', '"public_transport"="station"', '"amenity"="toilets"', '"amenity"="pharmacy"']) expect(q).toContain(t);
-    expect(q).toContain('out center tags;');
+    expect(q).toContain('around:2000,34.884400,135.800000)["leisure"="park"]');
+    expect(q).toContain('out center tags bb;');
   });
 });
 
@@ -108,8 +109,14 @@ describe('findNearby', () => {
     for (const bad of [full, broken]) {
       const fetchFn = vi.fn<FetchLike>(async (u) => (u === OVERPASS_URLS[0] ? bad : good));
       expect((await findNearby(UJI, fetchFn)).found.pharmacy?.name).toBe('Kusuri');
-      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(fetchFn).toHaveBeenLastCalledWith(OVERPASS_URLS[1], expect.anything());
     }
+  });
+  it('asks a server that answered 502 once more before moving on', async () => {
+    let n = 0;
+    const fetchFn = vi.fn<FetchLike>(async () => (n++ ? good : full));
+    expect((await findNearby(UJI, fetchFn)).found.pharmacy?.name).toBe('Kusuri');
+    expect(fetchFn.mock.calls.map((c) => c[0])).toEqual([OVERPASS_URLS[0], OVERPASS_URLS[0]]);
   });
   it('asks the next server when one is only silent', async () => {
     const fetchFn: FetchLike = (u) => (u === OVERPASS_URLS[0] ? never() : Promise.resolve(good));
@@ -119,8 +126,52 @@ describe('findNearby', () => {
     const got = await findNearby(UJI, async (u) => (isPhoton(u) ? photon : full));
     expect(got.found.station?.name).toBe('黄檗');
     expect(got.unknown).toEqual(['toilet']);
+    expect(got.walkPartial).toBe(true);
   });
   it('gives one plain message when every server fails', async () => {
     await expect(findNearby(UJI, async () => full)).rejects.toThrow(/None of the map servers/);
+  });
+});
+
+describe('pickWalk', () => {
+  const box = (lat: number, lon: number, m: number) => ({ bounds: { minlat: lat - m / 222000, maxlat: lat + m / 222000, minlon: lon, maxlon: lon } });
+  it('puts a known temple and a real park before nearer pocket parks, nearest first', () => {
+    const got = pickWalk([
+      { ...box(34.8846, 135.8, 30), tags: { leisure: 'park', name: '里尻公園' } },
+      { ...box(34.8847, 135.8, 90), tags: { leisure: 'park', name: '城南荘児童公園' } },
+      { ...box(34.8900, 135.8, 280), tags: { leisure: 'park', name: '歴史公園' } },
+      { ...box(34.8890, 135.806, 257), tags: { amenity: 'place_of_worship', religion: 'buddhist', name: '平等院', wikidata: 'Q1' } },
+      { lat: 34.8892, lon: 135.806, tags: { tourism: 'museum', name: '鳳翔館', wikidata: 'Q2' } },
+      { lat: 34.8850, lon: 135.8, tags: { historic: 'memorial', name: '句碑', wikidata: 'Q3' } },
+    ], UJI);
+    expect(got.map((s) => `${s.what} ${s.name}`)).toEqual(['Park 歴史公園', 'Temple 平等院']);
+  });
+  it('keeps at most five and still shows a park among many temples', () => {
+    const temples = Array.from({ length: 9 }, (_, i) => ({ lat: 34.8844 + i * 0.002, lon: 135.8, tags: { amenity: 'place_of_worship', name: `${i}寺`, wikidata: 'Q', heritage: '1' } }));
+    const got = pickWalk([...temples, { ...box(34.8844, 135.81, 80), tags: { leisure: 'park', name: '宇治公園' } }], UJI);
+    expect(got).toHaveLength(5);
+    expect(got.some((s) => s.what === 'Park')).toBe(true);
+  });
+  it('leaves out what has no name or is private', () => {
+    expect(sightOf({ leisure: 'park' })).toBeNull();
+    expect(sightOf({ leisure: 'garden', name: 'x', access: 'private' })).toBeNull();
+  });
+});
+
+describe('findSpot', () => {
+  const f = (name: string | undefined, countrycode: string, lon: number) => ({ geometry: { coordinates: [lon, 35] }, properties: { ...(name ? { name } : {}), city: '京都市', country: countrycode, countrycode } });
+  const answer = (...features: unknown[]): FetchLike => async () => ({ ok: true, status: 200, json: async () => ({ features }) });
+  it('encodes the name, skips a nameless match and says which place it took', async () => {
+    const fetchFn = vi.fn(answer(f(undefined, 'JP', 1), f('嵐山', 'JP', 2)));
+    expect(await findSpot(' 嵐山 ', fetchFn)).toEqual({ lat: 35, lon: 2, label: '嵐山, 京都市, JP' });
+    expect(fetchFn.mock.calls[0]![0]).toContain(`q=${encodeURIComponent('嵐山')}`);
+  });
+  it('prefers Japan over a loose match abroad, but not over an exact one', async () => {
+    expect((await findSpot('Obaku', answer(f('Ogbaku', 'NG', 1), f('黄檗', 'JP', 2)))).lon).toBe(2);
+    expect((await findSpot('paris', answer(f('Paris', 'FR', 1), f('パリ', 'JP', 2)))).lon).toBe(1);
+  });
+  it('tells no match from no answer', async () => {
+    await expect(findSpot('zzz', answer())).rejects.toThrow(/No place found for "zzz"/);
+    await expect(findSpot('x', async () => { throw new Error('offline'); })).rejects.toThrow(/did not answer/);
   });
 });
