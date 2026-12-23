@@ -4,11 +4,11 @@ import { SAVE_TEXT, useSavedText } from './field';
  * The second box beside the draft: he rewrites it in his own words while reading the original, then takes the
  * rewrite as the text before naturalizing. The rewrite is saved as it is typed, and the draft it replaces is kept.
  */
-export function RewriteBox({ saved, before, text, count, onSave, onUse, onRestore, onClose }: {
-  saved: string; before: string | undefined; text: string; count: (t: string) => string;
+export function RewriteBox({ keep, saved, before, text, count, onSave, onUse, onRestore, onClose }: {
+  keep: string; saved: string; before: string | undefined; text: string; count: (t: string) => string;
   onSave: (t: string) => void | Promise<void>; onUse: (rewrite: string) => void; onRestore: (earlier: string) => void; onClose: () => void;
 }) {
-  const { text: value, setText: setValue, state, saver } = useSavedText(saved, onSave, 900, () => document.getElementById('fude-rewrite-text') as HTMLTextAreaElement | null);
+  const { text: value, setText: setValue, state, saver } = useSavedText(keep, saved, onSave, 900, () => document.getElementById('fude-rewrite-text') as HTMLTextAreaElement | null);
   const put = (t: string) => { setValue(t); saver.current?.change(t); saver.current?.blur(); };
   const ready = !!value.trim() && value.trim() !== text.trim();
   return (

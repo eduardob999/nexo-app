@@ -181,7 +181,7 @@ function Answer({ set, item, onAnswer, onCheck, chat, onChat }: { set: HomeworkS
   const req = set.checkRequest;
   const waiting = !!req && (req.status === 'requested' || req.status === 'working');
   const mine = waiting && req?.n === item.n;
-  const { text, setText, state, setState, saver } = useSavedText(item.answer, (t) => onAnswer(set, item, t), 700, () => document.getElementById(`hw-${item.n}`) as HTMLTextAreaElement | null);
+  const { text, setText, state, setState, saver } = useSavedText(`${set.id}-${item.n}`, item.answer, (t) => onAnswer(set, item, t), 700, () => document.getElementById(`hw-${item.n}`) as HTMLTextAreaElement | null);
   return (
     <li className={`hw-item hw-${item.status}`}>
       <label htmlFor={`hw-${item.n}`}><span className="hw-n">{item.n}</span><span className="hw-prompt" lang="ja">{item.prompt || 'No text for this question'}</span></label>
@@ -331,7 +331,7 @@ function AddQuestion({ onAdd }: { onAdd: (n: string, prompt: string) => void }) 
 
 /** One whole text: a big IME-safe field with live counters and the profile's rules underneath. */
 function AssignmentPanel({ doc, text, onSaveReq, onCheck, onClear, hideRequest }: { hideRequest?: boolean | undefined; doc: FudeDoc; text: string; onSaveReq?: Props['onRequirements']; onCheck: () => void; onClear: () => void }) {
-  const box = useField(doc.requirements ?? '', (v) => onSaveReq?.(doc, v));
+  const box = useField(`${doc.id}-request`, doc.requirements ?? '', (v) => onSaveReq?.(doc, v));
   const req = box.value;
   const chk = doc.assignmentCheck;
   const busy = chk?.status === 'requested' || chk?.status === 'working';
@@ -381,7 +381,7 @@ function TranslatePanel({ doc, text, onAsk, onClear, onSaveJa, onCheck, onClearC
   const busy = req?.status === 'requested' || req?.status === 'working';
   const prompt = req?.status === 'ready' && req.items ? translationPrompt(req.text, req.items, { budget: doc.budget, ...(extra ?? {}) }) : '';
   const outdated = !!req && req.status === 'ready' && req.text !== text;
-  const box = useField(doc.translationDraft ?? '', (v) => onSaveJa?.(doc, v));
+  const box = useField(`${doc.id}-ja`, doc.translationDraft ?? '', (v) => onSaveJa?.(doc, v));
   const ja = box.value;
   const one = useOneTap();
   const [skip, setSkip] = useState<number[]>([]);
@@ -455,7 +455,7 @@ function TranslatePanel({ doc, text, onAsk, onClear, onSaveJa, onCheck, onClearC
 function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, onSelection, onClearSelection, onReview, onNote, onBase, onSendBack, flowApi }: { flowApi?: FlowApi | undefined; doc: FudeDoc; notes: Note[]; onSave: (doc: FudeDoc, text: string) => void | Promise<void>; onMode?: ((doc: FudeDoc, mode: DocMode) => void) | undefined; onFacts?: ((doc: FudeDoc, facts: string) => void) | undefined; onRequirements?: Props['onRequirements']; onAssignmentCheck?: Props['onAssignmentCheck']; onClearAssignmentCheck?: Props['onClearAssignmentCheck']; onTranslate?: ((doc: FudeDoc, text: string) => void) | undefined; onClearTranslate?: ((doc: FudeDoc) => void) | undefined; onSaveTranslation?: Props['onSaveTranslation']; onCheckTranslation?: Props['onCheckTranslation']; onClearTranslationCheck?: Props['onClearTranslationCheck']; onSelection?: Props['onSelection'] | undefined; onClearSelection?: Props['onClearSelection'] | undefined; onReview?: ((doc: FudeDoc, profile: unknown, auto?: boolean) => void) | undefined; onBase?: ((doc: FudeDoc, base: string | null) => void) | undefined; onNote?: ((doc: FudeDoc, note: Note, status: Note['status']) => void) | undefined; onSendBack?: ((draftId: string, text: string) => void) | undefined }) {
   const profile = profileById(doc.profile);
   const area = useRef<HTMLTextAreaElement | null>(null);
-  const { text, setText, state, saver } = useSavedText(doc.text, (t) => onSave(doc, t), 900, () => area.current);
+  const { text, setText, state, saver } = useSavedText(`${doc.id}-text`, doc.text, (t) => onSave(doc, t), 900, () => area.current);
   const lint = lintText(text, profile, doc.budget ?? profile.budget);
   const suggest = docMode(doc) === 'suggest';
   const reviewProfile = () => ({ name: profile.name, lang: profile.lang, ...(lint.budget ? { budget: lint.budget } : {}), rules: profile.rules.map((r) => ({ msg: r.msg })), ...(profile.strict ? { strict: true } : {}), ...(profile.reviewNotes ? { notes: profile.reviewNotes } : {}) });
@@ -564,7 +564,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
         onCompositionEnd={(e) => { saver.current?.compositionEnd(e.currentTarget.value); if (live) auto.current?.compositionEnd(e.currentTarget.value); }}
         onBlur={() => saver.current?.blur()} />
       ) : null}
-      {twin ? <RewriteBox saved={rwSaved} before={rwBefore} text={text}
+      {twin ? <RewriteBox keep={`${doc.id}-rewrite`} saved={rwSaved} before={rwBefore} text={text}
         count={(t) => { const c = lintText(t, profile, doc.budget ?? profile.budget); return `${(doc.budget ?? profile.budget)?.unit === 'chars' ? c.chars : c.words} ${c.budget?.unit ?? 'words'}`; }}
         onSave={(t) => saveRw({ rewrite: t })}
         onUse={(r) => { saveRw({ beforeRewrite: text, rewrite: r }); replaceAll(r); }}
@@ -593,7 +593,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
       {onFacts && !flowOn ? (
         <details className="panel hw-context">
           <summary>{doc.facts?.trim() ? 'Facts: claims are checked against this' : 'Facts: add a fact sheet to check claims'}</summary>
-          <LeaveBox className="hw-answer" rows={6} autoCorrect="off" saved={doc.facts ?? ''}
+          <LeaveBox className="hw-answer" rows={6} autoCorrect="off" keep={`${doc.id}-facts`} saved={doc.facts ?? ''}
             placeholder="Paste what you may rely on: lecture notes, a paper's key points, the fact sheet from a search. The reviewer then flags any sentence that says more than this, or something different."
             onSave={(v) => onFacts(doc, v)} />
           <p className="mut">Saved when you leave the box. Changing it re-checks every sentence against the new facts.</p>
@@ -763,7 +763,7 @@ export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs =
         {onContext ? (
           <details className="panel hw-context">
             <summary>Lesson notes for the checker (optional)</summary>
-            <LeaveBox key={open.id} className="hw-answer" lang="ja" rows={3} saved={open.context ?? ''} placeholder="For example: が marks the object of 好き; て-form for requests" onSave={(v) => onContext(open, v)} />
+            <LeaveBox key={open.id} className="hw-answer" lang="ja" rows={3} keep={`${open.id}-context`} saved={open.context ?? ''} placeholder="For example: が marks the object of 好き; て-form for requests" onSave={(v) => onContext(open, v)} />
           </details>
         ) : null}
       </main>

@@ -99,7 +99,7 @@ function CopyBox({ label, text, blocked, note }: { label: string; text: string; 
 
 /** Step 1. The request, as given. Nexo fills it when it opens the card; he can edit or paste his own. */
 export function RequestStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
-  const box = useField(doc.requirements ?? '', (v) => api.requirements(doc, v));
+  const box = useField(`${doc.id}-request`, doc.requirements ?? '', (v) => api.requirements(doc, v));
   const req = box.value;
   const due = dueText(doc.due);
   return (
@@ -194,7 +194,7 @@ export function ContextStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
             return (
               <label key={n} className="flow-own">
                 <b>{n}</b>
-                <LeaveBox className="hw-answer" rows={3} autoCorrect="off" saved={have?.text ?? ''} placeholder="Your own words: what you thought, what you felt, how it relates to your work."
+                <LeaveBox className="hw-answer" rows={3} autoCorrect="off" keep={`${doc.id}-own-${n}`} saved={have?.text ?? ''} placeholder="Your own words: what you thought, what you felt, how it relates to your work."
                   onSave={(v) => { if (v.trim() !== (have?.text ?? '')) saveOwn(n, v); }} />
               </label>
             );
@@ -276,8 +276,8 @@ export function PromptStep({ doc, api, kind }: { doc: FudeDoc; api: FlowApi; kin
 /** Step 5: the style rules and his own opinion notes, both saved on the document and both placed in the draft prompt. */
 function DraftSettings({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
   const shown = styleFor(doc.flow?.style, doc.requirements ?? '');
-  const style = useField(shown, (v) => { if (v.trim() !== shown) api.save(doc, { style: v.trim() }); });
-  const opinion = useField(doc.flow?.opinion ?? '', (v) => api.save(doc, { opinion: v }));
+  const style = useField(`${doc.id}-style`, shown, (v) => { if (v.trim() !== shown) api.save(doc, { style: v.trim() }); });
+  const opinion = useField(`${doc.id}-opinion`, doc.flow?.opinion ?? '', (v) => api.save(doc, { opinion: v }));
   const custom = !!doc.flow?.style?.trim();
   return (
     <section className="panel fude-tool" aria-label="Draft settings">
@@ -298,7 +298,7 @@ function DraftSettings({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
 
 /** Step 4. The Perplexity answer. Saved, and joined with the context into the fact sheet the reviewer checks claims against. */
 export function AnswerStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
-  const box = useField(doc.flow?.research ?? '', (v) => {
+  const box = useField(`${doc.id}-research`, doc.flow?.research ?? '', (v) => {
     api.save(doc, { research: v });
     api.facts(doc, factSheet({ ...(doc.flow ?? {}), research: v }));
   });
@@ -417,10 +417,10 @@ export function NaturalizeStep({ doc, api, text }: { doc: FudeDoc; api: FlowApi;
   const safe = doc.flow?.naturalizeSafe !== false;
   const single = doc.flow?.naturalizeMode === 'single';
   const past = api.pastFinals ?? [];
-  const ex = useField(doc.flow?.naturalizeExample ?? '', (v) => api.save(doc, { naturalizeExample: v }));
+  const ex = useField(`${doc.id}-example`, doc.flow?.naturalizeExample ?? '', (v) => api.save(doc, { naturalizeExample: v }));
   const example = ex.value;
   const prompt = naturalizePrompt(text, safe);
-  const box = useField(doc.flow?.naturalized ?? '', (v) => api.save(doc, { naturalized: v }));
+  const box = useField(`${doc.id}-naturalized`, doc.flow?.naturalized ?? '', (v) => api.save(doc, { naturalized: v }));
   const back = box.value;
   const hunks = useMemo(() => (back.trim() ? diffWords(text, back.trim()) : []), [text, back]);
   const warns = back.trim() ? driftWarnings(text, back.trim()) : [];
@@ -512,7 +512,7 @@ export function EditsBox({ doc, api, text }: { doc: FudeDoc; api: FlowApi; text:
 
 /** Step 8: the header lines the Japanese submission starts with, saved on the document and placed in the translation prompt. */
 export function HeaderBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
-  const box = useField(headerFor(doc.flow), (v) => api.save(doc, { header: v }));
+  const box = useField(`${doc.id}-header`, headerFor(doc.flow), (v) => api.save(doc, { header: v }));
   const h = box.value;
   const open = h.includes('〇〇') || h.includes('YYYY');
   return (

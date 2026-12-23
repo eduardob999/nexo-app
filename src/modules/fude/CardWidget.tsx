@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { SAVE_TEXT, useSavedText } from './field';
 import type { CardLike } from './api';
 import { openForCard } from './api';
+import { isCompose } from './compose';
 import type { FudeDoc } from './documents';
 import { progress, type HomeworkSet } from './model';
 import { lintText, profileById } from './profiles';
@@ -39,13 +40,15 @@ export function FudeCardWidget({ uid, card }: { uid: string; card: CardLike }) {
 
 function DocInline({ uid, doc }: { uid: string; doc: FudeDoc }) {
   const profile = profileById(doc.profile);
-  const { text, setText, state, saver } = useSavedText(doc.text, (t) => saveDocText(uid, doc.id, t, new Date()), 900, () => document.getElementById(`fw-${doc.id}`) as HTMLTextAreaElement | null);
+  // Once dictation has started the composer builds this text, so words typed here would be replaced when it opens.
+  const composed = isCompose(doc) && !!doc.compose?.slots?.length;
+  const { text, setText, state, saver } = useSavedText(`${doc.id}-text`, doc.text, (t) => saveDocText(uid, doc.id, t, new Date()), 900, () => document.getElementById(`fw-${doc.id}`) as HTMLTextAreaElement | null);
   const lint = lintText(text, profile, doc.budget ?? profile.budget);
   const n = lint.budget?.unit === 'chars' ? lint.chars : lint.words;
   return (
     <section className="panel fude-widget col" aria-label="Fude">
       <div className="fude-widget-head"><b>Fude</b><a className="tool-chip" href={`#/homework/${doc.id}`}>Open</a></div>
-      <textarea id={`fw-${doc.id}`} className="hw-answer" rows={5} placeholder="Write here" value={text}
+      <textarea id={`fw-${doc.id}`} className="hw-answer" rows={5} placeholder="Write here" value={text} readOnly={composed}
         onChange={(e) => { setText(e.target.value); saver.current?.change(e.target.value, (e.nativeEvent as InputEvent).isComposing === true); }}
         onCompositionStart={() => saver.current?.compositionStart()}
         onCompositionEnd={(e) => saver.current?.compositionEnd(e.currentTarget.value)}

@@ -81,7 +81,7 @@ function Empty({ onGo }: { onGo: () => void }) {
 function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; onStart: () => void }) {
   const c = doc.compose as Compose;
   const started = !!c.slots?.length;
-  const box = useField(c.draft ?? (started ? '' : doc.text), (v) => capi.save(doc, { draft: v }));
+  const box = useField(`${doc.id}-draft`, c.draft ?? (started ? '' : doc.text), (v) => capi.save(doc, { draft: v }));
   const draft = box.value;
   const ctx = (doc.flow?.contextItems ?? []).filter((i) => i.on).length;
   const start = () => { capi.save(doc, { draft, slots: splitDraft(draft), pieces: {}, keep: [], current: undefined, stage: 'dictate' }); onStart(); };
