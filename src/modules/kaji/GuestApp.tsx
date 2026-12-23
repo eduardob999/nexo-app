@@ -31,16 +31,17 @@ import { TodayScreen } from './TodayScreen';
 import type { KajiActions, KajiData } from './ui';
 import { WeekScreen } from './WeekScreen';
 
-type Tab = 'today' | 'week' | 'lists' | 'money' | 'sleep' | 'house' | 'more';
+type Tab = 'today' | 'week' | 'awards' | 'lists' | 'money' | 'sleep' | 'house' | 'more';
 const NAV: { id: Tab; d: string }[] = [
   { id: 'today', d: 'M4 4h16v16H4zM9 12l2 2 4-4' },
   { id: 'week', d: 'M4 6h16v14H4zM4 11h16M9 3v5M15 3v5' },
+  { id: 'awards', d: 'M12 14a5 5 0 100-10 5 5 0 000 10zM9 13l-2 8 5-3 5 3-2-8' },
   { id: 'lists', d: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01' },
   { id: 'money', d: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9 10c0-1.4 1.3-2 3-2s3 .6 3 2-1.3 1.7-3 2-3 .6-3 2 1.3 2 3 2 3-.6 3-2' },
   { id: 'sleep', d: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z' },
   { id: 'more', d: 'M4 6h16M4 12h16M4 18h10' },
 ];
-const LABEL: Record<Tab, string> = { today: 'today', week: 'week', lists: 'lists', money: 'money', sleep: 'sleep', house: 'house', more: 'more' };
+const LABEL: Record<Tab, string> = { today: 'today', week: 'week', awards: 'awards', lists: 'lists', money: 'money', sleep: 'sleep', house: 'house', more: 'more' };
 
 /** Preview only: `#/preview/guest-today-es-on` shows every guest-action result; without `-on`, the switched-off state. */
 function actionVariant(): 'off' | 'on' {
@@ -63,7 +64,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
   previewLists?: { lists: KList[]; items: KItem[] }; previewLedger?: LedgerEntry[]; previewAsks?: Ask[]; previewHousing?: HAny[];
 }) {
   const [tab, setTab] = useState<Tab>(forced ?? (wantsMoney() ? 'money' : 'today'));
-  const [more, setMore] = useState<'history' | 'balance' | 'stats' | 'chores' | 'settings' | 'house' | 'awards'>('history');
+  const [more, setMore] = useState<'history' | 'balance' | 'stats' | 'chores' | 'settings' | 'house'>('history');
   // House left the bottom bar for Legacy under More (his words, 2026-12-20, nmxvvsfzn2d8); every part opened is counted so the weekly
   // report can see what nobody uses (the miss he named the same day)
   useEffect(() => { onOpen?.(tab === 'more' ? `kaji/more-${more}` : `kaji/${tab}`); }, [tab, more, onOpen]);
@@ -78,18 +79,18 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
         <header className="top"><div><span className="kicker">{data.house.name.toUpperCase()} · {dateLine}</span><h1>{greeting(me?.name ?? '', data.now)}</h1></div></header>
         {tab === 'today' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks, actionPreview: actionVariant(), ...(previewLists ? { previewLists: previewLists.lists } : {}) } : {})} /> : null}
         {tab === 'week' ? <WeekScreen data={data} lang={lang} actions={actions} /> : null}
+        {tab === 'awards' ? <AwardsScreen data={data} lang={lang} /> : null}
         {tab === 'lists' ? <ListsScreen data={data} lang={lang} {...(previewLists ? { preview: previewLists } : {})} /> : null}
         {tab === 'sleep' ? <SleepTab data={data} shared={sleep} recording={recording} /> : null}
         {tab === 'money' ? <MoneyTab data={data} lang={lang} {...(previewLedger ? { preview: previewLedger } : {})} /> : null}
         {tab === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
         {tab === 'more' ? (
           <>
-            {/* Leisure left this row too (nmxwz7p9isfl, 2026-12-21); six parts with Awards (nmxyrste1m3r, 2026-12-22) make two even rows */}
+            {/* Leisure left this row too (nmxwz7p9isfl, 2026-12-21); Awards moved to the bottom bar (nmxyrste1m3r, 2026-12-23) */}
             <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 3 } as React.CSSProperties}>
-              {(['history', 'awards', 'balance', 'stats', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
+              {(['history', 'balance', 'stats', 'chores', 'settings'] as const).map((k) => <button key={k} role="tab" aria-pressed={more === k} onClick={() => setMore(k)} style={{ textTransform: 'none' }}>{t(lang, k === 'history' ? 'historyTab' : k)}</button>)}
             </div>
             {more === 'history' ? <HistoryScreen data={data} actions={actions} lang={lang} /> : null}
-            {more === 'awards' ? <AwardsScreen data={data} lang={lang} /> : null}
             {more === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
             {more === 'chores' ? <ChoresScreen data={data} actions={actions} lang={lang} /> : null}
             {more === 'stats' ? <StatsScreen data={data} lang={lang} /> : null}
@@ -103,7 +104,7 @@ export function GuestView({ data, actions, lang, link, tab: forced, onSignOut, o
           </>
         ) : null}
       </main>
-      <nav className="tabs tabs-6" aria-label="Sections">
+      <nav className="tabs tabs-7" aria-label="Sections">
         {NAV.map((n) => (
           <a key={n.id} href={`#/g/${n.id}`} aria-current={tab === n.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab(n.id); window.scrollTo(0, 0); }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={n.d} /></svg>

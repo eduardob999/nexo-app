@@ -43,7 +43,8 @@ type Tab = 'today' | 'week' | 'history' | 'balance' | 'stats' | 'sleep' | 'chore
 // never used! Let's move it to legacy"). Its data and screen are kept; only the tab is gone. Stats is new the same day.
 // Leisure left the row (his words, 2026-12-21, nmxwz7p9isfl: "the leisure tab in kaji is very useless, keep what you need from it to
 // yourself"). leisure.ts and the free-games feed stay for Nexo; nothing they logged is deleted. Eight tabs, two even rows (nav.css).
-const TABS: Tab[] = ['today', 'balance', 'stats', 'sleep', 'chores', 'lists', 'money', 'more'];
+// Awards came out of More (his words, 2026-12-23, nmxyrste1m3r: "place them at somewhere more accessible, not so nested"). Nine tabs, three even rows.
+const TABS: Tab[] = ['today', 'balance', 'stats', 'awards', 'sleep', 'chores', 'lists', 'money', 'more'];
 
 /** Kaji is English only. */
 export function initialLang(): Lang {
@@ -59,16 +60,16 @@ export function KajiView({ data, actions, lang, link, tab: forced, onOpen, sleep
   return (
     <main className="screen kaji">
       <header className="top"><div><span className="kicker">KAJI</span><h1>{t(lang, 'kajiSub')}</h1></div></header>
-      <div className="seg kaji-tabs kaji-nav" role="tablist">
+      <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 3 } as React.CSSProperties}>
         {TABS.map((k) => {
-          const on = tab === k || (k === 'today' && tab === 'week') || (k === 'more' && (tab === 'history' || tab === 'house' || tab === 'awards'));
+          const on = tab === k || (k === 'today' && tab === 'week') || (k === 'more' && (tab === 'history' || tab === 'house'));
           return <button key={k} role="tab" aria-pressed={on} onClick={() => setTab(k)} style={{ textTransform: 'none' }}>{t(lang, k)}</button>;
         })}
       </div>
       {tab === 'today' || tab === 'week' ? <TodayScreen data={data} actions={actions} lang={lang} {...(previewAsks ? { askPreview: previewAsks } : {})} /> : null}
       {tab === 'today' || tab === 'week' ? <><h2 className="kaji-week-head">{t(lang, 'thisWeek')}</h2><WeekScreen data={data} lang={lang} actions={actions} merged /></> : null}
       {tab === 'history' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('more')}>{t(lang, 'backToMore')}</button></div><HistoryScreen data={data} actions={actions} lang={lang} /></> : null}
-      {tab === 'awards' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('more')}>{t(lang, 'backToMore')}</button></div><AwardsScreen data={data} lang={lang} /></> : null}
+      {tab === 'awards' ? <AwardsScreen data={data} lang={lang} /> : null}
       {tab === 'balance' ? <BalanceScreen data={data} lang={lang} /> : null}
       {tab === 'stats' ? <StatsScreen data={data} lang={lang} /> : null}
       {tab === 'sleep' ? <SleepTab data={data} shared={sleep} /> : null}
@@ -77,7 +78,7 @@ export function KajiView({ data, actions, lang, link, tab: forced, onOpen, sleep
       {tab === 'money' ? <MoneyTab data={data} lang={lang} {...(previewLedger ? { preview: previewLedger } : {})} /> : null}
       {tab === 'house' ? <div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('more')}>{t(lang, 'backToMore')}</button></div> : null}
       {tab === 'house' ? <HousingScreen data={data} actions={actions} lang={lang} {...(previewHousing ? { preview: previewHousing } : {})} /> : null}
-      {tab === 'more' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('history')}>{t(lang, 'moreHistory')}</button> <button type="button" className="chip-btn" onClick={() => setTab('awards')}>{t(lang, 'awards')}</button></div><SettingsScreen data={data} actions={actions} lang={lang} link={link} />
+      {tab === 'more' ? <><div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('history')}>{t(lang, 'moreHistory')}</button></div><SettingsScreen data={data} actions={actions} lang={lang} link={link} />
         <h2 className="group-title">{t(lang, 'legacy')}</h2><p className="mut kaji-line">{t(lang, 'legacyAbout')}</p>
         <div className="kaji-more-nav"><button type="button" className="chip-btn" onClick={() => setTab('house')}>{t(lang, 'openHouse')}</button></div></> : null}
     </main>

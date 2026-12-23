@@ -47,19 +47,22 @@ export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null |
             </p>
           ) : null}
           {s.weather?.days.length ? (
-            <table className="wx">
-              <thead><tr><th scope="col">Day</th><th scope="col">Air</th><th scope="col">Feels</th><th scope="col">Rain</th></tr></thead>
-              <tbody>
-                {s.weather.days.map((d) => (
-                  <tr key={d.date}>
-                    <th scope="row">{d.label}</th>
-                    <td>{d.air}<small>{d.text}</small></td>
-                    <td><b>{d.feels || '?'}</b></td>
-                    <td className={d.wet ? 'wet' : d.chance ? '' : 'mut'}>{d.rain.split(', ').map((r) => <span key={r} className="wx-run">{r}</span>)}{d.chance ? <small>{d.chance}</small> : null}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="wx">
+              {s.weather.days.map((d) => (
+                <details key={d.date} className={`wx-day ${d.label === 'Today' ? 'today' : ''} ${d.wet ? 'wet' : ''}`}>
+                  <summary>
+                    <span className="wx-label">{d.label}</span>
+                    <span className="wx-feels">{d.feels ? <><small>feels</small> {d.feels}</> : d.air}</span>
+                    <span className={`wx-rain ${d.wet ? 'wet' : d.chance ? 'maybe' : ''}`}>{d.wet ? `Rain ${d.chance}` : d.chance ? 'Maybe rain' : 'Dry'}</span>
+                  </summary>
+                  <div className="wx-more">
+                    {d.chance ? <p><small>Rain hours</small>{d.rain.replace('maybe ', '').split(', ').map((r) => <b key={r} className="wx-run">{r}</b>)}</p> : null}
+                    <p><small>Sky</small>{d.text}</p>
+                    <p><small>Air</small>{d.air}</p>
+                  </div>
+                </details>
+              ))}
+            </div>
           ) : null}
           {s.gear.known ? (
             <>

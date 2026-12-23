@@ -330,12 +330,18 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .strip-row .lab { font: 600 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
 .strip-row .bad { color: var(--now); } .strip-row .now { color: var(--accent); font-weight: 600; }
 .strip-events { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 15px; }
-/* forecast table (nmxyqgs6eytn): one row a day, air, felt temperature and rain hours */
-.wx { width: 100%; margin: 10px 0 2px; border-collapse: collapse; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.wx th, .wx td { padding: 6px 8px 6px 0; text-align: left; vertical-align: top; font-weight: 400; } .wx tr > :last-child { padding-right: 0; }
-.wx thead th { padding: 0 8px 2px 0; font: 600 12px var(--mono); color: var(--muted); }
-.wx tbody th { font-weight: 600; white-space: nowrap; } .wx tbody tr { border-top: 1px solid var(--line); }
-.wx-run { display: block; white-space: nowrap; } .wx small { display: block; font-size: 12px; color: var(--muted); } .wx .wet { color: var(--prep); font-weight: 600; }
+/* forecast (nmxyqgs6eytn): one line a day that opens. Felt temperature is the large figure, rain is the highlight. */
+.wx { margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
+.wx-day { border-top: 1px solid var(--line); }
+.wx-day summary { display: grid; grid-template-columns: 5.5em 1fr auto; align-items: center; gap: 8px; min-height: 44px; }
+.wx-label { font-size: 14px; font-weight: 600; white-space: nowrap; } .wx-label::before { content: '\25B8'; display: inline-block; width: 1em; color: var(--muted); }
+.wx-day[open] .wx-label::before { content: '\25BE'; }
+.wx-feels { font-size: 18px; font-weight: 700; } .wx-feels small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.wx-day.today .wx-feels { font-size: 24px; } .wx-day.today .wx-label { font-size: 16px; }
+.wx-rain { font-size: 13px; color: var(--muted); white-space: nowrap; padding: 2px 8px; border-radius: 10px; }
+.wx-rain.maybe { color: var(--prep); } .wx-rain.wet { background: var(--prep); color: var(--bg); font-weight: 700; }
+.wx-more { padding: 0 0 8px 1em; font-size: 14px; } .wx-more p { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0; }
+.wx-more small { width: 6em; color: var(--muted); font-size: 12px; } .wx-run { white-space: nowrap; }
 /* clipboard (nmxyp0oln1rs) */
 .clipboard { margin: 12px 8px 0; padding: 12px 16px; background: var(--surface); border: 1px solid var(--edge); border-radius: 18px; }
 .clipboard h2 { margin: 0; font-size: 16px; } .clip + .clip { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--edge); }
@@ -1002,6 +1008,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji-nolog { text-align: center; margin: 12px 0 0; } .kaji-form { display: grid; gap: 12px; }
 
 /* Kaji: the shared-house search (HousingScreen.tsx) */
+.tabs-7 { grid-template-columns: repeat(7, 1fr); left: 8px; right: 8px; } .tabs-7 a { padding-left: 0; padding-right: 0; font-size: 10.5px; }
 .tabs-6 { grid-template-columns: repeat(6, 1fr); } .tabs-6 a { padding-left: 1px; padding-right: 1px; font-size: 11px; }
 .kaji-hs-risk { padding: 12px 16px; border-color: #d9822b; background: color-mix(in srgb, #d9822b 12%, var(--surface)); } .kaji-hs-risk b { color: #a85a12; } .kaji-hs-risk p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .kaji-hs-risk b { color: #f0a85a; } }

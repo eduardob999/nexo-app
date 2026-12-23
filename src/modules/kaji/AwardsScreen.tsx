@@ -81,6 +81,7 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
   const [saved, setSaved] = useState<Award[] | null>(null);
   const [lists, setLists] = useState<AwardLists>({});
   const [drawing, setDrawing] = useState<string | null>(null);
+  const [part, setPart] = useState<'winners' | 'rules' | 'prizes'>('winners');
   const [failed, setFailed] = useState(false);
   useEffect(() => watchAwards(hid, setSaved), [hid]);
   useEffect(() => watchAwardLists(hid, setLists), [hid]);
@@ -105,10 +106,12 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
   const prizes = lists.prizes ?? DEFAULT_PRIZES;
   return (
     <>
-      <h2 className="group-title">{t(lang, 'winners')}</h2>
+      <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 3 } as React.CSSProperties}>
+        {(['winners', 'rules', 'prizes'] as const).map((k) => <button key={k} role="tab" aria-pressed={part === k} onClick={() => setPart(k)} style={{ textTransform: 'capitalize' }}>{t(lang, k)}</button>)}
+      </div>
       {failed ? <p className="aw-fail" role="alert">{t(lang, 'awardFailed')}</p> : null}
-      {saved && !rows.length ? <p className="empty">{t(lang, 'noWinners')}</p> : null}
-      {saved ? rows.map(({ p, a }) => (
+      {part === 'winners' && saved && !rows.length ? <p className="empty">{t(lang, 'noWinners')}</p> : null}
+      {part !== 'winners' ? null : saved ? rows.map(({ p, a }) => (
         <div key={p.id} className={`panel aw-panel aw-${p.kind}`}>
           <div className="aw-head">
             {a?.medal?.startsWith('data:image/png') ? <img src={a.medal} width="84" height="84" alt={`${t(lang, 'medalBy')} ${name(a.medalBy)}`} /> : null}
@@ -135,8 +138,8 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
           </div> : null}
         </div>
       )) : <p className="empty">{t(lang, 'loading')}</p>}
-      <EditableList lang={lang} title={t(lang, 'rules')} about={t(lang, 'rulesAbout')} items={lists.rules ?? DEFAULT_RULES} onSave={(rules) => run(saveAwardLists(hid, { rules }))} />
-      <EditableList lang={lang} title={t(lang, 'prizes')} about={t(lang, lists.prizes ? 'prizesAbout' : 'prizesProposed')} items={prizes} onSave={(x) => run(saveAwardLists(hid, { prizes: x }))} />
+      {part === 'rules' ? <EditableList lang={lang} title={t(lang, 'rules')} about={t(lang, 'rulesAbout')} items={lists.rules ?? DEFAULT_RULES} onSave={(rules) => run(saveAwardLists(hid, { rules }))} /> : null}
+      {part === 'prizes' ? <EditableList lang={lang} title={t(lang, 'prizes')} about={t(lang, lists.prizes ? 'prizesAbout' : 'prizesProposed')} items={prizes} onSave={(x) => run(saveAwardLists(hid, { prizes: x }))} /> : null}
     </>
   );
 }
