@@ -1,8 +1,10 @@
+import { unescaped } from '../useHash';
+
 /** The part of a screen an address asks for: `#/drafts/<id>` is one draft, `#/browse/<part>` one block of Browse. */
 export function revealId(hash: string): string | null {
   const m = /^#\/(drafts|browse)\/([^/?]+)/.exec(hash);
   if (!m) return null;
-  return `${m[1] === 'drafts' ? 'draft' : 'browse'}-${decodeURIComponent(m[2] as string)}`;
+  return `${m[1] === 'drafts' ? 'draft' : 'browse'}-${unescaped(m[2] as string)}`;
 }
 
 /** Scroll to it once it is on the page (the screen may still be loading), opening the fold it sits in, and mark it briefly. */

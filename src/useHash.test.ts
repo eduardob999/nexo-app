@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { parseHash } from './useHash';
 
 describe('parseHash', () => {
+  it('survives a cut-off link', () => {
+    expect(parseHash('#/card/%E0%A4%A')).toEqual({ name: 'card', id: '%E0%A4%A' });
+    expect(parseHash('#/kaji/%')).toEqual({ name: 'kaji', id: '%' });
+  });
   it('defaults to today', () => {
     expect(parseHash('')).toEqual({ name: 'today' });
     expect(parseHash('#/')).toEqual({ name: 'today' });

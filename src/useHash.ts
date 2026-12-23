@@ -19,9 +19,14 @@ export type Route =
   | { name: 'kaji'; id?: string }
   | { name: 'card'; id: string };
 
+/** A broken escape in an old or cut-off link is taken as it stands; decodeURIComponent throws, which took the whole app down. */
+export function unescaped(s: string): string {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+
 export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  if (parts[0] === 'card' && parts[1]) return { name: 'card', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'card' && parts[1]) return { name: 'card', id: unescaped(parts[1]) };
   if (parts[0] === 'nexo') return { name: 'nexo' };
   if (parts[0] === 'drafts') return { name: 'drafts' };
   if (parts[0] === 'upcoming') return { name: 'upcoming' };
@@ -36,8 +41,8 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'web') return { name: 'web' };
   if (parts[0] === 'sleep') return { name: 'sleep' };
   if (parts[0] === 'study') return { name: 'study' };
-  if (parts[0] === 'homework') return parts[1] ? { name: 'homework', id: decodeURIComponent(parts[1]) } : { name: 'homework' };
-  if (parts[0] === 'kaji') return parts[1] ? { name: 'kaji', id: decodeURIComponent(parts[1]) } : { name: 'kaji' };
+  if (parts[0] === 'homework') return parts[1] ? { name: 'homework', id: unescaped(parts[1]) } : { name: 'homework' };
+  if (parts[0] === 'kaji') return parts[1] ? { name: 'kaji', id: unescaped(parts[1]) } : { name: 'kaji' };
   return { name: 'today' };
 }
 
