@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePersisted } from './persist';
 import type { Relay } from './types';
 
 interface Props {
@@ -21,7 +22,7 @@ async function copy(text: string): Promise<boolean> {
 function RelayCard({ relay, onAnswer, onClose, mode }: { relay: Relay } & Omit<Props, 'relays'>) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer] = usePersisted(`relay-${relay.id}`);
   return (
     <li className="relay">
       <button className="relay-head" aria-expanded={open} onClick={() => setOpen(!open)}>

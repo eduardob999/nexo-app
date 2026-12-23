@@ -1,7 +1,7 @@
 import { draftName } from './draftorder';
 import { onEnterSend } from './enterkey';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { usePersisted } from './persist';
+import { storedDraft, usePersisted } from './persist';
 import { markSeen } from './seen';
 import type { Card, CardCall, CardFile, Draft, Entry } from './types';
 import { calendarLabel, cardTags, holidayLine, placeLabel, placeUrl, priorityLabel, tagKey } from './cardmeta';
@@ -106,6 +106,8 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
   const [drive, setDrive] = useState(driveReady());
   const [busy, setBusy] = useState('');
   const [text, setText] = usePersisted(`reply-${card.id}`);
+  const latest = useRef(text);
+  latest.current = text;
   // Call Nexo is a plain button, never a toggle (nmxo90hic4u9: "it seems to be a toggle but in fact I just want a
   // button"). One press sends what he typed and Nexo answers in this thread like the live chat; the thread itself
   // shows the progress, so the button never changes its label or look.
@@ -165,10 +167,12 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
       // Each file announces itself on the card once it has arrived (it may be minutes later if Google needs a tap).
       // What he typed goes now, together with the links of any file that has already arrived.
       const links = (done ?? []).map((d) => `${d.name}: ${d.url}`).join('\n');
-      const typed = text.trim();
+      // If he went on typing meanwhile, the message is not finished: it stays in the box, and he sends it.
+      const same = storedDraft(`reply-${card.id}`, latest.current).trim() === text.trim();
+      const typed = same ? text.trim() : '';
       const msg = [typed, links ? `Attached:\n${links}` : ''].filter(Boolean).join('\n\n');
       if (msg) onReply(msg);
-      setText('');
+      if (typed) setText('');
     }, (e: unknown) => { setBusy(e instanceof Error ? e.message : 'Upload failed'); setDrive(driveReady()); });
   };
   const pasteButton = () => {
@@ -346,8 +350,8 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
           <section className="join-pane" aria-label="Attach a photo or file" ref={intoView}>
             {drive ? (
               <>
-                <label className="chip-btn">Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files)} /></label>
-                <label className="chip-btn">Choose photos or files<input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => pick(e.target.files)} /></label>
+                <label className="chip-btn">Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; }} /></label>
+                <label className="chip-btn">Choose photos or files<input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; }} /></label>
               </>
             ) : (
               <button className="act-ink" onClick={() => { setBusy('Opening Google'); connectDrive().then(() => { setDrive(true); setBusy(''); }, (e: unknown) => setBusy(e instanceof Error ? e.message : 'Could not connect')); }}>Connect Google Drive</button>

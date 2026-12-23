@@ -46,8 +46,8 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', 
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [drive, setDrive] = useState(driveReady());
   const [msg, setMsg] = useState('');
-  const [listOn, setListOn] = useState(false);
-  const [list, setList] = useState('');
+  const [list, setList] = usePersisted('add-list');
+  const [listOn, setListOn] = useState(!!list);
   const urls = useMemo(() => files.map((f) => (f.type.startsWith('image/') ? URL.createObjectURL(f) : '')), [files]);
   useEffect(() => () => urls.forEach((u) => { if (u) URL.revokeObjectURL(u); }), [urls]);
   const pick = (list: FileList | File[] | null) => {
@@ -72,6 +72,7 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', 
     if (files.length > 0) warmDrive();
     // The text is spent once the card exists, so it must not come back the next time the sheet opens.
     setText('');
+    setList('');
     onAdd(title, forWho, due, prio, files, listOn ? checklistLines(list) : [], callNow && forWho === 'nexo');
     onClose();
   };
