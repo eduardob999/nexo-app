@@ -1,0 +1,37 @@
+/* The computer layout, from 1100 px. Desk.tsx sets data-desk: 1 is the sidebar and one screen, 2 has the card list too. */
+:root[data-desk] { --side-w: 224px; --main-l: var(--side-w); }
+:root.eco[data-desk] { --eco-nav-height: 0px; }
+:root[data-desk='2'] { --list-w: clamp(400px, 34vw, 540px); --main-l: calc(var(--side-w) + var(--list-w)); }
+[data-desk] body { padding-left: var(--main-l); }
+.side { position: fixed; inset: 0 auto 0 0; z-index: 20; width: 224px; box-sizing: border-box; padding: 16px 12px; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 4px; background: var(--surface); border-right: 1px solid var(--edge); }
+.side kbd, .keys kbd, .desk-empty kbd { min-width: 20px; padding: 2px 6px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 6px; font: 500 12px/1.2 var(--mono); text-align: center; }
+.side > * { flex: none; }
+.side-new, .side-find, .side-help { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: 500 14.5px var(--sans); text-align: left; cursor: pointer; }
+.side-new { background: var(--accent); color: var(--on-accent); font-weight: 600; } .side-new kbd { border-color: currentColor; opacity: .8; }
+.side-find { background: var(--chip); color: var(--muted); margin-bottom: 8px; }
+.side :is(.side-new, .side-find, .side-help) kbd { margin-left: auto; }
+.side-help { margin-top: auto; color: var(--muted); font-size: 13.5px; }
+.side-group { display: grid; gap: 1px; padding-bottom: 10px; }
+.side-group h2 { margin: 6px 10px 4px; color: var(--muted); font: 600 12.5px var(--sans); }
+.side-link { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 9px; color: var(--ink); font-size: 14.5px; font-weight: 500; text-decoration: none; }
+.side-link svg { flex: none; color: var(--muted); } .side-link span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-link b { font: 600 12.5px var(--mono); color: var(--muted); }
+.side-link[aria-current='page'] { background: var(--chip); font-weight: 650; } .side-link[aria-current='page'] svg { color: var(--accent); }
+@media (hover: hover) { .side-link:hover, .side-help:hover { background: var(--chip); } .desk-list li[data-card]:hover { background: color-mix(in srgb, var(--accent-tint) 45%, transparent); } }
+.desk-list { position: fixed; inset: 0 auto 0 var(--side-w); width: var(--list-w); box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; background: var(--bg); border-right: 1px solid var(--edge); }
+.desk-list .row-main { cursor: pointer; }
+[data-desk] .screen { padding-bottom: 48px; }
+[data-desk='1'] .screen:not(.center) { max-width: 760px; }
+[data-desk] .screen.hw.twin-open { max-width: 1240px; } [data-desk] .screen.cmp { max-width: 1040px; }
+[data-desk='2'] .desk-main > .screen { max-width: 760px; }
+[data-desk] .thread { padding-bottom: 240px; }
+[data-desk] :is(.reply-bar, .talk-bar, .web) { left: var(--main-l); }
+[data-desk] .reply-bar { max-width: 760px; }
+[data-desk] .web { bottom: 0; }
+[data-desk] .toasts { left: calc(var(--main-l) + (100vw - var(--main-l)) / 2); bottom: 24px; }
+[data-desk='2'] .toasts { left: calc(var(--side-w) + var(--list-w) / 2); }
+[data-desk] .thread .to-latest { left: calc(var(--main-l) + (100vw - var(--main-l)) / 2); }
+[data-desk] :is(.tabs, .fab, .find-btn) { display: none; }
+.desk-empty { min-height: 100dvh; display: grid; place-content: center; gap: 4px; text-align: center; color: var(--muted); font-size: 15px; } .desk-empty p { margin: 0; } .desk-empty b { color: var(--ink); font-size: 17px; }
+.keys-box { padding: 4px 24px 24px; display: grid; gap: 16px; } .keys-title { margin: 0; font-size: 20px; } .keys { margin: 0; display: grid; gap: 10px; } .keys div { display: grid; grid-template-columns: 84px 1fr; align-items: baseline; } .keys dd { margin: 0; font-size: 15px; }
+@media print { .side, .desk-list { display: none; } [data-desk] body { padding-left: 0; } }

@@ -21,6 +21,7 @@ import { nexoSection } from './nexo';
 import { FIND_EVENT, openFind } from './find/FindButton';
 import { goTo, reveal, revealId } from './find/reveal';
 import { goBack, screenKey } from './nav';
+import { isList, listHref, useWide, type ListName } from './desk/wide';
 import { MoveScreen } from './ui/Move';
 import { noteRecent } from './recent';
 import { whenText } from './later';
@@ -41,7 +42,7 @@ import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
 import { Today } from './Today';
 import type { Card, CardCall, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
-import { useRoute } from './useHash';
+import { useRoute, type Route } from './useHash';
 import { VOICE_EVENT, voiceOpen as voiceFlag } from './voice/flag';
 import type { VoiceNote, VoiceTarget } from './voice/core';
 import type { Take } from './voice/recorder';
@@ -71,6 +72,8 @@ function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): Co
 /** Loaded while Today is idle (below), so a tap on + does not wait for it. */
 const loadAddSheet = () => import('./AddSheet').then((m) => m.AddSheet);
 const AddSheet = lazyScreen(loadAddSheet);
+const Desk = lazyScreen(() => import('./desk/Desk').then((m) => m.Desk));
+const DeskEmpty = lazyScreen(() => import('./desk/Desk').then((m) => m.DeskEmpty));
 const VoiceSheet = lazyScreen(() => import('./voice/VoiceSheet').then((m) => m.VoiceSheet));
 const VoiceTray = lazyScreen(() => import('./voice/VoiceTray').then((m) => m.VoiceTray));
 const VoiceEdit = lazyScreen(() => import('./voice/VoiceEdit').then((m) => m.VoiceEdit));
@@ -125,14 +128,14 @@ function SignIn({ error, onSignIn }: { error: string; onSignIn: () => void }) {
 }
 
 /** A card that is not among the open ones: read it directly, so a finished card's thread opens and can be reopened. */
-function ClosedThread({ uid, id, drafts, fromCache }: { uid: string; id: string; drafts: Draft[]; fromCache: boolean }) {
+function ClosedThread({ uid, id, drafts, fromCache, onBack = goBack }: { onBack?: () => void; uid: string; id: string; drafts: Draft[]; fromCache: boolean }) {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   useEffect(() => { setCard(undefined); return watchCard(uid, id, setCard); }, [uid, id]);
-  if (card) return <ThreadView key={card.id} uid={uid} card={card} drafts={drafts} />;
+  if (card) return <ThreadView key={card.id} uid={uid} card={card} drafts={drafts} onBack={onBack} />;
   return <main className="screen center"><p className="notice">{card === undefined ? 'Loading' : fromCache ? 'This card is not saved on this phone. It opens when there is a connection.' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
-function ThreadView({ uid, card, drafts, onDone, onMove, onVoice }: { uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
+function ThreadView({ uid, card, drafts, onDone, onMove, onVoice, onBack = goBack }: { onBack?: () => void; uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   useEffect(() => watchEntries(uid, card.id, setEntries, (e) => console.warn('[entries]', e)), [uid, card.id]);
   const [pics, setPics] = useState<CardFile[]>([]);
@@ -144,7 +147,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove, onVoice }: { uid: strin
   return (
     <CardScreen card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
       widget={<><WebAsk uid={uid} cardId={card.id} />{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
-      onBack={goBack}
+      onBack={onBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
       onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
@@ -208,6 +211,10 @@ function OwnerApp() {
   const [syncCache, setSyncCache] = useState<{ cache: boolean; since: number }>({ cache: true, since: Date.now() });
   const [clock, setClock] = useState(() => Date.now());
   const route = useRoute();
+  const wide = useWide();
+  /** At a computer: the list a card opened from stays beside it. */
+  const lastList = useRef<ListName>('today');
+  if (isList(route.name)) lastList.current = route.name;
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const [prefersDark, setPrefersDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
   useEffect(() => {
@@ -452,9 +459,10 @@ function OwnerApp() {
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
   const barTab = ['nexo', 'search', 'shelf', 'trips', 'notes', 'sleep', 'homework', 'study'].includes(route.name) ? 'browse' : route.name;
-  const tabBar = (
-    <TabBar todayCount={cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length}
-        browseCount={cards.filter((c) => c.for === 'nexo' && ['nexo', 'close'].includes(nexoSection(c, new Date()))).length + answeredRelays.length} current={barTab} draftCount={drafts.filter((d) => d.status !== 'sent').length} />
+  const todayCount = cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length;
+  const draftCount = drafts.filter((d) => d.status !== 'sent').length;
+  const tabBar = wide ? null : (
+    <TabBar todayCount={todayCount} browseCount={cards.filter((c) => c.for === 'nexo' && ['nexo', 'close'].includes(nexoSection(c, new Date()))).length + answeredRelays.length} current={barTab} draftCount={draftCount} />
   );
 
   const checkMail = () => { void callNexo(user.uid); void requestMailCheck(user.uid); flash('Nexo called, mail check included'); };
@@ -486,17 +494,27 @@ function OwnerApp() {
   // Messages, the search and the Add sheet sit beside the screen, not in it, so a change of screen does not take them away.
   const shell = (screen: ReactNode) => <><ToastHost />{voiceOn ? <Suspense fallback={null}><VoiceTray uid={user.uid} onEdit={setFixing} onEmpty={voiceEmpty} /></Suspense> : null}{screen}{addSheet}{voiceUi}{findSheet}{moving ? <Suspense fallback={null}><LaterSheet card={moving} now={new Date()} onMove={(due) => move(moving, due)} onClose={() => setMoving(null)} /></Suspense> : null}</>;
 
-  if (route.name === 'web') return shell(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);
+  /** At a computer every screen sits in the same frame: sidebar, the card list when there is one, and the rest. */
+  const byId = (id: string, go: (c: Card) => void) => { const c = cards.find((x) => x.id === id); if (c) go(c); };
+  const frame = (screen: ReactNode, list?: { name: ListName; body: ReactNode; open: string | null }) => (wide ? shell(
+    <Suspense fallback={<Loading />}>
+      <Desk uid={user.uid} cards={cards} memos={memos.length} counts={{ today: todayCount, drafts: draftCount }} current={list ? list.name : route.name === 'kaji' && route.id ? `kaji/${route.id}` : route.name}
+        onNew={() => setAdding(true)} onDone={(id) => byId(id, done)} onLater={(id) => byId(id, setMoving)}
+        {...(list ? { list: list.body, listKey: list.name, back: listHref(list.name), open: list.open } : {})}>{screen}</Desk>
+    </Suspense>) : shell(screen));
+  const confirmBox = confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null;
+  const backToList = wide ? { onBack: () => { window.location.hash = listHref(lastList.current); } } : {};
+  const cardScreen = card ? <ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} {...backToList} />
+    : route.name === 'card' ? <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} {...backToList} /> : null;
+
+  if (route.name === 'web') return frame(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);
 
   if (route.name === 'chat') {
-    return shell(<MoveScreen key="chat"><Suspense fallback={<Loading />}><Chat msgs={chat} onBack={goBack} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense></MoveScreen>);
+    return frame(<MoveScreen key="chat"><Suspense fallback={<Loading />}><Chat msgs={chat} onBack={goBack} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense></MoveScreen>);
   }
 
-  if (route.name === 'card') {
-    return shell(<><MoveScreen key={`card:${route.id}`}>{card ? <ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} /> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />}</MoveScreen>{card && confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</>);
-  }
+  if (route.name === 'card' && !wide) return shell(<><MoveScreen key={`card:${route.id}`}>{cardScreen}</MoveScreen>{card ? confirmBox : null}</>);
 
-  const tab = route.name;
   const withDraft = new Set(drafts.filter((d) => d.status !== 'sent').map((d) => d.linkedNote ?? ''));
   // The sync service writes a heartbeat every minute. Five minutes without one means changes made here
   // are saved but not reaching Nexo, and the screen should say so rather than look healthy.
@@ -505,13 +523,7 @@ function OwnerApp() {
   const syncLate = syncAt !== undefined && (syncCache.cache
     ? clock - syncCache.since > 20_000
     : syncAt === null || clock - syncAt > 5 * 60_000);
-  return shell(
-    <>
-      <UpdateBar />
-      <PendingUploads />
-      {sky ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
-      {syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : <OutboxLine info={outbox} now={clock} />}
-      <MoveScreen key={screenKey(route)}>
+  const screenOf = (tab: Route['name']) => (
       <Suspense fallback={<Loading />}>
       {tab === 'notes' ? (
         <Notes memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} />
@@ -581,15 +593,24 @@ function OwnerApp() {
           onDone={done} onLater={setMoving} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
       )}
       </Suspense>
-      </MoveScreen>
-      {tab === 'today' ? (
+  );
+  const listed: ListName | null = !wide ? null : route.name === 'card' ? lastList.current : isList(route.name) ? route.name : null;
+  return frame(
+    <>
+      <UpdateBar />
+      <PendingUploads />
+      {sky ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
+      {syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : <OutboxLine info={outbox} now={clock} />}
+      {listed ? <MoveScreen key={route.name === 'card' ? `card:${route.id}` : 'none'}>{cardScreen ?? <DeskEmpty n={cards.filter((c) => c.for === (listed === 'nexo' ? 'nexo' : 'you')).length} />}</MoveScreen>
+        : <MoveScreen key={screenKey(route)}>{screenOf(route.name)}</MoveScreen>}
+      {route.name === 'today' && !wide ? (
         <label className="fab fab-camera" aria-label="Add a photo card">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
           <input className="sr" type="file" accept="image/*" capture="environment" onClick={() => warmDrive()}
             onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length > 0) setAddingShared({ files, text: '' }); }} />
         </label>
       ) : null}
-      {tab === 'today' ? (
+      {route.name === 'today' && !wide ? (
         <button className="fab" aria-label="Add a task" title="Hold for a voice note" onContextMenu={(e) => e.preventDefault()}
           onPointerDown={() => { const h = holdPlus.current; h.fired = false; window.clearTimeout(h.timer); h.timer = window.setTimeout(() => { h.fired = true; navigator.vibrate?.(15); setSpeaking('card'); }, 450); }}
           onPointerUp={() => window.clearTimeout(holdPlus.current.timer)} onPointerLeave={() => window.clearTimeout(holdPlus.current.timer)} onPointerCancel={() => window.clearTimeout(holdPlus.current.timer)}
@@ -618,9 +639,9 @@ function OwnerApp() {
           }} /></Suspense>
       ) : null}
       {addingShared ? <Suspense fallback={null}><AddSheet cards={cards} initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={saveNew} /></Suspense> : null}
-      {confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard"
-        onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}
+      {confirmBox}
     </>,
+    listed ? { name: listed, body: screenOf(listed), open: route.name === 'card' ? route.id : null } : undefined,
   );
 }
 

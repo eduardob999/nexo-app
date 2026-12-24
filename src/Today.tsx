@@ -257,7 +257,7 @@ function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickRe
   const swipe = useSwipe({ onRight: () => onDone(card), onLeft: () => onLater(card), leaves: !hasDraft, off: pick.selecting });
   const approaching = !!heat && (heat.level === 'soon' || heat.level === 'critical' || heat.level === 'overdue');
   return (
-    <li {...swipe} className={`row swipes band-${band}${ringClass(card)}${heat ? ` heat-${heat.level}` : ''}${approaching ? ' approaching' : ''}${isNewCard(card) ? ' is-new' : ''}${pick.picked ? ' picked' : ''}`}>
+    <li {...swipe} data-card={card.id} className={`row swipes band-${band}${ringClass(card)}${heat ? ` heat-${heat.level}` : ''}${approaching ? ' approaching' : ''}${isNewCard(card) ? ' is-new' : ''}${pick.picked ? ' picked' : ''}`}>
       <SwipeHints />
       {pick.selecting
         ? <input type="checkbox" className="pickbox" checked={pick.picked} aria-label={`Select: ${title}`} onChange={() => pick.onPick(card)} />

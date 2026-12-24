@@ -71,7 +71,7 @@ const Row = memo(function Row({ item, now, lead = true, dated = false, draft, on
   const way = trip ? [trip.arrive !== undefined ? `arrive ${hm(trip.arrive)}` : '', trip.backLeave !== undefined ? `back ${hm(trip.backLeave)}${trip.backArrive !== undefined ? ` to ${hm(trip.backArrive)}` : ''}` : ''].filter(Boolean).join(', ') : '';
   const old = item.planned !== undefined ? `plan was to leave ${hm(item.planned)}` : '';
   return (
-    <li {...swipe} className={`row swipes ag-row band-${bandOf(card, now)}${ringClass(card)}${heat ? ` ag-due heat-${heat.level}` : ''}`}>
+    <li {...swipe} data-card={card.id} className={`row swipes ag-row band-${bandOf(card, now)}${ringClass(card)}${heat ? ` ag-due heat-${heat.level}` : ''}`}>
       <SwipeHints />
       <When item={item} lead={lead} dated={dated} />
       <button className="ring" aria-label={`Mark done: ${title}`} onClick={() => onDone(card)} />

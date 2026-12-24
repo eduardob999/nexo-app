@@ -39,6 +39,8 @@ import { Chat } from '../Chat';
 import type { ChatMsg } from '../chatlogic';
 import { Today } from '../Today';
 import { TabBar } from '../TabBar';
+import { DeskPreview } from './DeskPreview';
+import { Desk } from '../desk/Desk';
 import { ToastHost } from '../Toast';
 import { flash } from '../toast';
 import { useEffect, useState } from 'react';
@@ -423,6 +425,9 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const oc: Card = { ...rest, ask: multi ? 'Which days can you do the lab tour?' : 'Should I send the signed form on Monday, or wait for their reply?', askOptions: multi ? { mode: 'multi', options: ['Mon 12/22', 'Tue 12/23', 'Wed 12/24', 'Fri 12/26 afternoon'] } : { mode: 'single', options: ['Send it Monday', 'Wait for their reply', 'Call them first'] } };
     return <Thread card={oc} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={(t) => { ((window as unknown as { __replies?: string[] }).__replies ??= []).push(t); }} onDelete={() => {}} />;
   }
+  // any other preview inside the computer layout: desk-in-drafts
+  if (which.startsWith('desk-in-')) return <Desk current={which.slice(8)} counts={{ today: 3, drafts: 4 }} cards={FIXTURES} memos={4} onNew={() => {}} onDone={() => {}} onLater={() => {}}><PreviewApp route={which.slice(8)} /></Desk>;
+  if (which.startsWith('desk')) return <DeskPreview cards={FIXTURES} entries={ENTRIES} now={NOW} info={INFO} start={which === 'desk-open' ? card.id : null} upcoming={which === 'desk-upcoming'} />;
   if (which === 'thread') {
     // nmxwrxndo7mg: key facts in the header box, and the linked drafts' current text in the thread.
     const facts: Card = { ...card, keyFacts: [{ label: 'Amount', value: '¥120,000' }, { label: 'Account (普通)', value: '1234567' }, { label: 'Payee', value: '(株)サンプル不動産' }, { label: 'Deadline', value: 'Fri 25 Dec' }, { label: 'Join', value: 'https://kyoto-u-edu.zoom.us/j/00000000000?pwd=example' }] };

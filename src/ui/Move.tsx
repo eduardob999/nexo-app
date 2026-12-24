@@ -10,6 +10,7 @@ const PINNED = '.thread-top, .reply-bar, .to-latest';
  * travelling title.
  */
 function arrive(dir: 'forward' | 'back'): void {
+  if (document.documentElement.dataset.desk) return;      // side by side at a computer: nothing comes in from anywhere
   const screen = document.querySelector<HTMLElement>('main.screen');
   if (!screen || typeof screen.animate !== 'function') return;
   const from = { opacity: 0.3, transform: `translateX(${dir === 'forward' ? 24 : -24}px)` };
