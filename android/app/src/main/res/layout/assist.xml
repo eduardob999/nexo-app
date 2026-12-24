@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/shade">
+    <View android:id="@+id/outside" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/close"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/sheet" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"><TextView android:id="@+id/chat" style="@style/Tile.Main" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="10dp" android:text="@string/live_chat"/><TextView android:id="@+id/voice" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1"  android:text="@string/voice_note"/></LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"><TextView android:id="@+id/card" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="10dp" android:text="@string/new_card"/><TextView android:id="@+id/today" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1"  android:text="@string/today"/></LinearLayout>
+        <FrameLayout android:id="@+id/timer" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="150dp" android:layout_marginVertical="14dp"/>
+    </LinearLayout></LinearLayout>
+</LinearLayout>

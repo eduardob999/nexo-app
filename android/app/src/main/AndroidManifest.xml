@@ -1,0 +1,32 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" android:host="eduardob999.github.io" /></intent>
+    </queries>
+    <application android:name=".App" android:label="@string/app" android:icon="@mipmap/icon" android:theme="@style/Nexo" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="${emu}">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".AssistActivity" android:exported="true" android:theme="@style/Sheet" android:label="Nexo" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity="">
+            <intent-filter><action android:name="android.intent.action.ASSIST" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity>
+        <receiver android:name=".TimerActions" android:exported="false" />
+        <receiver android:name=".TimerWidget" android:exported="false" android:label="Chore timer">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_timer" />
+        </receiver>
+        <receiver android:name=".NextWidget" android:exported="false" android:label="Next up">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next" />
+        </receiver>
+        <receiver android:name=".ButtonsWidget" android:exported="false" android:label="Card, voice, today">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_buttons" />
+        </receiver>
+        <service android:name=".Push" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Nexo controls</string>
+    <string name="timer">Chore timer</string>
+    <string name="chore">Chore</string>
+    <string name="start">Start</string><string name="pause">Pause</string><string name="resume">Resume</string><string name="done">Done</string>
+    <string name="paused">Paused</string>
+    <string name="usual">Usually %1$s</string>
+    <string name="planned">Planned for %1$s</string>
+    <string name="long_run">Running for %1$s. Done opens Kaji to ask how long it took.</string>
+    <string name="none_left">No chores left today</string><string name="none_left_line">Any chore can be started in Kaji.</string>
+    <string name="open_kaji">Open Kaji</string>
+    <string name="next_up">Next up</string><string name="nothing_next">Nothing with a time today or tomorrow.</string>
+    <string name="signed_out_title">Not signed in</string><string name="signed_out">Open Nexo controls to sign in.</string>
+    <string name="card">+ Card</string><string name="voice">Voice</string><string name="today">Today</string>
+    <string name="new_card">New card</string><string name="voice_note">Voice note</string><string name="live_chat">Live chat</string>
+    <string name="open_nexo">Open Nexo</string>
+    <string name="intro">The Kaji timer on your home screen and in the notification bar, and Nexo on the side button.</string>
+    <string name="step_sign">Google account</string><string name="step_notify">Timer in the notification bar</string><string name="step_side">Side button opens Nexo</string>
+    <string name="step_timer">Chore timer widget</string><string name="step_next">Next up widget</string><string name="step_buttons">Card, voice and today widget</string>
+    <string name="sign_in">Sign in</string><string name="allow">Allow</string><string name="choose">Choose Nexo</string><string name="add">Add</string><string name="ready">Ready</string>
+    <string name="sign_out">Sign out</string><string name="sign_in_failed">Sign-in did not work: %1$s</string>
+    <string name="close">Close</string>
+</resources>
