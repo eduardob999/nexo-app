@@ -4,6 +4,7 @@ import { App } from './App';
 import { isFirebaseConfigured, pauseNetwork, resumeNetwork } from './firebase';
 import { pauseWhenHidden } from './idle';
 import { plainFailure } from './failure';
+import { noteFault, watchFaults } from './eco/faults';
 import { captureInstallPrompt } from './install';
 import { ensureBaseline } from './seen';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
@@ -16,6 +17,8 @@ import '@fontsource/dm-mono/latin-500.css';
 import './styles.css';
 import './ui/swipe.css';
 import './replybar.css';
+
+watchFaults('nexo');
 
 // Before the first render, so a field focused on load (the Add sheet) is measured from the start.
 watchKeyboard();
@@ -36,6 +39,7 @@ const PreviewApp = import.meta.env.DEV ? lazy(() => import('./preview/PreviewApp
 class Guard extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error) { noteFault(error, 'crash'); }
   componentDidUpdate() { /* a new hash means a new screen, so try again */ }
   render() {
     if (!this.state.error) return this.props.children;
