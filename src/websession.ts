@@ -11,17 +11,25 @@ export interface WebField {
   kind: 'text' | 'select'; label: string; y: number; h: number;
   secret?: boolean; multiline?: boolean; filled?: boolean; mode?: 'text' | 'email' | 'numeric' | 'url';
   index?: number; options?: string[];
+  /** Which field of the page it is, and its place in picture pixels: `y` from the top of the window, `top` of the page. */
+  id?: string; x?: number; w?: number; top?: number;
+  /** Another empty field follows in the same form. */
+  next?: boolean;
 }
+/** A site he signed in to. `until`: a day, or 'restart' when the site forgets him with the browser. */
+export interface SignedSite { site: string; since: string; until: string }
 export interface WebMeta {
   tabs: WebTabInfo[]; tab?: number | null; w?: number; h?: number; starting?: boolean; notice?: string;
-  field?: WebField; ask?: { id: string; kind: 'input' | 'allow'; text: string };
+  field?: WebField; ask?: { id: string; kind: 'input' | 'allow'; text: string; tab?: number; going?: boolean };
+  sites?: SignedSite[];
   dialog?: { type: string; text: string };
 }
 export type WebEvent =
   | { t: 'open'; url: string } | { t: 'back' | 'forward' | 'reload' | 'new' | 'blur' }
   | { t: 'tap'; x: number; y: number } | { t: 'scroll'; x: number; y: number; dx?: number; dy: number; k?: number }
-  | { t: 'type'; text: string; replace?: boolean; enter?: boolean } | { t: 'key'; k: string }
+  | { t: 'type'; text: string; replace?: boolean; enter?: boolean; next?: boolean } | { t: 'key'; k: string }
   | { t: 'select'; i: number } | { t: 'tab' | 'close'; id: number }
+  | { t: 'next' } | { t: 'notyet'; id: string } | { t: 'sites'; on: boolean } | { t: 'signout'; site: string }
   | { t: 'dialog'; ok: boolean; text?: string } | { t: 'answer'; id: string; ok: boolean };
 
 export type Phase = 'connecting' | 'live' | 'silent' | 'elsewhere' | 'failed';
@@ -291,6 +299,17 @@ export function showField(v: View, f: { y: number; h: number }, b: Box): View {
   const bottom = (f.y + f.h) * s;
   if (top >= v.y + 8 && bottom <= v.y + b.stageH - 8) return fit(v, b);
   return fit({ ...v, y: top - Math.max(8, (b.stageH - (bottom - top)) / 2) }, b);
+}
+
+/** Where to put the box he types in, over the field in the picture, in window pixels. `moved` is how far the page is scrolled, in picture pixels. */
+export function overField(v: View, f: WebField, moved: number, b: Box): { left: number; top: number; width: number; height: number } {
+  const s = scale(b) * v.z;
+  const width = clamp((f.w ?? b.pageW) * s, Math.min(150, b.stageW - 16), b.stageW - 16);
+  const height = clamp(f.h * s, 44, 160);
+  return {
+    left: clamp((f.x ?? 0) * s - v.x, 8, b.stageW - 8 - width),
+    top: (f.top ?? f.y) * s - v.y - moved * s + (f.h * s - height) / 2, width, height,
+  };
 }
 
 const GLIDE = 325;          // ms; how long a flick takes to run out, as phones do it

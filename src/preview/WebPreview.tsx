@@ -34,17 +34,27 @@ const MSGS: ChatMsg[] = [
   { id: '2', by: 'nexo', text: 'The site asks for your password first. Type it in the page and press Continue.', ts: '2026-11-05T09:01:00Z' },
 ];
 
+/** What the tab would have sent, for a script to look at. */
+const sentEvents: WebEvent[] = [];
+(window as unknown as { webSent: WebEvent[] }).webSent = sentEvents;
+
 export function WebPreview({ which }: { which: string }) {
   const [chat, setChat] = useState(which === 'web-chat');
   const base: WebMeta = { tabs: [{ id: 1, title: 'Example Library', url: 'https://www.library.example/login' }, { id: 2, title: 'Timetable', url: 'https://bus.example/' }], tab: 1, w: 390, h: 650 };
-  const password = { kind: 'text' as const, label: 'Password', y: 460, h: 44, secret: true };
+  const password = { kind: 'text' as const, label: 'Password', id: '1 pw', x: 16, y: 460, top: 460, w: 358, h: 44, secret: true };
+  const card = { kind: 'text' as const, label: 'Card number', id: '0 card', x: 16, y: 160, top: 160, w: 358, h: 44, filled: true, next: true };
+  const ask = { id: 'a', kind: 'input' as const, text: 'Sign in to the library, so your books can be renewed.' };
+  const sites = [{ site: 'google.com', since: '2026-11-01', until: '2027-12-01' }, { site: 'library.example', since: '2026-11-05', until: 'restart' }];
   const meta: WebMeta = which === 'web-type' ? { ...base, field: password }
-    : which === 'web-ask' ? { ...base, field: password, ask: { id: 'a', kind: 'input', text: 'Type your password and press Sign in, then Continue.' } }
+    : which === 'web-next' ? { ...base, field: card }
+    : which === 'web-going' ? { ...base, ask: { ...ask, going: true } }
+    : which === 'web-away' ? { ...base, tab: 2, ask: { ...ask, tab: 1 } }
+    : which === 'web-ask' ? { ...base, field: password, ask }
       : which === 'web-allow' ? { ...base, ask: { id: 'a', kind: 'allow', text: 'Nexo wants to press "Renew" on library.example.' } }
         : which === 'web-select' ? { ...base, field: { kind: 'select', label: 'Branch', y: 160, h: 44, index: 1, options: ['North', 'Central', 'South'] } }
           : which === 'web-box' ? { ...base, dialog: { type: 'confirm', text: 'Leave without saving?' } }
-            : { ...base, ...(which === 'web-notice' ? { notice: 'Downloads are not kept here.' } : {}) };
+            : { ...base, sites, ...(which === 'web-notice' ? { notice: 'Downloads are not kept here.' } : {}) };
   const state: WebState = which === 'web-silent' ? { phase: 'silent', meta: null, at: null, pics: [], busy: false } : { phase: 'live', meta, at: { page: 'a', y: 0, h: 650, full: 650 }, pics: [{ url: PAGE, page: 'a', y: 0, h: 650 }], busy: false };
   if (which === 'web-scroll') return <ScrollPreview base={base} />;
-  return <WebView state={state} send={() => {}} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={chat} onChat={setChat} />;
+  return <WebView state={state} send={(ev) => { sentEvents.push(ev); }} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={chat} onChat={setChat} />;
 }

@@ -1,4 +1,5 @@
 declare const __APP_VERSION__: string | undefined;
+import { WebAsk } from './WebAsk';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import type { NewCard } from './addmodel';
@@ -142,7 +143,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove, onVoice }: { uid: strin
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
   return (
     <CardScreen card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
-      widget={(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}
+      widget={<><WebAsk uid={uid} cardId={card.id} />{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
       onBack={goBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}

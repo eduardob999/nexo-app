@@ -77,6 +77,9 @@ const SCREENS = {
   'web-type': 'web-type',
   'web-ask': 'web-ask',
   'web-chat': 'web-chat',
+  'web-next': 'web-next',
+  'web-going': 'web-going',
+  'web-away': 'web-away',
   'web-tabs': 'web-tabs',
 };
 

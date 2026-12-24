@@ -7,7 +7,8 @@ import { onEnterSend } from './enterkey';
 import { db } from './firebase';
 import { Linkified } from './Linkified';
 import { usePersisted } from './persist';
-import { fit, FULL, hostOf, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
+import { ConfirmButton } from './ConfirmButton';
+import { fit, FULL, hostOf, overField, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
 import './web.css';
 
 const Icon = ({ d, size = 22 }: { d: string; size?: number }) => (
@@ -31,10 +32,12 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
   const [tabsOpen, setTabsOpen] = useState(false);
   // An answered question goes at once, so a second press cannot land on the next one by mistake.
   const [answered, setAnswered] = useState('');
+  const flush = useRef<(end: End) => void>(() => {});
   const tab = meta?.tabs.find((t) => t.id === meta.tab);
   const live = phase === 'live' && !meta?.starting;
   const field = meta?.field;
   const ask = meta?.ask && meta.ask.id !== answered ? meta.ask : null;
+  const over = field?.kind === 'text' && live && !(field.multiline && field.filled) && !meta?.dialog;
   const answer = (ok: boolean) => { if (ask) { setAnswered(ask.id); send({ t: 'answer', id: ask.id, ok }); } };
   return (
     <main className="web" data-chat={chatOpen || undefined}>
@@ -42,15 +45,17 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
       <div className={`web-progress ${phase === 'connecting' || meta?.starting || state.busy ? 'on' : ''}`} aria-hidden="true" />
       {ask ? (
         <section className="web-ask" role="alertdialog" aria-label="Nexo needs you">
-          <p><strong>{ask.kind === 'allow' ? 'Allow this?' : 'Nexo needs you'}</strong> {ask.text}</p>
+          <p><strong>{ask.kind === 'allow' ? 'Allow this?' : ask.going ? 'You look signed in.' : 'Nexo needs you'}</strong> {ask.going ? 'Nexo goes on in a moment.' : ask.text}</p>
           <div className="web-row">
-            <button type="button" className="chip-btn" onClick={() => answer(false)}>{ask.kind === 'allow' ? 'No' : 'Stop'}</button>
-            <button type="button" className="chip-btn primary" onClick={() => answer(true)}>{ask.kind === 'allow' ? 'Allow' : 'Continue'}</button>
+            {ask.tab ? <button type="button" className="chip-btn web-start" onClick={() => send({ t: 'tab', id: ask.tab! })}>Show the page</button> : null}
+            {ask.going ? <button type="button" className="chip-btn" onClick={() => send({ t: 'notyet', id: ask.id })}>Not yet</button>
+              : <button type="button" className="chip-btn" onClick={() => answer(false)}>{ask.kind === 'allow' ? 'No' : 'Stop'}</button>}
+            <button type="button" className="chip-btn primary" onClick={() => answer(true)}>{ask.kind === 'allow' ? 'Allow' : ask.going ? 'Go on now' : 'Continue'}</button>
           </div>
         </section>
       ) : null}
       {meta?.notice ? <p className="web-notice" role="status">{meta.notice}</p> : null}
-      <Stage state={state} send={send} onSize={onSize} blank={live && !tab?.url} holdSize={chatOpen} />
+      <Stage state={state} send={send} onSize={onSize} blank={live && !tab?.url} holdSize={chatOpen} typing={over ? `${tab?.id}|${tab?.url}|${field?.id ?? field?.label}` : null} flush={flush} />
       {phase === 'silent' || phase === 'elsewhere' || phase === 'failed' ? (
         <div className="web-cover" role="status">
           <p>{phase === 'elsewhere' ? 'The browser is open on another device.' : phase === 'silent' ? 'The PC is not answering. It has to be on.' : 'This phone cannot open a protected session.'}</p>
@@ -60,6 +65,7 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
       {tabsOpen && meta ? <Tabs meta={meta} send={send} onClose={() => setTabsOpen(false)} /> : null}
       {meta?.dialog ? <PageBox key={meta.dialog.text} dialog={meta.dialog} send={send} />
         : field?.kind === 'select' ? <Options field={field} send={send} />
+          : over && field ? <FieldBar field={field} send={send} flush={flush} />
           : field?.kind === 'text' && live ? <TypeBar key={`${tab?.id}|${tab?.url}|${field.label}|${Math.round(field.y)}`} field={field} send={send} /> : null}
       {chatOpen ? <ChatPanel msgs={msgs} onSay={onSay} /> : null}
     </main>
@@ -88,7 +94,9 @@ function AddressBar({ url, count, send, live, tabsOpen, onTabs, chatOpen, onChat
   );
 }
 
-function Stage({ state, send, onSize, blank, holdSize }: { state: WebState; send: ViewProps['send']; onSize: ViewProps['onSize']; blank: boolean; holdSize: boolean }) {
+type End = '' | 'enter' | 'next';
+
+function Stage({ state, send, onSize, blank, holdSize, typing, flush }: { typing: string | null; flush: { current: (end: End) => void }; state: WebState; send: ViewProps['send']; onSize: ViewProps['onSize']; blank: boolean; holdSize: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>(FULL);
@@ -220,7 +228,59 @@ function Stage({ state, send, onSize, blank, holdSize }: { state: WebState; send
           </div>
         )
           : <p className="web-blank">Opening the browser on the PC</p>}
+      {typing && field ? <FieldBox id={typing} field={field} send={send} flush={flush} style={overField(view, place?.page ? field : { ...field, top: field.y }, place?.page ? spotY.shown + spotY.pull : 0, box)} /> : null}
       {dot ? <i key={dot.k} className="web-dot" style={{ left: dot.x, top: dot.y }} /> : null}
+    </div>
+  );
+}
+
+/**
+ * The box he types in, laid over the field in the picture. The words are his phone's until he goes on (Enter, the next field, a tap
+ * elsewhere), so they show at once; then they replace what the field held. Nothing is kept, and a hidden field is hidden here too.
+ */
+function FieldBox({ id, field, send, flush, style }: { id: string; field: WebField; send: ViewProps['send']; flush: { current: (end: End) => void }; style: { left: number; top: number; width: number; height: number } }) {
+  const [text, setText] = useState('');
+  const [was, setWas] = useState(id);
+  const sent = useRef('');
+  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  if (was !== id) { setWas(id); setText(''); }
+  useEffect(() => { sent.current = ''; ref.current?.focus({ preventScroll: true }); }, [id]);
+  flush.current = (end) => {
+    if (text && text !== sent.current) { sent.current = text; send({ t: 'type', text, replace: true, ...(end ? { [end]: true } : {}) }); }
+    else if (end === 'next') send({ t: 'next' });
+    else if (end) send({ t: 'key', k: 'Enter' });
+  };
+  const change = (v: string) => {
+    if (!v && sent.current) { sent.current = ''; send({ t: 'type', text: '', replace: true }); }
+    setText(v);
+  };
+  const common = {
+    id: 'web-field', ref, className: 'web-field', style, value: text, 'aria-label': field.label || 'Field on the page', autoCorrect: 'off', autoCapitalize: 'off', spellCheck: false,
+    // A code sent to the phone can be offered by the keyboard. Nothing else is suggested or saved.
+    autoComplete: field.mode === 'numeric' ? 'one-time-code' : 'off', placeholder: field.filled ? 'Filled. Type to replace' : '',
+    onChange: (e: { target: { value: string } }) => change(e.target.value), onBlur: () => { if (text) flush.current(''); },
+    onPointerDown: (e: PointerEvent) => e.stopPropagation(), onPointerUp: (e: PointerEvent) => e.stopPropagation(),
+  };
+  if (field.multiline && !field.secret) return <textarea {...common} />;
+  return (
+    <input {...common} type={field.secret ? 'password' : 'text'} inputMode={field.mode ?? 'text'} enterKeyHint={field.next ? 'next' : 'go'}
+      onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); flush.current(field.next ? 'next' : 'enter'); } }} />
+  );
+}
+
+/** Under the page while a field is open: what the keyboard's own keys may not offer. */
+function FieldBar({ field, send, flush }: { field: WebField; send: ViewProps['send']; flush: { current: (end: End) => void } }) {
+  const stay = (e: PointerEvent) => e.preventDefault();           // the keyboard stays up
+  const [show, setShow] = useState(false);
+  const look = (on: boolean) => { setShow(on); document.getElementById('web-field')?.setAttribute('type', on ? 'text' : 'password'); };
+  useEffect(() => { setShow(false); }, [field.id]);
+  return (
+    <div className="web-type web-row" role="group" aria-label="This field">
+      <span className="web-fname">{field.label || 'Field on the page'}</span>
+      {field.secret ? <button type="button" className="chip-btn small" aria-pressed={show} onPointerDown={stay} onClick={() => look(!show)}>{show ? 'Hide' : 'Show'}</button> : null}
+      {field.filled ? <button type="button" className="chip-btn small" onPointerDown={stay} onClick={() => send({ t: 'type', text: '', replace: true })}>Clear</button> : null}
+      <button type="button" className="chip-btn small primary" onPointerDown={stay} onClick={() => flush.current(field.next ? 'next' : 'enter')}>{field.next ? 'Next' : 'Enter'}</button>
+      <button type="button" className="icon-btn" aria-label="Leave this field" onPointerDown={stay} onClick={() => { flush.current(''); send({ t: 'blur' }); }}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
     </div>
   );
 }
@@ -282,6 +342,10 @@ function PageBox({ dialog, send }: { dialog: { type: string; text: string }; sen
 
 function Tabs({ meta, send, onClose }: { meta: WebMeta; send: ViewProps['send']; onClose: () => void }) {
   const act = (ev: WebEvent) => { send(ev); onClose(); };
+  // The list is asked for while this is open, and not sent otherwise.
+  const ask = useRef(send);
+  ask.current = send;
+  useEffect(() => { ask.current({ t: 'sites', on: true }); return () => ask.current({ t: 'sites', on: false }); }, []);
   return (
     <section className="web-panel" aria-label="Open tabs">
       <div className="web-row">
@@ -295,9 +359,30 @@ function Tabs({ meta, send, onClose }: { meta: WebMeta; send: ViewProps['send'];
           <button type="button" className="icon-btn" aria-label={`Close ${t.title || 'tab'}`} onClick={() => send({ t: 'close', id: t.id })}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
         </li>
       ))}</ul>
+      <Signed sites={meta.sites} send={send} />
     </section>
   );
 }
+
+function Signed({ sites, send }: { sites: SignedSite[] | undefined; send: ViewProps['send'] }) {
+  if (!sites) return null;
+  return (
+    <>
+      <h2 className="web-h">Signed in here</h2>
+      {sites.length === 0 ? <p className="mut">No site yet.</p> : (
+        <ul>{sites.map((s) => (
+          <li key={s.site} className="web-row web-site">
+            <span>{s.site}<small>{s.until === 'restart' ? 'Until the browser on the PC restarts' : `Until about ${dayWords(s.until)}, if the site agrees`}</small></span>
+            <ConfirmButton label="Sign out" armedLabel="Tap again" ariaLabel={`Sign out of ${s.site}`} onConfirm={() => send({ t: 'signout', site: s.site })} />
+          </li>
+        ))}</ul>
+      )}
+      <p className="mut web-small">Signing out here leaves your other devices signed in. Sites see this browser as a new Android phone, so the first sign-in can bring a security alert.</p>
+    </>
+  );
+}
+
+const dayWords = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 function ChatPanel({ msgs, onSay }: { msgs: ChatMsg[]; onSay: (t: string) => void }) {
   const [text, setText] = usePersisted('web-chat');

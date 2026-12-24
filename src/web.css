@@ -33,3 +33,10 @@
 .web-chat { flex: 0 1 46%; min-height: 0; grid-template-rows: 1fr auto; } .web-chat .bubbles { margin: 0; overflow-y: auto; min-height: 0; align-content: start; gap: 10px; }
 .web-chat .reply-input { height: auto; min-height: 44px; background: var(--bg); } .web-chat .send.small { width: 44px; height: 44px; flex: none; }
 [data-keyboard='open'] .web-chat { flex-basis: 60%; }
+/* Over a page whose colours are not ours, so it is plain paper in both themes. */
+.web-field { position: absolute; margin: 0; padding: 0 12px; border: 2px solid var(--accent); border-radius: 6px; background: #fff; color: #111; font: 16px var(--sans, system-ui); user-select: text; -webkit-user-select: text; touch-action: auto; z-index: 1; box-sizing: border-box; }
+textarea.web-field { padding: 8px 12px; resize: none; } .web-field::placeholder { color: #5f6368; }
+.web .web-field:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 0; }
+.web-type.web-row { display: flex; } .web-fname { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-start { margin-right: auto; } .web-h { margin: 8px 12px 0; font-size: 15px; } .web-panel > .mut { margin: 0 12px; }
+.web-site { padding: 4px 0 4px 12px; } .web-site > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 16px; } .web-panel .web-small { font-size: 13px; }
