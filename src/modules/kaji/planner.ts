@@ -1,5 +1,6 @@
 import { balance, burdenOf, weightOf } from './burden';
 import { DEFAULT_SETTINGS, type Estimate, type Interval, type LogEvent, type Member, type PlannedItem, type Settings, type SwapRecord, type TaskType } from './model';
+import { hoursTerm, usualHours } from './hours';
 import { afterBackHome, mealsAtHome, outIntervals, type Presence } from './home';
 import { applyLearned, dismissedAt, skipsFromLog } from './reschedule';
 import { ADAPT_AFTER_DAYS, cadence, countsFor, dailyBudget, habit, isFlex, logSince, urgency } from './adaptive';
@@ -110,6 +111,11 @@ export function plan(input: PlanInput): PlanOutput {
   const skips = skipsFromLog(log, now, tz);
   const tById = new Map(tasks.map((t) => [t.id, t]));
   const uids = members.map((m) => m.uid);
+  const usual = Object.fromEntries(uids.map((u) => [u, usualHours(log, tasks, u, now, tz)]));
+  // A chore another one waits for keeps its place: a wash moved to the evening leaves no time to hang it before bed.
+  /** The chores that wait on this one the same day (hang the wash, put the sheets back on). */
+  const waiting = (id: string): TaskType[] => tasks.filter((t) => t.active && t.after?.taskId === id && t.after.delayMin <= 180);
+  const linked = new Set(tasks.filter((t) => t.active).flatMap((t) => (t.after ? [t.id, t.after.taskId] : [])));
 
   // ---- blocked time per person: calendar events, sleep, lunch, away
   const blocked: Record<string, Interval[]> = {};
@@ -355,8 +361,11 @@ export function plan(input: PlanInput): PlanOutput {
   const place = (o: Occ): boolean => {
     const task = o.task;
     const w = weight(task);
+    const followers = waiting(task.id);
     const region = (day: number) => regionFor(o.window ? { ...task, window: o.window } : task, day, s, tz);
     let best: { uid: string; start: number; score: number } | undefined;
+    /** Per person, their best start with their usual hours counted. Who does it is settled without them, so a habit never moves work over. */
+    const at: Record<string, { start: number; score: number }> = {};
     const prev = sticky.filter((e) => e.taskId === task.id && !retained.has(e.id) && e.start >= o.earliest - DAY / 2 && e.start <= o.latest + DAY / 2).sort((a, b) => Math.abs(a.start - o.ideal) - Math.abs(b.start - o.ideal))[0];
     const parentItem = o.parent;
     const rank = task.closing;
@@ -398,7 +407,11 @@ export function plan(input: PlanInput): PlanOutput {
             score += near ? -1.5 : 0.8;
             if (mine.length >= 3) score += 1.5;
           }
-          if (task.mode === 'measured' && start % DAY >= 0 && new Date(start + tz * MIN).getUTCHours() >= 21) score += 1;
+          // a chore with a free hour goes where this person usually does them; until that is known, not late in the evening
+          const habitual = usual[m.uid];
+          const late = task.mode === 'measured' && new Date(start + tz * MIN).getUTCHours() >= 21 ? 1 : 0;
+          const when = task.mode === 'measured' && habitual && !linked.has(task.id) ? hoursTerm(habitual, start, tz) : late;
+          score += late;
           if ((dayLoad[m.uid + dayKey(start, tz)] ?? 0) + bur > 12) score += 3;
           // the fair split on the day as well as over the window, gently: whoever has carried less today is preferred
           const dk = dayKey(start, tz);
@@ -408,12 +421,16 @@ export function plan(input: PlanInput): PlanOutput {
           if (input.declines?.some((d) => d.uid === m.uid && d.taskId === task.id && d.dow === weekday(start, tz))) score += 3;
           score += rotationTerm(counts[task.id], m.uid, uids.filter((u) => !task.who?.length || task.who.includes(u)), rotate);
           if (parentItem && parentItem.uid === m.uid) score -= 1;
+          // a wash that leaves no time to hang it, or to make the bed, before the day's chores end goes to an earlier hour or another day
+          if (followers.some((t) => end + (t.after!.delayMin + minutesOf(t)) * MIN > regionFor(t, dayStart(start, tz), s, tz).to)) score += 5;
           if (rank) {
             score += Math.abs(start - aim) / (60 * MIN);
             if (chain) score += (start === chain.end ? -3 : 0) + (chain.uid === m.uid ? -1 : 0);
           }
           if (prev && prev.uid === m.uid && !overloaded.has(m.uid)) score -= prev.start === start ? 2.5 : dayKey(prev.start, tz) === dayKey(start, tz) ? 1 : 0;
           if (!best || score < best.score - 1e-9) best = { uid: m.uid, start, score };
+          const own = at[m.uid], timed = score - late + when;
+          if (!own || timed < own.score - 1e-9) at[m.uid] = { start, score: timed };
         }
       }
     }
@@ -421,6 +438,7 @@ export function plan(input: PlanInput): PlanOutput {
       unplaced.push({ taskId: task.id, ideal: o.ideal, reason: 'no free time for anyone before ' + dayKey(o.latest, tz) });
       return false;
     }
+    best = { ...best, start: at[best.uid]?.start ?? best.start };
     let id = prev ? prev.id : o.key;
     if (placed.some((x) => x.id === id)) id = `${o.key}~${best.start}`;      // ids are unique, always: the calendar keys its events on them
     if (prev) retained.add(prev.id);
@@ -437,6 +455,28 @@ export function plan(input: PlanInput): PlanOutput {
     return true;
   };
 
+  /** A chore that waits on another is placed with it, before the rest of that day fills: a wash with no time left to hang it is no use. */
+  const tried = new Set<string>();
+  const followUps = (): void => {
+    const children: Occ[] = [];
+    for (const task of tasks) {
+      if (!task.active || !task.after) continue;
+      // only a parent that is still ahead or under way: a planned wash that is over and was not logged did not happen, and one that was
+      // logged is handled above. One follow-up per parent: any copy planned after the parent began is it (2026-12-20, ten "put the sheets
+      // back on" in one day, one more on every re-plan once the last one's time had passed).
+      for (const p of placed.filter((x) => x.taskId === task.after!.taskId && x.end > now)) {
+        const ideal = Math.max(p.end + task.after.delayMin * MIN, now);
+        if (ideal >= horizonEnd) continue;
+        if (handledAt(task.id) >= p.end) continue;
+        if (placed.some((x) => x.taskId === task.id && x.start >= p.start)) continue;
+        if (tried.has(`${task.id}@${p.id}`)) continue;
+        tried.add(`${task.id}@${p.id}`);
+        children.push({ key: `${task.id}@${dayKey(p.start, tz)}+`, task, ideal, earliest: ideal, latest: ideal + (task.after.delayMin <= 180 ? 12 * 60 * MIN : 2 * DAY), minutes: minutesOf(task), parent: p });
+      }
+    }
+    for (const o of children.sort(order)) if (!heldBy(o) && !placed.some((p) => p.taskId === o.task.id && p.start >= o.earliest && p.start <= o.latest)) place(o);
+  };
+
   // closing chores wait until everything else is placed (step 6)
   const seen = new Set<Occ>();
   for (const o of occs.sort(order)) {
@@ -450,25 +490,12 @@ export function plan(input: PlanInput): PlanOutput {
       unload(o);
       place(o);
     }
+    if (waiting(o.task.id).length) followUps();
   }
   for (const r of dropped) if (!r.task.closing && !seen.has(r) && !heldBy(r)) place(r);
 
-  // ---- 4. children of planned parents
-  const children: Occ[] = [];
-  for (const task of tasks) {
-    if (!task.active || !task.after) continue;
-    // only a parent that is still ahead or under way: a planned wash that is over and was not logged did not happen, and one that was
-    // logged is handled above. One follow-up per parent: any copy planned after the parent began is it (2026-12-20, ten "put the sheets
-    // back on" in one day, one more on every re-plan once the last one's time had passed).
-    for (const p of placed.filter((x) => x.taskId === task.after!.taskId && x.end > now)) {
-      const ideal = Math.max(p.end + task.after.delayMin * MIN, now);
-      if (ideal >= horizonEnd) continue;
-      if (handledAt(task.id) >= p.end) continue;
-      if (placed.some((x) => x.taskId === task.id && x.start >= p.start)) continue;
-      children.push({ key: `${task.id}@${dayKey(p.start, tz)}+`, task, ideal, earliest: ideal, latest: ideal + (task.after.delayMin <= 180 ? 12 * 60 * MIN : 2 * DAY), minutes: minutesOf(task), parent: p });
-    }
-  }
-  for (const o of children.sort(order)) if (!heldBy(o) && !placed.some((p) => p.taskId === o.task.id && p.start >= o.earliest && p.start <= o.latest)) place(o);
+  // ---- 4. children of planned parents not placed with them
+  followUps();
 
   // ---- 5. the morning after: the rack is cleared the day after a wash, in its morning window, never the same evening
   const mornings: Occ[] = [];

@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-25T01:00', area: 'kaji', title: 'Kaji plans at your usual hours', text: 'Chores with a free hour go where each of you usually does them, and a wash starts early enough to hang it that day.', href: '#/kaji/week' },
   { at: '2026-12-25T01:20', area: 'nexo', title: 'Read and reply on Today', text: 'Tap a card on Today to read the whole last message, follow its links and write back without opening it.', href: '#/', top: true },
   { at: '2026-12-25T01:05', area: 'nexo', title: 'When Nexo answers', text: 'A card says by when your message is usually answered, and Answer now starts it at once. Today shows what is still waiting.', href: '#/' },
   { at: '2026-12-25T00:50', area: 'nexo', title: 'A draft opens in your mail app', text: 'Address, subject and text are filled in. Without an address it opens the share menu. Back in Nexo, one tap marks it sent.', href: '#/drafts', top: true },
