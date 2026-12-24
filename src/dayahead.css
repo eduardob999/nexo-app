@@ -1,4 +1,5 @@
 /* Day ahead (nmy0udbmcpe0) */
+.strip-info .dayahead { max-width: none; margin: 12px 0 8px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--edge); border-radius: 0; background: none; }
 .dayahead { max-width: 640px; margin: 16px auto 4px; padding: 16px 16px 8px; background: var(--surface); border: 1px solid var(--edge); border-radius: 22px; --rain: #2f6fd0; --sun: #c98a0a; }
 .dayahead h2 { margin: 0; font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .da-lines { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 16px; font-weight: 600; line-height: 1.35; }

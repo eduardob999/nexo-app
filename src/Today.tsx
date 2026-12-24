@@ -445,7 +445,11 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
         </section>
       ) : null}
       <NexoPanel status={nexo} calledAt={calledAt} titles={titles} />
-      {you ? <TodayStrip info={info} now={now} cards={cards} /> : null}
+      {you ? (
+        <TodayStrip info={info} now={now} cards={cards}>
+          <Suspense fallback={null}><DayAhead cards={cards} info={info} now={now} /></Suspense>
+        </TodayStrip>
+      ) : null}
       {you ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
       {you && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}
       {you ? <StudyBlock cards={cards} /> : null}
@@ -481,7 +485,6 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
         </div>
       ) : null}
       {hidden > 0 ? <a className="more-link" href="#/upcoming">{hidden} more in Upcoming</a> : null}
-      {you ? <Suspense fallback={null}><DayAhead cards={cards} info={info} now={now} /></Suspense> : null}
       {/* Card nmw9woh8bpsx: closest combini, station, toilet, pharmacy, and ideas for a walk. Nothing runs until pressed. */}
       {you ? <Suspense fallback={<div className="around" />}><Around cards={cards} info={info} now={now} /></Suspense> : null}
     </main>

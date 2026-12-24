@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { buildStrip, jstDay, type Free, type TodayInfo } from './strip';
 import type { Card } from './types';
 import { useFold } from './useFold';
@@ -51,7 +52,7 @@ function Glance({ s }: { s: NonNullable<ReturnType<typeof buildStrip>> }) {
 }
 
 /** Weather, trains, free days, birthdays and events, in one fold that keeps the state he leaves it in. */
-export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null | undefined; now: Date; cards?: Card[] }) {
+export function TodayStrip({ info, now, cards = [], children }: { info: TodayInfo | null | undefined; now: Date; cards?: Card[]; children?: ReactNode }) {
   const td = jstDay(now);
   const bike = cards.some((c) => c.status !== 'done' && !!c.due && c.due.slice(0, 10) === td && BIKE.test(`${c.title ?? ''} ${c.place ?? ''}`));
   const s = buildStrip(info, now, { bike });
@@ -95,6 +96,7 @@ export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null |
               ) : null}
             </div>
           ) : null}
+          {children}
           {s.gear.known ? (
             <>
               <p className="strip-row"><span className="lab">Take today</span>{s.gear.today.length ? gearLine(s.gear.today) : <span className="mut">nothing special</span>}</p>
