@@ -1,7 +1,7 @@
 import { collection, deleteDoc, doc, getDoc, getDocFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import type { Award, AwardLists } from './awards';
-import { answered } from './answered';
+import type { HouseholdDoc } from './household';
 import { SEED } from './catalog';
 import type { FoodDoc, Place } from './food';
 import type { LedgerEntry } from './ledger';
@@ -19,7 +19,7 @@ export function clean<T>(x: T): T {
   return JSON.parse(JSON.stringify(x)) as T;
 }
 
-export interface HouseholdDoc { name: string; members: Record<string, 'owner' | 'member'>; createdAt: number; names?: Record<string, string>; langs?: Record<string, 'en' | 'es' | 'ja'> }
+export type { HouseholdDoc } from './household';
 export type Swap = SwapRecord;
 export interface PlanDoc { items: PlannedItem[]; at: number; by: string; v?: number }
 export interface BusyDoc { events: Record<string, Interval[]>; at: number }
@@ -296,15 +296,6 @@ export function requestUndo(hid: string, id: string, now = Date.now()): Promise<
 export function sendAsk(hid: string, a: Omit<import('./asks').Ask, 'id' | 'state' | 'at'>): Promise<void> {
   const id = newId();
   return setDoc(doc(sub(hid, 'asks'), id), clean({ ...a, id, at: Date.now(), state: 'new' }));
-}
-
-/** Like watchMyHousehold and watchHousehold, but a failed read is reported as a failure and not as "no household", so a guest is never mistaken for the owner. */
-/** Both answer `undefined` when the document is only absent from the phone's own copy: that is not an answer from the server. */
-export function watchMyHouseholdStrict(uid: string, on: (hid: string | null | undefined) => void, onError: () => void): () => void {
-  return onSnapshot(doc(db, 'users', uid, 'meta', 'household'), { includeMetadataChanges: true }, (s) => on(answered(s.exists() ? (s.data() as { id?: string }).id ?? null : null, s.exists(), s.metadata.fromCache)), onError);
-}
-export function watchHouseholdStrict(hid: string, on: (h: HouseholdDoc | null | undefined) => void, onError: () => void): () => void {
-  return onSnapshot(house(hid), { includeMetadataChanges: true }, (s) => on(answered(s.exists() ? (s.data() as HouseholdDoc) : null, s.exists(), s.metadata.fromCache)), onError);
 }
 
 /** The doer fills in or changes how it went, later. Only these fields can change on a log entry (the rules enforce it). */

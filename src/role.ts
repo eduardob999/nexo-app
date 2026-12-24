@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { watchHouseholdStrict, watchMyHouseholdStrict, type HouseholdDoc } from './modules/kaji/store';
+import { watchHouseholdStrict, watchMyHouseholdStrict, type HouseholdDoc } from './modules/kaji/household';
 
 /**
  * Which app a signed-in person gets. A person who belongs to a household as a plain member (Carla) gets the guest app: the household

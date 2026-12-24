@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roleOf } from './role';
 import { answered } from './modules/kaji/answered';
-import type { HouseholdDoc } from './modules/kaji/store';
+import type { HouseholdDoc } from './modules/kaji/household';
 
 const house = (m: Record<string, 'owner' | 'member'>): HouseholdDoc => ({ name: 'Casa', members: m, createdAt: 1 });
 
