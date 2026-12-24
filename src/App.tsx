@@ -80,6 +80,7 @@ const VoiceTray = lazyScreen(() => import('./voice/VoiceTray').then((m) => m.Voi
 const VoiceEdit = lazyScreen(() => import('./voice/VoiceEdit').then((m) => m.VoiceEdit));
 const FudeModule = lazyScreen(() => import('./modules/fude').then((m) => m.FudeModule));
 const FudeCardWidget = lazyScreen(() => import('./modules/fude/CardWidget').then((m) => m.FudeCardWidget));
+const Practice = lazyScreen(() => import('./eco/Practice').then((m) => m.Practice));
 const CourseModule = lazyScreen(() => import('./modules/course').then((m) => m.CourseModule));
 const KajiModule = lazyScreen(() => import('./modules/kaji').then((m) => m.KajiModule));
 const GuestApp = lazyScreen(() => import('./modules/kaji/GuestApp').then((m) => m.GuestApp));
@@ -462,7 +463,7 @@ function OwnerApp() {
   };
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
-  const barTab = ['nexo', 'search', 'shelf', 'new', 'trips', 'notes', 'sleep', 'homework', 'study', 'course'].includes(route.name) ? 'browse' : route.name;
+  const barTab = ['nexo', 'search', 'shelf', 'new', 'trips', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
   const todayCount = cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length;
   const draftCount = drafts.filter((d) => d.status !== 'sent').length;
   const tabBar = wide ? null : (
@@ -549,6 +550,8 @@ function OwnerApp() {
           }} />
       ) : tab === 'study' ? (
         <StudyPage cards={cards} />
+      ) : tab === 'practice' ? (
+        <Practice dark={isDark} />
       ) : tab === 'course' ? (
         <CourseModule uid={user.uid} openId={route.name === 'course' ? route.id : undefined} />
       ) : tab === 'homework' ? (
@@ -613,8 +616,9 @@ function OwnerApp() {
       <UpdateBar />
       <PendingUploads />
       {/* Lessons are read, and the hills would run behind the text. */}
-      {sky && route.name !== 'course' ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
-      {syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : <OutboxLine info={outbox} now={clock} />}
+      {sky && route.name !== 'course' && route.name !== 'practice' ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
+      {/* A kanji round keeps its answers by itself, and this line would cover its way back. */}
+      {route.name === 'practice' ? null : syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : <OutboxLine info={outbox} now={clock} />}
       {listed ? <MoveScreen key={route.name === 'card' ? `card:${route.id}` : 'none'}>{cardScreen ?? <DeskEmpty n={cards.filter((c) => c.for === (listed === 'nexo' ? 'nexo' : 'you')).length} />}</MoveScreen>
         : <MoveScreen key={screenKey(route)}>{screenOf(route.name)}</MoveScreen>}
       {route.name === 'today' && !wide ? (
@@ -633,7 +637,7 @@ function OwnerApp() {
         </button>
       ) : null}
       {/* A lesson is one thing at a time, with its own button where the bar would be. */}
-      {route.name === 'course' && route.id ? null : tabBar}
+      {(route.name === 'course' && route.id) || route.name === 'practice' ? null : tabBar}
       {shared && !addingShared ? (
         <Suspense fallback={null}><ShareSheet shared={shared} cards={cards} busy={shareBusy} onClose={() => setShared(null)}
           onNew={() => { setAddingShared(shared); setShared(null); }}

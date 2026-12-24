@@ -65,6 +65,8 @@ export function studyView(summaries: StudySummaries, plan: NexoStudyPlan, now: n
   return { rows, minutes: plan.minutes, slot, rest, allDone: !rest && rows.some((r) => r.planned) && rows.every((r) => r.met || !r.planned) };
 }
 
+/** The day's kanji are answered inside Nexo; past the target, the app itself. */
+const goHref = (r: StudyRow) => (r.app === 'kanjiba' && !r.met ? '#/practice' : r.href);
 const goLabel = (r: StudyRow) => (r.met ? 'More' : r.planned ? 'Start' : 'Open');
 const Chevron = () => <svg className="study-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>;
 
@@ -116,7 +118,7 @@ export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: bool
       <section className="study-line" aria-label="Study">
         <a className="study-open" href="#/study"><b>Study<Chevron /></b><small className="num">{amount}</small></a>
         {v.rows.map((r) => (
-          <a key={r.app} className="study-pill num" data-app={r.app} data-met={r.met ? '' : undefined} data-stale={r.stale ? '' : undefined} href={r.href}
+          <a key={r.app} className="study-pill num" data-app={r.app} data-met={r.met ? '' : undefined} data-stale={r.stale ? '' : undefined} href={goHref(r)}
             aria-label={`${goLabel(r)} ${r.name}${r.target > 0 ? `, ${r.done} of ${r.target} done` : ''}${r.stale ? `, as of ${r.asOf}` : ''}`}>
             {r.met
               ? <Tick />
@@ -154,7 +156,7 @@ export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: bool
               </span>
               <span className="study-side">
                 {r.target > 0 ? <span className="study-count num" aria-label={`${r.done} of ${r.target} done`}><b>{r.done}</b>/{r.target}</span> : null}
-                <a className="study-go" href={r.href} aria-label={`${goLabel(r)} ${r.name}`}>{goLabel(r)}</a>
+                <a className="study-go" href={goHref(r)} aria-label={`${goLabel(r)} ${r.name}`}>{goLabel(r)}</a>
               </span>
             </li>
           ))}

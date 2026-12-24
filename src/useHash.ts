@@ -16,6 +16,7 @@ export type Route =
   | { name: 'web' }
   | { name: 'sleep' }
   | { name: 'study' }
+  | { name: 'practice' }
   | { name: 'course'; id?: string }
   | { name: 'homework'; id?: string }
   | { name: 'kaji'; id?: string }
@@ -44,6 +45,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'web') return { name: 'web' };
   if (parts[0] === 'sleep') return { name: 'sleep' };
   if (parts[0] === 'study') return { name: 'study' };
+  if (parts[0] === 'practice') return { name: 'practice' };
   if (parts[0] === 'course') return parts[1] ? { name: 'course', id: unescaped(parts[1]) } : { name: 'course' };
   if (parts[0] === 'homework') return parts[1] ? { name: 'homework', id: unescaped(parts[1]) } : { name: 'homework' };
   if (parts[0] === 'kaji') return parts[1] ? { name: 'kaji', id: unescaped(parts[1]) } : { name: 'kaji' };
