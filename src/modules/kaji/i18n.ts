@@ -67,5 +67,5 @@ export function faces(lang: Lang, key: 'facesHard' | 'facesMind' | 'facesLike'):
   return t(lang, key).split(',');
 }
 export const CATEGORY_LABEL: Record<Category, string> = {
-  kitchen: 'Kitchen', floors: 'Floors', rooms: 'Rooms', bathroom: 'Bathroom', laundry: 'Laundry', bed: 'Bed', shopping: 'Shopping', trash: 'Rubbish', tidy: 'Tidy',
+  kitchen: 'Kitchen', floors: 'Floors', rooms: 'Rooms', bathroom: 'Bathroom', laundry: 'Laundry', bed: 'Bed', shopping: 'Shopping', trash: 'Rubbish', tidy: 'Tidy', errands: 'Errands',
 };

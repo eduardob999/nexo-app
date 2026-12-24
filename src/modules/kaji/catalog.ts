@@ -83,7 +83,7 @@ export const SEED: TaskType[] = [
 ];
 
 export const CATEGORY_COLOR: Record<TaskType['category'], string> = {
-  kitchen: '#e8a33d', floors: '#4f8fd6', rooms: '#8e6cc4', bathroom: '#2fa7a0', laundry: '#d9618a', bed: '#7a7fd0', shopping: '#5aa05a', trash: '#8a8f98', tidy: '#c98b5a',
+  kitchen: '#e8a33d', floors: '#4f8fd6', rooms: '#8e6cc4', bathroom: '#2fa7a0', laundry: '#d9618a', bed: '#7a7fd0', shopping: '#5aa05a', trash: '#8a8f98', tidy: '#c98b5a', errands: '#b0689c',
 };
 
 /**

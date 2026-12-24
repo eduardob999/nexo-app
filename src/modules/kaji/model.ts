@@ -3,7 +3,7 @@
  * Unit of work: the tama (玉, an abacus bead), about ten minutes of ordinary effort.
  */
 export type Lang = 'en' | 'es' | 'ja';
-export type Category = 'kitchen' | 'floors' | 'rooms' | 'bathroom' | 'laundry' | 'bed' | 'shopping' | 'trash' | 'tidy';
+export type Category = 'kitchen' | 'floors' | 'rooms' | 'bathroom' | 'laundry' | 'bed' | 'shopping' | 'trash' | 'tidy' | 'errands';
 export type Names = Record<Lang, string>;
 
 /** `times` occurrences every `perDays` days. `adhoc`: never planned, only logged. */
