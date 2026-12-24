@@ -601,6 +601,8 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .rc-photos-wrap { display: grid; gap: 8px; margin-top: 6px; }
 .selrow { display: flex; justify-content: flex-end; padding: 12px 0 4px; }
 .al-add { grid-template-columns: minmax(0, 1fr); } .res-add { grid-template-columns: minmax(0, 1fr); }
+.next-card { display: flex; align-items: center; gap: 10px; width: calc(100% - 16px); min-height: 52px; margin: 18px 8px 0; box-sizing: border-box; padding: 8px 16px; border: 1px solid var(--edge); border-radius: 18px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; }
+.next-card small { flex: none; color: var(--accent); font-size: 13px; font-weight: 600; } .next-card span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } .next-card i { flex: none; font-style: normal; font-size: 22px; color: var(--muted); }
 .thread-foot { display: flex; justify-content: center; padding: 16px 0 8px; }
 
 /* Command deck: Call Nexo with a Mail segment, and Live chat. Same ink, surface and accent as the rest of the app. */

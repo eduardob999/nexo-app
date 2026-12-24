@@ -28,11 +28,20 @@ export function startAt(key: string): void { if (stack.length === 0) stack = [ke
 export function navigate(to: string, y: number): Dir {
   const from = stack[stack.length - 1];
   if (from) kept.set(from, y);
-  const n = step(stack, to);
+  const n = swapping ? { stack: [...stack.slice(0, -1), to], dir: 'forward' as Dir } : step(stack, to);
+  swapping = false;
   stack = n.stack;
   back = n.dir === 'back';
   target = n.dir === 'back' ? kept.get(to) ?? 0 : 0;
   return n.dir;
+}
+
+/** Goes to another card in the place of this one, so Back still leads to the list he came from. */
+let swapping = false;
+export function swapTo(href: string): void {
+  if (window.location.hash === href) return;
+  swapping = true;
+  window.location.replace(href);
 }
 
 /** Whether the screen being shown has to start further down than its top. */

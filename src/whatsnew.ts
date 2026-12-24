@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-25T00:32', area: 'nexo', title: 'From one card to the next', text: 'Next, at the end of a card, opens the one after it in your queue. Back still goes to Today.', href: '#/', top: true },
   { at: '2026-12-24T22:14', area: 'nexo', title: 'Search finds your notes and reports', text: 'Also Shelf links and what is left on Kaji lists, by the words inside them.', href: '#/search' },
   { at: '2026-12-24T21:48', area: 'kaji', title: 'Moving a chore keeps both of your changes', text: 'A move shows on the other phone in about a second. Without signal it waits on your phone and is sent later.', href: '#/kaji/chores' },
   { at: '2026-12-24T21:33', area: 'fude', title: 'Earlier versions of a report', text: 'Fude keeps them by itself while you write. Earlier versions, in the report, shows what changed and puts one back.', href: '#/homework', top: true },

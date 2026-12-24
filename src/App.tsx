@@ -18,9 +18,10 @@ import type { RestRec } from './restmodel';
 import { isFirebaseConfigured, reconnect } from './firebase';
 import { retryDelay } from './idle';
 import { nexoSection } from './nexo';
+import { nextInQueue } from './nextcard';
 import { FIND_EVENT, openFind } from './find/FindButton';
 import { goTo, reveal, revealId } from './find/reveal';
-import { goBack, screenKey } from './nav';
+import { goBack, screenKey, swapTo } from './nav';
 import { isList, listHref, useWide, type ListName } from './desk/wide';
 import { MoveScreen } from './ui/Move';
 import { noteRecent } from './recent';
@@ -28,7 +29,7 @@ import { whenText } from './later';
 import { useRole } from './role';
 import { applySettings, loadSettings, saveSettings, type Settings } from './settings';
 import { TabBar } from './TabBar';
-import { bandOf } from './urgency';
+import { bandOf, onTodayBoard, sortQueue } from './urgency';
 import { isTrip } from './trips';
 import type { ChatMsg } from './chatlogic';
 import { ToastHost } from './Toast';
@@ -137,7 +138,7 @@ function ClosedThread({ uid, id, drafts, fromCache, onBack = goBack }: { onBack?
   return <main className="screen center"><p className="notice">{card === undefined ? 'Loading' : fromCache ? 'This card is not saved on this phone. It opens when there is a connection.' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
-function ThreadView({ uid, card, drafts, onDone, onMove, onVoice, onBack = goBack }: { onBack?: () => void; uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
+function ThreadView({ next, uid, card, drafts, onDone, onMove, onVoice, onBack = goBack }: { next?: ComponentProps<ThreadScreen>['next']; onBack?: () => void; uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   useEffect(() => watchEntries(uid, card.id, setEntries, (e) => console.warn('[entries]', e)), [uid, card.id]);
   const [pics, setPics] = useState<CardFile[]>([]);
@@ -147,7 +148,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove, onVoice, onBack = goBac
   // Whatever way a card was opened, the search offers it again under Recent.
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
   return (
-    <CardScreen card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
+    <CardScreen next={next} card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
       waiting={<WebAsk uid={uid} cardId={card.id} />} widget={<>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
       onBack={onBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
@@ -184,6 +185,7 @@ function OwnerApp() {
   useEffect(() => { const on = () => setVoiceOn(voiceFlag()); window.addEventListener(VOICE_EVENT, on); return () => window.removeEventListener(VOICE_EVENT, on); }, []);
   /** The one search (src/find/). `addText` is what was typed there when he chose to make a card of it. */
   const [finding, setFinding] = useState(false);
+  const queue = useRef<string[]>([]);
   const [addText, setAddText] = useState('');
   /** The day in Upcoming the Add sheet was opened on. */
   const [addDay, setAddDay] = useState<string>();
@@ -506,7 +508,12 @@ function OwnerApp() {
     </Suspense>) : shell(screen));
   const confirmBox = confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null;
   const backToList = wide ? { onBack: () => { window.location.hash = listHref(lastList.current); } } : {};
-  const cardScreen = card ? <ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} {...backToList} />
+  // His queue in Today's order, as it was when he left Today: an answered card leaves it, and the one after it is still wanted.
+  const live = sortQueue(cards.filter((c) => onTodayBoard(c, new Date())), new Date()).map((c) => c.id);
+  if (route.name !== 'card' || queue.current.length === 0) queue.current = live;
+  const after = card && !wide ? cards.find((c) => c.id === nextInQueue(queue.current, card.id, live)) : undefined;
+  const next = after ? { title: after.title ?? after.id, go: () => swapTo(`#/card/${encodeURIComponent(after.id)}`) } : undefined;
+  const cardScreen = card ? <ThreadView next={next} key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} {...backToList} />
     : route.name === 'card' ? <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} {...backToList} /> : null;
 
   if (route.name === 'web') return frame(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);

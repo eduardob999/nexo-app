@@ -48,6 +48,8 @@ interface Props {
   onReopen?: () => void;
   /** Close an open card from inside it: the same action as the list's done dot (App's `done`, with its unsent-draft confirmation). */
   onDone?: () => void;
+  /** The next card in his queue, and how to go to it. */
+  next?: { title: string; go: () => void } | undefined;
   /** Choose another day for the card (the same sheet as Later in the list). */
   onMove?: () => void;
   /** Upload picked files to Drive and record them on the card. Resolves when all are done. */
@@ -87,7 +89,7 @@ const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: 'near
 
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
-export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, waiting, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
+export function Thread({ next, card, entries, pics = [], drafts, now, onBack, widget, waiting, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
   const [attaching, setAttaching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -329,6 +331,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         </a>
       ))}
 
+      {next ? <button type="button" className="next-card" onClick={next.go}><small>Next</small><span>{next.title}</span><i aria-hidden="true">›</i></button> : null}
       {onDelete ? <div className="thread-foot"><ConfirmButton label="Delete card" armedLabel="Tap again to delete" className="chip-btn small" onConfirm={onDelete} /></div> : null}
 
       {latestHidden ? <button type="button" className="to-latest" onClick={toLatest}>
