@@ -17,6 +17,19 @@ function put(c: Compose, patch: Record<string, unknown>): Compose {
 }
 const turn = (t: Partial<Turn>): Turn => ({ id: 't', order: 1, said: 'x', status: 'ready', at: '', ...t });
 
+describe('a note from the source check', () => {
+  it('stays out of the report until he writes the paragraph', () => {
+    const c = base();
+    c.slots!.push({ id: 'n', kind: 'para', text: 'From your sources: the date (“1931”)' });
+    expect(assemble(c)).not.toContain('From your sources');
+    c.keep = ['n'];
+    expect(assemble(c)).not.toContain('From your sources');
+    expect(isMine(c, c.slots![4]!)).toBe(false);
+    c.yours = { n: 'It began in 1931.' };
+    expect(assemble(c)).toContain('It began in 1931.');
+  });
+});
+
 describe('the text in Talk', () => {
   it('keeps what he skipped in the draft wording, and says it is not his yet', () => {
     const c = put(base(), setWords(base(), 'b', ' My b. '));

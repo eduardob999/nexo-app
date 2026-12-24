@@ -13,7 +13,7 @@ import { STATUS_LABEL } from './assignment';
 import {
   acceptedOf, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, localChecks, newId, OPTION_LABEL, piecesOf,
   pieceWords, splitDraft, STAGES, WHY_LABEL, wordRange, type Compose, type Piece, type PieceOption, type PiecePatch, type Slot, type Stage,
-  prepareSection, isMine, ownText,
+  prepareSection, isMine, isNote, ownText, SOURCE_NOTE,
 } from './compose';
 import { TalkView } from './Talk';
 import type { Turn } from './talk';
@@ -211,7 +211,7 @@ function ParagraphView({ doc, capi, slot, index, total, onOpen, onCheck }: { doc
           <button type="button" className="flow-primary" disabled={!heard.trim()} onClick={send}>Clean</button>
         </div>
         <div className="fude-tool-actions cmp-small">
-          {!ownText(c, slot.id) && slot.text ? <button type="button" className={`tool-chip${kept ? ' on' : ''}`} aria-pressed={!!kept} onClick={toggleKeep}>Keep the draft wording</button> : null}
+          {!ownText(c, slot.id) && slot.text && !isNote(slot) ? <button type="button" className={`tool-chip${kept ? ' on' : ''}`} aria-pressed={!!kept} onClick={toggleKeep}>Keep the draft wording</button> : null}
           <button type="button" className="tool-chip" onClick={addAfter}>New paragraph after this</button>
         </div>
       </section>
@@ -364,7 +364,7 @@ function Check({ doc, api, capi, text, onDictate }: { doc: FudeDoc; api: FlowApi
       if (s.kind === 'heading') inSection = !!where && s.text.toLowerCase().includes(where.toLowerCase().replace(/^\d+\.\s*/, ''));
       else if (inSection) after = s.id;
     }
-    const s: Slot = { id: newId('s'), kind: 'para', text: `From your sources: ${what} (“${quote}”)` };
+    const s: Slot = { id: newId('s'), kind: 'para', text: `${SOURCE_NOTE} ${what} (“${quote}”)` };
     capi.save(doc, { slots: insertSlot(slots, after, s), current: s.id });
     onDictate();
   };

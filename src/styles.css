@@ -1488,3 +1488,5 @@ a.icon-btn { color: inherit; text-decoration: none; }
 @keyframes vx-run { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 @media (prefers-reduced-motion: reduce) { .vx-dot, .vx-run { animation: none; } .vx-mic { transition: none; } }
 @media (forced-colors: active) { .vx-bars i, .vx-dot { background: Highlight; } }
+/* These sit against a clipping edge, so the focus ring goes inside. */
+.eco .now-after:focus-visible, .eco .relays details > summary:focus-visible { outline-offset: calc(-1 * var(--eco-focus-width)); }

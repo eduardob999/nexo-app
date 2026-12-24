@@ -117,13 +117,17 @@ export const pieceWords = (p: Piece): string => (p.text ?? applyOptions(p.clean 
 export const ownText = (c: Compose | undefined, id: string): string =>
   [(c?.yours?.[id] ?? '').trim(), ...acceptedOf(c, id).map(pieceWords)].filter(Boolean).join(' ');
 
+/** A paragraph the source check opened for him. Its text is a note to write from, so it never counts as the report's own. */
+export const SOURCE_NOTE = 'From your sources:';
+export const isNote = (s: Slot): boolean => s.kind === 'para' && s.text.startsWith(SOURCE_NOTE);
+
 /** He said it, edited it, or said the draft is fine as it is. */
-export const isMine = (c: Compose | undefined, s: Slot): boolean => s.kind === 'heading' || !!ownText(c, s.id) || !!c?.keep?.includes(s.id);
+export const isMine = (c: Compose | undefined, s: Slot): boolean => s.kind === 'heading' || !!ownText(c, s.id) || (!isNote(s) && !!c?.keep?.includes(s.id));
 
 /** A paragraph's text in the report: his words, else the draft's when he kept it or works in Talk, else nothing. */
 export function slotText(c: Compose | undefined, s: Slot): string {
   if (s.kind === 'heading') return s.text;
-  return ownText(c, s.id) || (c?.talk || c?.keep?.includes(s.id) ? s.text : '');
+  return ownText(c, s.id) || (!isNote(s) && (c?.talk || c?.keep?.includes(s.id)) ? s.text : '');
 }
 
 /** The full text: headings and paragraphs, a blank line between. A paragraph with nothing yet is left out. */

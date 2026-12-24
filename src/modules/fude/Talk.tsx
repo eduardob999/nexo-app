@@ -8,7 +8,7 @@ import { usePersisted } from '../../persist';
 import type { ComposeApi } from './Compose';
 import type { FudeDoc } from './documents';
 import { useKeptEdit } from './field';
-import { assemble, currentSlot, fixSegments, isMine, newId, ownText, slotText, wordRange, type Compose, type Fix, type Slot } from './compose';
+import { assemble, currentSlot, fixSegments, isMine, isNote, newId, ownText, slotText, wordRange, type Compose, type Fix, type Slot } from './compose';
 import { enWords } from './lengths';
 import { nextDraft, nextOrder, roomText, setWords, takeWords, turnsOf, turnSlot, undoPatch, type Turn } from './talk';
 
@@ -16,7 +16,7 @@ export function TalkView({ doc, capi, onCheck }: { doc: FudeDoc; capi: ComposeAp
   const c = doc.compose as Compose;
   const slots = c.slots ?? [];
   const paras = slots.filter((s) => s.kind === 'para');
-  const left = paras.filter((s) => !isMine(c, s));
+  const left = paras.filter((s) => !isMine(c, s) && !isNote(s));
   const cur = currentSlot(c);
   const turns = turnsOf(c);
   const last = turns[turns.length - 1];
@@ -104,7 +104,7 @@ function Para({ doc, capi, s, n, here, open, onTap, onClose, fixes }: { doc: Fud
       {open ? (
         <div className="fude-tool-actions talk-acts">
           <button type="button" className="tool-chip" onClick={() => setEdit(text)}>Edit</button>
-          {mine ? null : <button type="button" className="tool-chip" onClick={() => { capi.save(doc, { keep: [...(c.keep ?? []), s.id], current: nextDraft(c, s.id) ?? s.id }); onClose(); }}>Fine as it is</button>}
+          {mine || isNote(s) ? null : <button type="button" className="tool-chip" onClick={() => { capi.save(doc, { keep: [...(c.keep ?? []), s.id], current: nextDraft(c, s.id) ?? s.id }); onClose(); }}>Fine as it is</button>}
           {ownText(c, s.id) && s.text ? <details className="cmp-more"><summary>The draft's version</summary><p className="cmp-heard">{s.text}</p></details> : null}
         </div>
       ) : null}

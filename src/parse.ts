@@ -149,7 +149,7 @@ function findDates(t: string, now: Date): Found<Date>[] {
   // Japanese
   const WD = `(?:\\s?[(（]?[${DAYS_JA}](?:曜日?)?[)）])?`;
   collect(out, t, re(`(?:(20\\d\\d)年)?(\\d{1,2})月(\\d{1,2})日(?!間)${WD}${JA_TAIL}`), (m) => day(calendarDay(base, Number(m[2]) - 1, Number(m[3]), m[1]), /まで/.test(m[0]) ? 'まで' : undefined, 3));
-  collect(out, t, re('(明々後日|しあさって|明後日|あさって|明日|あした|今日|本日|きょう|今晩|今夜)' + JA_TAIL), (m) => {
+  collect(out, t, re('(明々後日|しあさって|明後日|あさって|明日|あした|今日|本日|きょう|今晩|今夜)(?:中(?=に|まで|[、,\\s]|$))?' + JA_TAIL), (m) => {
     const w = m[1] as string;
     const n = w === '明々後日' || w === 'しあさって' ? 3 : w === '明後日' || w === 'あさって' ? 2 : w === '明日' || w === 'あした' ? 1 : 0;
     return day(plus(base, n), /まで/.test(m[0]) ? 'まで' : undefined, 2);
