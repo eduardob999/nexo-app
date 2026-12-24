@@ -439,7 +439,7 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .rg-cell.late { opacity: .7; }
 .rg-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; }
 .rg-top b { font: 700 15px var(--mono); white-space: nowrap; letter-spacing: -.02em; }
-.rg-dur { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; } .rg-dur.fast { color: #188038; }
+.rg-dur { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; } .rg-dur.fast { color: color-mix(in srgb, #188038 60%, var(--ink)); }
 .rg-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
 .rg-chipwrap { display: inline-flex; align-items: center; gap: 3px; }
 .rg-chip { display: inline-block; padding: 1px 6px; border-radius: 5px; color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
@@ -456,7 +456,7 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .rg-steps .tkstep::before { content: ''; position: absolute; left: 54px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--lc, transparent); }
 .rg-steps .tkstep.walk::before, .rg-steps .tkstep.bike::before { background: repeating-linear-gradient(to bottom, var(--muted) 0 3px, transparent 3px 7px); width: 3px; left: 54px; opacity: .6; }
 .rg-steps .tkstep .tksl { padding-left: 10px; }
-.rg-steps .tkstep.train .tksl { color: var(--lc, var(--accent)); }
+.rg-steps .tkstep.train .tksl { color: color-mix(in srgb, var(--lc, var(--accent)) 45%, var(--ink)); }
 
 /* The trip happening today, first thing on Today, drawn as an alarm (nmxnv0db5ok0). */
 .trip-alarm { margin: 10px 8px 0; padding: 14px 14px 12px; border-radius: 18px; background: var(--tg-trip-t); border: 2px solid var(--tg-trip); display: grid; gap: 8px; }
@@ -543,6 +543,7 @@ a.act-ink { display: inline-flex; align-items: center; text-decoration: none; }
 .wake a.act-ink { justify-content: center; min-height: 48px; padding: 0 20px; border-radius: 14px; font-size: 16px; white-space: nowrap; }
 
 .pin-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 6px 0; font-size: 13px; color: var(--accent); text-decoration: none; }
+.band-incoming .pin-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .props a { color: var(--accent); text-decoration: none; }
 .wake-fail { margin: 0; font-size: 14px; color: var(--ink); }
 .wake-big { font-size: 40px; letter-spacing: -0.02em; line-height: 1.1; }

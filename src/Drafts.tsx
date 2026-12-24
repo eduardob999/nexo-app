@@ -135,7 +135,7 @@ function Attachments({ draft, card, pane, onPane, watchPics, onAttachExisting, o
             const body = t && isImage(f) ? <img src={t} alt={f.name} /> : <span className="d-ico" aria-hidden="true">{(f.type ?? '').includes('pdf') ? 'PDF' : 'FILE'}</span>;
             return (
               <li key={f.id} className="d-file">
-                {f.viewUrl ? <a className="d-thumb" href={f.viewUrl} target="_blank" rel="noreferrer">{body}</a> : <span className="d-thumb">{body}</span>}
+                {f.viewUrl ? <a className="d-thumb" aria-label={`Open ${f.name}`} href={f.viewUrl} target="_blank" rel="noreferrer">{body}</a> : <span className="d-thumb">{body}</span>}
                 <span className="d-name">{f.name}</span>
                 {onDetach ? <ConfirmButton label="x" armedLabel="Remove?" ariaLabel={`Remove ${f.name}`} className="chip-btn small d-x" onConfirm={() => onDetach(draft, f.id)} /> : null}
               </li>
