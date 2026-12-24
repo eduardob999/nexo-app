@@ -58,6 +58,8 @@ const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|
   + '|enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre';
 /** Words that say a day is coming. They are part of the piece, and make it the likelier one of two. */
 const PRE = '(?:(by|on|due|before|until|para(?:\\s+el)?|antes\\s+del?|hasta(?:\\s+el)?|el)\\s+)?';
+/** "tomorrow evening", "el lunes por la tarde": goes with the day, and says which half an hour is in. */
+const PART = '(?:\\s+(?:(?:in\\s+the|por\\s+la|en\\s+la|a\\s+la)\\s+)?(?:morning|afternoon|evening|night|ma[nñ]ana|tarde|noche))?';
 const JA_TAIL = '(?:までに|まで|[にのは])?[、,]?';
 
 function monthOf(word: string): number {
@@ -100,7 +102,7 @@ function findDates(t: string, now: Date): Found<Date>[] {
   const wd = `(?:(?:${DAYS_EN}|${DAYS_ES}|sun|mon|tue|wed|thu|fri|sat)\\.?,?\\s+)?`;
 
   // Relative words
-  collect(out, t, re(`${L}${PRE}(day\\s+after\\s+tomorrow|today|tonight|tomorrow|tmrw|pasado\\s+ma[nñ]ana|hoy|esta\\s+(?:noche|tarde|ma[nñ]ana)|ma[nñ]ana)${R}`), (m) => {
+  collect(out, t, re(`${L}${PRE}(day\\s+after\\s+tomorrow|today|tonight|tomorrow|tmrw|pasado\\s+ma[nñ]ana|hoy|esta\\s+(?:noche|tarde|ma[nñ]ana)|ma[nñ]ana)${PART}${R}`), (m) => {
     const w = fold(m[2] as string);
     // "por la mañana", "cada mañana" and "una mañana" are the morning, not tomorrow.
     if (w === 'manana' && (/(?:^|\s)(?:la|las|cada|una|toda|de|en)\s+$/i.test(t.slice(0, m.index)) || fold(m[1] ?? '') === 'el')) return null;
@@ -114,7 +116,7 @@ function findDates(t: string, now: Date): Found<Date>[] {
   collect(out, t, re(`${L}${PRE}(?:next\\s+week|(?:la\\s+)?(?:pr[oó]xima\\s+semana|semana\\s+que\\s+viene|semana\\s+pr[oó]xima))${R}`), (m) => day(plus(base, 7), m[1]));
 
   // Weekdays by name
-  collect(out, t, re(`${L}${PRE}(?:next\\s+|this\\s+|coming\\s+|pr[oó]ximo\\s+|este\\s+)?(${DAYS_EN}|${DAYS_ES}|tues|thurs?)(?:\\s+(?:que\\s+viene|pr[oó]ximo))?${R}`), (m) => day(ahead(base, weekdayOf(m[2] as string)), m[1]));
+  collect(out, t, re(`${L}${PRE}(?:next\\s+|this\\s+|coming\\s+|pr[oó]ximo\\s+|este\\s+)?(${DAYS_EN}|${DAYS_ES}|tues|thurs?)(?:\\s+(?:que\\s+viene|pr[oó]ximo))?${PART}${R}`), (m) => day(ahead(base, weekdayOf(m[2] as string)), m[1]));
   // The three-letter ones are also words ("sun cream", "sat down"): only after a word that announces a day, before a time, or last.
   collect(out, t, re(`${L}${PRE}(next\\s+|this\\s+)?(sun|mon|tue|wed|thu|fri|sat)${R}`), (m) => {
     const end = m.index + m[0].length;
@@ -126,6 +128,16 @@ function findDates(t: string, now: Date): Found<Date>[] {
   const YEAR = '(?:,?\\s+(?:del?\\s+)?(20\\d\\d))?';
   collect(out, t, re(`${L}${PRE}${wd}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th|º)?\\s+(?:of\\s+|de\\s+)?(${MONTH})\\.?${YEAR}${R}`), (m) => day(calendarDay(base, monthOf(m[3] as string), Number(m[2]), m[4]), m[1], 3));
   collect(out, t, re(`${L}${PRE}${wd}(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${YEAR}${R}(?![:.%]\\d)`), (m) => day(calendarDay(base, monthOf(m[2] as string), Number(m[3]), m[4]), m[1], 3));
+
+  // "on the 5th", "el día 5": the next one. Not the 5th floor, nor the 5th time.
+  collect(out, t, re(`${L}(?:(?:by|on|due|before|until)\\s+the\\s+(\\d{1,2})(?:st|nd|rd|th)(?=\\s*(?:$|[\\0,.;!?]|(?:at|for|with|from|a|de|con|para)${R}))|(?:para\\s+|antes\\s+del?\\s+|hasta\\s+)?el\\s+d[ií]a\\s+(\\d{1,2}))${R}`), (m) => {
+    const d = Number(m[1] ?? m[2]);
+    for (let k = 0; k < 3; k++) {
+      const x = new Date(base.getFullYear(), base.getMonth() + k, d);
+      if (d >= 1 && x.getDate() === d && x >= base) return day(x, 'on');
+    }
+    return null;
+  });
 
   // Numbers: 2027-01-12, 2027/1/12, and month/day as written in Japan
   collect(out, t, re(`${L}${PRE}(20\\d\\d)([-/.])(\\d{1,2})\\3(\\d{1,2})${R}`), (m) => day(calendarDay(base, Number(m[4]) - 1, Number(m[5]), m[2]), m[1], 3));
@@ -192,7 +204,12 @@ function jaClock(g: (string | undefined)[], half: Half): { min: number | null; h
   return { min: clock(Number(g[1]), g[2] ? 30 : Number(g[3] ?? g[4] ?? 0), h, !g[4]), half: h };
 }
 
-function findTimes(t: string): Found<Hours>[] {
+const WORDS = ['one|una', 'two|dos', 'three|tres', 'four|cuatro', 'five|cinco', 'six|seis', 'seven|siete', 'eight|ocho', 'nine|nueve', 'ten|diez', 'eleven|once', 'twelve|doce'];
+const HOUR = `\\d{1,2}|${WORDS.join('|')}`;
+const hourOf = (w: string): number => (/^\d+$/.test(w) ? Number(w) : WORDS.findIndex((x) => x.split('|').includes(w.toLowerCase())) + 1);
+
+/** `now` is given when no day is named: "in 2 hours" counts from this moment. */
+function findTimes(t: string, now?: Date): Found<Hours>[] {
   const out: Found<Hours>[] = [];
   const pre = '(?:(?:from|at|by|between|de|desde|entre|a)\\s+(?:las?\\s+)?|@\\s?)?';
   const N = '(\\d{1,2})(?:[:.h](\\d{2}))?';
@@ -228,6 +245,34 @@ function findTimes(t: string): Found<Hours>[] {
     return { value: { start: a.min, end }, rank: 6 };
   });
 
+  // Two plain hours after "from" are a stretch, unless they count something: "from 3 to 5 people"
+  collect(out, t, re(`${L}(?:from|between|de|entre)\\s+(?:las?\\s+)?(\\d{1,2})\\s+(?:to|until|till|and|a|hasta|y)\\s+(?:las?\\s+)?(\\d{1,2})(?=\\s*(?:$|[\\0,;!?]|\\.(?!\\d)|(?:on|at|in|with|today|tomorrow|tonight|this|next|en|con|hoy|ma[nñ]ana|el)${R}))`), (m) => {
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    const start = a >= 1 ? clock(a, 0, undefined, true) : null;
+    let end = b >= 1 ? clock(b, 0, undefined) : null;
+    if (start === null || end === null) return null;
+    if (end <= start && b <= 12) end += 720;
+    // Nine hours or more between two plain numbers is a scale: "from 1 to 10".
+    return end > start && end <= 1440 && end - start < 540 ? { value: { start, end: end % 1440 }, rank: 5 } : null;
+  });
+  // half past 2, quarter to nine
+  collect(out, t, re(`${L}(?:(?:at|by|before|around)\\s+)?(?:(half)|(?:a\\s+)?quarter)\\s+(past|to)\\s+(${HOUR})${HALF}?${R}(?![:.]\\d)`), (m) => {
+    if (m[1] && /to/i.test(m[2] as string)) return null;
+    const h = clock(hourOf(m[3] as string), 0, halfOf(m[4], m[5], m[6]), true);
+    return h === null ? null : { value: { start: (h + (m[1] ? 30 : /past/i.test(m[2] as string) ? 15 : -15) + 1440) % 1440 }, rank: 5 };
+  });
+  // in 20 minutes, en media hora, 2時間後
+  if (now) {
+    const after = (n: number) => (n >= 1 && n <= 720 ? { value: { start: (now.getHours() * 60 + now.getMinutes() + Math.round(n)) % 1440 }, rank: 3 } : null);
+    collect(out, t, re(`${L}(?:in|en|dentro\\s+de)\\s+(?:(half\\s+an\\s+hour|media\\s+hora)|(an\\s+hour\\s+and\\s+a\\s+half|una\\s+hora\\s+y\\s+media)|(an?|\\d{1,3}|${WORDS.join('|')})\\s+(min(?:ute|uto)?s?|h(?:ou)?rs?|horas?))${R}`), (m) => {
+      if (m[1]) return after(30);
+      if (m[2]) return after(90);
+      return after((/^an?$/i.test(m[3] as string) ? 1 : hourOf(m[3] as string)) * (/^h/i.test(m[4] as string) ? 60 : 1));
+    });
+    collect(out, t, re('(?<!\\d)(\\d{1,3})(時間|分)後に?[、,]?'), (m) => after(Number(m[1]) * (m[2] === '分' ? 1 : 60)));
+  }
+
   // One hour
   const at = '(?:(at|by|before|a|para|antes\\s+de|desde|from|around)\\s+(?:las?\\s+)?|@\\s?)?';
   const one = (h: string | undefined, m: string | undefined, half: Half, rank: number, bare = false) => {
@@ -235,7 +280,7 @@ function findTimes(t: string): Found<Hours>[] {
     return start === null ? null : { value: { start }, rank };
   };
   collect(out, t, re(`${L}${at}(\\d{1,2})(?:[:.](\\d{2}))?${HALF}`), (m) => one(m[2], m[3], halfOf(m[4], m[5], m[6]), m[1] ? 5 : 4));
-  collect(out, t, re(`${L}${at}([01]?\\d|2[0-4])[:：]([0-5]\\d)(?:\\s?(?:h(?:rs)?|に))?${R}`), (m) => one(m[2], m[3], undefined, m[1] ? 5 : 4));
+  collect(out, t, re(`${L}${at}([01]?\\d|2[0-4])[:：]([0-5]\\d)(?:\\s?(?:h(?:rs)?|に))?${R}`), (m) => one(m[2], m[3], undefined, m[1] ? 5 : 4, !!m[1] && (m[2] as string).length === 1));
   collect(out, t, re(`${L}(?:(at|a\\s+las?|para\\s+las?)\\s+)?([01]?\\d|2[0-3])h([0-5]\\d)?${R}`), (m) => (m[3] || m[1] ? one(m[2], m[3], undefined, 4) : null));
   // Spanish hours in words around the number: a las 3 y media, a las 5 menos cuarto
   collect(out, t, re(`${L}(?:a|para|desde|antes\\s+de)\\s+las?\\s+(\\d{1,2})(?:\\s+(y\\s+media|y\\s+cuarto|menos\\s+cuarto))?${HALF}?${R}(?![:.h/]\\d)`), (m) => {
@@ -368,7 +413,7 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
     return best.value;
   };
 
-  const hours = take('time', findTimes(t));
+  const hours = take('time', findTimes(t, findDates(t, now).length ? undefined : now));
   const day = take('date', findDates(t, now));
   // "tonight at 8", "今夜8時": the evening, whatever half the hour alone would mean.
   let start = hours?.start ?? null;
@@ -376,7 +421,10 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
   const hourWords = tokens.filter((k) => k.kind === 'time').map((k) => text.slice(k.start, k.end)).join('');
   const night = /tonight|esta\s+(?:noche|tarde)|今晩|今夜/i.test(dayWords) && !/a\.?m|午前|朝/i.test(hourWords);
   let end = hours?.end ?? null;
-  if (night && start !== null && start >= 60 && start < 720) { start += 720; if (end !== null && end < 720) end += 720; }
+  const later = /afternoon|evening|night|tarde|noche/i.test(dayWords) && !/a\.?m|:/i.test(hourWords.replace(/^\D*[1-9]:/, ''));
+  const early = /morning|(?:por|en|a)\s+la\s+ma[nñ]ana|esta\s+ma[nñ]ana/i.test(dayWords) && !/p\.?m|1[3-9]|2\d|tarde|noche/i.test(hourWords);
+  if (early && start !== null && start >= 780 && start < 1140) { start -= 720; if (end !== null && end >= 780) end -= 720; }
+  if ((night || later) && start !== null && start >= 60 && start < 720) { start += 720; if (end !== null && end < 720) end += 720; }
   if (start !== null && end === null) {
     const long = take('dur', findDurations(t));
     if (long !== null) end = (start + long) % 1440;

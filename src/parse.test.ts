@@ -222,3 +222,28 @@ describe('what always holds', () => {
     expect((performance.now() - t0) / 20).toBeLessThan(30);
   });
 });
+
+describe('the way people say it', () => {
+  const at = new Date('2026-12-25T10:00:00+09:00');
+  const read = (t: string) => { const p = parseQuickAdd(t, at); return [p.title, p.date, p.time, p.end]; };
+  it.each([
+    ['Call the bank at half past two', 'Call the bank', null, '14:30', null],
+    ['shuttle at quarter to 9 tomorrow', 'shuttle', '2026-12-26', '08:45', null],
+    ['take the bread out in 20 minutes', 'take the bread out', null, '10:20', null],
+    ['sacar el pan en media hora', 'sacar el pan', null, '10:30', null],
+    ['2時間後に洗濯物', '洗濯物', null, '12:00', null],
+    ['meeting next Friday from 3 to 5', 'meeting', '2027-01-01', '15:00', '17:00'],
+    ['dinner tomorrow evening at 8', 'dinner', '2026-12-26', '20:00', null],
+    ['mañana por la mañana a las 9 banco', 'banco', '2026-12-26', '09:00', null],
+    ['call at 5:30 tomorrow', 'call', '2026-12-26', '17:30', null],
+    ['wake up at 05:50', 'wake up', null, '05:50', null],
+    ['exam on the 5th', 'exam', '2027-01-05', null, null],
+    ['el día 28 pagar', 'pagar', '2026-12-28', null, null],
+  ])('%s', (t, title, date, time, end) => { expect(read(t)).toEqual([title, date, time, end]); });
+  it.each(['from 3 to 5 people', 'a scale from 1 to 10', 'on the 5th floor', 'half of the past papers', 'score was 3 to 5'])('%s stays as it is', (t) => {
+    expect(read(t)).toEqual([t, null, null, null]);
+  });
+  it('counts "in 2 hours" from now only when no day is named', () => {
+    expect(read('tomorrow run 10k in 2 hours')[2]).toBeNull();
+  });
+});
