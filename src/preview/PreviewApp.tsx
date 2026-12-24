@@ -16,6 +16,7 @@ import { Drafts } from '../Drafts';
 import { DraftsPreview } from './DraftsPreview';
 import { FindPreview } from './FindPreview';
 import { Money } from '../Money';
+import { MoneyPreview } from './moneyFixture';
 import { MoneyScreen, MoneyTab } from '../modules/kaji/MoneyScreen';
 import { Notes } from '../Notes';
 import { Shelf } from '../Shelf';
@@ -539,6 +540,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const ledger = [{ id: 'l1', at: now - 50 * 3_600_000, by: 'a', paidBy: 'a', amount: 2400, text: 'Groceries', kind: 'expense' as const }];
     return (<main className="screen kaji"><MoneyScreen data={fx.data} lang={(which.endsWith('-es') ? 'es' : 'en')} preview={ledger} previewSplits={splits} /></main>);
   }
+  if (which.startsWith('money-view')) return <MoneyPreview which={which} />;
   if (which === 'money-guest') {
     // A household member's Money (GuestMoney): her own list, his market and household receipts to read.
     const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' }).slice(0, 7);

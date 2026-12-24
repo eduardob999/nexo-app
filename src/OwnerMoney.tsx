@@ -9,16 +9,19 @@ import type { Alloc, Market, Receipt } from './types';
 
 /** His Money screen, shown in Kaji's money tab. Every write goes through the sync outbox (cards.ts). */
 export function OwnerMoney({ uid }: { uid: string }) {
-  const [allocs, setAllocs] = useState<Alloc[]>([]);
+  // null until the first read, so no figure is shown from an empty list
+  const [allocsRead, setAllocs] = useState<Alloc[] | null>(null);
   const [market, setMarket] = useState<Market | null>(null);
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [receiptsRead, setReceipts] = useState<Receipt[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    const warn = (e: Error) => console.warn('[money]', e);
+    const warn = (e: Error) => { console.warn('[money]', e); setFailed(true); };
     const stops = [watchAllocations(uid, setAllocs, warn), watchMarket(uid, setMarket), watchReceipts(uid, setReceipts, warn)];
     return () => stops.forEach((x) => x());
   }, [uid]);
+  const allocs = allocsRead ?? [], receipts = receiptsRead ?? [];
   return (
-    <Money embedded paydays={PAYDAYS} allocations={allocs} onAdd={(a) => { void addAlloc(uid, a); }} onToggle={(a) => { void toggleAlloc(uid, a); }}
+    <Money embedded uid={uid} ready={!!allocsRead && !!receiptsRead} failed={failed} paydays={PAYDAYS} allocations={allocs} onAdd={(a) => { void addAlloc(uid, a); }} onToggle={(a) => { void toggleAlloc(uid, a); }}
       onEdit={(a, c) => { void editAlloc(uid, a, c); }} onRepeat={(a) => { void repeatAlloc(uid, a); }} onSeed={(m) => { void seedAllocMonth(uid, m); }}
       market={market} receipts={receipts} onLog={(i) => { void logPurchase(uid, i); }} onAddItem={(n) => { void addMarketItem(uid, n); }} onReceipt={(r) => { void addReceipt(uid, r); }}
       onUndo={(id) => { if (market) void undoPurchase(uid, market, id); }} onDeleteReceipt={(r) => { void deleteReceipt(uid, r.id); flash('Receipt deleted'); }}

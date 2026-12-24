@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { allTimeTotals, earlierMonths, marketCounts, moneyItems, needsSeed, qtyText, receiptMonths, receiptTotals, setAsideMonth, summarise, topBars, yen, parseYen } from './money';
+import { MoneyOverview } from './MoneyOverview';
+import type { Have } from './moneyview';
 import { ConfirmButton } from './ConfirmButton';
 import { ReceiptPhotos } from './ReceiptPhotos';
 import type { Alloc, CardFile, Market, Receipt } from './types';
@@ -29,6 +31,13 @@ interface Props {
   embedded?: boolean | undefined;
   /** Paydays (YYYY-MM-DD) that move the list to the next month the day before. Absent: the calendar month. */
   paydays?: readonly string[] | undefined;
+  /** False while the list and receipts are still being read, so the overview shows no figure yet. */
+  ready?: boolean | undefined;
+  failed?: boolean | undefined;
+  /** The signed-in person, for the amount kept on this phone. */
+  uid?: string | undefined;
+  /** Preview only: the amount typed as what he has. */
+  previewHave?: Have | undefined;
 }
 
 function Line({ a, onToggle, onEdit, onRepeat, onDismiss }: { a: Alloc } & Pick<Props, 'onToggle' | 'onEdit' | 'onRepeat' | 'onDismiss'>) {
@@ -70,7 +79,7 @@ function Line({ a, onToggle, onEdit, onRepeat, onDismiss }: { a: Alloc } & Pick<
 }
 
 /** The month's set-aside checklist. A new month seeds itself from the last one's repeating lines. */
-export function Money({ allocations, onAdd, onToggle, onEdit, onRepeat, onSeed, market, receipts = [], onLog, onAddItem, onReceipt, onUndo, onDeleteReceipt, onAttachReceipt, watchPhotos, onDismiss, onRestore, shared, embedded, paydays }: Props) {
+export function Money({ allocations, onAdd, onToggle, onEdit, onRepeat, onSeed, market, receipts = [], onLog, onAddItem, onReceipt, onUndo, onDeleteReceipt, onAttachReceipt, watchPhotos, onDismiss, onRestore, shared, embedded, paydays, ready = true, failed, uid = 'preview', previewHave }: Props) {
   const month = setAsideMonth(new Date(), paydays);
   const seeded = useRef(false);
   useEffect(() => {
@@ -92,9 +101,11 @@ export function Money({ allocations, onAdd, onToggle, onEdit, onRepeat, onSeed, 
   };
   const body = (
     <>
-      {embedded ? <h3 className="group-title">Set aside · {name}</h3> : <header className="top"><div><span className="kicker">SET ASIDE · {name.toUpperCase()}</span><h1>Money</h1></div></header>}
+      {embedded ? null : <header className="top"><div><span className="kicker">YOUR OWN</span><h1>Money</h1></div></header>}
+      <MoneyOverview key={uid} allocations={allocations} receipts={receipts} paydays={paydays} ready={ready} failed={failed} owner={uid} onReceipt={onReceipt} onDeleteReceipt={onDeleteReceipt} detail={(r) => <ReceiptDetails r={r} />} startHave={previewHave} />
+      <h3 className="group-title" id="set-aside">Set aside · {name}</h3>
       <section className="shelf-fold">
-        <p className="al-total"><b>{yen(s.left)}</b> left <span className="mut">of {yen(s.total)} · {s.doneCount} of {s.lines.length} done</span></p>
+        <p className="al-total"><b>{yen(s.left)}</b> still to pay <span className="mut">of {yen(s.total)} · {s.doneCount} of {s.lines.length} done</span></p>
         <div className="np-bar" role="progressbar" aria-label="Set aside" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div>
         {s.lines.length === 0 ? <p className="mut">Nothing set aside yet this month.</p> : null}
         <ul className="al-list">{s.lines.map((a) => <Line key={a.id} a={a} onToggle={onToggle} onEdit={onEdit} onRepeat={onRepeat} onDismiss={onDismiss} />)}</ul>

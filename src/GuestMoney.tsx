@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { watchAllocations, watchMarket, watchReceiptFiles, watchReceipts } from './cards';
 import { Money } from './Money';
 import { queueFiles } from './pending';
@@ -14,25 +14,29 @@ import type { Alloc, Market, Receipt } from './types';
  * receipts, read from the household copy, sit in their own fold to read only. `ownerName` names whose they are.
  */
 export function GuestMoney({ uid, ownerName = 'Eduardo', embedded }: { uid: string; ownerName?: string; embedded?: boolean }) {
-  const [allocs, setAllocs] = useState<Alloc[]>([]);
+  // null until the first read, so no figure is shown from an empty list
+  const [allocsRead, setAllocs] = useState<Alloc[] | null>(null);
   const [market, setMarket] = useState<Market | null>(null);
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [receiptsRead, setReceipts] = useState<Receipt[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [hid, setHid] = useState<string | null>(null);
   const [share, setShare] = useState<{ market: Market | null; receipts: Receipt[] }>({ market: null, receipts: [] });
   useEffect(() => {
-    const warn = (e: Error) => console.warn('[money]', e);
+    const warn = (e: Error) => { console.warn('[money]', e); setFailed(true); };
     const stops = [watchAllocations(uid, setAllocs, warn), watchMarket(uid, setMarket), watchReceipts(uid, setReceipts, warn)];
     return () => stops.forEach((x) => x());
   }, [uid]);
   useEffect(() => watchMyHousehold(uid, (h) => setHid(h ?? null)), [uid]);
   useEffect(() => (hid ? watchShare(hid, setShare) : undefined), [hid]);
+  const allocs = useMemo(() => allocsRead ?? [], [allocsRead]);
+  const receipts = receiptsRead ?? [];
   const onSeed = useCallback((m: string) => { void guestMoney.seed(uid, allocs, m); }, [uid, allocs]);
   // No document yet means an empty list of her own, not a missing section.
   const mine: Market = { items: market?.items ?? [], log: market?.log ?? [] };
   return (
     <>
     <PendingUploads />
-    <Money embedded={embedded} allocations={allocs} onAdd={(a) => { void guestMoney.add(uid, a); }} onToggle={(a) => { void guestMoney.toggle(uid, a); }}
+    <Money embedded={embedded} uid={uid} ready={!!allocsRead && !!receiptsRead} failed={failed} allocations={allocs} onAdd={(a) => { void guestMoney.add(uid, a); }} onToggle={(a) => { void guestMoney.toggle(uid, a); }}
       onEdit={(a, c) => { void guestMoney.edit(uid, a, c); }} onRepeat={(a) => { void guestMoney.repeat(uid, a); }} onSeed={onSeed}
       onDismiss={(a, sc) => { void guestMoney.dismiss(uid, a, sc); }} onRestore={(a) => { void guestMoney.restore(uid, a); }}
       market={mine} receipts={receipts} onLog={(i) => { void guestMarket.log(uid, i); }} onAddItem={(n) => { void guestMarket.addItem(uid, n); }}
