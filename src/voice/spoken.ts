@@ -3,6 +3,7 @@
  * Runs on the PC (cli.ts), after the sound has become text.
  */
 import { compose, type Hand, type NewCard } from '../addmodel';
+import { asTyped, nameOf } from './said';
 
 const ES: Record<string, number> = { una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, noventa: 90 };
 const EN: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty-five': 45, 'forty five': 45, fifty: 50, sixty: 60, ninety: 90 };
@@ -54,6 +55,6 @@ export function shortTitle(title: string): string {
 export interface SpokenInput { text: string; now: string; hand?: Hand; day?: string; places?: string[] }
 export function spokenCard({ text, now, hand, day, places }: SpokenInput): NewCard {
   const heard = hoursToDigits(text.replace(/\s+/g, ' ').trim());
-  const { card } = compose({ text: heard, now: new Date(now), ...(hand ? { hand } : {}), ...(places ? { places } : {}), day });
-  return { ...card, title: shortTitle(card.title) };
+  const { card } = compose({ text: asTyped(heard, new Date(now)), now: new Date(now), ...(hand ? { hand } : {}), ...(places ? { places } : {}), day });
+  return { ...card, text: heard, title: shortTitle(nameOf(card.title)) };
 }
