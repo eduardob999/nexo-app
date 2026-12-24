@@ -1,3 +1,4 @@
+import { copyText } from './copy';
 import { FindButton } from './find/FindButton';
 import { ConfirmButton } from './ConfirmButton';
 import { knownAddresses, Recipients, type Lists } from './Recipients';
@@ -36,22 +37,6 @@ interface Props {
   onAskEdits?: ((draft: Draft, list: string) => Promise<void>) | undefined;
   watchEdits?: ((draftId: string, on: (r: EditRequest | null) => void) => () => void) | undefined;
   onClearEdits?: ((draftId: string) => void) | undefined;
-}
-
-/** Clipboard first; the textarea fallback covers browsers that refuse the async API on a plain page. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement('textarea');
-    area.value = text;
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  }
 }
 
 const COPY = 'M9 9h11v11H9zM5 15H4V4h11v1';

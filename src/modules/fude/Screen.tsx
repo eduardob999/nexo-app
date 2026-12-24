@@ -16,6 +16,7 @@ import { AutoReview } from './autoreview';
 import { TranslatePanel } from './TranslatePanel';
 import { STATUS_LABEL, tally } from './assignment';
 import { ComposeView } from './Compose';
+import { Versions } from './Versions';
 import { Shelf } from './Shelf';
 import { isCompose } from './compose';
 import { clampStep, compileContext, firstOpenStep, headerFor, isFlow, jaBudgetOf, LAST_STEP, meJaRule, storedStep, SUBMIT_STEP } from './flow';
@@ -506,6 +507,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
         <span className={lint.over ? 'bad' : lint.under ? 'warn' : ''}>{unit} {b?.unit ?? 'words'}{b ? ` of ${b.min ?? 0}–${b.max ?? '∞'}` : ''}</span>
         <span className={`hw-save ${state}`} aria-live="polite">{SAVE_TEXT[state]}</span>
       </div> : null}
+      {flowApi?.versions && (show6 || step === 8 || step === 9) ? <div className="fude-review"><Versions doc={doc} api={flowApi.versions} /></div> : null}
       {show6 && onReview ? (
         <div className="fude-review">
           {doc.review?.status === 'requested' || doc.review?.status === 'working'

@@ -7,7 +7,7 @@ import { newDoc, type FudeDoc, type Note } from './documents';
 import { newSet, type ChatMsg, type ExportRec, type HomeworkSet } from './model';
 import { Homework } from './Screen';
 import type { FlowApi } from './Flow';
-import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, replaceDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, sendTurn, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
+import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, replaceDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, sendTurn, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, leaveVersions, restoreVersion, watchVersions, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
 
 export { fudeManifest } from './manifest';
 export { openForCard, openForDraft } from './api';
@@ -38,10 +38,12 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     if (!openDoc) { setNotes([]); return undefined; }
     return watchNotes(uid, openDoc, setNotes);
   }, [uid, openDoc]);
+  useEffect(() => leaveVersions, [openDoc]);
   const [me, setMe] = useState('');
   useEffect(() => watchMe(uid, setMe), [uid]);
   const flowApi: FlowApi = {
     me, canCloseCard: !!host?.markCardDone,
+    versions: { watch: (d, on) => watchVersions(uid, d.id, on), use: (d, v) => { say(restoreVersion(uid, d.id, v, new Date())); } },
     pastFinals: docs.filter((d) => d.flow?.final?.english?.trim()).map((d) => ({ id: d.id, title: d.title, text: d.flow?.final?.english ?? '' })),
     save: (d, patch) => say(saveFlow(uid, d.id, patch)),
     rewrite: (d, patch) => { return say(saveRewrite(uid, d.id, patch)); },

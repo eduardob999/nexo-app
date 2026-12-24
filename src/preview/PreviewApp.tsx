@@ -35,6 +35,7 @@ import { bedDate, isoLocal, addDays, type SleepRec } from '../sleepmodel';
 import { Thread } from '../Thread';
 import { Homework } from '../modules/fude/Screen';
 import { ComposePreview } from './ComposePreview';
+import { VersionsPreview } from './VersionsPreview';
 import { FudeCardWidget } from '../modules/fude/CardWidget';
 import { Chat } from '../Chat';
 import type { ChatMsg } from '../chatlogic';
@@ -365,6 +366,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       text: 'Today I learned how a small liver-enzyme rise is judged. The rise was 7.9 percent — small, but I performed the check twice. A smaller step does not remove an observed concern, so the team investigates.' }] as never;
     return (<><Homework sets={[]} docs={docs} {...(which === 'fude-changes' || which === 'fude-doc' || which === 'fude-suggest' || which === 'fude-rewrite' || which === 'fude-translate' ? { openId: 'fdx' } : {})} onCreate={() => {}} onAddItem={() => {}} onAnswer={() => {}} onCreateDoc={() => {}} onSaveDoc={() => {}} onModeDoc={() => {}} onFactsDoc={() => {}} onRequirements={() => {}} onAssignmentCheck={() => {}} onClearAssignmentCheck={() => {}} onTranslate={() => {}} onClearTranslate={() => {}} onSaveTranslation={() => {}} onCheckTranslation={() => {}} onClearTranslationCheck={() => {}} onReviewDoc={(_d, _p, a) => { ((window as unknown as { __rev?: boolean[] }).__rev ??= []).push(a === true); }} onBase={(_d, b) => { ((window as unknown as { __base?: unknown[] }).__base ??= []).push(b); }} onNoteStatus={() => {}} onSelection={(_d, m, t, q) => { ((window as unknown as { __sel?: unknown[] }).__sel ??= []).push([m, t, q]); }} onClearSelection={() => {}} notes={[{ id: 'n1', find: 'I performed the check', kind: 'rule', msg: 'A claim about what you did: only if you confirmed it.', fix: '', status: 'open' }, { id: 'n2', find: 'A smaller step does not', kind: 'grammar', msg: 'Sentence starts oddly.', fix: 'A smaller step will not', status: 'open' }]} /><TabBar current="browse" draftCount={0} /></>);
   }
+  if (which === 'fude-versions') return <VersionsPreview />;
   if (which === 'fude-widget') {
     const card = { ...(FIXTURES[2] as Card), type: 'ASSIGNMENT', title: 'Submit the Kimura report in KULMS', due: '2026-11-10T17:00:00+09:00', ask: undefined } as unknown as Card;
     return <Thread card={card} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} widget={<FudeCardWidget uid="preview" card={card} />} />;

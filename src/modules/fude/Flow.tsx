@@ -1,4 +1,5 @@
 /** The screens of the assignment flow (flow.ts). Each step is one card; the editor and the checks of step 6 and 7-8 stay in Screen.tsx. */
+import type { VersionsApi } from './Versions';
 import { ConfirmButton } from '../../ConfirmButton';
 import { usePersisted } from '../../persist';
 import { useField } from './field';
@@ -14,6 +15,8 @@ import { NATURALIZE_HEAD, NATURALIZE_SEQUENCE, naturalizeApplyPrompt, naturalize
 import { addFeedback, KIND_LABEL, removeFeedback, type FeedbackKind } from './feedback';
 
 export interface FlowApi {
+  /** Earlier versions of the text and of the Japanese. Absent in the previews that do not show them. */
+  versions?: VersionsApi;
   /** ME.md as mirrored by the helper; empty until it arrives. */
   me: string;
   save: (doc: FudeDoc, patch: Record<string, unknown>) => void | Promise<void>;

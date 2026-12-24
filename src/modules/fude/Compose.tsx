@@ -18,6 +18,7 @@ import {
 import { TalkView } from './Talk';
 import type { Turn } from './talk';
 import { Submit } from './Submit';
+import { Versions } from './Versions';
 import { missingOwnInput } from './flow';
 import { enWords } from './lengths';
 
@@ -73,6 +74,7 @@ export function ComposeView({ doc, api, capi }: { doc: FudeDoc; api: FlowApi; ca
       {stage === 'dictate' ? (started ? <Dictate doc={doc} capi={capi} onCheck={() => go('check')} /> : <Empty onGo={() => go('prepare')} />) : null}
       {stage === 'check' ? <Check doc={doc} api={api} capi={capi} text={text} onDictate={() => go('dictate')} /> : null}
       {stage === 'submit' ? <Submit doc={doc} api={api} capi={capi} text={text} /> : null}
+      {started ? <div className="fude-review"><Versions doc={doc} api={api.versions} fixed /></div> : null}
       <p className="cmp-foot mut">
         <button type="button" className="link-btn" onClick={() => capi.save(doc, { off: true })}>Open the old ten-step screen</button>
       </p>

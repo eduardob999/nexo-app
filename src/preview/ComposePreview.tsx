@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ComposeView, type ComposeApi } from '../modules/fude/Compose';
 import type { FlowApi } from '../modules/fude/Flow';
 import type { FudeDoc } from '../modules/fude/documents';
+import type { Version } from '../modules/fude/versions';
 import type { Turn } from '../modules/fude/talk';
 import { splitDraft, type Compose, type Piece, type Stage } from '../modules/fude/compose';
 
@@ -83,6 +84,6 @@ export function ComposePreview({ stage, blank, talk }: { stage: Stage; blank?: b
     setText: (_d, text) => setDoc((d) => ({ ...d, text })),
     askGaps: () => {}, clearGaps: () => {}, askAssignmentCheck: () => {}, clearAssignmentCheck: () => {},
   };
-  const api = { me: '# ME\n\n## The block\n\nME. Alex Rivera, master\'s student.', canCloseCard: true, save: () => {}, facts: () => {}, requirements: () => {}, askContext: () => {}, clearContext: () => {}, submit: async () => {}, reopen: () => {}, replaceText: () => {}, askEdits: () => {}, clearEdits: () => {}, askCompare: () => {}, clearCompare: () => {}, askAssignmentCheckJa: () => {}, clearAssignmentCheckJa: () => {}, askSourcesCheck: () => {}, clearSourcesCheck: () => {}, compose: capi } as FlowApi;
+  const api = { me: '# ME\n\n## The block\n\nME. Alex Rivera, master\'s student.', canCloseCard: true, save: () => {}, facts: () => {}, requirements: () => {}, askContext: () => {}, clearContext: () => {}, versions: { watch: (_d: FudeDoc, on: (v: Version[]) => void) => { on([{ id: 'x', kind: 'text', text: 'An earlier way of saying it.', at: new Date(Date.now() - 3600_000).toISOString() }]); return () => {}; }, use: () => {} }, submit: async () => {}, reopen: () => {}, replaceText: () => {}, askEdits: () => {}, clearEdits: () => {}, askCompare: () => {}, clearCompare: () => {}, askAssignmentCheckJa: () => {}, clearAssignmentCheckJa: () => {}, askSourcesCheck: () => {}, clearSourcesCheck: () => {}, compose: capi } as FlowApi;
   return <ComposeView doc={doc} api={api} capi={capi} />;
 }

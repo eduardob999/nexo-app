@@ -12,6 +12,36 @@ import type { CompareRequest } from './edits';
 import type { CardFile } from '../../types';
 import type { Piece, PiecePatch } from './compose';
 import type { Turn } from './talk';
+import { Keeper, type Version } from './versions';
+
+// Earlier versions: users/{uid}/documents/{id}/versions. Every write of a text goes through here, so none is replaced without a copy.
+let keptFor = '';
+let keeper = new Keeper(() => {});
+const versionsCol = (uid: string, id: string) => collection(db, 'users', uid, 'documents', id, 'versions');
+function versionsOf(uid: string): Keeper {
+  if (keptFor !== uid) {
+    keptFor = uid;
+    keeper = new Keeper((id, v) => { setDoc(doc(versionsCol(uid, id), v.id), v).catch((e: unknown) => console.warn('[fude version]', e)); });
+  }
+  return keeper;
+}
+/** On the window, after the boxes on the page have saved their last words. */
+if (typeof window !== 'undefined') window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keeper.leave(); });
+/** Leaving a document: the boxes save as they close, so this waits for them. */
+export const leaveVersions = (): void => { setTimeout(() => keeper.leave(), 0); };
+function seen(uid: string, docs: FudeDoc[]): FudeDoc[] {
+  const k = versionsOf(uid);
+  for (const d of docs) { k.stored(d.id, 'text', d.text ?? '', d.updatedAt); k.stored(d.id, 'ja', d.translationDraft ?? '', d.updatedAt); }
+  return docs;
+}
+export function watchVersions(uid: string, id: string, on: (v: Version[]) => void): () => void {
+  return onSnapshot(query(versionsCol(uid, id), orderBy('at', 'desc'), limit(60)), (s) => on(s.docs.map((d) => d.data() as Version)), () => on([]));
+}
+/** Put an earlier version back. What it replaces is kept first. */
+export function restoreVersion(uid: string, id: string, v: Version, now: Date): Promise<void> {
+  versionsOf(uid).writing(id, v.kind, v.text, now, true);
+  return updateDoc(dref(uid, id), v.kind === 'ja' ? { translationDraft: v.text } : { text: v.text, updatedAt: now.toISOString() });
+}
 
 const col = (uid: string) => collection(db, 'users', uid, 'homework');
 const ref = (uid: string, id: string) => doc(db, 'users', uid, 'homework', id);
@@ -98,7 +128,7 @@ const dcol = (uid: string) => collection(db, 'users', uid, 'documents');
 const dref = (uid: string, id: string) => doc(db, 'users', uid, 'documents', id);
 
 export function watchDocuments(uid: string, on: (docs: FudeDoc[]) => void, onError: (e: Error) => void): () => void {
-  return onSnapshot(dcol(uid), (snap) => on(snap.docs.map((d) => ({ ...(d.data() as Omit<FudeDoc, 'id'>), id: d.id }))), onError);
+  return onSnapshot(dcol(uid), (snap) => on(seen(uid, snap.docs.map((d) => ({ ...(d.data() as Omit<FudeDoc, 'id'>), id: d.id })))), onError);
 }
 
 export function createDocument(uid: string, d: FudeDoc): Promise<void> {
@@ -107,6 +137,7 @@ export function createDocument(uid: string, d: FudeDoc): Promise<void> {
 
 /** His text, saved. One field only, so a title edit on another device is not overwritten. */
 export function saveDocText(uid: string, id: string, text: string, now: Date): Promise<void> {
+  versionsOf(uid).writing(id, 'text', text, now);
   return updateDoc(dref(uid, id), { text, updatedAt: now.toISOString() });
 }
 
@@ -122,6 +153,7 @@ export function setDocBase(uid: string, id: string, base: string | null): Promis
 
 /** Replace the whole text, keeping the old one as the version to compare against, in one write: apart, the text waited for the server. */
 export function replaceDocText(uid: string, id: string, text: string, base: string | undefined, now: Date): Promise<void> {
+  versionsOf(uid).writing(id, 'text', text, now, true);
   return updateDoc(dref(uid, id), { text, updatedAt: now.toISOString(), ...(base === undefined ? {} : { base }) });
 }
 
@@ -146,11 +178,13 @@ export function requestTranslation(uid: string, id: string, text: string): Promi
 }
 
 export function saveTranslationDraft(uid: string, id: string, japanese: string): Promise<void> {
+  versionsOf(uid).writing(id, 'ja', japanese, new Date());
   return updateDoc(dref(uid, id), { translationDraft: japanese });
 }
 
 /** Compare his Japanese with his English. Both travel with the request, so editing either afterwards does not change what was compared. */
 export function requestTranslationCheck(uid: string, id: string, english: string, japanese: string): Promise<void> {
+  versionsOf(uid).writing(id, 'ja', japanese, new Date());
   return updateDoc(dref(uid, id), { translationDraft: japanese, translationCheck: { status: 'requested', english, japanese } });
 }
 
@@ -220,7 +254,7 @@ export function watchLinked(uid: string, cardId: string, on: (found: { sets: Hom
   let docs: FudeDoc[] = [];
   const push = () => on({ sets, docs });
   const a = onSnapshot(query(col(uid), where('cardId', '==', cardId)), (snap) => { sets = snap.docs.map((d) => ({ ...(d.data() as Omit<HomeworkSet, 'id'>), id: d.id })); push(); }, () => {});
-  const b = onSnapshot(query(dcol(uid), where('cardId', '==', cardId)), (snap) => { docs = snap.docs.map((d) => ({ ...(d.data() as Omit<FudeDoc, 'id'>), id: d.id })); push(); }, () => {});
+  const b = onSnapshot(query(dcol(uid), where('cardId', '==', cardId)), (snap) => { docs = seen(uid, snap.docs.map((d) => ({ ...(d.data() as Omit<FudeDoc, 'id'>), id: d.id }))); push(); }, () => {});
   return () => { a(); b(); };
 }
 
