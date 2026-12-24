@@ -40,13 +40,14 @@ class MainActivity : Activity() {
         step(R.id.addTimer, R.string.step_timer) { pin(TimerWidget::class.java) }
         step(R.id.addNext, R.string.step_next) { pin(NextWidget::class.java) }
         step(R.id.addButtons, R.string.step_buttons) { pin(ButtonsWidget::class.java) }
+        step(R.id.alarm, R.string.step_alarm) { if (!Alarm.allowed(this)) findViewById<View>(R.id.notify).performClick() else Alarm.ring(this, getString(R.string.alarm_try), getString(R.string.alarm_try_line), "", 15_000) }
         findViewById<View>(R.id.out).setOnClickListener { scope.launch { Store.signOut(this@MainActivity); Show.all(this@MainActivity, false); withContext(Dispatchers.Main) { show() } } }
     }
     private var asked = false
     private var error: String? = null
 
     override fun onResume() { super.onResume(); show(); if (Store.uid != null) scope.launch { Store.register(this@MainActivity); Show.all(this@MainActivity, true) } }
-    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { show(); Sync.now(this) }
+    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { show(); Sync.now(this); scope.launch { Store.register(this@MainActivity) } }
 
     private fun step(id: Int, text: Int, go: () -> Unit) { findViewById<View>(id).run { findViewById<TextView>(R.id.text).setText(text); setOnClickListener { go() } } }
     private fun state(id: Int, ok: Boolean, todo: Int) {
@@ -63,6 +64,7 @@ class MainActivity : Activity() {
         state(R.id.addTimer, has(TimerWidget::class.java), R.string.add)
         state(R.id.addNext, has(NextWidget::class.java), R.string.add)
         state(R.id.addButtons, has(ButtonsWidget::class.java), R.string.add)
+        findViewById<View>(R.id.alarm).findViewById<TextView>(R.id.state).run { setText(R.string.try_it); setTextColor(getColor(R.color.accent)) }
         findViewById<TextView>(R.id.error).run { text = error; visibility = if (error == null) View.GONE else View.VISIBLE }
         findViewById<View>(R.id.out).visibility = if (Store.uid == null) View.GONE else View.VISIBLE
     }

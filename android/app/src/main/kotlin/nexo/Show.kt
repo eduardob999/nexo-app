@@ -159,8 +159,15 @@ class Sync(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     }
 }
 
-/** "Something changed", with nothing in it: the phone then reads it from Firestore itself. */
+/** "Something changed", with nothing in it: the phone then reads it from Firestore itself. Or an alarm, to ring or to end. */
 class Push : FirebaseMessagingService() {
-    override fun onMessageReceived(m: RemoteMessage) { runBlocking { Show.all(applicationContext, true) } }
+    override fun onMessageReceived(m: RemoteMessage) {
+        val d = m.data
+        when (d["alarm"]) {
+            "ring" -> Alarm.ring(applicationContext, d["title"] ?: "Nexo", d["body"] ?: "", d["url"]?.takeIf { it.startsWith("#/") } ?: "")
+            "stop" -> Alarm.stop(applicationContext)
+            else -> runBlocking { Show.all(applicationContext, true) }
+        }
+    }
     override fun onNewToken(token: String) { runBlocking { Store.register(applicationContext) } }
 }

@@ -151,7 +151,7 @@ object Store {
     suspend fun register(c: Context) {
         val u = uid ?: return
         val token = runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull() ?: return
-        devices(u).document(device(c)).set(mapOf("token" to token, "kind" to "nexo-android", "at" to System.currentTimeMillis()))
+        devices(u).document(device(c)).set(mapOf("token" to token, "kind" to "nexo-android", "alarm" to Alarm.allowed(c), "at" to System.currentTimeMillis()))
     }
     suspend fun signOut(c: Context) {
         uid?.let { u -> withTimeoutOrNull(5_000) { runCatching { devices(u).document(device(c)).delete().await() } } }

@@ -25,6 +25,7 @@ class App : Application() {
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.timer), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        Alarm.channel(this)
         Sync.every(this)
     }
 }

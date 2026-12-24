@@ -16,9 +16,11 @@
     <string name="new_card">New card</string><string name="voice_note">Voice note</string><string name="live_chat">Live chat</string>
     <string name="open_nexo">Open Nexo</string>
     <string name="intro">The Kaji timer on your home screen and in the notification bar, and Nexo on the side button.</string>
-    <string name="step_sign">Google account</string><string name="step_notify">Timer in the notification bar</string><string name="step_side">Side button opens Nexo</string>
+    <string name="step_sign">Google account</string><string name="step_notify">Notifications</string><string name="step_side">Side button opens Nexo</string>
     <string name="step_timer">Chore timer widget</string><string name="step_next">Next up widget</string><string name="step_buttons">Card, voice and today widget</string>
     <string name="sign_in">Sign in</string><string name="allow">Allow</string><string name="choose">Choose Nexo</string><string name="add">Add</string><string name="ready">Ready</string>
     <string name="sign_out">Sign out</string><string name="sign_in_failed">Sign-in did not work: %1$s</string>
+    <string name="alarm">Alarm before a timed step</string><string name="step_alarm">Alarm, heard on silent too</string><string name="try_it">Try it</string><string name="stop">Stop</string>
+    <string name="alarm_try">Ready when you are</string><string name="alarm_try_line">A test. It ends in 15 seconds.</string>
     <string name="close">Close</string>
 </resources>
