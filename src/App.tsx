@@ -49,6 +49,7 @@ import type { VoiceNote, VoiceTarget } from './voice/core';
 import type { Take } from './voice/recorder';
 import type { VoiceSet } from './voice/store';
 import { takeAddFlag } from './eco/launch';
+import { closeQuick, holdOpen, isQuick } from './quick';
 import { badgeCount, showBadge } from './badge';
 
 /**
@@ -522,7 +523,7 @@ function OwnerApp() {
   if (route.name === 'web') return frame(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);
 
   if (route.name === 'chat') {
-    return frame(<MoveScreen key="chat"><Suspense fallback={<Loading />}><Chat msgs={chat} waiting={<WebAsk uid={user.uid} cardId="" />} onBack={goBack} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense></MoveScreen>);
+    return frame(<MoveScreen key="chat"><Suspense fallback={<Loading />}><Chat msgs={chat} waiting={<WebAsk uid={user.uid} cardId="" />} quick={isQuick(window.location.search)} onBack={isQuick(window.location.search) ? () => { void closeQuick(); } : goBack} onSend={(t, f) => { void holdOpen(sendChat(user.uid, t, f)).catch(() => flash('Message not sent', 'warn')); }} /></Suspense></MoveScreen>);
   }
 
   if (route.name === 'card' && !wide) return shell(<><MoveScreen key={`card:${route.id}`}>{cardScreen}</MoveScreen>{card ? confirmBox : null}</>);

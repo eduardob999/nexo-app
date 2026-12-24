@@ -10,6 +10,8 @@ interface Props {
   /** What waits for him in the Web tab, shown over the message box. */
   waiting?: ReactNode;
   msgs: ChatMsg[];
+  /** In a window of its own: the cursor is ready, and Back closes the window. */
+  quick?: boolean;
   onBack: () => void;
   onSend: (text: string, files: ChatFile[]) => void;
 }
@@ -29,7 +31,7 @@ async function toChatFile(f: File): Promise<ChatFile> {
     : { name: f.name, type: f.type || 'application/octet-stream', data: await dataUrl(f) };
 }
 
-export function Chat({ msgs, waiting, onBack, onSend }: Props) {
+export function Chat({ msgs, waiting, quick = false, onBack, onSend }: Props) {
   const [text, setText] = usePersisted('chat-draft');
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -57,6 +59,8 @@ export function Chat({ msgs, waiting, onBack, onSend }: Props) {
     return () => cancelAnimationFrame(id);
   }, [msgs.length, state, note, files.length, fileError]);
 
+  useEffect(() => { if (quick) inputRef.current?.focus(); }, [quick]);
+
   const send = () => {
     const t = outgoing(text);
     if (!t && files.length === 0) return;
@@ -79,10 +83,11 @@ export function Chat({ msgs, waiting, onBack, onSend }: Props) {
   return (
     <main className="screen chat" ref={pageRef}>
       <header className="thread-top">
-        <button className="icon-btn" aria-label="Back" onClick={onBack}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+        <button className="icon-btn" aria-label={quick ? 'Close' : 'Back'} onClick={onBack}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={quick ? 'M6 6l12 12M18 6 6 18' : 'm15 5-7 7 7 7'} /></svg>
         </button>
-        <h1 className="chat-title">Chat with Nexo</h1>
+        <h1 className="chat-title">{quick ? 'Ask Nexo' : 'Chat with Nexo'}</h1>
+        {quick ? <span className="chat-keys">Enter sends, Esc closes</span> : null}
       </header>
 
       {msgs.length === 0 ? (

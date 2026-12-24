@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-25T02:58', area: 'nexo', title: 'Ask Nexo from any program', text: 'On the PC, Ctrl+Alt+N opens a small chat window with the cursor ready. Esc closes it.' },
   { at: '2026-12-25T02:44', area: 'fude', title: 'Submit says what is still open', text: 'Before you hand in, it shows if a requirement was not checked or not met, or if the text changed since.', href: '#/homework' },
   { at: '2026-12-25T02:43', area: 'nexo', title: 'Drafts show the whole mail', text: 'Most drafts are no longer cut before the end, so you read the last line before you press Send.', href: '#/drafts' },
   { at: '2026-12-25T02:42', area: 'nexo', title: 'Train alerts for your route', text: 'On a day with a trip, Today warns only about the lines you ride, in plain words. The others stay under the weather.', href: '#/' },

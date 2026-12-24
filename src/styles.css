@@ -569,6 +569,7 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 /* chat */
 .chat { padding-bottom: calc(var(--reply-h, 120px) + 24px); }
 .chat-title { font-size: 22px; margin: 0; }
+.chat-keys { margin-left: auto; color: var(--muted); font-size: 14px; }
 .chat-empty { margin: 48px 16px 0; color: var(--muted); font-size: 16px; line-height: 1.4; text-align: center; }
 .chat-list { margin-top: 12px; }
 .did { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-width: 300px; }

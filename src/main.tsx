@@ -8,6 +8,7 @@ import { noteFault, watchFaults } from './eco/faults';
 import { captureInstallPrompt } from './install';
 import { ensureBaseline } from './seen';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
+import { startQuick } from './quick';
 import { watchKeyboard } from './viewport';
 import '@fontsource/instrument-sans/latin-400.css';
 import '@fontsource/instrument-sans/latin-600.css';
@@ -22,11 +23,14 @@ watchFaults('nexo');
 
 // Before the first render, so a field focused on load (the Add sheet) is measured from the start.
 watchKeyboard();
+// Before the first render too: the app reads its first screen from the address.
+const quick = startQuick();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('No #root element found in index.html.');
 
 // Compile-time constant, so the harness and its fixtures vanish from a production build.
+if (quick) document.documentElement.classList.add('quick');
 const previewing = import.meta.env.DEV && window.location.hash.startsWith('#/preview');
 // Imported lazily: a static import made every screen the harness renders part of the production entry chunk.
 const PreviewApp = import.meta.env.DEV ? lazy(() => import('./preview/PreviewApp').then((m) => ({ default: m.PreviewApp }))) : null;
