@@ -11,6 +11,7 @@ export type Route =
   | { name: 'shelf' }
   | { name: 'new' }
   | { name: 'trips' }
+  | { name: 'plans'; id?: string; card?: string }
   | { name: 'notes'; id?: string }
   | { name: 'chat' }
   | { name: 'web' }
@@ -38,6 +39,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'shelf') return { name: 'shelf' };
   if (parts[0] === 'new') return { name: 'new' };
   if (parts[0] === 'trips') return { name: 'trips' };
+  if (parts[0] === 'plans') return parts[1] ? { name: 'plans', id: unescaped(parts[1]), ...(parts[2] ? { card: unescaped(parts[2]) } : {}) } : { name: 'plans' };
   if (parts[0] === 'notes') return parts[1] ? { name: 'notes', id: unescaped(parts[1]) } : { name: 'notes' };
   // Money moved into Kaji; the old address still opens it.
   if (parts[0] === 'money') return { name: 'kaji', id: 'money' };

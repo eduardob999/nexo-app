@@ -7,7 +7,7 @@ const SECTIONS = new Set(['today', 'upcoming', 'kaji', 'drafts', 'web', 'browse'
 
 /** One key per screen as he sees it. A tab inside Kaji or a document inside Fude is the same screen. */
 export function screenKey(r: Route): string {
-  return r.name === 'card' ? `card:${r.id}` : r.name === 'search' ? 'today' : r.name;
+  return r.name === 'card' ? `card:${r.id}` : r.name === 'search' ? 'today' : r.name === 'plans' && r.id ? `plans:${r.id}` : r.name;
 }
 
 /** The screens on the way here, after going to `to`, and the direction that was. Pure. */

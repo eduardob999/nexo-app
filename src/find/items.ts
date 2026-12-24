@@ -65,6 +65,7 @@ export function screenItems(): Item[] {
     go('#/notes', 'Notes', 'Things worth keeping', 'note', 'memo notas apuntes メモ ノート'),
     go('#/sleep', 'Sleep', 'Nights and tonight’s plan', 'moon', 'sueño dormir bed rest descanso 睡眠'),
     go('#/study', 'Study', 'Plan, streak, reviews ahead and weak spots', 'chart', 'streak heatmap accuracy forecast progress stats kanjiba jlpt estudio racha progreso estadísticas 勉強 学習 統計'),
+    go('#/plans', 'Plans', 'Big things made of many cards', 'steps', 'project move trip steps plan mudanza proyecto 計画'),
     go('#/trips', 'Trips', 'Tickets for the trips ahead', 'trip', 'travel train viaje viajes tren 旅行 電車'),
     go('#/shelf', 'Shelf', 'Resources and finished cards', 'shelf', 'done archive resources links recursos archivo terminado 棚 資料'),
     go('#/new', 'What’s new', 'Changes to your apps, each one opens', 'bell', 'changes updates release news novedades cambios 新機能 更新'),

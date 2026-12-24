@@ -98,6 +98,8 @@ const Trips = lazyScreen(() => import('./Trips').then((m) => m.Trips));
 const LaterSheet = lazyScreen(() => import('./LaterSheet').then((m) => m.LaterSheet));
 const loadUpcoming = () => import('./Upcoming').then((m) => m.Upcoming);
 const Upcoming = lazyScreen(loadUpcoming);
+const Plans = lazyScreen(() => import('./plans/Plans').then((m) => m.Plans));
+const PlanLine = lazyScreen(() => import('./plans/PlanLine').then((m) => m.PlanLine));
 const loadFind = () => import('./find/FindSheet').then((m) => m.FindSheet);
 const FindSheet = lazyScreen(loadFind);
 const openForCard = (...a: Parameters<typeof import('./modules/fude/api').openForCard>) => import('./modules/fude/api').then((m) => m.openForCard(...a));
@@ -150,7 +152,7 @@ function ThreadView({ next, uid, card, drafts, onDone, onMove, onVoice, onBack =
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
   return (
     <CardScreen next={next} card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
-      waiting={<WebAsk uid={uid} cardId={card.id} />} widget={<>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
+      waiting={<WebAsk uid={uid} cardId={card.id} />} widget={<><Suspense fallback={null}><PlanLine uid={uid} card={card} /></Suspense>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
       onBack={onBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
@@ -463,7 +465,7 @@ function OwnerApp() {
   };
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
-  const barTab = ['nexo', 'search', 'shelf', 'new', 'trips', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
+  const barTab = ['nexo', 'search', 'shelf', 'new', 'trips', 'plans', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
   const todayCount = cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length;
   const draftCount = drafts.filter((d) => d.status !== 'sent').length;
   const tabBar = wide ? null : (
@@ -558,6 +560,8 @@ function OwnerApp() {
         <FudeModule uid={user.uid} openId={route.name === 'homework' ? route.id : undefined} host={{ markCardDone: (cardId) => markDone(user.uid, cardId), sendBackDraft: (draftId, text) => { const d = drafts.find((x) => x.id === draftId); if (d) { void editDraft(user.uid, d, text); flash('Text sent back to the draft'); window.location.hash = '#/drafts'; } } }} />
       ) : tab === 'kaji' ? (
         <KajiModule uid={user.uid} openId={route.name === 'kaji' ? route.id : undefined} />
+      ) : tab === 'plans' ? (
+        <Plans uid={user.uid} cards={cards} id={route.name === 'plans' ? route.id : undefined} cardId={route.name === 'plans' ? route.card : undefined} />
       ) : tab === 'trips' ? (
         <Trips cards={cards} now={new Date()} done={doneCards} onSelect={(c, side, id) => { if (user) void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { if (user) void tickBring(user.uid, c, i, g); }} />
       ) : tab === 'new' ? (
@@ -616,7 +620,7 @@ function OwnerApp() {
       <UpdateBar />
       <PendingUploads />
       {/* Lessons are read, and the hills would run behind the text. */}
-      {sky && route.name !== 'course' && route.name !== 'practice' ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
+      {sky && route.name !== 'course' && !(route.name === 'plans' && route.id) && route.name !== 'practice' ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
       {/* A kanji round keeps its answers by itself, and this line would cover its way back. */}
       {route.name === 'practice' ? null : syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : <OutboxLine info={outbox} now={clock} />}
       {listed ? <MoveScreen key={route.name === 'card' ? `card:${route.id}` : 'none'}>{cardScreen ?? <DeskEmpty n={cards.filter((c) => c.for === (listed === 'nexo' ? 'nexo' : 'you')).length} />}</MoveScreen>
