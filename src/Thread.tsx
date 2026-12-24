@@ -236,7 +236,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
         <li className="props-more">
           <button type="button" className="props-toggle" aria-expanded={details} aria-controls="props-details" onClick={() => setDetails(!details)}>
             <Icon d="M5 3v18M5 4h12l-2 4 2 4H5" />
-            <span className="props-sum">{card.for === 'you' ? 'Waiting on you' : 'With Nexo'} · {priorityLabel(card)}{mine.length > 0 ? ` · ${mine.length} draft${mine.length > 1 ? 's' : ''}` : ''}</span>
+            <span className="props-sum">{card.status === 'done' ? 'Closed' : `${card.for === 'you' ? 'Waiting on you' : 'With Nexo'} · ${priorityLabel(card)}`}{mine.length > 0 ? ` · ${mine.length} draft${mine.length > 1 ? 's' : ''}` : ''}</span>
             <span className="mut props-caret">{details ? 'Less' : 'More'}</span>
           </button>
         </li>
@@ -336,7 +336,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
 
       <div className="reply-bar" ref={barRef}>
         <div className="reply-upper">
-        {card.ask ? (
+        {card.ask && card.status !== 'done' ? (
           <aside className="ask-block" aria-label="What Nexo needs from you">
             <AskText text={card.ask} />
             {choices ? (
@@ -363,7 +363,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             {busy ? <p className="mut" role="status">{busy}</p> : <p className="mut">Files go to the Nexo attachments folder in your Drive.</p>}
           </section>
         ) : null}
-        {choices ? null : <div className="qchips" role="group" aria-label="Quick replies">
+        {choices || card.status === 'done' ? null : <div className="qchips" role="group" aria-label="Quick replies">
           {/* The same context-based options as the list row (suggest.ts); the generic five only when there are none. */}
           {(() => { const qs = suggestedReplies(card); return qs.length > 0 ? qs : GENERIC_REPLIES; })().map((q) => (
             <button key={q} type="button" className="qchip" onClick={() => setText(q)}>{q}</button>
