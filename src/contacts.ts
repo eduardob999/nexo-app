@@ -39,29 +39,54 @@ export function contactsIn(text: string): Contact[] {
   return out;
 }
 
-/** A short label for a link chip: the host and the start of the path, since a full address does not fit a phone. */
+/** Room for a link's label on a phone, in characters. */
+const LABEL = 30;
+
+/** A short label for a link chip: what it is where the address says so, else the host and as much of the path as fits. */
 export function shortUrl(c: Contact): string {
   if (c.kind !== 'url' || c.text !== c.href) return c.text;
   try {
     const u = new URL(c.href);
-    const path = u.pathname.length > 1 ? u.pathname.slice(0, 18) + (u.pathname.length > 18 ? '…' : '') : '';
-    return `${u.hostname.replace(/^www\./, '')}${path}`;
+    const host = u.hostname.replace(/^www\./, '');
+    if (host === 'drive.google.com') return u.pathname.includes('/folders/') ? 'Drive folder' : 'Drive file';
+    if (host === 'docs.google.com') return u.pathname.startsWith('/spreadsheets') ? 'Google sheet' : u.pathname.startsWith('/forms') ? 'Google form' : 'Google document';
+    const path = u.pathname.length > 1 ? u.pathname : '';
+    if (/^\/nexo-app\//.test(path)) return 'Open in Nexo';
+    const room = Math.max(0, LABEL - host.length);
+    return `${host}${path.length <= room ? path : room > 6 ? `${path.slice(0, room)}…` : '/…'}`;
   } catch { return c.text; }
+}
+
+/** The labels of several chips together: a file on the card by its name, and links that would read the same are numbered. */
+export function chipLabels(items: Contact[], files: readonly { driveId?: string; name?: string }[] = []): string[] {
+  const base = items.map((c) => {
+    if (c.kind !== 'url') return c.text;
+    const file = files.find((f) => f.driveId && f.name && c.href.includes(f.driveId));
+    return c.text === c.href && file?.name ? file.name : shortUrl(c);
+  });
+  const nth = new Map<string, number>();
+  return base.map((b) => {
+    if (base.filter((x) => x === b).length < 2) return b;
+    nth.set(b, (nth.get(b) ?? 0) + 1);
+    return `${b} ${nth.get(b)}`;
+  });
 }
 
 /**
  * Everything on a card worth a tap, without duplicates: title, place, the question, the newest line, the trip's notes
- * and map link, and, when the thread is open, every entry. The Maps link for the place is drawn by the pin already.
+ * and map link, and, when the thread is open, every entry from the newest back. The Maps link for the place is drawn by the pin already.
  */
 export function cardContacts(card: Card, entries: Entry[] = []): Contact[] {
   const texts: string[] = [card.title ?? '', card.place ?? '', card.ask ?? '', card.last?.text ?? '', ...(card.plan?.know ?? []), card.plan?.maps ?? '', ...((card as { contacts?: string[] }).contacts ?? [])];
-  for (const e of entries) texts.push(e.text ?? '');
+  for (const e of [...entries].reverse()) texts.push(e.text ?? '');
   const seen = new Set<string>();
   const out: Contact[] = [];
   for (const t of texts) for (const c of contactsIn(t)) {
     const k = c.kind === 'tel' ? c.href : c.href.toLowerCase();
-    if (seen.has(k)) continue;
+    // a link to the app he is already in leads nowhere new
+    if (seen.has(k) || /\/nexo-app\/?$/.test(k)) continue;
     seen.add(k); out.push(c);
   }
-  return out;
+  // Mail addresses are mostly his own and the sender's, so they come after what there is to open or call.
+  return [...out.filter((c) => c.kind !== 'mail'), ...out.filter((c) => c.kind === 'mail')];
 }

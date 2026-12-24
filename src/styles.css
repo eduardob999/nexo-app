@@ -197,6 +197,7 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .props svg { color: var(--muted); flex: none; }
 /* Key facts (nmxwrxndo7mg): label beside value, one 44 px row each, the value a tap target that copies. */
 .props li.keyfact { gap: 10px; }
+.keyfact-more button { min-width: 0; } .keyfact-more .props-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .keyfact-label { flex: 0 0 34%; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
 .keyfact-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .keyfact-value span { flex: 1; min-width: 0; }
@@ -482,8 +483,8 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .contacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .contact { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--edge); background: var(--surface); color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none; max-width: 100%; overflow: hidden; }
 .contact span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.contact svg { flex: none; }
-.props .contacts { margin: 0; }
+.contact { max-width: 100%; min-width: 0; } .contact span { min-width: 0; } .contact svg { flex: none; } .contact-more { color: var(--ink); background: var(--chip); border-color: transparent; font-weight: 550; cursor: pointer; }
+.props .contacts { margin: 0; padding: 5px 0; min-width: 0; }
 
 .tkknow { margin: 0; padding-left: 18px; font-size: 15px; display: grid; gap: 4px; } .tkmap { margin: 0; } .tkmap a { color: var(--accent); }
 
@@ -1180,6 +1181,9 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .thread .props-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread .props-caret { flex: none; font-size: 14px; font-weight: 600; }
 .thread .to-latest { position: fixed; z-index: 25; left: 50%; transform: translateX(-50%); bottom: calc(var(--reply-h, 260px) + 10px); display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 18px; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); color: var(--ink); font: 600 14px var(--sans); box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+.thread .to-latest { white-space: nowrap; }
+/* On a narrow screen the word took the room of the reply itself. */
+@media (max-width: 359px) { .call-nexo .call-word { display: none; } }
 .thread .reply-bar .tool-chip, .thread .reply-bar .call-nexo, .thread .reply-bar .qchip { height: 44px; border-radius: 22px; }
 .thread .reply-bar .tool-chip { font-size: 14px; padding: 0 14px 0 12px; }
 .thread .reply-bar .send.small { width: 44px; height: 44px; }

@@ -232,8 +232,8 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
         {onMove && card.status !== 'done' ? (
           <li className="props-more"><button type="button" className="props-toggle" onClick={onMove} aria-label={`${dueText(card, now)}, move to another day`}><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" /><span className="props-sum">{dueText(card, now)}</span><span className="mut props-caret">Move</span></button></li>
         ) : <li><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" /><span>{dueText(card, now)}</span></li>}
-        {card.place ? <li><Icon d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />{placeLabel(card) ? <a href={placeUrl(card.place)} target="_blank" rel="noreferrer">{card.place} <span className="mut">open in Maps</span></a> : <span>{card.place}</span>}</li> : null}
-        {(() => { const cs = cardContacts(card, entries); return cs.length ? <li className="props-contacts"><Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /><ContactChips items={cs} /></li> : null; })()}
+        {card.place && !/^anywhere$/i.test(card.place.trim()) ? <li><Icon d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />{placeLabel(card) ? <a href={placeUrl(card.place)} target="_blank" rel="noreferrer">{card.place} <span className="mut">open in Maps</span></a> : <span>{card.place}</span>}</li> : null}
+        {(() => { const cs = cardContacts(card, entries); return cs.length ? <li className="props-contacts"><Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /><ContactChips items={cs} files={card.files} /></li> : null; })()}
         {calendarLabel(card) ? <li><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M9 15l2 2 4-4" /><span>{calendarLabel(card)}</span></li> : null}
         <li className="props-more">
           <button type="button" className="props-toggle" aria-expanded={details} aria-controls="props-details" onClick={() => setDetails(!details)}>
@@ -247,6 +247,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
           <li {...(cardTags(card).length ? {} : { id: 'props-details' })}><Icon d="M5 3v18M5 4h12l-2 4 2 4H5" /><button className="prio-btn" onClick={onPriority} aria-label={`Priority ${priorityLabel(card)}, tap to change`}>{priorityLabel(card)} <span className="mut">tap to change</span></button></li>
           <li><Icon d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /><button className="prio-btn" onClick={() => onIncoming(card.incoming === undefined ? true : card.incoming ? false : null)} aria-label={`Alert 15 min before: ${incomingState(card)}, tap to change`}>Alert 15 min before <span className="mut">{incomingState(card)}</span></button></li>
           <li><Icon d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" /><span>{card.for === 'you' ? 'Waiting on you' : 'With Nexo'}</span></li>
+          {card.status !== 'done' ? <li><Icon d="M5 5h6v6H5zM5 15h6v4H5zM14 7h6M14 17h6" /><a href={`#/plans/add/${encodeURIComponent(card.id)}`}>Add to a plan</a></li> : null}
           {mine.length > 0 ? <li><Icon d="M3 6h18v12H3zM4 8l8 6 8-6" /><span>{mine.length} draft{mine.length > 1 ? 's' : ''}</span></li> : null}
         </> : null}
       </ul>
@@ -395,7 +396,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
           {/* nmxo8jcx7ri5 put Call Nexo here, once he has answered on the card; nmxo90hic4u9 made it a live answer.
               With nothing typed it takes the place of Send, which would do nothing; with text both are there. */}
           {canCall ? <button className={`call-nexo${text.trim() ? ' icon' : ''}`} type="button" aria-label="Call Nexo" title="Call Nexo" disabled={answering && !text.trim()} onClick={callNexo}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /></svg>{text.trim() ? null : 'Call Nexo'}</button> : null}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /></svg>{text.trim() ? null : <span className="call-word">Call Nexo</span>}</button> : null}
           {canCall && !text.trim() ? null : <button type="submit" className="send small" aria-label="Send reply" disabled={!text.trim()}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>}

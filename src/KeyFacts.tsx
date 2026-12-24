@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { keyFacts, type KeyFact } from './cardmeta';
 import { flash } from './toast';
 import type { Card } from './types';
@@ -11,6 +12,9 @@ async function copyValue(label: string, value: string): Promise<void> {
   }
 }
 
+/** Rows shown before the rest folds, so the messages are not pushed off the first screen. */
+const SHOWN = 4;
+
 /** The site a link goes to, which is what tells him which link it is; the full address is in the copy. */
 function hostOf(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
@@ -22,7 +26,16 @@ function hostOf(url: string): string {
  * they share the box, its dividers and its 44 px rows with the date and calendar lines beneath.
  */
 export function KeyFactRows({ card }: { card: Card }) {
-  return <FactRows facts={keyFacts(card)} />;
+  const [all, setAll] = useState(false);
+  const facts = keyFacts(card), rest = facts.length - SHOWN;
+  // An assignment shows every row: class, room, deadline and how to submit are what he opens it for.
+  const fold = rest > 1 && (card.type ?? '').toUpperCase() !== 'ASSIGNMENT';
+  return (
+    <>
+      <FactRows facts={fold && !all ? facts.slice(0, SHOWN) : facts} />
+      {fold ? <li className="props-more keyfact-more"><button type="button" className="props-toggle" aria-expanded={all} onClick={() => setAll(!all)}><span className="props-sum">{all ? 'Show fewer' : `${rest} more: ${facts.slice(SHOWN).map((f) => f.label).join(', ')}`}</span><span className="mut props-caret">{all ? 'Less' : 'Show'}</span></button></li> : null}
+    </>
+  );
 }
 
 /** The rows alone, for the open card and for the Clipboard on Today. */
