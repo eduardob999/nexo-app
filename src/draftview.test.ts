@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftDiff, groupDrafts, lastChange, quickAsks, rememberAsk, sendKey, USUAL_ASKS } from './draftview';
+import { foldAt, draftDiff, groupDrafts, lastChange, quickAsks, rememberAsk, sendKey, USUAL_ASKS } from './draftview';
 import type { Draft } from './types';
 
 const NOW = Date.parse('2026-12-24T09:00:00Z');
@@ -62,5 +62,13 @@ describe('the second tap on Send', () => {
   it('counts only for the same text, subject, people and files', () => {
     expect(sendKey({ ...m, copiedAt: 'now', translation: 'x' })).toBe(sendKey(m));
     for (const x of [{ text: 'Hello!' }, { subject: 'T' }, { to: ['b@example.org'] }, { cc: ['b@example.org'] }, { bcc: ['b@example.org'] }, { attachments: [{ id: 'f', name: 'f.pdf' }] }] as Partial<Draft>[]) expect(sendKey({ ...m, ...x })).not.toBe(sendKey(m));
+  });
+});
+
+describe('a long draft', () => {
+  it('is cut only when it runs well past the limit', () => {
+    expect(foldAt(10 * 24, 18, 24)).toBeUndefined();
+    expect(foldAt(24 * 24, 18, 24)).toBeUndefined();
+    expect(foldAt(25 * 24, 18, 24)).toBe(18 * 24);
   });
 });

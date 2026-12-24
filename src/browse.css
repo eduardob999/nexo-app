@@ -1,5 +1,5 @@
 /* Browse: groups of tiles. Two across on a phone, more when there is room. */
-.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; }
 .tiles li { display: grid; min-width: 0; }
 .tile { --c: var(--accent); --c-tint: var(--accent-tint); position: relative; display: grid; align-content: space-between; gap: 8px; min-height: 100px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 20px; background: var(--surface); color: var(--ink); text-decoration: none; transition: transform var(--eco-dur-out, 170ms) var(--eco-ease, ease); }
 .tile:active { transform: scale(.97); }

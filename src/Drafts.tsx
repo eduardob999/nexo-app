@@ -8,7 +8,7 @@ import type { Hunk } from './modules/fude/diff';
 import { driftWarnings, EDIT_LABEL, listItems, type EditRequest } from './modules/fude/edits';
 import { driveReady, connectDrive } from './drive';
 import { draftName } from './draftorder';
-import { draftDiff, groupDrafts, keepAsk, lastChange, loadAsks, quickAsks, sendAsked, sendKey } from './draftview';
+import { foldAt, draftDiff, groupDrafts, keepAsk, lastChange, loadAsks, quickAsks, sendAsked, sendKey } from './draftview';
 import { usePersisted } from './persist';
 import './drafts.css';
 import { attachableFiles, attachmentLabel, isImage, mentionsAttachment } from './draftfiles';
@@ -171,24 +171,27 @@ function Translation({ draft }: { draft: Draft }) {
   );
 }
 
-/** The message, whole when it is short. A long one, and its English, show their first lines and one button for the rest: nothing scrolls inside. */
-function Fold({ parts, watch }: { parts: ReactNode[]; watch: string }) {
+/**
+ * The message, whole when it is short: he should read its last line before Send. A long one shows its first lines and a button for the
+ * rest, and so does its English, each under its own text. Nothing scrolls inside.
+ */
+function Fold({ children, watch, lines, more }: { children: ReactNode; watch: string; lines: number; more: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [long, setLong] = useState<boolean[]>([]);
+  const [cap, setCap] = useState<number>();
   useEffect(() => {
     const el = ref.current;
-    if (!el || open) return undefined;
-    const check = () => setLong([...el.children].map((c) => c.scrollHeight > c.clientHeight + 4));
+    if (!el) return undefined;
+    const check = () => setCap(foldAt(el.scrollHeight, lines, parseFloat(getComputedStyle(el).fontSize) * 1.5));
     check();
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
-  }, [open, watch]);
-  const shown = parts.filter(Boolean);
+  }, [watch, lines]);
+  const cut = cap !== undefined && !open;
   return (
     <div className="d-foldwrap">
-      <div ref={ref} className={`d-folds${shown.length > 1 ? ' two' : ''}`}>{shown.map((p, i) => <div key={i} className={`d-fold${open ? ' open' : long[i] ? ' cut' : ''}`}>{p}</div>)}</div>
-      {long.some(Boolean) ? <button type="button" className="chip-btn small d-foldbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all of it'}</button> : null}
+      <div ref={ref} className={`d-fold${cut ? ' cut' : ''}`} style={cut ? { maxHeight: cap } : undefined}>{children}</div>
+      {cap !== undefined ? <button type="button" className="chip-btn small d-foldbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : more}</button> : null}
     </div>
   );
 }
@@ -387,7 +390,12 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
               <button type="button" className="chip-btn small" aria-pressed={diff} onClick={() => setDiff(!diff)}>{diff ? 'Hide changes' : 'Show changes'}</button>
             </div>
           ) : null}
-          {diff && change ? <MarkedText text={body} hunks={hunks} /> : <Fold watch={body} parts={[<div className="draft-body">{body}</div>, draft.translation ? <Translation draft={draft} /> : null]} />}
+          {diff && change ? <MarkedText text={body} hunks={hunks} /> : (
+            <div className="d-folds">
+              <Fold watch={body} lines={18} more="Show the whole mail"><div className="draft-body">{body}</div></Fold>
+              {draft.translation ? <Fold watch={draft.translation} lines={9} more="Show all the English"><Translation draft={draft} /></Fold> : null}
+            </div>
+          )}
           {mode === 'revise' ? (
             <div className="editor">
               <label className="sr" htmlFor={`rv-${draft.id}`}>What to change</label>

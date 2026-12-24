@@ -23,6 +23,9 @@ export function groupDrafts(drafts: Draft[], now = Date.now()): DraftGroups {
   return g;
 }
 
+/** The height to cut a text at, or undefined to show it whole. A text that runs over by a few lines is not worth a button. */
+export const foldAt = (height: number, lines: number, line: number): number | undefined => (height > (lines + 6) * line ? lines * line : undefined);
+
 const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
 /** Japanese has no spaces, so whole paragraphs would count as one changed word. Its words come from the browser. */
 function jaWords(s: string): string[] {
