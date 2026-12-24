@@ -63,6 +63,7 @@ export function useSwipe({ onRight, onLeft, leaves = true, off = false }: Option
   if (off || (!onRight && !onLeft)) return {};
   return {
     onPointerDown: (e: RPE<HTMLElement>) => {
+      if ((e.target as HTMLElement).closest('textarea, input, .row-said')) return;   // choosing text is not a swipe
       if (e.pointerType === 'mouse' || !e.isPrimary || !mayStart(e.clientX, window.innerWidth)) return;
       g.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, dx: 0, armed: false };
     },

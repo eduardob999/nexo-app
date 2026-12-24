@@ -450,7 +450,7 @@ function OwnerApp() {
   // short wait so Undo can still take it back (quicksend.ts).
   const quickReply = (c: Card, t: string) => {
     const cancel = queueSend(() => { void addEntry(user.uid, c, t).then(() => flash('Reply sent to Nexo')); });
-    flash(`Sending: ${t}`, 'ok', { label: 'Undo', run: () => { if (cancel()) flash('Not sent'); else flash('Already sent; reply on the card to correct it', 'warn'); } });
+    flash(`Sending: ${t.length > 60 ? `${t.slice(0, 57)}...` : t}`, 'ok', { label: 'Undo', run: () => { if (cancel()) flash('Not sent'); else flash('Already sent; reply on the card to correct it', 'warn'); } });
   };
   const ready = (c: Card) => {
     void markReady(user.uid, c.id, c.ready ? null : { at: new Date().toISOString() });
@@ -603,7 +603,7 @@ function OwnerApp() {
           }}
           onRecordWake={(d, r) => { void recordWake(user.uid, d, r); }} onAnswerWake={(d, r, f, p) => { void answerWake(user.uid, d, r, f, p); flash('Thanks, noted'); }}
           relays={relays} answeredRelays={answeredRelays} onAnswerRelay={(r, t) => { void answerRelay(user.uid, r, t); }} onCloseRelay={(r) => { void closeRelay(user.uid, r); }}
-          onDone={done} onLater={setMoving} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
+          watchSaid={(id, on) => watchEntries(user.uid, id, on, () => {})} onDone={done} onLater={setMoving} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
       )}
       </Suspense>
   );
