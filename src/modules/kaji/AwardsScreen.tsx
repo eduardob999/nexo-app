@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './awards.css';
-import { type Award, type AwardLists, DEFAULT_PRIZES, DEFAULT_RULES, finishedPeriods, parseLines, type Period, withAwards } from './awards';
+import { type Award, type AwardLists, DEFAULT_PRIZES, DEFAULT_RULES, finishedPeriods, heavyPrepDay, parseLines, type Period, REST_PRIZE, withAwards } from './awards';
 import { weekStart } from './cycles';
 import { t } from './i18n';
 import type { Lang } from './model';
@@ -105,6 +105,7 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
   const name = (uid?: string | null) => members.find((m) => m.uid === uid)?.name ?? '';
   const prizes = lists.prizes ?? DEFAULT_PRIZES;
   const only = prizes.length === 1 ? prizes[0] : undefined;
+  const heavy = heavyPrepDay(data);
   return (
     <>
       <div className="seg kaji-tabs kaji-nav" role="tablist" style={{ '--kaji-cols': 3 } as React.CSSProperties}>
@@ -128,7 +129,7 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
           {p.winner && me === p.winner && !a?.medal ? <p className="mut kaji-line">{t(lang, 'medalWaiting')}</p> : null}
           {p.winner && me === p.winner && !a?.usedAt && only !== undefined ? (
             <div className="aw-row"><span className="kaji-line">{t(lang, 'prize')} · <b>{only}</b></span>
-              <button type="button" className="chip-btn" onClick={() => put(p, { prize: only, prizeAt: Date.now(), usedAt: Date.now() })}>{t(lang, 'takeToday')}</button></div>
+              <button type="button" className="chip-btn" disabled={only === REST_PRIZE && heavy} onClick={() => put(p, { prize: only, prizeAt: Date.now(), usedAt: Date.now() })}>{t(lang, only === REST_PRIZE && heavy ? 'heavyDay' : 'takeToday')}</button></div>
           ) : p.winner && me === p.winner && !a?.usedAt ? (
             <label className="aw-prize">{t(lang, 'prize')}
               <select value={a?.prize ?? ''} onChange={(e) => put(p, { prize: e.target.value, prizeAt: Date.now() })}>
@@ -138,7 +139,7 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
           ) : a?.prize ? <p className="kaji-line">{t(lang, 'prize')} · <b>{a.prize}</b></p> : null}
           {a?.prize && (only === undefined || a.usedAt) ? <div className="aw-row">
             {a.usedAt ? <span className="mut">{t(lang, 'prizeUsed')} {dayKey(a.usedAt)}</span> : null}
-            {me === p.winner ? <button type="button" className="chip-btn" onClick={() => put(p, { usedAt: a.usedAt ? null : Date.now() })}>{t(lang, a.usedAt ? 'undo' : 'markUsed')}</button> : null}
+            {me === p.winner ? <button type="button" className="chip-btn" disabled={!a.usedAt && a.prize === REST_PRIZE && heavy} onClick={() => put(p, { usedAt: a.usedAt ? null : Date.now() })}>{t(lang, a.usedAt ? 'undo' : !a.usedAt && a.prize === REST_PRIZE && heavy ? 'heavyDay' : 'markUsed')}</button> : null}
           </div> : null}
         </div>
       )) : <p className="empty">{t(lang, 'loading')}</p>}

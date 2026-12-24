@@ -22,6 +22,14 @@ export const REST_PRIZE = 'A day with no chores';
 export const DEFAULT_PRIZES = [REST_PRIZE];
 /** The days taken off, read from the used prizes. */
 export const restDaysOf = (saved: Award[]): string[] => saved.filter((a) => a.prize === REST_PRIZE && a.usedAt).map((a) => dayKey(a.usedAt as number));
+/** The day off is for routine days only (his rule, 2026-12-23): not when the freezer meal prep is planned or done that day. */
+export const HEAVY_PREP = ['congelar'];
+export const heavyPrepDay = (d: { plan: { taskId: string; start: number }[]; log: { taskId: string; at: number; kind: string }[]; now: number }): boolean => {
+  const day = dayKey(d.now);
+  return d.plan.some((p) => HEAVY_PREP.includes(p.taskId) && dayKey(p.start) === day)
+    || d.log.some((e) => e.kind === 'done' && HEAVY_PREP.includes(e.taskId) && dayKey(e.at) === day);
+};
+
 export const DEFAULT_RULES = [
   'Chores count in tama, not only in minutes. A chore you mind more counts more when you do it.',
   '100% is your fair part of the week. Above it you did more, below it you did less.',
@@ -29,6 +37,7 @@ export const DEFAULT_RULES = [
   'A season is 13 weeks. At its end the balance starts again from zero.',
   'Whoever did most above their fair part wins the week or the season. Less than 1 tama above it is even, with no winner.',
   'The other person draws the medal. The prize is the same for every winner: a day with no chores.',
+  'A day off is for routine days only, not a day of freezer meal prep.',
   'On the day it is taken, every chore done counts half for each of you, and nothing skipped that day is owed.',
   'Doing the chore suggested to you counts 20% extra.',
   'Skipping a chore because you dislike it owes half its weight, doubling if you skip it again within 14 days. Doing it once clears it.',
