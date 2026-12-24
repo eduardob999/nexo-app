@@ -169,9 +169,6 @@ export function logEvent(hid: string, ev: Omit<LogEvent, 'id'>): Promise<string>
   return setDoc(doc(sub(hid, 'log'), id), clean({ ...ev, id })).then(() => id);
 }
 export const undoLog = (hid: string, id: string) => deleteDoc(doc(sub(hid, 'log'), id));
-export function savePlan(hid: string, by: string, items: PlannedItem[]): Promise<void> {
-  return setDoc(doc(sub(hid, 'plan'), 'current'), clean({ items, at: Date.now(), by, v: PLAN_VERSION } satisfies PlanDoc));
-}
 /** The week worked out again, written only over the plan it was worked out from. False when that one changed meanwhile. */
 export function replan(hid: string, by: string, from: number | undefined, items: PlannedItem[]): Promise<boolean> {
   const ref = doc(sub(hid, 'plan'), 'current');
@@ -182,20 +179,15 @@ export function replan(hid: string, by: string, from: number | undefined, items:
     return true;
   });
 }
-/** Someone moved or removed one chore: done on the plan as it is on the server, so a move made on the other phone meanwhile stays. */
-export async function changePlan(hid: string, by: string, mine: PlannedItem[], change: (items: PlannedItem[]) => PlannedItem[]): Promise<void> {
+/** Someone moved or removed a chore: done on the plan as it is on the server. Gives the plan as it is then; fails with no signal. */
+export function changePlan(hid: string, by: string, change: (items: PlannedItem[]) => PlannedItem[]): Promise<PlanDoc> {
   const ref = doc(sub(hid, 'plan'), 'current');
-  if (navigator.onLine) {
-    try {
-      await runTransaction(db, async (t) => {
-        const s = await t.get(ref);
-        const items = change(s.exists() ? (s.data() as PlanDoc).items : mine);
-        t.set(ref, clean({ items, at: Date.now(), by, v: PLAN_VERSION } satisfies PlanDoc));
-      });
-      return;
-    } catch (e) { if ((e as { code?: string }).code !== 'unavailable') throw e; }
-  }
-  await savePlan(hid, by, change(mine));     // no signal: kept on the phone and sent later
+  return runTransaction(db, async (t) => {
+    const s = await t.get(ref);
+    const next: PlanDoc = { items: change(s.exists() ? (s.data() as PlanDoc).items : []), at: Date.now(), by, v: PLAN_VERSION };
+    t.set(ref, clean(next));
+    return next;
+  });
 }
 export interface NotToday { uid: string; taskId: string; day: string }
 export function watchNotToday(hid: string, on: (n: NotToday[]) => void): () => void {

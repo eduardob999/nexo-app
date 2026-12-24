@@ -1,3 +1,4 @@
+import { addMoves, applyMoves, loadMoves, movesBetween, storeMoves, type Move } from './moves';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countScreen } from '../../cards';
 import type { ModuleProps } from '../types';
@@ -147,14 +148,19 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   }, [hid, house, uid, tasks, storedTasks]);
   const estimates = useMemo(() => Object.fromEntries(tasks.map((x) => [x.id, estimateFor(x, log, survey, members)])), [tasks, log, survey, members]);
   const existing = useRef<PlannedItem[]>([]);
-  existing.current = planDoc?.items ?? [];
+  // Moves made here that the server does not have yet, on top of its plan.
+  const [moves, setMoves] = useState<Move[]>([]);
+  useEffect(() => { if (hid) setMoves((m) => addMoves(loadMoves(hid, Date.now()), m)); }, [hid]);
+  const week = useMemo(() => applyMoves(planDoc?.items ?? [], moves), [planDoc, moves]);
+  existing.current = week;
   const planAt = useRef<number | undefined>(undefined);
   planAt.current = planDoc?.at;
   const [again, setAgain] = useState(0);
   const [computed, setComputed] = useState<{ items: PlannedItem[]; unplaced: Unplaced[] }>({ items: [], unplaced: [] });
   const lastSaved = useRef('');
   /** What someone moved by hand, on either phone: it is shown at once, not at the next five minutes. */
-  const pins = useMemo(() => (planDoc?.items ?? []).filter((i) => i.pinned).map((i) => `${i.id} ${i.uid} ${i.start}`).sort().join('|'), [planDoc]);
+  const pins = useMemo(() => week.filter((i) => i.pinned).map((i) => `${i.id} ${i.uid} ${i.start}`).sort().join('|'), [week]);
+  const count = week.length;
   useEffect(() => {
     if (!hid || !house || tasks.length === 0 || members.length === 0) return undefined;
     const handle = window.setTimeout(() => {
@@ -166,26 +172,35 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       setComputed({ items: out.items, unplaced: out.unplaced });
       const sig = JSON.stringify(out.items.map((i) => [i.id, i.uid, i.start, i.end, i.pinned ? 1 : 0]));
       // Worked out from an old copy, it is only shown: written, it would undo what the other phone changed since.
-      if (planFresh && sig !== lastSaved.current && sig !== JSON.stringify(existing.current.map((i) => [i.id, i.uid, i.start, i.end, i.pinned ? 1 : 0]))) {
+      if (planFresh && !moves.length && sig !== lastSaved.current && sig !== JSON.stringify(existing.current.map((i) => [i.id, i.uid, i.start, i.end, i.pinned ? 1 : 0]))) {
         lastSaved.current = sig;
         const redo = () => { lastSaved.current = ''; };
         replan(hid, uid, planAt.current, out.items).then((ok) => { if (!ok) { redo(); setAgain((n) => n + 1); } }, redo);
       }
     }, 1200);
     return () => window.clearTimeout(handle);
-  }, [hid, house, tasks, members, estimates, log, busy, settings, away, awayDocs, swaps, notToday, slot, uid, planFresh, pins, again]);
+  }, [hid, house, tasks, members, estimates, log, busy, settings, away, awayDocs, swaps, notToday, slot, uid, planFresh, pins, count, moves.length, again]);
+
+  const sending = useRef(false);
+  useEffect(() => {
+    if (!hid || !planFresh || !moves.length || sending.current) return;
+    sending.current = true;
+    const rest = () => setMoves((all) => { const left = all.filter((m) => !moves.includes(m)); storeMoves(hid, left); return left; });
+    changePlan(hid, uid, (items) => applyMoves(items, moves)).then((p) => { sending.current = false; setPlanDoc(p); rest(); }, (e: unknown) => {
+      sending.current = false;
+      const code = (e as { code?: string }).code;
+      if (code === 'permission-denied' || code === 'invalid-argument') rest(); else console.warn('[kaji move]', code);
+    });
+  // `slot` tries again every five minutes while the signal comes and goes.
+  }, [hid, uid, planFresh, moves, slot]);
 
   const forBonus = useRef({ log, tasks, members, plan: computed.items });
   forBonus.current = { log, tasks, members, plan: computed.items };
 
   const actions = useMemo<KajiActions | null>(() => {
     if (!hid) return null;
-    // On the screen at once, then on the server's plan.
-    const change = (f: (items: PlannedItem[]) => PlannedItem[]) => {
-      const mine = existing.current;
-      setPlanDoc((p) => (p ? { ...p, items: f(p.items) } : p));
-      return changePlan(hid, uid, mine, f);
-    };
+    // On the screen at once and kept on this phone; the effect above puts it on the server's plan.
+    const change = (more: Move[]) => setMoves((all) => { const next = addMoves(all, more); storeMoves(hid, next); return next; });
     return {
       logDone: async (taskId, minutes, r, o) => {
         const f = forBonus.current;
@@ -202,21 +217,21 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       undo: async (id) => undoLog(hid, id),
       notToday: async (item) => addNotToday(hid, uid, item.taskId, dayKey(item.start)),
       reschedule: async (item, start, reason, note, toUid) => {
+        change([{ id: item.id, to: { uid: toUid ?? item.uid, start, end: start + (item.end - item.start) } }]);
         await logEvent(hid, { taskId: item.taskId, uid, kind: 'rescheduled', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, newStart: start, ...(reason ? { reason } : {}), ...(note ? { note: note.slice(0, 200) } : {}) });
-        await change((all) => all.map((x) => (x.id === item.id ? { ...x, ...(toUid ? { uid: toUid } : {}), start, end: start + (item.end - item.start), pinned: true } : x)));
       },
       dismiss: async (item, reason, note) => {
+        change([{ id: item.id }]);
         await logEvent(hid, { taskId: item.taskId, uid, kind: 'dismissed', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, reason, ...(note ? { note: note.slice(0, 200) } : {}) });
-        await change((all) => all.filter((x) => x.id !== item.id));
       },
-      move: async (item, to, start) => change((all) => all.map((x) => (x.id === item.id ? { ...x, uid: to, start, end: start + (item.end - item.start), pinned: true } : x))),
+      move: async (item, to, start) => change([{ id: item.id, to: { uid: to, start, end: start + (item.end - item.start) } }]),
       askSwap: async (item, to) => proposeSwap(hid, item, to),
       answerSwap: async (s, accept) => {
         await answerSwap(hid, s.id, accept ? 'accepted' : 'declined');
         // pinned on the item the swap is about, found by id or, when a re-plan changed the id, by chore and time; the planner applies it again on every re-plan
         if (accept) {
           const next = applySwaps(existing.current, [{ ...s, state: 'accepted' }], Date.now());
-          if (next !== existing.current) await change((all) => applySwaps(all, [{ ...s, state: 'accepted' }], Date.now()));
+          change(movesBetween(existing.current, next));
         }
       },
       saveTask: async (task, before) => saveTask(hid, uid, task, before),
