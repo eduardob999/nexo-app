@@ -78,7 +78,7 @@ export function clipOf(card: Card): Clip | null {
   if (!w) return null;
   const files = card.files ?? [];
   const pics = files.filter(isShownPicture);
-  const facts = keyFacts(card).filter((f) => !NOT_USED.test(f.label));
+  const facts = keyFacts(card).filter((f) => !NOT_USED.test(f.label) && f.value !== 'to fill');
   const inFacts = new Set(facts.map((f) => f.value));
   const seen = new Set<string>();
   const links = [
