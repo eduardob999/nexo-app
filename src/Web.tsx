@@ -1,12 +1,14 @@
 import { takePending } from './openinweb';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
-import { Bytes, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { Bytes, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { sendChat, watchChat } from './cards';
 import { chatNote, chatState, outgoing, type ChatMsg } from './chatlogic';
 import { onEnterSend } from './enterkey';
 import { db } from './firebase';
 import { Linkified } from './Linkified';
 import { usePersisted } from './persist';
+import { SendFile, TakeFile } from './WebFiles';
+import { keyMove, Typed } from './webkeys';
 import { ConfirmButton } from './ConfirmButton';
 import { fit, FULL, hostOf, overField, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
 import './web.css';
@@ -24,10 +26,15 @@ interface ViewProps {
   onSay: (text: string) => void;
   chatOpen: boolean;
   onChat: (open: boolean) => void;
+  /** He is at a computer: the keyboard and the mouse go straight to the page. */
+  mouse?: boolean;
+  onFiles?: (id: string, files: File[]) => Promise<void>;
+  onTake?: (id: string) => Promise<Blob>;
 }
+const NO = () => Promise.reject(new Error('not here'));
 
 /** The tab itself: everything it knows comes in through props, so it renders the same in the preview. */
-export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, onChat }: ViewProps) {
+export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, onChat, mouse = false, onFiles = NO, onTake = NO }: ViewProps) {
   const { meta, phase } = state;
   const [tabsOpen, setTabsOpen] = useState(false);
   // An answered question goes at once, so a second press cannot land on the next one by mistake.
@@ -37,7 +44,16 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
   const live = phase === 'live' && !meta?.starting;
   const field = meta?.field;
   const ask = meta?.ask && meta.ask.id !== answered ? meta.ask : null;
-  const over = field?.kind === 'text' && live && !(field.multiline && field.filled) && !meta?.dialog;
+  // What he copied on the page goes to the clipboard of the device he is at.
+  const copied = meta?.copied;
+  const [toCopy, setToCopy] = useState('');
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (!copied) return;
+    navigator.clipboard.writeText(copied.text).then(() => setToCopy(''), () => setToCopy(copied.text)).finally(() => sendRef.current({ t: 'copied' }));
+  }, [copied?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const over = !mouse && field?.kind === 'text' && live && !(field.multiline && field.filled) && !meta?.dialog;
   const answer = (ok: boolean) => { if (ask) { setAnswered(ask.id); send({ t: 'answer', id: ask.id, ok }); } };
   return (
     <main className="web" data-chat={chatOpen || undefined}>
@@ -55,7 +71,8 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
         </section>
       ) : null}
       {meta?.notice ? <p className="web-notice" role="status">{meta.notice}</p> : null}
-      <Stage state={state} send={send} onSize={onSize} blank={live && !tab?.url} holdSize={chatOpen} typing={over ? `${tab?.id}|${tab?.url}|${field?.id ?? field?.label}` : null} flush={flush} />
+      <Stage state={state} send={send} onSize={onSize} blank={live && !tab?.url} holdSize={chatOpen} typing={over ? `${tab?.id}|${tab?.url}|${field?.id ?? field?.label}` : null} flush={flush} mouse={mouse && live} />
+      {toCopy ? <p className="web-notice web-row"><span>The text is ready.</span><button type="button" className="chip-btn small web-end" onClick={() => { void navigator.clipboard.writeText(toCopy).then(() => setToCopy('')); }}>Copy it</button></p> : null}
       {phase === 'silent' || phase === 'elsewhere' || phase === 'failed' ? (
         <div className="web-cover" role="status">
           <p>{phase === 'elsewhere' ? 'The browser is open on another device.' : phase === 'silent' ? 'The PC is not answering. It has to be on.' : 'This phone cannot open a protected session.'}</p>
@@ -64,9 +81,11 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
       ) : null}
       {tabsOpen && meta ? <Tabs meta={meta} send={send} onClose={() => setTabsOpen(false)} /> : null}
       {meta?.dialog ? <PageBox key={meta.dialog.text} dialog={meta.dialog} send={send} />
+        : meta?.wants ? <SendFile key={meta.wants.id} wants={meta.wants} onSend={(files) => onFiles(meta.wants!.id, files)} onCancel={() => send({ t: 'nofile' })} />
+        : meta?.file ? <TakeFile key={meta.file.id} file={meta.file} onTake={() => onTake(meta.file!.id)} onDrop={() => send({ t: 'gotfile', id: meta.file!.id })} />
         : field?.kind === 'select' ? <Options field={field} send={send} />
           : over && field ? <FieldBar field={field} send={send} flush={flush} />
-          : field?.kind === 'text' && live ? <TypeBar key={`${tab?.id}|${tab?.url}|${field.label}|${Math.round(field.y)}`} field={field} send={send} /> : null}
+          : field?.kind === 'text' && live && !mouse ? <TypeBar key={`${tab?.id}|${tab?.url}|${field.label}|${Math.round(field.y)}`} field={field} send={send} /> : null}
       {chatOpen ? <ChatPanel msgs={msgs} onSay={onSay} /> : null}
     </main>
   );
@@ -96,7 +115,7 @@ function AddressBar({ url, count, send, live, tabsOpen, onTabs, chatOpen, onChat
 
 type End = '' | 'enter' | 'next';
 
-function Stage({ state, send, onSize, blank, holdSize, typing, flush }: { typing: string | null; flush: { current: (end: End) => void }; state: WebState; send: ViewProps['send']; onSize: ViewProps['onSize']; blank: boolean; holdSize: boolean }) {
+function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: { mouse: boolean; typing: string | null; flush: { current: (end: End) => void }; state: WebState; send: ViewProps['send']; onSize: ViewProps['onSize']; blank: boolean; holdSize: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>(FULL);
@@ -163,9 +182,57 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush }: { typing
   const at = meta?.tabs.find((t) => t.id === meta.tab)?.url;
   useEffect(() => { setView(FULL); }, [at, meta?.tab]);
 
+  // At a computer: letters, keys and the mouse go to the page as they are.
+  const keys = useRef<HTMLTextAreaElement>(null);
+  const out = useRef(send);
+  out.current = send;
+  const typed = useRef<Typed>(null as unknown as Typed);
+  typed.current ??= new Typed((ev) => out.current(ev));
+  const [composing, setComposing] = useState(false);
+  const click = useRef({ x: 0, y: 0, at: 0, n: 0 });
+  const rest = useRef({ t: 0, x: -99, y: -99 });
+  useEffect(() => () => window.clearTimeout(rest.current.t), []);
+  const point = (e: PointerEvent) => { const p = spot(e); return toPage(view, p.x, p.y, box); };
+  const hover = (e: PointerEvent) => {
+    const at = point(e);
+    window.clearTimeout(rest.current.t);
+    // A menu opens where the mouse rests; the way there is not sent.
+    if (at && Math.hypot(at.x - rest.current.x, at.y - rest.current.y) > 12) rest.current.t = window.setTimeout(() => { rest.current = { t: 0, ...at }; out.current({ t: 'hover', ...at }); }, 200);
+  };
+  const press = (e: PointerEvent, right: boolean) => {
+    const at = point(e);
+    if (!at) return;
+    const p = spot(e);
+    const c = click.current;
+    const n = !right && e.timeStamp - c.at < 450 && Math.hypot(p.x - c.x, p.y - c.y) < 6 ? Math.min(3, c.n + 1) : 1;
+    click.current = { ...p, at: e.timeStamp, n };
+    window.clearTimeout(rest.current.t);
+    rest.current = { t: 0, ...at };
+    typed.current.flush();
+    setDot({ ...p, k: e.timeStamp });
+    send({ t: 'click', ...at, ...(n > 1 ? { n } : {}), ...(right ? { right } : {}) });
+  };
+  // Japanese being composed shows over its field, or at the edge nearest to it when that is out of view.
+  const keysAt = ((): { left: number; top: number; width: number } => {
+    if (field?.kind !== 'text') return { left: 8, top: 8, width: 240 };
+    const f = overField(view, place?.page ? field : { ...field, top: field.y }, place?.page ? spotY.shown + spotY.pull : 0, box);
+    return { left: Math.max(0, f.left), width: Math.max(120, f.width), top: Math.min(Math.max(4, f.top), Math.max(4, box.stageH - 48)) };
+  })();
+  const held = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+
   const spot = (e: { clientX: number; clientY: number }) => { const r = ref.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const apart = () => { const [a, b] = [...fingers.current.values()]; return a && b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; };
   const down = (e: PointerEvent) => {
+    if (mouse && e.pointerType === 'mouse') {
+      e.preventDefault();
+      window.clearTimeout(rest.current.t);
+      keys.current?.focus({ preventScroll: true });
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const at = point(e);
+      held.current = at && e.button === 0 ? { ...at, px: e.clientX, py: e.clientY } : null;
+      if (e.button === 2) press(e, true);
+      return;
+    }
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = spot(e);
@@ -176,6 +243,7 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush }: { typing
     drag.current = { moved: fingers.current.size > 1, caught, at: e.timeStamp, speed: 0, pinch: apart()?.d ?? 0, ...p };
   };
   const move = (e: PointerEvent) => {
+    if (mouse && e.pointerType === 'mouse') { if (e.buttons === 0) hover(e); return; }
     const was = fingers.current.get(e.pointerId);
     if (!was) return;
     const now = spot(e);
@@ -198,6 +266,15 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush }: { typing
     draw();
   };
   const up = (e: PointerEvent) => {
+    if (mouse && e.pointerType === 'mouse') {
+      const from = held.current;
+      held.current = null;
+      if (!from) return;
+      const to = point(e);
+      if (Math.hypot(e.clientX - from.px, e.clientY - from.py) < 5) press(e, false);
+      else if (to) { typed.current.flush(); send({ t: 'drag', x: from.x, y: from.y, x2: to.x, y2: to.y }); }
+      return;
+    }
     if (!fingers.current.delete(e.pointerId) || fingers.current.size > 0) return;
     const d = drag.current;
     const p = spot(e);
@@ -212,7 +289,7 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush }: { typing
   const px = (box.stageW / box.pageW) * view.z;
 
   return (
-    <div className="web-stage" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
+    <div className="web-stage" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={(e) => { if (mouse) e.preventDefault(); }}
       onWheel={(e) => {
         const p = spot(e);
         if (!wheel.current) scroller.current.hold();
@@ -228,6 +305,22 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush }: { typing
           </div>
         )
           : <p className="web-blank">Opening the browser on the PC</p>}
+      {mouse ? (
+        <textarea ref={keys} className="web-keys" data-composing={composing || undefined} aria-label="The page. Keys go to it. F6 leaves it." autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          style={keysAt}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={(e) => { setComposing(false); typed.current.add(e.data); e.currentTarget.value = ''; }}
+          onInput={(e) => { if ((e.nativeEvent as InputEvent).isComposing) return; if (e.currentTarget.value) typed.current.add(e.currentTarget.value); e.currentTarget.value = ''; }}
+          onPaste={(e) => { const t = e.clipboardData.getData('text'); e.preventDefault(); if (t) { typed.current.flush(); send({ t: 'type', text: t }); } }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            const m = keyMove(e);
+            if (!m) return;
+            e.preventDefault();
+            if (m === 'leave') { document.getElementById('web-url')?.focus(); return; }
+            m.send.forEach((ev) => typed.current.press(ev));
+          }} />
+      ) : null}
       {typing && field ? <FieldBox id={typing} field={field} send={send} flush={flush} style={overField(view, place?.page ? field : { ...field, top: field.y }, place?.page ? spotY.shown + spotY.pull : 0, box)} /> : null}
       {dot ? <i key={dot.k} className="web-dot" style={{ left: dot.x, top: dot.y }} /> : null}
     </div>
@@ -351,6 +444,7 @@ function Tabs({ meta, send, onClose }: { meta: WebMeta; send: ViewProps['send'];
       <div className="web-row">
         <button type="button" className="chip-btn primary" onClick={() => act({ t: 'new' })}>New tab</button>
         <button type="button" className="chip-btn" onClick={() => act({ t: 'forward' })}>Forward</button>
+        <button type="button" className="chip-btn" onClick={() => act({ t: 'desktop', on: !meta.desktop })}>{meta.desktop ? 'Phone page' : 'Computer page'}</button>
         <button type="button" className="icon-btn web-end" aria-label="Close the list" onClick={onClose}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
       </div>
       <ul>{meta.tabs.map((t) => (
@@ -418,6 +512,8 @@ function wireFor(uid: string): Wire {
   return {
     put: (d) => setDoc(at('client'), { ...d, q: d.q.map((i) => ({ n: i.n, d: Bytes.fromUint8Array(i.d) })) }),
     watchPc: (on) => onSnapshot(at('pc'), (s) => { if (s.exists() || !s.metadata.fromCache) on(plain(s.data())); }, warn),
+    putPart: (name, d) => setDoc(at(name), { ...d, d: Bytes.fromUint8Array(d.d) }),
+    getPart: async (name) => plain((await getDoc(at(name))).data()),
     watchFrame: (kind, on) => onSnapshot(at(kind), (s) => on(plain(s.data())), warn),
   };
 }
@@ -429,7 +525,8 @@ export function WebTab({ uid }: { uid: string }) {
   const [chatOpen, setChatOpen] = useState(false);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const session = useRef<WebSession | null>(null);
-  const size = useRef({ w: Math.min(window.innerWidth, 1200), h: Math.max(240, window.innerHeight - 150) });
+  const mouse = useRef(window.matchMedia('(hover: hover) and (pointer: fine)').matches && window.innerWidth >= 700).current;
+  const size = useRef({ w: Math.min(window.innerWidth, mouse ? 1600 : 1200), h: Math.max(240, window.innerHeight - 150) });
   const [shown, setShown] = useState(() => document.visibilityState === 'visible');
 
   // A minute in the background ends it, so copying a code from another app does not, and a forgotten phone does.
@@ -446,12 +543,12 @@ export function WebTab({ uid }: { uid: string }) {
   useEffect(() => {
     if (!shown) return undefined;
     setState(START);
-    const s = new WebSession(wireFor(uid), size.current, setState);
+    const s = new WebSession(wireFor(uid), size.current, setState, mouse);
     s.onLost = () => setRound((n) => n + 1);
     session.current = s;
     void s.start();
     return () => { session.current = null; s.stop(); };
-  }, [uid, round, shown]);
+  }, [uid, round, shown, mouse]);
 
   // a link tapped elsewhere in the app opens in a new page as soon as the browser is live
   useEffect(() => {
@@ -465,6 +562,7 @@ export function WebTab({ uid }: { uid: string }) {
   return (
     <WebView state={state} send={(ev) => session.current?.send(ev)} onRetry={() => setRound((n) => n + 1)}
       onSize={(w, h) => { size.current = { w, h }; session.current?.resize(w, h); }}
-      msgs={msgs} onSay={(t) => { void sendChat(uid, t, [], 'browser').catch(() => {}); }} chatOpen={chatOpen} onChat={setChatOpen} />
+      msgs={msgs} onSay={(t) => { void sendChat(uid, t, [], 'browser').catch(() => {}); }} chatOpen={chatOpen} onChat={setChatOpen}
+      mouse={mouse} onFiles={(id, files) => session.current?.sendFiles(id, files) ?? NO()} onTake={(id) => session.current?.takeFile(id) ?? NO()} />
   );
 }

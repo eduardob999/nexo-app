@@ -16,18 +16,25 @@ export interface WebField {
   /** Another empty field follows in the same form. */
   next?: boolean;
 }
+/** A page asks for a file. */
+export interface WebWants { id: string; many: boolean; accept: string }
+/** A file a page gave. `parts` once its pieces can be fetched. */
+export interface WebFile { id: string; name: string; size: number; parts?: number[] | null }
 /** A site he signed in to. `until`: a day, or 'restart' when the site forgets him with the browser. */
 export interface SignedSite { site: string; since: string; until: string }
 export interface WebMeta {
   tabs: WebTabInfo[]; tab?: number | null; w?: number; h?: number; starting?: boolean; notice?: string;
   field?: WebField; ask?: { id: string; kind: 'input' | 'allow'; text: string; tab?: number; going?: boolean };
-  sites?: SignedSite[];
+  sites?: SignedSite[]; desktop?: boolean; wants?: WebWants; file?: WebFile; copied?: { id: string; text: string };
   dialog?: { type: string; text: string };
 }
 export type WebEvent =
   | { t: 'open'; url: string } | { t: 'back' | 'forward' | 'reload' | 'new' | 'blur' }
   | { t: 'tap'; x: number; y: number } | { t: 'scroll'; x: number; y: number; dx?: number; dy: number; k?: number }
-  | { t: 'type'; text: string; replace?: boolean; enter?: boolean; next?: boolean } | { t: 'key'; k: string }
+  | { t: 'type'; text: string; replace?: boolean; enter?: boolean; next?: boolean } | { t: 'key'; k: string; n?: number }
+  | { t: 'click'; x: number; y: number; n?: number; right?: boolean } | { t: 'hover'; x: number; y: number } | { t: 'drag'; x: number; y: number; x2: number; y2: number }
+  | { t: 'copy' | 'copied' | 'nofile' } | { t: 'desktop'; on: boolean } | { t: 'getfile' | 'gotfile'; id: string }
+  | { t: 'files'; id: string; files: { name: string; type: string; parts: number[] }[] }
   | { t: 'select'; i: number } | { t: 'tab' | 'close'; id: number }
   | { t: 'next' } | { t: 'notyet'; id: string } | { t: 'sites'; on: boolean } | { t: 'signout'; site: string }
   | { t: 'dialog'; ok: boolean; text?: string } | { t: 'answer'; id: string; ok: boolean };
@@ -43,16 +50,19 @@ export interface PcDoc { sid: string; pub: string; ack: number; n: number; d: Ui
 export type PicKind = 'frame' | 'more';
 export interface FrameDoc { sid: string; n: number; d: Uint8Array }
 export interface ClientDoc {
-  sid: string; pub: string; opened: number; w: number; h: number; beat: number; tall: 1;
+  sid: string; pub: string; opened: number; w: number; h: number; beat: number; tall: 1; mouse?: 1;
   q: { n: number; d: Uint8Array }[]; closed?: boolean;
 }
 export interface Wire {
+  putPart?(name: string, d: FrameDoc): Promise<void>;
+  getPart?(name: string): Promise<FrameDoc | null>;
   put(d: ClientDoc): Promise<void>;
   watchPc(on: (d: PcDoc | null) => void): () => void;
   watchFrame(kind: PicKind, on: (d: FrameDoc | null) => void): () => void;
 }
 
 const INFO = 'nexo-browser-v1';
+const PART = 700_000;
 export const BEAT_MS = 30_000;
 export const SILENT_MS = 15_000;
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -126,7 +136,7 @@ export class WebSession {
   private chain: Promise<void> = Promise.resolve();
   state: WebState = { phase: 'connecting', meta: null, at: null, pics: [], busy: false };
 
-  constructor(private wire: Wire, private size: { w: number; h: number }, private on: (s: WebState) => void) {}
+  constructor(private wire: Wire, private size: { w: number; h: number }, private on: (s: WebState) => void, private mouse = false) {}
 
   async start(): Promise<void> {
     try {
@@ -218,6 +228,45 @@ export class WebSession {
     });
   }
 
+  /** Files for the page: sealed pieces first, then the word that they are there. */
+  async sendFiles(id: string, files: File[]): Promise<void> {
+    const key = this.key;
+    if (!key || !this.wire.putPart) throw new Error('no session');
+    const out: { name: string; type: string; parts: number[] }[] = [];
+    for (const f of files) {
+      const raw = new Uint8Array(await f.arrayBuffer());
+      const parts: number[] = [];
+      for (let i = 0; i === 0 || i < raw.length; i += PART) {
+        this.n += 1;
+        const n = this.n;
+        await this.wire.putPart(`up-${n}`, { sid: this.sid, n, d: await seal(key, this.sid, 'up', n, raw.slice(i, i + PART)) });
+        parts.push(n);
+      }
+      out.push({ name: f.name, type: f.type, parts });
+    }
+    if (this.over) throw new Error('over');
+    this.send({ t: 'files', id, files: out });
+  }
+
+  /** The file the page gave, whole. */
+  async takeFile(id: string): Promise<Blob> {
+    this.send({ t: 'getfile', id });
+    for (let i = 0; i < 300 && !this.over; i += 1) {
+      const f = this.state.meta?.file;
+      if (f?.id === id && f.parts && this.key && this.wire.getPart) {
+        const out: Bytes[] = [];
+        for (const n of f.parts) {
+          const d = await this.wire.getPart(`down-${n}`);
+          if (!d) throw new Error('a piece is missing');
+          out.push(await unseal(this.key, this.sid, 'down', n, d.d));
+        }
+        return new Blob(out, { type: 'application/octet-stream' });
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error('no answer');
+  }
+
   resize(w: number, h: number): void {
     if (w === this.size.w && h === this.size.h) return;
     this.size = { w, h };
@@ -229,7 +278,7 @@ export class WebSession {
     if (!this.sid || (this.over && !closed)) return;
     if (this.writing && !closed) { this.dirty = true; return; }
     this.writing = true;
-    const doc: ClientDoc = { sid: this.sid, pub: this.pub, opened: this.opened, ...this.size, beat: Date.now(), tall: 1, q: this.q, ...(closed ? { closed, q: [] } : {}) };
+    const doc: ClientDoc = { sid: this.sid, pub: this.pub, opened: this.opened, ...this.size, beat: Date.now(), tall: 1, ...(this.mouse ? { mouse: 1 as const } : {}), q: this.q, ...(closed ? { closed, q: [] } : {}) };
     void this.wire.put(doc).catch(() => {}).then(() => {
       this.writing = false;
       if (this.dirty) { this.dirty = false; this.write(); }

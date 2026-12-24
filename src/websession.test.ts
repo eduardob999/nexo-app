@@ -47,6 +47,31 @@ async function open() {
   return { pc, s, state: () => state as unknown as WebState };
 }
 
+describe('files', () => {
+  it('go in sealed pieces and come back whole', async () => {
+    const { pc, s } = await open();
+    const parts = new Map<string, FrameDoc>();
+    Object.assign(pc.wire, { putPart: async (n: string, d: FrameDoc) => { parts.set(n, d); }, getPart: async (n: string) => parts.get(n) ?? null });
+    await pc.answer(0, { tabs: [] });
+    const sid = pc.doc!.sid;
+    const raw = new Uint8Array(1_500_000).fill(7);
+    await s.sendFiles('w1', [new File([raw], 'レポート.pdf', { type: 'application/pdf' }), new File([], 'empty.txt')]);
+    await tick();
+    const ev = (await pc.read()).at(-1);
+    expect(ev).toMatchObject({ t: 'files', id: 'w1', files: [{ name: 'レポート.pdf', type: 'application/pdf' }, { name: 'empty.txt' }] });
+    expect(ev.files.map((f: { parts: number[] }) => f.parts.length)).toEqual([3, 1]);
+    const back: Uint8Array[] = [];
+    for (const n of ev.files[0].parts) back.push(await unseal(pc.key, sid, 'up', n, parts.get(`up-${n}`)!.d));
+    expect(back.reduce((a, b) => a + b.length, 0)).toBe(1_500_000);
+
+    const taking = s.takeFile('f1');
+    parts.set('down-90', { sid, n: 90, d: await seal(pc.key, sid, 'down', 90, text('hel')) });
+    parts.set('down-91', { sid, n: 91, d: await seal(pc.key, sid, 'down', 91, text('lo')) });
+    await pc.answer(ev.n ?? 9, { tabs: [], file: { id: 'f1', name: 'a.txt', size: 5, parts: [90, 91] } });
+    expect(await (await taking).text()).toBe('hello');
+  });
+});
+
 describe('session', () => {
   it('sends what he does sealed, once, and clears it when the PC has it', async () => {
     const { pc, s, state } = await open();

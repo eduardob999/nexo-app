@@ -40,3 +40,8 @@ textarea.web-field { padding: 8px 12px; resize: none; } .web-field::placeholder 
 .web-type.web-row { display: flex; } .web-fname { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .web-start { margin-right: auto; } .web-h { margin: 8px 12px 0; font-size: 15px; } .web-panel > .mut { margin: 0 12px; }
 .web-site { padding: 4px 0 4px 12px; } .web-site > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 16px; } .web-panel .web-small { font-size: 13px; }
+/* Where the PC's keyboard goes. Seen only while Japanese is being composed, over the field it is for. */
+.web-keys { position: absolute; height: 40px; margin: 0; padding: 6px 12px; border: 0; opacity: 0; pointer-events: none; resize: none; overflow: hidden; background: #fff; color: #111; font: 16px var(--sans, system-ui); }
+.web .web-keys[data-composing] { opacity: 1; border: 2px solid var(--accent); border-radius: 6px; } .web .web-keys:focus-visible { outline: none; }
+.web-stage:has(.web-keys:focus-visible)::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); pointer-events: none; z-index: 2; }
+@media (min-width: 900px) { .web-panel, .web-chat, .web-type { width: min(720px, 100%); margin-inline: auto; border-radius: 16px 16px 0 0; border-inline: 1px solid var(--edge); box-sizing: border-box; } }

@@ -35,6 +35,7 @@ const MSGS: ChatMsg[] = [
 ];
 
 /** What the tab would have sent, for a script to look at. */
+const WIDE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="760"><rect width="1300" height="760" fill="#fff"/><rect width="1300" height="64" fill="#234"/><g font-family="sans-serif" fill="#fff" font-size="20"><text x="60" y="40">Example Library</text><text x="1010" y="40">Books   Loans   Help</text></g><g font-family="sans-serif" fill="#222"><text x="60" y="130" font-size="26">Sign in</text><rect x="60" y="160" width="420" height="44" fill="#fff" stroke="#888"/><text x="60" y="270" font-size="16">Opening hours, new arrivals and your loans are on this page.</text></g></svg>')}`;
 const sentEvents: WebEvent[] = [];
 (window as unknown as { webSent: WebEvent[] }).webSent = sentEvents;
 
@@ -46,6 +47,9 @@ export function WebPreview({ which }: { which: string }) {
   const ask = { id: 'a', kind: 'input' as const, text: 'Sign in to the library, so your books can be renewed.' };
   const sites = [{ site: 'google.com', since: '2026-11-01', until: '2027-12-01' }, { site: 'library.example', since: '2026-11-05', until: 'restart' }];
   const meta: WebMeta = which === 'web-type' ? { ...base, field: password }
+    : which === 'web-wants' ? { ...base, wants: { id: 'w', many: false, accept: '.pdf' } }
+    : which === 'web-file' ? { ...base, file: { id: 'f', name: 'timetable-2027.pdf', size: 1_240_000 } }
+    : which === 'web-pc' ? { ...base, w: 1300, h: 760, desktop: true, field: { ...card, x: 60, y: 160, top: 160, w: 420, next: false } }
     : which === 'web-next' ? { ...base, field: card }
     : which === 'web-going' ? { ...base, ask: { ...ask, going: true } }
     : which === 'web-away' ? { ...base, tab: 2, ask: { ...ask, tab: 1 } }
@@ -53,8 +57,12 @@ export function WebPreview({ which }: { which: string }) {
       : which === 'web-allow' ? { ...base, ask: { id: 'a', kind: 'allow', text: 'Nexo wants to press "Renew" on library.example.' } }
         : which === 'web-select' ? { ...base, field: { kind: 'select', label: 'Branch', y: 160, h: 44, index: 1, options: ['North', 'Central', 'South'] } }
           : which === 'web-box' ? { ...base, dialog: { type: 'confirm', text: 'Leave without saving?' } }
-            : { ...base, sites, ...(which === 'web-notice' ? { notice: 'Downloads are not kept here.' } : {}) };
+            : { ...base, sites, ...(which === 'web-notice' ? { notice: 'There is no page before this one.' } : {}) };
   const state: WebState = which === 'web-silent' ? { phase: 'silent', meta: null, at: null, pics: [], busy: false } : { phase: 'live', meta, at: { page: 'a', y: 0, h: 650, full: 650 }, pics: [{ url: PAGE, page: 'a', y: 0, h: 650 }], busy: false };
+  if (which === 'web-pc') state.pics = [{ url: WIDE, page: 'a', y: 0, h: 760 }];
+  if (which === 'web-pc') state.at = { page: 'a', y: 0, h: 760, full: 760 };
   if (which === 'web-scroll') return <ScrollPreview base={base} />;
-  return <WebView state={state} send={(ev) => { sentEvents.push(ev); }} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={chat} onChat={setChat} />;
+  return <WebView state={state} send={(ev) => { sentEvents.push(ev); }} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={chat} onChat={setChat} mouse={which === 'web-pc'}
+    onFiles={async (id, files) => { sentEvents.push({ t: 'files', id, files: files.map((f) => ({ name: f.name, type: f.type, parts: [f.size] })) }); }}
+    onTake={async () => new Blob(['hello'])} />;
 }
