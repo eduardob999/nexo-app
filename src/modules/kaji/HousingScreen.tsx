@@ -66,12 +66,13 @@ export function HousingScreen({ data, actions, preview }: { data: KajiData; acti
 
   if (!st.brief) return <p className="notice">{loaded ? 'Setting up the housing tracker.' : 'Loading'}</p>;
   const brief = st.brief;
+  const sentText = (there: boolean | void) => (there === false ? 'Saved on this phone. It goes to Nexo when there is signal.' : `Sent to Nexo. It lands on ${names.eduardo}'s board as a card.`);
   const askNexo = async (s: HStep) => {
-    try { await actions.ask('other', helpRequest(s, myName), null); setToast(`Sent to Nexo. It lands on ${names.eduardo}'s board as a card.`); } catch { setToast('Not sent. Try again.'); }
+    try { setToast(sentText(await actions.ask('other', helpRequest(s, myName), null))); } catch { setToast('Not sent. Try again.'); }
   };
 
   const askListing = async (l: HListing, q: string) => {
-    try { await actions.ask('other', listingAsk(l, q, myName), null); setToast(`Sent to Nexo. It lands on ${names.eduardo}'s board as a card.`); return true; } catch { setToast('Not sent. Try again.'); return false; }
+    try { setToast(sentText(await actions.ask('other', listingAsk(l, q, myName), null))); return true; } catch { setToast('Not sent. Try again.'); return false; }
   };
 
   return (

@@ -55,5 +55,5 @@ export interface KajiActions {
   foodAdjust: (dishId: string, place: import('./food').Place, delta: number, current: number) => Promise<void>;
   foodSave: (dishId: string, patch: Partial<import('./food').FoodDoc>) => Promise<void>;
   foodReserve: (reserve: number) => Promise<void>;
-  ask: (kind: import('./asks').AskKind, text: string, when: number | null) => Promise<void>;
+  ask: (kind: import('./asks').AskKind, text: string, when: number | null) => Promise<boolean | void>;
 }

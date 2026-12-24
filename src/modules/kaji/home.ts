@@ -36,8 +36,10 @@ export function isOut(busy: Interval[] | undefined, p: Presence | undefined, t: 
 }
 
 /** What the Today screen says about one person now: home, or out until when, and whether the calendar or a press says so. */
-export function presenceNow(busy: Interval[] | undefined, p: Presence | undefined, now: number): { out: boolean; until?: number; by: 'calendar' | 'button' | 'none' } {
-  const pressed = p && p.until && p.until > now && (p.at ?? 0) <= now;
+export function presenceNow(busy: Interval[] | undefined, p: Presence | undefined, clock: number): { out: boolean; until?: number; by: 'calendar' | 'button' | 'none' } {
+  // The screen's clock moves in steps of five minutes; a press made since its last step counts at once.
+  const now = Math.max(clock, p?.at ?? 0);
+  const pressed = p && p.until && p.until > now;
   if (pressed) return { out: true, until: p.until, by: 'button' };
   const ev = outIntervals(busy, p ? { ...p, until: 0 } : p).filter((e) => e.start <= now && e.end > now).sort((a, b) => b.end - a.end)[0];
   if (ev) return { out: true, until: ev.end, by: 'calendar' };

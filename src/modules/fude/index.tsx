@@ -1,3 +1,4 @@
+import { kept } from '../../kept';
 import { useEffect, useState } from 'react';
 import { queueFiles } from '../../pending';
 import { PendingUploads } from '../../PendingUploads';
@@ -53,9 +54,8 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     clearContext: (d) => { say(clearContextRequest(uid, d.id)); },
     // With no connection the server never answers, but both writes are kept on the phone: the card closes without waiting for ever.
     submit: async (d, final) => {
-      const soon = (p: Promise<void>) => Promise.race([p, new Promise<void>((ok) => { setTimeout(ok, navigator.onLine ? 3000 : 0); })]);
-      await soon(saveSubmission(uid, d.id, final, new Date()));
-      if (d.cardId && host?.markCardDone) await soon(Promise.resolve(host.markCardDone(d.cardId)));
+      await kept(saveSubmission(uid, d.id, final, new Date()));
+      if (d.cardId && host?.markCardDone) await kept(Promise.resolve(host.markCardDone(d.cardId)));
     },
     reopen: (d) => { say(reopenSubmission(uid, d.id)); },
     // Keep the old text as the version the Changes panel compares against, unless he is already tracking from an earlier one.

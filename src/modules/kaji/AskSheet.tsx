@@ -29,28 +29,28 @@ export function AskButton({ data, lang, actions, asks: all }: { data: KajiData; 
         {old.length ? <details className="kaji-askold"><summary>{t(lang, 'askEarlier')} ({old.length})</summary>{old.map(row)}</details> : null}
       </div>
       {calling ? <CallSheet lang={lang} onClose={() => setCalling(false)} onSend={(text) => actions.ask('call', text, null)} /> : null}
-      {open ? <AskSheet lang={lang} owner={owner.name} onClose={() => setOpen(false)} onSend={async (kind, text, when) => { await actions.ask(kind, text, when); }} /> : null}
+      {open ? <AskSheet lang={lang} owner={owner.name} onClose={() => setOpen(false)} onSend={(kind, text, when) => actions.ask(kind, text, when)} /> : null}
     </>
   );
 }
 
-function CallSheet({ lang, onSend, onClose }: { lang: Lang; onSend: (text: string) => Promise<void>; onClose: () => void }) {
+function CallSheet({ lang, onSend, onClose }: { lang: Lang; onSend: (text: string) => Promise<boolean | void>; onClose: () => void }) {
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
-  const [state, setState] = useState<'write' | 'sending' | 'sent'>('write');
+  const [state, setState] = useState<'write' | 'sending' | 'sent' | 'kept'>('write');
   const submit = async () => {
     const p = problem('call', text, null);
     if (p) { setErr(t(lang, p === 'long' ? 'askLong' : 'askShort')); return; }
     setState('sending');
-    try { await onSend(text.trim()); setState('sent'); } catch { setState('write'); setErr('That did not go through. Try again.'); }
+    try { setState((await onSend(text.trim())) === false ? 'kept' : 'sent'); } catch { setState('write'); setErr(t(lang, 'askFailed')); }
   };
   return (
     <div className="scrim" onClick={onClose}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'callNexo')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <span className="grab" />
         <div><b className="sheet-title">{t(lang, 'callNexo')}</b><p className="mut sheet-sub">{t(lang, 'callAbout')}</p></div>
-        {state === 'sent' ? (
-          <><p>{t(lang, 'callSent')}</p><div className="sheet-foot"><span /><button type="button" className="copy-main" onClick={onClose}>OK</button></div></>
+        {state === 'sent' || state === 'kept' ? (
+          <><p role="status">{t(lang, state === 'kept' ? 'askKept' : 'callSent')}</p><div className="sheet-foot"><span /><button type="button" className="copy-main" onClick={onClose}>OK</button></div></>
         ) : (
           <>
             <label className="kaji-field"><span>{t(lang, 'callText')}</span><textarea rows={3} maxLength={400} value={text} onChange={(e) => { setText(e.target.value); setErr(''); }} /></label>
@@ -63,27 +63,28 @@ function CallSheet({ lang, onSend, onClose }: { lang: Lang; onSend: (text: strin
   );
 }
 
-function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string; onSend: (k: AskKind, text: string, when: number | null) => Promise<void>; onClose: () => void }) {
+function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string; onSend: (k: AskKind, text: string, when: number | null) => Promise<boolean | void>; onClose: () => void }) {
   const [kind, setKind] = useState<AskKind>('question');
   const [text, setText] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [err, setErr] = useState('');
-  const [done, setDone] = useState(false);
+  const [state, setState] = useState<'write' | 'sending' | 'sent' | 'kept'>('write');
   const def = KINDS.find((k) => k.id === kind)!;
   const when = whenFrom(date, time);
   const submit = async () => {
     const p = problem(kind, text, when);
     if (p) { setErr(t(lang, p === 'when' ? 'askNeedWhen' : p === 'long' ? 'askLong' : 'askShort')); return; }
-    try { await onSend(kind, text.trim(), def.needsWhen ? when : null); setDone(true); } catch { setErr('?'); }
+    setState('sending');
+    try { setState((await onSend(kind, text.trim(), def.needsWhen ? when : null)) === false ? 'kept' : 'sent'); } catch { setState('write'); setErr(t(lang, 'askFailed')); }
   };
   return (
     <div className="scrim" onClick={onClose}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'ask').replace('Eduardo', owner)} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <span className="grab" />
         <div><b className="sheet-title">{t(lang, 'ask').replace('Eduardo', owner)}</b><p className="mut sheet-sub">{t(lang, 'askAbout')}</p></div>
-        {done ? (
-          <><p>{t(lang, 'askSent')}</p><div className="sheet-foot"><span /><button type="button" className="copy-main" onClick={onClose}>OK</button></div></>
+        {state === 'sent' || state === 'kept' ? (
+          <><p role="status">{t(lang, state === 'kept' ? 'askKept' : 'askSent')}</p><div className="sheet-foot"><span /><button type="button" className="copy-main" onClick={onClose}>OK</button></div></>
         ) : (
           <>
             <div className="kaji-field"><span>{t(lang, 'askKind')}</span>
@@ -97,7 +98,7 @@ function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string;
               </div>
             ) : null}
             {err ? <p className="mut" role="alert">{err}</p> : null}
-            <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'skip')}</button><button type="submit" className="copy-main">{t(lang, 'askSend')}</button></div>
+            <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'skip')}</button><button type="submit" className="copy-main" disabled={state === 'sending'}>{t(lang, 'askSend')}</button></div>
           </>
         )}
       </form>

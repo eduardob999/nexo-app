@@ -1,3 +1,4 @@
+import { kept } from '../../kept';
 import { useEffect, useState } from 'react';
 import { askRates, maturity, drifted, shouldAsk } from './adapt';
 import { t } from './i18n';
@@ -65,7 +66,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
       window.setTimeout(() => setAsks((xs) => xs.map((x) => (x.id === id && isActionAsk(x) ? { ...x, result: x.result?.ok && !x.result.waiting ? { ok: true, at: Date.now(), code: 'undone', message: '', undoable: false, undoneAt: Date.now() } : { ok: false, at: Date.now(), code: 'nothing_to_undo', message: '', undoable: false } } : x))), 1200);
       return;
     }
-    await requestUndo(data.hid, id);
+    await kept(requestUndo(data.hid, id));
   };
   // the clock on screen moves by itself; nothing is written while a timer runs
   const every = running ? (running.pausedAt === undefined ? 1000 : 0) : othersTiming.length ? 20_000 : 0;

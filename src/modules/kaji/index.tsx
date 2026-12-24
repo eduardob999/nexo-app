@@ -1,3 +1,4 @@
+import { kept } from '../../kept';
 import { addMoves, applyMoves, loadMoves, movesBetween, storeMoves, type Move } from './moves';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countScreen } from '../../cards';
@@ -211,21 +212,21 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
         const riders = (o?.with ?? []).map((w): Omit<LogEvent, 'id'> => ({ taskId: w.taskId, uid, kind: 'done', at, minutes: w.minutes, planned: true, ...(o?.start !== undefined ? { start: o.start } : {}) }));
         // all sent at once: with no signal a write is only confirmed later, and waiting for the first would lose the others
         if (o?.run) await finishRun(hid, uid, o.run.id, [main, ...riders], o.run.end);
-        else await Promise.all([main, ...riders].map((e) => logEvent(hid, e)));
+        else await kept(Promise.all([main, ...riders].map((e) => logEvent(hid, e))));
       },
       rate: async (id, r) => rateEvent(hid, id, r),
       undo: async (id) => undoLog(hid, id),
       notToday: async (item) => addNotToday(hid, uid, item.taskId, dayKey(item.start)),
       reschedule: async (item, start, reason, note, toUid) => {
         change([{ id: item.id, to: { uid: toUid ?? item.uid, start, end: start + (item.end - item.start) } }]);
-        await logEvent(hid, { taskId: item.taskId, uid, kind: 'rescheduled', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, newStart: start, ...(reason ? { reason } : {}), ...(note ? { note: note.slice(0, 200) } : {}) });
+        await kept(logEvent(hid, { taskId: item.taskId, uid, kind: 'rescheduled', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, newStart: start, ...(reason ? { reason } : {}), ...(note ? { note: note.slice(0, 200) } : {}) }));
       },
       dismiss: async (item, reason, note) => {
         change([{ id: item.id }]);
-        await logEvent(hid, { taskId: item.taskId, uid, kind: 'dismissed', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, reason, ...(note ? { note: note.slice(0, 200) } : {}) });
+        await kept(logEvent(hid, { taskId: item.taskId, uid, kind: 'dismissed', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, reason, ...(note ? { note: note.slice(0, 200) } : {}) }));
       },
       move: async (item, to, start) => change([{ id: item.id, to: { uid: to, start, end: start + (item.end - item.start) } }]),
-      askSwap: async (item, to) => proposeSwap(hid, item, to),
+      askSwap: async (item, to) => { await kept(proposeSwap(hid, item, to)); },
       answerSwap: async (s, accept) => {
         const told = answerSwap(hid, s.id, accept ? 'accepted' : 'declined');
         // pinned on the item the swap is about, found by id or, when a re-plan changed the id, by chore and time; the planner applies it again on every re-plan
@@ -233,18 +234,18 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
           const next = applySwaps(existing.current, [{ ...s, state: 'accepted' }], Date.now());
           change(movesBetween(existing.current, next));
         }
-        await told;
+        await kept(told);
       },
       saveTask: async (task, before) => saveTask(hid, uid, task, before),
       saveSettings: async ({ restDays: _days, ...s }) => saveSettings(hid, uid, s, stored),
       saveSurvey: async (a) => saveSurvey(hid, uid, a),
       setAway: async (until) => (until === null ? clearAway(hid, uid) : setAway(hid, uid, until)),
-      setPresence: async (who, out) => setPresence(hid, who, out ? goOut(Date.now(), settings) : backHome(Date.now())),
+      setPresence: async (who, out) => { await kept(setPresence(hid, who, out ? goOut(Date.now(), settings) : backHome(Date.now()))); },
       invite: async (email) => invite(hid, email, uid),
       foodAdjust: async (dishId, place, delta, current) => adjustPortions(hid, dishId, place, delta, current),
       foodSave: async (dishId, patch) => saveDish(hid, dishId, patch),
       foodReserve: async (n) => saveReserve(hid, n),
-      ask: async (kind, text, when) => sendAsk(hid, { kind, text, when, by: uid, byName: membersOf(house).find((m) => m.uid === uid)?.name ?? '' }),
+      ask: async (kind, text, when) => kept(sendAsk(hid, { kind, text, when, by: uid, byName: membersOf(house).find((m) => m.uid === uid)?.name ?? '' })),
     };
   }, [hid, uid, settings, stored, house]);
 

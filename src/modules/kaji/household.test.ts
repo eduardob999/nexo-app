@@ -181,3 +181,19 @@ describe('5. karma for skipping a chore only because it is disliked', () => {
     expect(count(heavy)).toBeGreaterThan(count([]));
   });
 });
+
+describe('a press counts at once', () => {
+  // The screen's clock is the start of the current five minutes, so a press is usually later than it.
+  const clock = Date.parse('2026-12-25T09:40:00+09:00'), press = clock + 3 * 60_000;
+  it('shows Go out before the clock moves', () => {
+    expect(presenceNow([], goOut(press, { outDefaultMin: 240 }), clock)).toMatchObject({ out: true, by: 'button', until: press + 240 * 60_000 });
+  });
+  it('shows Back home before the clock moves, during a calendar event too', () => {
+    const busy = [{ start: clock - 3_600_000, end: clock + 3_600_000, place: 'Yoshida' }];
+    expect(presenceNow(busy, undefined, clock).out).toBe(true);
+    expect(presenceNow(busy, backHome(press), clock)).toMatchObject({ out: false, by: 'button' });
+  });
+  it('still ends when its time is over', () => {
+    expect(presenceNow([], goOut(press, { outDefaultMin: 60 }), press + 61 * 60_000).out).toBe(false);
+  });
+});
