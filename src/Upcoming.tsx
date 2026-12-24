@@ -1,3 +1,4 @@
+import { firstRide } from './tripOptions';
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { addDays, buildAgenda, dayText, daysBetween, freeText, gapDates, hm, probe, weekOf, type Agenda, type DaySection, type Item } from './agenda';
 import { assignmentHeat } from './assignment';
@@ -53,7 +54,7 @@ function When({ item, lead, dated }: { item: Item; lead: boolean; dated: boolean
   }
   return (
     <span className={`ag-when${kind === 'due' ? ' is-due' : kind === 'trip' ? ' is-trip' : ''}`}>
-      {kind === 'due' ? <span>due</span> : kind === 'trip' && item.planned === undefined ? <span>leave</span> : null}
+      {kind === 'due' ? <span>due</span> : kind === 'trip' && item.planned === undefined ? <span>{(firstRide(item.card.plan?.out)?.word ?? 'leave').toLowerCase()}</span> : null}
       <b>{hm(start)}</b>
       {end !== null ? <span><span className="sr">to </span>{hm(end)}</span> : null}
     </span>

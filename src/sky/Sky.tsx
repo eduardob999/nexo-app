@@ -17,7 +17,7 @@ function draw(ctx: CanvasRenderingContext2D, kind: Particle, ps: P[], w: number,
 }
 
 /** The sky behind the app: a scene of the hours and the weather. Fixed, never takes a tap, still when less motion is asked for. */
-export function Sky({ state, dark, mode, still }: { state: SkyState; dark: boolean; mode: 'subtle' | 'full'; still?: boolean }) {
+export function Sky({ state, dark, mode, still, quiet }: { state: SkyState; dark: boolean; mode: 'subtle' | 'full'; still?: boolean; quiet?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const land = useRef<HTMLCanvasElement>(null);
   const reduce = still ?? (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -80,7 +80,7 @@ export function Sky({ state, dark, mode, still }: { state: SkyState; dark: boole
     return () => { gone = true; off?.(); };
   }, [scene, mode, reduce, dark]);
   return (
-    <div className={`sky${reduce ? ' still' : ''}${mode === 'full' ? ' full' : ''}`} aria-hidden="true">
+    <div className={`sky${reduce ? ' still' : ''}${mode === 'full' ? ' full' : ''}${quiet ? ' quiet' : ''}`} aria-hidden="true">
       <div className="sky-grad" style={{ background: `linear-gradient(180deg, ${top} 0px, ${mid} 96px, ${low} 176px, var(--bg) 250px)` }} />
       {/* A new canvas for a new scene: a context that was drawn on keeps its size and program. */}
       <canvas ref={land} key={`${scene}${mode}${reduce}`} className="sky-land" />

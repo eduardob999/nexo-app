@@ -620,7 +620,7 @@ function OwnerApp() {
       <UpdateBar />
       <PendingUploads />
       {/* Lessons are read, and the hills would run behind the text. */}
-      {sky && route.name !== 'course' && !(route.name === 'plans' && route.id) && route.name !== 'practice' ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} /> : null}
+      {sky && route.name !== 'course' && !(route.name === 'plans' && route.id) && route.name !== 'practice' ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} quiet={route.name !== 'today'} /> : null}
       {/* A kanji round keeps its answers by itself, and this line would cover its way back. */}
       {route.name === 'practice' ? null : syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : <OutboxLine info={outbox} now={clock} />}
       {listed ? <MoveScreen key={route.name === 'card' ? `card:${route.id}` : 'none'}>{cardScreen ?? <DeskEmpty n={cards.filter((c) => c.for === (listed === 'nexo' ? 'nexo' : 'you')).length} />}</MoveScreen>

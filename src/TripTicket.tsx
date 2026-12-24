@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Leg, Plan, PlanSide } from './types';
-import { chipLabel, durationMin, durationText, effective, lineColor, optionRows, routeColumns, stepLines, transfers, type OptionRow } from './tripOptions';
+import { chipLabel, durationMin, durationText, effective, firstRide, lineColor, optionRows, routeColumns, stepLines, transfers, type OptionRow } from './tripOptions';
 
 type Side = 'out' | 'back';
 
@@ -117,9 +117,10 @@ function Headline({ side, selected, prefix }: { side: PlanSide | null | undefine
   const train = h.steps.find((s) => s.kind === 'train');
   const last = [...h.steps].reverse().find((s) => s.kind === 'train');
   const p = prefix ? `${prefix} ` : '';
+  const ride = firstRide(side, selected);
   return (
     <div className="tktimes">
-      <Cell label={prefix ? `${p}start` : h.startLabel} time={h.start} sub={h.steps[0]?.from} />
+      {ride ? <Cell label={`${p}at stop by`} time={ride.by} sub={h.steps[0]?.from} /> : <Cell label={prefix ? `${p}start` : h.startLabel} time={h.start} sub={h.steps[0]?.from} />}
       <Cell label={`${p}board`} time={h.board} sub={train ? [train.line, platformText(train.platform)].filter(Boolean).join(' · ') : undefined} />
       <Cell label={`${p}arrive`} time={h.arrive} sub={last?.to ?? side?.to} />
     </div>

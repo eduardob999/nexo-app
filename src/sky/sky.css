@@ -1,11 +1,14 @@
 /* The live background (nmy0u454yq4q): a sky, its sun or moon, clouds and the hills around Uji, behind the header (drawn in gl.ts). */
 .sky-land { opacity: 0; transition: opacity .5s; }
 .sky-land.on { opacity: 1; }
-.sky { position: fixed; top: 0; left: 0; right: 0; height: 250px; z-index: -1; pointer-events: none; overflow: hidden; }
+/* It scrolls away with the header it belongs to: held in place, whatever was scrolled over it had to be read against the hills. */
+.sky { position: absolute; top: 0; left: 0; right: 0; height: 250px; z-index: -1; pointer-events: none; overflow: hidden; }
 .sky > * { position: absolute; }
 .sky-grad, .sky-land, .sky-canvas, .sky-tint { inset: 0; width: 100%; height: 100%; }
 .sky-train { top: 214px; left: 0; display: flex; gap: 2px; opacity: .75; animation: sky-train 48s linear infinite; }
 .sky-train b { width: 17px; height: 7px; border-radius: 2px; background: linear-gradient(transparent 2px, #ffe3a8 2px, #ffe3a8 4px, transparent 4px), #2f5d46; }
+/* Screens that put text right under their heading get the same scene, paler and without the train. */
+.sky.quiet .sky-land.on { opacity: .4; } .sky.quiet .sky-train { display: none; }
 .sky-edge { left: 0; right: 0; top: 0; height: 3px; }
 .sky-dim { position: fixed; inset: 0; }
 @keyframes sky-train { 0% { transform: translateX(-70px); } 40%, 100% { transform: translateX(100vw); } }
