@@ -9,6 +9,7 @@ export type Route =
   | { name: 'browse' }
   | { name: 'search' }
   | { name: 'shelf' }
+  | { name: 'new' }
   | { name: 'trips' }
   | { name: 'notes' }
   | { name: 'chat' }
@@ -34,6 +35,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'browse') return { name: 'browse' };
   if (parts[0] === 'search') return { name: 'search' };
   if (parts[0] === 'shelf') return { name: 'shelf' };
+  if (parts[0] === 'new') return { name: 'new' };
   if (parts[0] === 'trips') return { name: 'trips' };
   if (parts[0] === 'notes') return { name: 'notes' };
   // Money moved into Kaji; the old address still opens it.

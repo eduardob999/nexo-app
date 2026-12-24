@@ -31,12 +31,14 @@ export interface TileData {
   extra: { id: string; name: string; hint: string; route: string }[];
   /** Registry apps with their own address, for those with no summary yet. */
   apps: { id: string; name: string; hint: string; app: string; href: string }[];
+  /** Changes to the apps he has not seen yet. */
+  fresh?: number;
 }
 
 const next = (cards: readonly Card[], now: Date): Card | undefined => cards.filter((c) => c.due).sort((a, b) => Date.parse(a.due as string) - Date.parse(b.due as string)).find((c) => Date.parse(c.due as string) > now.getTime() - 86_400_000);
 
 /** Every tile with its live count, from what the app already holds in memory: no read is made for this screen. */
-export function browseTiles({ cards, memos, docs, now, extra, apps }: TileData): Tile[] {
+export function browseTiles({ cards, memos, docs, now, extra, apps, fresh = 0 }: TileData): Tile[] {
   const at = new Date(now);
   const open = cards.filter((c) => c.status !== 'done');
   const nexo = open.filter((c) => c.for === 'nexo').length;
@@ -71,6 +73,7 @@ export function browseTiles({ cards, memos, docs, now, extra, apps }: TileData):
     t('records', 'notes', 'Notes', '', '#/notes', 'note', { count: memos, unit: memos === 1 ? 'note' : 'notes' }),
     t('records', 'trips', 'Trips', trip ? dueText(trip, at) : '', '#/trips', 'trip', { count: trips.length, unit: 'ahead' }),
     t('records', 'shelf', 'Shelf', '', '#/shelf', 'shelf'),
+    t('records', 'new', 'News', '', '#/new', 'bell', { count: fresh, unit: 'not seen' }),
     ...apps.filter((a) => a.app === 'portfolio' && a.href).map((a) => t('records', a.id, a.name, '', a.href, 'globe')),
   ];
 }

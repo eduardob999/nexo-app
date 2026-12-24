@@ -89,6 +89,7 @@ const Drafts = lazyScreen(() => import('./Drafts').then((m) => m.Drafts));
 const Chat = lazyScreen(() => import('./Chat').then((m) => m.Chat));
 const WebTab = lazyScreen(() => import('./Web').then((m) => m.WebTab));
 const Notes = lazyScreen(() => import('./Notes').then((m) => m.Notes));
+const WhatsNew = lazyScreen(() => import('./WhatsNew').then((m) => m.WhatsNew));
 const Shelf = lazyScreen(() => import('./Shelf').then((m) => m.Shelf));
 const ShareSheet = lazyScreen(() => import('./ShareSheet').then((m) => m.ShareSheet));
 const Trips = lazyScreen(() => import('./Trips').then((m) => m.Trips));
@@ -459,7 +460,7 @@ function OwnerApp() {
   };
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
-  const barTab = ['nexo', 'search', 'shelf', 'trips', 'notes', 'sleep', 'homework', 'study', 'course'].includes(route.name) ? 'browse' : route.name;
+  const barTab = ['nexo', 'search', 'shelf', 'new', 'trips', 'notes', 'sleep', 'homework', 'study', 'course'].includes(route.name) ? 'browse' : route.name;
   const todayCount = cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length;
   const draftCount = drafts.filter((d) => d.status !== 'sent').length;
   const tabBar = wide ? null : (
@@ -549,6 +550,8 @@ function OwnerApp() {
         <KajiModule uid={user.uid} openId={route.name === 'kaji' ? route.id : undefined} />
       ) : tab === 'trips' ? (
         <Trips cards={cards} now={new Date()} done={doneCards} onSelect={(c, side, id) => { if (user) void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { if (user) void tickBring(user.uid, c, i, g); }} />
+      ) : tab === 'new' ? (
+        <WhatsNew uid={user.uid} />
       ) : tab === 'shelf' ? (
         <Shelf done={doneCards} closed={closedRelays} resources={resources} onShowOlder={showOlderDone ? undefined : () => setShowOlderDone(true)}
           onAdd={(r) => { void addResource(user.uid, r); }} onArchive={(r, a) => { void archiveResource(user.uid, r, a); }}

@@ -1,0 +1,66 @@
+/** What changed in his apps, written by hand with each release. The repository is public: nothing private in these lines. */
+import { ECO_APPS } from './eco/contract';
+import { withFromNexo } from './eco/useEco';
+import type { IconName } from './find/icons';
+
+export type Area = 'nexo' | 'web' | 'fude' | 'kaji' | 'study' | 'android';
+export const AREAS: { id: Area; label: string; icon: IconName }[] = [
+  { id: 'nexo', label: 'Nexo', icon: 'nexo' }, { id: 'web', label: 'Web tab', icon: 'globe' }, { id: 'fude', label: 'Fude', icon: 'pen' },
+  { id: 'kaji', label: 'Kaji', icon: 'home' }, { id: 'study', label: 'Study apps', icon: 'book' }, { id: 'android', label: 'Android app', icon: 'bell' },
+];
+
+export interface NewThing {
+  /** When it went live, Japan time. */
+  at: string;
+  area: Area; title: string;
+  /** What it does and where to find it, in one or two short sentences. */
+  text: string;
+  /** Opens the thing itself. Left out when there is no one place to open. */
+  href?: string;
+  /** Worth trying first. */
+  top?: true;
+}
+
+export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-24T21:48', area: 'kaji', title: 'Moving a chore keeps both of your changes', text: 'A move shows on the other phone in about a second. Without signal it waits on your phone and is sent later.', href: '#/kaji/chores' },
+  { at: '2026-12-24T21:33', area: 'fude', title: 'Earlier versions of a report', text: 'Fude keeps them by itself while you write. Earlier versions, in the report, shows what changed and puts one back.', href: '#/homework', top: true },
+  { at: '2026-12-24T21:14', area: 'android', title: 'An alarm that rings on silent', text: 'It rings before a web step runs out, until you open it or press Stop.' },
+  { at: '2026-12-24T20:46', area: 'study', title: 'Course on your project', text: 'Short lessons, then questions that come back when you are about to forget.', href: '#/course', top: true },
+  { at: '2026-12-24T20:21', area: 'study', title: 'Guitar joins Nexo', text: 'Skills due and your streak show in Browse and Study, and the app has a way back to Nexo.', href: withFromNexo(`${ECO_APPS.guitar.base}#/practise.auto`) },
+  { at: '2026-12-24T19:59', area: 'nexo', title: 'Shelf with a search box', text: 'Resources, finished cards and closed relays in three plain lists.', href: '#/shelf' },
+  { at: '2026-12-24T19:56', area: 'web', title: 'One step at a time', text: 'When Nexo needs you on a page it shows one step and puts a ring on the button to press.', href: '#/web' },
+  { at: '2026-12-24T19:50', area: 'web', title: 'The Web tab feels like a phone browser', text: 'Pages follow your finger, a long press opens a menu, the back gesture works and addresses are suggested.', href: '#/web', top: true },
+  { at: '2026-12-24T19:50', area: 'web', title: 'Save a password after signing in', text: 'The app offers to keep it in Google Password Manager. Nexo never sees it.', href: '#/web' },
+  { at: '2026-12-24T16:54', area: 'android', title: 'Nexo controls for Android', text: 'The chore timer in the notification bar and as a widget, what is next, and quick notes.' },
+  { at: '2026-12-24T16:47', area: 'nexo', title: 'Mark a trip as ready', text: 'It then sits under In progress on Today.', href: '#/trips' },
+  { at: '2026-12-24T15:51', area: 'fude', title: 'Fude opens on the nearest report', text: 'Each report shows its stage and the time left.', href: '#/homework' },
+  { at: '2026-12-24T15:46', area: 'nexo', title: 'A real layout on the computer', text: 'The list and the open card side by side. Press ? for the keys.', href: '#/', top: true },
+  { at: '2026-12-24T15:25', area: 'web', title: 'A new tab shows your sites', text: 'The sites you use and the last pages you opened.', href: '#/web' },
+  { at: '2026-12-24T14:33', area: 'fude', title: 'Talk', text: 'The whole report on one page, with one box to dictate into or ask for a change.', href: '#/homework', top: true },
+  { at: '2026-12-24T10:17', area: 'nexo', title: 'A living background', text: 'Sky, clouds and hills follow the hour and the season, and answer your touch.', href: '#/' },
+  { at: '2026-12-24T10:03', area: 'nexo', title: 'Voice notes', text: 'Hold the + button to record, or record on a card.', href: '#/', top: true },
+  { at: '2026-12-24T10:04', area: 'kaji', title: 'Errands', text: 'A category of its own in Kaji.', href: '#/kaji/chores' },
+  { at: '2026-12-24T09:52', area: 'nexo', title: 'The rest of the day at a glance', text: 'Rain, temperature, daylight and your timed cards on one line of Today.', href: '#/' },
+  { at: '2026-12-24T09:44', area: 'nexo', title: 'Quick add understands dates', text: 'Write the day, hour, place and priority in English, Spanish or Japanese.', href: '#/' },
+  { at: '2026-12-24T09:41', area: 'kaji', title: 'What is left until payday', text: 'Spending by category and month, on the Money screen.', href: '#/kaji/money' },
+  { at: '2026-12-24T05:18', area: 'kaji', title: 'A forgotten timer asks first', text: 'It asks how long the chore really took before anything is logged.', href: '#/kaji' },
+  { at: '2026-12-24T04:48', area: 'nexo', title: 'Upcoming is an agenda', text: 'A week strip over the days in order, with deadlines, trips, clashes and free time.', href: '#/upcoming' },
+  { at: '2026-12-24T04:42', area: 'nexo', title: 'Drafts read like mail', text: 'Ready ones come first, with who they go to and what Nexo changed.', href: '#/drafts' },
+  { at: '2026-12-24T04:34', area: 'kaji', title: 'One timer on both phones', text: 'A timer started on one phone runs on the other too.', href: '#/kaji' },
+  { at: '2026-12-24T00:21', area: 'study', title: 'Kanjiba and JLPT on one page', text: 'Streak, reviews ahead, accuracy and weak spots.', href: '#/study' },
+  { at: '2026-12-24T00:07', area: 'nexo', title: 'Swipe a card', text: 'Right marks it done, left picks another day.', href: '#/' },
+  { at: '2026-12-24T00:00', area: 'nexo', title: 'One search for everything', text: 'Cards, drafts, screens and actions. On a computer it opens with Ctrl and K.', href: '#/search' },
+];
+
+export const areaOf = (id: Area) => AREAS.find((a) => a.id === id)!;
+export const areasUsed = (all: readonly NewThing[]) => AREAS.filter((a) => all.some((x) => x.area === a.id));
+/** Newest first, whatever the order they were written in. */
+export const newestFirst = (all: readonly NewThing[]): NewThing[] => [...all].sort((a, b) => b.at.localeCompare(a.at));
+/** How many went live after the last time he opened the page. */
+export const unseen = (all: readonly NewThing[], seen: string): number => all.filter((x) => x.at > seen).length;
+
+const KEY = (uid: string) => `nexo-new-seen:${uid}`;
+export function lastSeen(uid: string): string { try { return window.localStorage.getItem(KEY(uid)) ?? ''; } catch { return ''; } }
+export function markSeen(uid: string, all: readonly NewThing[] = WHATS_NEW): void {
+  try { window.localStorage.setItem(KEY(uid), newestFirst(all)[0]?.at ?? ''); } catch { /* storage blocked */ }
+}

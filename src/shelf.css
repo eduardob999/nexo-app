@@ -11,3 +11,5 @@
 .sh-add { margin: 12px 8px 0; padding: 14px; background: var(--surface); border: 1px solid var(--edge); border-radius: 20px; }
 @media (hover: hover) { .sh-main:hover { background: var(--chip); } }
 .sh-add .sh-tabs { margin: 0; flex-wrap: wrap; } .sh-add .sh-tabs button { padding: 0 14px; }
+.wn-tag { font-style: normal; font-size: 12px; font-weight: 600; color: var(--accent); margin-left: 6px; } .sh-main > .wn-go { flex: none; width: 10px; margin-left: auto; color: var(--muted); font-size: 22px; } div.sh-main:hover { background: transparent; }
+@media (min-width: 700px) { .wn-tabs { flex-wrap: wrap; } }

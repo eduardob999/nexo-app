@@ -22,6 +22,7 @@ import { Money } from '../Money';
 import { MoneyPreview } from './moneyFixture';
 import { MoneyScreen, MoneyTab } from '../modules/kaji/MoneyScreen';
 import { Notes } from '../Notes';
+import { WhatsNew } from '../WhatsNew';
 import { Shelf } from '../Shelf';
 import { Trips } from '../Trips';
 import { Upcoming } from '../Upcoming';
@@ -564,6 +565,10 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       plan: { from: 'North campus (lab)', to: 'The studio', why: 'Guide shift 18:00.', out: { arrive: '17:25', to: '中央四条', options: [mk('a', '16:38', '16:48', '17:23'), mk('b', '16:49', '16:59', '17:25', { pick: true }), mk('c', '17:01', '17:11', '17:39', { late: true })], ...(which === 'trips-b' ? { selected: 'a' } : {}) },
         back: { options: [mk('r1', '18:46', '18:56', '19:21'), mk('r2', '19:01', '19:11', '19:32', { pick: true })] }, know: ['Arrive 15 min before the start.'], est: 'Lab times are the train time minus about 10 min.' } };
     return (<><Trips cards={which === 'trips-journey' || which === 'trips-b' ? [journeys] : [trip, { ...trip, id: 't2', title: 'Later trip', due: '2026-11-20T10:00:00+09:00' }]} now={NOW} done={[{ ...trip, id: 'p1', status: 'done', title: 'Trip to Osaka for the visa office', due: '2026-10-28T09:00:00+09:00' }]} /><TabBar current="browse" draftCount={0} /></>);
+  }
+  if (which === 'new' || which === 'new-seen') {
+    if (which === 'new-seen') window.localStorage.setItem('nexo-new-seen:preview', '2026-12-24T20:00'); else window.localStorage.removeItem('nexo-new-seen:preview');
+    return (<><WhatsNew uid="preview" /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which === 'shelf') {
     return (<><Shelf

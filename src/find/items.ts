@@ -63,6 +63,7 @@ export function screenItems(): Item[] {
     go('#/study', 'Study', 'Plan, streak, reviews ahead and weak spots', 'chart', 'streak heatmap accuracy forecast progress stats kanjiba jlpt estudio racha progreso estadísticas 勉強 学習 統計'),
     go('#/trips', 'Trips', 'Tickets for the trips ahead', 'trip', 'travel train viaje viajes tren 旅行 電車'),
     go('#/shelf', 'Shelf', 'Resources and finished cards', 'shelf', 'done archive resources links recursos archivo terminado 棚 資料'),
+    go('#/new', 'What’s new', 'Changes to your apps, each one opens', 'bell', 'changes updates release news novedades cambios 新機能 更新'),
     go('#/homework', 'Fude', 'Homework and reports', 'pen', 'fude homework report essay assignment tarea informe 宿題 レポート 筆'),
     go('#/kaji', 'Kaji', 'The house: chores, food, balance', 'home', 'casa house home housework tareas 家事'),
     kaji('food', 'Food', 'comida menu bento cooking portions fridge ごはん 料理'),

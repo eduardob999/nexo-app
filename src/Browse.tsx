@@ -8,6 +8,7 @@ import { Notifications } from './Notifications';
 import { MODULES } from './modules/registry';
 import { useEco } from './eco/useEco';
 import { browseTiles, loadUses, noteUse, tilesOf, TILE_GROUPS } from './browseTiles';
+import { lastSeen, unseen, WHATS_NEW } from './whatsnew';
 import { Glyph } from './find/Glyph';
 import type { Card } from './types';
 import './browse.css';
@@ -21,8 +22,9 @@ export function Browse({ uid, usage, cards = [], memos = 0, settings, onSettings
   const { state: installState, install } = useInstall();
   const { docs, now } = useEco(uid);
   const [uses] = useState(() => (uid ? loadUses(uid) : {}));   // read once, so nothing moves while he looks at it
+  const [fresh] = useState(() => (uid ? unseen(WHATS_NEW, lastSeen(uid)) : 0));
   const tiles = browseTiles({
-    cards, memos, docs, now,
+    fresh, cards, memos, docs, now,
     extra: MODULES.filter((m) => !m.external && m.id !== 'fude' && m.id !== 'kaji'),
     apps: MODULES.filter((m) => m.external).map((m) => ({ id: m.id, name: m.name, hint: m.hint, app: m.external!.app, href: m.external!.href })),
   });
