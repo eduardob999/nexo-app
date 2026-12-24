@@ -1,3 +1,4 @@
+import { pace, runner, tilted } from './rest';
 /* The sky drawn by one fragment shader: haze, clouds of noise lit by the sun, the sun or the moon, stars and three
    ranges of hills. It answers touch, scroll and tilt. Loaded after the first paint; the CSS gradient stands in until
    then, and stays where WebGL is missing. */
@@ -123,26 +124,34 @@ export function paint(canvas: HTMLCanvasElement, scene: Scene, rgb: (css: string
     want = [clamp((p.clientX / window.innerWidth) * 2 - 1), want[1]];
     if (p.clientY - r.top < H + 40) { gl.uniform2f(uTouch, p.clientX - r.left, p.clientY - r.top); burst = 1; }
   };
-  const lean = (e: DeviceOrientationEvent) => { if (e.gamma !== null) want = [clamp(e.gamma / 25), clamp(((e.beta ?? 45) - 45) / 35)]; };
+  let rested: [number, number] = want, wake: () => void = () => undefined;
+  const lean = (e: DeviceOrientationEvent) => {
+    if (e.gamma === null) return;
+    want = [clamp(e.gamma / 25), clamp(((e.beta ?? 45) - 45) / 35)];
+    if (tilted(want, rested)) { rested = want; wake(); }
+  };
   const opts = { passive: true } as const;
   window.addEventListener('pointermove', point, opts); window.addEventListener('pointerdown', point, opts);
   window.addEventListener('touchmove', point, opts); window.addEventListener('deviceorientation', lean, opts);
 
-  let raf = 0, last = 0;
-  const t0 = performance.now();
-  const loop = (now: number) => {
-    raf = requestAnimationFrame(loop);
-    /* 30 frames a second, and nothing while he cannot see it. */
-    if (document.hidden || window.scrollY > H || now - last < 32) return;
+  let time = 12, last = 0;
+  draw(time);
+  const run = runner((now, sinceWake) => {
+    const speed = pace(sinceWake);
+    /* Nothing while he cannot see it. */
+    if (window.scrollY > H) { last = 0; return speed > 0; }
+    time += Math.min(0.1, last ? (now - last) / 1000 : 0.033) * speed;
     last = now;
     tilt = [tilt[0] + (want[0] - tilt[0]) * 0.07, tilt[1] + (want[1] + window.scrollY / 90 - tilt[1]) * 0.07];
     burst *= 0.965;
-    draw((now - t0) / 1000 + 12);
-  };
-  draw(12);
-  raf = requestAnimationFrame(loop);
+    draw(time);
+    if (speed > 0) return true;
+    last = 0; rested = want;
+    return false;
+  });
+  wake = run.wake;
   return () => {
-    cancelAnimationFrame(raf);
+    run.stop();
     window.removeEventListener('pointermove', point); window.removeEventListener('pointerdown', point);
     window.removeEventListener('touchmove', point); window.removeEventListener('deviceorientation', lean);
   };

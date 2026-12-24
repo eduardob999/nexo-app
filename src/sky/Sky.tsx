@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { countFor, make, spawn, step, type P } from './particles';
 import { hex, mix, readable, ridges, toHex, type Particle, type SkyState } from './sky';
 import type { Scene } from './gl';
+import { pace, runner } from './rest';
 import './sky.css';
 
 function draw(ctx: CanvasRenderingContext2D, kind: Particle, ps: P[], w: number, h: number, dark: boolean): void {
@@ -32,22 +33,24 @@ export function Sky({ state, dark, mode, still, quiet }: { state: SkyState; dark
     if (!ctx) return undefined;
     ctx.scale(dpr, dpr);
     const rand = Math.random;
-    let ps = make(particle, countFor(particle, intensity, w, h), w, h, rand);
+    const full = countFor(particle, intensity, w, h);
+    let ps = make(particle, full, w, h, rand);
     if (reduce) { draw(ctx, particle, ps, w, h, dark); return undefined; }
-    let raf = 0, last = performance.now(), acc = 0;
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
-      if (document.hidden) { last = now; return; }
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now; acc += dt;
-      if (acc < 1 / 30) return;
-      const t = now / 1000;
-      ps = ps.map((p) => step(p, particle, acc, w, h, t) ?? spawn(particle, w, h, rand));
-      acc = 0;
+    let last = 0;
+    const run = runner((now, sinceWake) => {
+      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.033;
+      last = now;
+      const speed = pace(sinceWake);
+      // Falling things finish their fall once nobody is touching the app; the rest hold still where they are.
+      const falling = particle !== 'stars' && particle !== 'fireflies';
+      ps = ps.flatMap((p) => step(p, particle, falling ? dt : dt * speed, w, h, now / 1000) ?? (speed === 1 ? spawn(particle, w, h, rand) : []));
       draw(ctx, particle, ps, w, h, dark);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+      if (speed === 1 && ps.length < full) ps.push(spawn(particle, w, h, rand));
+      if (speed === 1 || (falling && ps.length > 0)) return true;
+      last = 0;
+      return speed > 0 && !falling;
+    });
+    return run.stop;
   }, [particle, intensity, reduce, dark]);
 
   /* The sky behind the header text is made readable; lower down, where only hills and opaque buttons are, it keeps its colour. */
@@ -58,12 +61,14 @@ export function Sky({ state, dark, mode, still, quiet }: { state: SkyState; dark
   const cover = state.cover;
   /* Sun and moon keep to the right of the title: their arc runs from 56% to 92% of the width, down to the hills. */
   const orb = (o: { x: number; y: number }) => ({ x: 0.56 + o.x * 0.36, y: 132 - o.y * 112 });
-  const scene = JSON.stringify({
+  // The colours and the sun move a little every minute. A new scene is a new canvas, so it is made every ten.
+  const scene = useMemo(() => JSON.stringify({
     top, mid, ground: '', low: state.stops[2], ridges: hills, dark, cover, stars: state.stars > 0.1 ? state.stars * (dark ? 1 : 0.55) : 0,
     sun: state.sun ? { ...orb(state.sun), low: state.sun.y < 0.45, a: Math.max(0.2, (dark ? 0.8 : 1) - cover * 0.7) } : null,
     moon: state.moon ? { ...orb(state.moon), phase: state.moon.phase, a: Math.max(0.3, 1 - cover * 0.6) } : null,
     lights: !!state.moon,
-  });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [dark, mode, cover, !!state.sun, !!state.moon, Math.floor(Date.now() / 600_000)]);
   useEffect(() => {
     const el = land.current;
     if (!el) return undefined;

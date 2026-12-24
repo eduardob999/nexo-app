@@ -5,7 +5,7 @@
 .sky { position: absolute; top: 0; left: 0; right: 0; height: 250px; z-index: -1; pointer-events: none; overflow: hidden; }
 .sky > * { position: absolute; }
 .sky-grad, .sky-land, .sky-canvas, .sky-tint { inset: 0; width: 100%; height: 100%; }
-.sky-train { top: 214px; left: 0; display: flex; gap: 2px; opacity: .75; animation: sky-train 48s linear infinite; }
+.sky-train { top: 214px; left: 0; display: flex; gap: 2px; opacity: .75; animation: sky-train 48s linear 2 both; }
 .sky-train b { width: 17px; height: 7px; border-radius: 2px; background: linear-gradient(transparent 2px, #ffe3a8 2px, #ffe3a8 4px, transparent 4px), #2f5d46; }
 /* Screens that put text right under their heading get the same scene, paler and without the train. */
 .sky.quiet .sky-land.on { opacity: .4; } .sky.quiet .sky-train { display: none; }

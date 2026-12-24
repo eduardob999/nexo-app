@@ -259,7 +259,10 @@ export function KajiModule({ uid, openId }: ModuleProps) {
   const { hid, data, actions } = useKaji(uid);
   const sleep = useSharedSleep(hid, uid);
   const [, redraw] = useState(0);
-  useEffect(() => { const i = window.setInterval(() => redraw((n) => n + 1), 2_000); return () => window.clearInterval(i); }, []);
+  // Often only while loading, for the line that says what it waits for. Drawing a loaded Kaji again is heavy on a phone, and
+  // twice a minute is enough for its times.
+  const loading = !data;
+  useEffect(() => { const i = window.setInterval(() => redraw((n) => n + 1), loading ? 2_000 : 30_000); return () => window.clearInterval(i); }, [loading]);
   const lang = initialLang();
   const joinHid = openId?.startsWith('join-') ? openId.slice(5) : null;
   const link = hid ? `${window.location.origin}${window.location.pathname}#/kaji/join-${hid}` : '';
