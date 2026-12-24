@@ -22,6 +22,14 @@ export function doneCutoff(now: Date, days = 30): string {
   return new Date(now.getTime() - days * 86_400_000).toISOString();
 }
 
+/**
+ * The start of today as `doneAt` text, in UTC. A time written with Japan's offset sorts up to nine hours later than it is,
+ * so the query can also bring in some from last night, and never leaves out one from today. dayCount drops the extra.
+ */
+export function dayStart(now: Date): string {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+}
+
 /** A window query on doneAt can still return a card that was reopened in the meantime; only finished cards belong on the Shelf. */
 export function onlyDone(cards: Card[]): Card[] {
   return cards.filter((c) => c.status === 'done');

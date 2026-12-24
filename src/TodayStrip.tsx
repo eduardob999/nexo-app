@@ -1,6 +1,6 @@
 import { buildStrip, jstDay, type Free, type TodayInfo } from './strip';
 import type { Card } from './types';
-import { StudyBlock } from './eco/Study';
+import { useFold } from './useFold';
 
 const BIKE = /bike|bicycle|cycle|自転車/i;
 
@@ -40,18 +40,28 @@ function Banner({ x }: { x: Free }) {
   );
 }
 
-/** Weather, trains, free days, birthdays and events, in one fold that is open by default. */
+/** The closed fold in one line: the weather, how it feels, the hours of rain, and what to take. */
+function Glance({ s }: { s: NonNullable<ReturnType<typeof buildStrip>> }) {
+  const d = s.weather?.days.find((x) => x.label === 'Today');
+  const take = s.gear.today.slice(0, 2).map((g) => g.item).join(', ');
+  // The lines above already say what the alerts and disrupted lines are.
+  const first = s.weather?.now || s.head.filter((h) => !/alerts?$|disrupted$/.test(h)).join(' · ') || 'Today';
+  const more = [d?.feels ? `feels ${d.feels}` : '', d?.chance ? `${d.wet ? 'rain' : 'maybe rain'} ${d.rain.replace('maybe ', '')}` : '', take ? `take ${take.toLowerCase()}` : ''].filter(Boolean);
+  return <span className="strip-glance"><span className="strip-head">{first}</span>{more.length ? <span className="mut">{more.join(' · ')}</span> : null}</span>;
+}
+
+/** Weather, trains, free days, birthdays and events, in one fold that keeps the state he leaves it in. */
 export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null | undefined; now: Date; cards?: Card[] }) {
   const td = jstDay(now);
   const bike = cards.some((c) => c.status !== 'done' && !!c.due && c.due.slice(0, 10) === td && BIKE.test(`${c.title ?? ''} ${c.place ?? ''}`));
   const s = buildStrip(info, now, { bike });
-  if (!s) return <StudyBlock cards={cards} />;
+  const fold = useFold('strip');
+  if (!s) return null;
   const later = s.weather?.days.filter((d) => d.label !== 'Today') ?? [];
   const wetLater = later.filter((d) => d.wet);
   const hasRows = s.weather || s.trains || s.days.length || s.events.length;
   return (
     <>
-      <StudyBlock cards={cards} />
       {s.banner ? <Banner x={s.banner} /> : null}
       {s.alerts.length ? (
         <div className="strip-alerts" role="alert">
@@ -59,11 +69,12 @@ export function TodayStrip({ info, now, cards = [] }: { info: TodayInfo | null |
         </div>
       ) : null}
       {hasRows ? (
-        <details className="strip-info" open>
+        <details className="strip-info" {...fold}>
           <summary>
-            <span className="strip-head">{s.head.length ? s.head.join(' · ') : 'Today'}</span>
-            {s.updated ? <span className={`strip-up ${s.updated.stale ? 'stale' : ''}`}>{s.updated.stale ? 'stale, ' : ''}updated {s.updated.label}</span> : null}
+            <Glance s={s} />
+            {s.updated?.stale ? <span className="strip-up stale">stale, {s.updated.label}</span> : null}
           </summary>
+          {s.updated ? <p className="strip-row mut">{s.updated.stale ? 'Stale, updated' : 'Updated'} {s.updated.label}</p> : null}
           {s.weather ? (
             <p className="strip-row">
               {s.weather.now ? <span><b>{s.weather.now}</b>{s.weather.place ? <span className="mut"> {s.weather.place}</span> : null}</span> : null}

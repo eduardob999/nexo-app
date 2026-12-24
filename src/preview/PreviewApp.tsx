@@ -15,6 +15,7 @@ import { housingFixture, kajiFixture } from '../modules/kaji/fixture';
 import { Drafts } from '../Drafts';
 import { DraftsPreview } from './DraftsPreview';
 import { FindPreview } from './FindPreview';
+import { NowPreview } from './NowPreview';
 import { Money } from '../Money';
 import { MoneyPreview } from './moneyFixture';
 import { MoneyScreen, MoneyTab } from '../modules/kaji/MoneyScreen';
@@ -214,6 +215,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return <><PendingBar s={s} onFinish={() => {}} /><PreviewApp route={which.slice(0, -'-queued'.length)} /></>;
   }
   applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none|study-goal|page-(?:full|one|old|none|late))$/.exec(which)?.[1] ?? 'absent');
+  if (which.startsWith('now-')) { applyEcoFixture('study-busy'); return <NowPreview which={which.slice(4)} />; }
   if (which.startsWith('study-eco-')) return <><StudyPage cards={[]} /><TabBar current="browse" draftCount={0} /></>;
   if (which.startsWith('eco-')) {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);

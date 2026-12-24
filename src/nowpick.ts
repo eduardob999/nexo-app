@@ -1,0 +1,149 @@
+import { daysBetween, dayText, hm, itemOf, nowIn, type Item } from './agenda';
+import { assignmentHeat, type AssignmentHeat } from './assignment';
+import { isTrip } from './trips';
+import type { Card } from './types';
+import { bandOf, isEasyToMiss, sortQueue } from './urgency';
+
+/**
+ * What the panel at the top of Today says: the one thing that matters at this moment, and what comes after it. A pure
+ * reading of his open cards and the clock, with the times taken from the same place Upcoming takes them (agenda.ts).
+ *
+ * In order: a trip he has to leave for or is on, something happening or about to start, an assignment due today, an
+ * alarm, something urgent whose time has passed, and otherwise the next thing of the day with the free time before it.
+ */
+export type NowKind = 'trip' | 'event' | 'assignment' | 'alarm' | 'overdue' | 'next' | 'todo' | 'clear';
+export interface After { card: Card; text: string }
+export interface NowPick {
+  kind: NowKind;
+  /** Absent only when nothing is left today. */
+  card?: Card;
+  /** The two ends of the line above the title: what this is, and the time that matters. */
+  label: string;
+  when: string;
+  /** The next timed thing after this one. Null when the day has no other. */
+  after: After | null;
+}
+
+/** How long before he leaves a trip outranks the rest, and before something starts it does. */
+const TRIP_MIN = 90;
+const EVENT_MIN = 60;
+/** With this little left before leaving, the trip outranks even what is still going on. */
+const PACK_UP_MIN = 30;
+const BACK_MIN = 45;
+/** Something with no end is happening for this long after it starts. The Today list uses the same quarter of an hour. */
+const NO_END_MIN = 15;
+/** A window longer than this is opening hours, not something he sits through, unless it is a class, a meeting or a call. */
+const LONG_MIN = 240;
+const DAY = 1440;
+
+export function span(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+const tag = (c: Card): string => (c.type ?? '').toUpperCase();
+/** News and holidays ask nothing of him, so they are never the thing to do unless they happen at a place or a link. */
+const isNews = (c: Card): boolean => (tag(c) === 'INFO' || tag(c) === 'HOLIDAY') && !isEasyToMiss(c);
+
+export type TripPhase = 'before' | 'going' | 'there' | 'back' | 'open';
+/** Where he is in a trip. Every time is counted from the day the trip is on, so one left open from yesterday is not "leave in 8 h". */
+export function tripPhase(card: Card, now: Date): { phase: TripPhase; mins: number; text: string } {
+  const { day, min } = nowIn(now);
+  const i = itemOf(card);
+  const open = { phase: 'open' as const, mins: 0, text: 'Not marked finished' };
+  if (!i || i.start === null) return i && i.day >= day ? { ...open, text: 'Today' } : open;
+  const t = min - daysBetween(day, i.day) * DAY;
+  const { arrive, backLeave, backArrive } = i.trip ?? {};
+  if (t < i.start) return { phase: 'before', mins: i.start - t, text: `Leave in ${span(i.start - t)}` };
+  if (t < i.start + 1) return { phase: 'before', mins: 0, text: 'Leave now' };
+  if (arrive !== undefined && t < arrive) return { phase: 'going', mins: arrive - t, text: `On the way, arrive ${hm(arrive)}` };
+  if (backLeave !== undefined && t < backLeave) return { phase: 'there', mins: backLeave - t, text: `Way back ${hm(backLeave)}` };
+  if (backArrive !== undefined && t < backArrive) return { phase: 'back', mins: backArrive - t, text: `On the way back, arrive ${hm(backArrive)}` };
+  return open;
+}
+
+/** `board`: the open cards Today may show, trips included. `trip`: the one under way or next to leave, as trips.ts picks it. */
+export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
+  const { day: today, min: t } = nowIn(now);
+  const items = board.flatMap((c): (Item & { at: number; to: number | null })[] => {
+    const i = itemOf(c);
+    if (!i || i.start === null || isNews(c)) return [];
+    const d = daysBetween(today, i.day) * DAY;
+    return [{ ...i, at: d + i.start, to: i.end === null ? null : d + i.end }];
+  }).sort((a, b) => a.at - b.at);
+
+  const at = (m: number): string => {
+    const ahead = Math.floor(m / DAY);
+    return ahead === 0 ? hm(m) : `${dayText(new Date(Date.parse(`${today}T00:00:00Z`) + ahead * 86_400_000).toISOString().slice(0, 10), ahead < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' })} ${hm(m % DAY)}`;
+  };
+  /** The next timed thing today that is not this one. With nothing left at all, the next one on any day. */
+  const pick = (kind: NowKind, card: Card | undefined, label: string, when: string, from = t): NowPick => {
+    const n = items.find((i) => i.card.id !== card?.id && i.at > from && (i.at < DAY || kind === 'clear'));
+    return { kind, ...(card ? { card } : {}), label, when, after: n ? { card: n.card, text: at(n.at) } : null };
+  };
+
+  // The trip whose move is soonest, which is not always the one an unfinished trip from earlier keeps on screen.
+  const trips = [...new Set([...board.filter(isTrip), ...(trip ? [trip] : [])])].map((card) => ({ card, p: tripPhase(card, now) }))
+    .filter(({ p }) => p.phase === 'going' || p.phase === 'back' || (p.phase === 'before' && p.mins <= TRIP_MIN) || (p.phase === 'there' && p.mins <= BACK_MIN))
+    .sort((a, b) => a.p.mins - b.p.mins);
+  const go = trips[0];
+
+  const held = items.filter((i) => i.kind === 'event' && !i.card.ready && isEasyToMiss(i.card)).map((i) => {
+    const long = i.to !== null && i.to - i.at > LONG_MIN && !['CLASS', 'MEETING', 'CALL'].includes(tag(i.card));
+    return { ...i, ends: i.to !== null && !long, to: i.to === null || long ? i.at + NO_END_MIN : i.to };
+  });
+  const on = held.filter((i) => i.at <= t && t < i.to).pop();
+  const next = held.find((i) => i.at > t && i.at - t <= EVENT_MIN);
+  // Within a quarter of an hour the next one matters more than the end of this one.
+  const ev = next && (!on || next.at - t <= NO_END_MIN) ? next : on;
+
+  const tripPick = (): NowPick | null => (go ? pick('trip', go.card, 'Trip today', go.p.text) : null);
+  const moving = go && (go.p.phase === 'going' || go.p.phase === 'back');
+  if (go && (moving || !ev || (ev.at > t ? go.p.phase === 'before' && t + go.p.mins <= ev.at : go.p.mins <= PACK_UP_MIN))) return tripPick() as NowPick;
+  if (ev) {
+    const left = ev.at - t;
+    if (left > 0) return pick('event', ev.card, 'Starts soon', `in ${span(left)}`, ev.at);
+    return pick('event', ev.card, 'Now', ev.ends ? `until ${hm(ev.to)}` : left === 0 ? 'starting now' : `started ${-left} min ago`);
+  }
+
+  const due = board.filter((c) => tag(c) === 'ASSIGNMENT').map((card) => ({ card, h: assignmentHeat(card, now), day: itemOf(card)?.day ?? '' }))
+    .filter((x): x is { card: Card; h: AssignmentHeat; day: string } => !!x.h && (x.day <= today || x.h.level === 'critical'))
+    // What can still be handed in comes before what is already late.
+    .sort((a, b) => Number(a.h.hoursLeft < 0) - Number(b.h.hoursLeft < 0) || a.h.hoursLeft - b.h.hoursLeft)[0];
+  if (due) return pick('assignment', due.card, due.h.level === 'overdue' ? 'Assignment overdue' : due.day <= today ? 'Assignment due today' : 'Assignment due soon', due.h.label);
+
+  const queue = sortQueue(board, now);
+  const alarm = queue.find((c) => bandOf(c, now) === 'alarm');
+  if (alarm) return pick('alarm', alarm, 'Alarm', '');
+
+  const late = queue.find((c) => {
+    if (bandOf(c, now) !== 'urgent' || !c.due) return false;
+    const i = itemOf(c);
+    return !!i && (i.day < today || (i.day === today && i.start !== null && i.start < t));
+  });
+  if (late) return pick('overdue', late, 'Urgent and overdue', '');
+
+  const n = items.find((i) => i.at > t && i.at < DAY);
+  if (n) return pick('next', n.card, n.kind === 'trip' ? 'Trip today' : 'Next', n.kind === 'trip' ? `Leave in ${span(n.at - t)}` : n.at - t < 30 ? `in ${span(n.at - t)}` : `${span(n.at - t)} free`, n.at);
+  const todo = queue.find((c) => !isNews(c) && !isTrip(c) && ['qa', 'urgent', 'overdue', 'today'].includes(bandOf(c, now)));
+  if (todo) return pick('todo', todo, 'First on the list', 'no set times left');
+  return pick('clear', undefined, 'Now', '');
+}
+
+/** His cards for today: done, and still to do. News and holidays are not work, and what is only coming up is not today's. */
+export function dayCount(board: Card[], done: Card[], now: Date): { done: number; left: number } {
+  const { day: today } = nowIn(now);
+  const work = (c: Card) => !c.deleted && !c.relay && !['INFO', 'HOLIDAY'].includes(tag(c));
+  const left = board.filter((c) => {
+    if (!work(c)) return false;
+    const b = bandOf(c, now);
+    const day = itemOf(c)?.day;
+    return ['alarm', 'incoming', 'urgent', 'overdue', 'today'].includes(b) || (!!day && day <= today);
+  }).length;
+  const did = done.filter((c) => {
+    const at = c.doneAt ? Date.parse(c.doneAt) : Number.NaN;
+    return c.status === 'done' && work(c) && !c.discarded && (c.for === 'you' || isTrip(c)) && !Number.isNaN(at) && nowIn(new Date(at)).day === today;
+  }).length;
+  return { done: did, left };
+}

@@ -11,7 +11,7 @@ import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthS
 import { OutboxLine } from './OutboxLine';
 import type { OutboxInfo } from './outbox';
 import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchDoneTrips, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
-import { doneCutoff } from './shelf';
+import { dayStart, doneCutoff } from './shelf';
 import { refreshPush } from './push';
 import type { RestRec } from './restmodel';
 import { isFirebaseConfigured, reconnect } from './firebase';
@@ -28,7 +28,6 @@ import { applySettings, loadSettings, saveSettings, type Settings } from './sett
 import { TabBar } from './TabBar';
 import { bandOf } from './urgency';
 import { isTrip } from './trips';
-import { Thread } from './Thread';
 import type { ChatMsg } from './chatlogic';
 import { ToastHost } from './Toast';
 import { Sky } from './sky/Sky';
@@ -88,6 +87,14 @@ const loadFind = () => import('./find/FindSheet').then((m) => m.FindSheet);
 const FindSheet = lazyScreen(loadFind);
 const openForCard = (...a: Parameters<typeof import('./modules/fude/api').openForCard>) => import('./modules/fude/api').then((m) => m.openForCard(...a));
 
+// The card screen is asked for at once when the app opens on a card, and otherwise as soon as Today is up, so a tap on a
+// card finds it loaded. Once it is, it is drawn directly: a lazy component shows its fallback for a frame even then.
+type ThreadScreen = typeof import('./Thread').Thread;
+let threadReady: ThreadScreen | null = null;
+const loadThread = () => import('./Thread').then((m) => { threadReady = m.Thread; return m.Thread; });
+const LazyThread = lazyScreen(loadThread);
+if (window.location.hash.startsWith('#/card/')) void loadThread().catch(() => {});
+
 function Loading() {
   return <main className="screen center" aria-busy="true"><p className="notice">Loading</p></main>;
 }
@@ -121,8 +128,9 @@ function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: 
   useEffect(() => watchCardCalls(uid, card.id, setCalls, (e) => console.warn('[cardcalls]', e)), [uid, card.id]);
   // Whatever way a card was opened, the search offers it again under Recent.
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
+  const Thread = threadReady ?? LazyThread;
   return (
-    <Thread card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
+    <Suspense fallback={<main className="screen" aria-busy="true" />}><Thread card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
       widget={(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}
       onBack={goBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
@@ -131,7 +139,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: 
       onReopen={() => { void reopenCard(uid, card.id); flash('Reopened'); }}
       {...(onDone ? { onDone: () => onDone(card) } : {})} {...(onMove ? { onMove: () => onMove(card) } : {})}
       onDelete={() => { void deleteCard(uid, card.id); window.location.hash = '#/'; flash('Card deleted'); }}
-      onAttach={async (files) => { const r = await queueFiles(uid, files, { target: { cardId: card.id }, announce: { id: card.id, ...(card.for ? { for: card.for } : {}), ...(card.status ? { status: card.status } : {}), ...(card.type ? { type: card.type } : {}) } }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached'); return []; }} />
+      onAttach={async (files) => { const r = await queueFiles(uid, files, { target: { cardId: card.id }, announce: { id: card.id, ...(card.for ? { for: card.for } : {}), ...(card.status ? { status: card.status } : {}), ...(card.type ? { type: card.type } : {}) } }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached'); return []; }} /></Suspense>
   );
 }
 
@@ -356,6 +364,8 @@ function OwnerApp() {
     window.addEventListener(FIND_EVENT, open);
     window.addEventListener('keydown', onKey);
     // Fetched once the first screen is up, so the first press opens it at once.
+    // Before the others: a card is what he opens most.
+    void loadThread().catch(() => {});
     const warm = window.setTimeout(() => { void loadAddSheet().catch(() => {}); void loadFind().catch(() => {}); void loadUpcoming().catch(() => {}); }, 4000);
     return () => { window.removeEventListener(FIND_EVENT, open); window.removeEventListener('keydown', onKey); window.clearTimeout(warm); };
   }, [signedIn]);
@@ -519,7 +529,7 @@ function OwnerApp() {
           onClearEdits={(id) => { void clearDraftEdits(user.uid, id); }}
           onAnswer={(d, t) => { void answerDraft(user.uid, d, t); }} />
       ) : (
-        <Today cards={cards} now={new Date()} fromCache={fromCache} watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))} onTripSelect={(c, side, id) => { void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { void tickBring(user.uid, c, i, g); }} onFude={(c) => { void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }} lane={tab === 'nexo' ? 'nexo' : 'you'}
+        <Today cards={cards} now={new Date()} fromCache={fromCache} watchDone={(on) => watchRecentDoneCards(user.uid, dayStart(new Date()), on, (e) => console.warn('[done today]', e))} watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))} onTripSelect={(c, side, id) => { void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { void tickBring(user.uid, c, i, g); }} onFude={(c) => { void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }} lane={tab === 'nexo' ? 'nexo' : 'you'}
           withDraft={withDraft}
           waiting={cards.filter((c) => c.status === 'open' && c.last?.by === 'eduardo').length} nexo={nexo} info={info} wake={wake} sleep={sleep}
           rest={rest} onRateRest={(d, p) => { void rateRest(user.uid, d, p); flash('Rest saved'); }}

@@ -17,7 +17,7 @@ export const SHOWN = 3;
 /** Nobody is waiting for this one, so the full map gets longer before the poorer backup is asked. */
 const PATIENT_MS = 10_000;
 /** Kyoto station. A day trip reaches Kobe (65 km); a namesake further off is taken only when the card names its city. */
-const KYOTO: Pos = { lat: 34.9858, lon: 135.7588 };
+export const KYOTO: Pos = { lat: 34.9858, lon: 135.7588 };
 const REACH_M = 80_000;
 const SAME_SPOT_M = 1000;
 const DAY = 86_400_000;

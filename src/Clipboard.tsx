@@ -34,13 +34,13 @@ function FullPicture({ src, name, onClose }: { src: string; name: string; onClos
   );
 }
 
-function ClipCard({ clip, now, thumbs, onOpen, onItem, onBring }: { clip: Clip; now: Date; thumbs: Record<string, string>; onOpen: (src: string, name: string) => void } & Ticks) {
+function ClipCard({ clip, now, thumbs, onOpen, onItem, onBring, bare }: { clip: Clip; now: Date; bare: boolean; thumbs: Record<string, string>; onOpen: (src: string, name: string) => void } & Ticks) {
   const [all, setAll] = useState(false);
   const { card, pics, facts, links, items, bring } = clip;
   const more = facts.length - FACTS;
   return (
     <article className="clip">
-      <a className="clip-title" href={`#/card/${card.id}`}><span className="lab">{clipWhen(clip, now)}</span><b>{card.title ?? card.id}</b></a>
+      {bare ? null : <a className="clip-title" href={`#/card/${card.id}`}><span className="lab">{clipWhen(clip, now)}</span><b>{card.title ?? card.id}</b></a>}
       {pics.map((f) => {
         const src = thumbs[f.id] ?? f.thumb;
         const name = f.name ?? 'Picture';
@@ -62,7 +62,7 @@ function ClipCard({ clip, now, thumbs, onOpen, onItem, onBring }: { clip: Clip; 
  * subscription also covers cards up to a day and a half ahead: "sometimes my internet connection is slow", and the
  * counter is the worst place to find that out.
  */
-export function Clipboard({ cards, now, watchPics, onItem, onBring }: { cards: Card[]; now: Date; watchPics?: ((cardId: string, on: (f: CardFile[]) => void) => () => void) | undefined } & Ticks) {
+export function Clipboard({ cards, now, watchPics, onItem, onBring, bare = false }: { cards: Card[]; now: Date; /** Inside the panel of the one card it is about: no heading and no title of its own. */ bare?: boolean; watchPics?: ((cardId: string, on: (f: CardFile[]) => void) => () => void) | undefined } & Ticks) {
   const { shown, prefetch } = clipsAt(cards, now);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [full, setFull] = useState<{ src: string; name: string } | null>(null);
@@ -77,9 +77,9 @@ export function Clipboard({ cards, now, watchPics, onItem, onBring }: { cards: C
   }, [key]);
   if (shown.length === 0 && !full) return null;
   return (
-    <section className="clipboard" aria-label="Clipboard">
-      <h2 className="strip-head">Clipboard</h2>
-      {shown.map((c) => <ClipCard key={c.card.id} clip={c} now={now} thumbs={thumbs} onOpen={(src, name) => setFull({ src, name })} onItem={onItem} onBring={onBring} />)}
+    <section className={bare ? 'clip-bare' : 'clipboard'} aria-label="Clipboard">
+      {bare ? null : <h2 className="strip-head">Clipboard</h2>}
+      {shown.map((c) => <ClipCard key={c.card.id} clip={c} now={now} thumbs={thumbs} onOpen={(src, name) => setFull({ src, name })} onItem={onItem} onBring={onBring} bare={bare} />)}
       {full ? <FullPicture src={full.src} name={full.name} onClose={() => setFull(null)} /> : null}
     </section>
   );

@@ -34,8 +34,8 @@ export function leftText(hours: number): string {
     const m = Math.round((hours - h) * 60);
     return hours < 6 && m ? `${h} h ${m} min left` : `${h} h left`;
   }
-  const d = Math.floor(hours / 24);
-  return `${d} days ${Math.round(hours - d * 24)} h left`;
+  const all = Math.round(hours);
+  return `${Math.floor(all / 24)} days ${all % 24} h left`;
 }
 
 export function assignmentHeat(card: Card & { workHours?: number }, now: Date): AssignmentHeat | null {

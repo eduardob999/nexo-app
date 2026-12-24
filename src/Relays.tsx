@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { usePersisted } from './persist';
 import type { Relay } from './types';
+import { useFold } from './useFold';
 
 interface Props {
   relays: Relay[];
@@ -59,14 +60,17 @@ function RelayCard({ relay, onAnswer, onClose, mode }: { relay: Relay } & Omit<P
 
 /** "To paste elsewhere": the one kind of card whose next move is carrying text to another model. */
 export function Relays({ relays, onAnswer, onClose, mode = 'open' }: Props) {
+  const fold = useFold(`relays-${mode}`, mode === 'answered');
   if (relays.length === 0) return null;
   const title = mode === 'answered' ? 'Answers waiting to be filed' : 'To paste elsewhere';
   return (
     <section className="relays" aria-label={title}>
-      <h2 className="band-title">{title} <span>{relays.length}</span></h2>
-      <ul className="relay-list">
-        {relays.map((r) => <RelayCard key={r.id} relay={r} onAnswer={onAnswer} onClose={onClose} mode={mode} />)}
-      </ul>
+      <details {...fold}>
+        <summary><h2 className="band-title">{title} <span>{relays.length}</span></h2>{fold.open ? null : <span className="relay-peek">{relays[0]?.topic}</span>}</summary>
+        <ul className="relay-list">
+          {relays.map((r) => <RelayCard key={r.id} relay={r} onAnswer={onAnswer} onClose={onClose} mode={mode} />)}
+        </ul>
+      </details>
     </section>
   );
 }

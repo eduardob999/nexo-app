@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
 import { auth } from '../firebase';
 import { cachedRole } from '../role';
 import { loadSettings } from '../settings';
@@ -65,17 +65,15 @@ export function studyView(summaries: StudySummaries, plan: NexoStudyPlan, now: n
   return { rows, minutes: plan.minutes, slot, rest, allDone: !rest && rows.some((r) => r.planned) && rows.every((r) => r.met || !r.planned) };
 }
 
-// A chunk that cannot be loaded (an old page after a deploy) leaves the title without its strip, never Today without a screen.
-const StudyStrip = lazy(() => import('./StudyStrip').then((m) => ({ default: m.StudyStrip }), () => ({ default: () => null })));
 const goLabel = (r: StudyRow) => (r.met ? 'More' : r.planned ? 'Start' : 'Open');
 const Chevron = () => <svg className="study-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>;
 
 function choiceLabel(m: number): string { return m === 0 ? 'Rest' : `${m}`; }
 
 /**
- * The Study block on Today (CONTRACT 10.5): Nexo decides the minutes and the split, each app the items. One row per app
- * with today's progress and a Start link; one line once both targets are met. It also keeps `eco/plan` current, owner only.
- * Its header opens the Study page, which shows the same block with `page` set: both apps, never collapsed.
+ * Study (CONTRACT 10.5): Nexo decides the minutes and the split, each app the items. On Today it is one row, the minutes
+ * and one button per app that opens it, with its progress on it; the rest is a tap away on the Study page, which shows the
+ * same block with `page` set. It also keeps `eco/plan` current, owner only.
  */
 export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: boolean }) {
   const { docs, plan: stored, loaded, now, uid, goal } = useEco(auth.currentUser?.uid);
@@ -108,18 +106,27 @@ export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: bool
   if (v.allDone && !page) {
     return <a className="study-done" href="#/study"><b>Study done</b><span className="num"> · {v.minutes} min</span><Chevron /></a>;
   }
-  const sub = <span className="study-sub num">{v.rest ? 'Rest day' : `${v.minutes} min today${v.slot ? ` · ${v.slot}` : ''}`}</span>;
+  const amount = v.rest ? 'Rest day' : `${v.minutes} min`;
+  if (!page) {
+    return (
+      <section className="study-line" aria-label="Study">
+        <a className="study-open" href="#/study"><b>Study<Chevron /></b><small className="num">{amount}</small></a>
+        {v.rows.map((r) => (
+          <a key={r.app} className="study-pill num" data-app={r.app} data-met={r.met ? '' : undefined} data-stale={r.stale ? '' : undefined} href={r.href}
+            aria-label={`${goLabel(r)} ${r.name}${r.target > 0 ? `, ${r.done} of ${r.target} done` : ''}${r.stale ? `, as of ${r.asOf}` : ''}`}>
+            {r.met
+              ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5" /></svg>
+              : <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17l14-8.5z" /></svg>}
+            <span>{r.name}</span>{r.target > 0 ? <span className="study-n">{r.done}/{r.target}</span> : null}
+          </a>
+        ))}
+      </section>
+    );
+  }
   return (
     <section className="study" aria-label="Study">
       <div className="study-head">
-        {page ? <h2 className="study-title"><span className="kicker">Plan</span>{sub}</h2> : (
-          <a className="study-title" href="#/study">
-            <span className="study-top"><span className="kicker">Study</span>
-              {docs.kanjiba || docs.jlpt ? <Suspense fallback={null}><StudyStrip docs={docs} now={now} /></Suspense> : null}
-              <Chevron /></span>
-            {sub}
-          </a>
-        )}
+        <h2 className="study-title"><span className="kicker">Plan</span><span className="study-sub num">{v.rest ? 'Rest day' : `${v.minutes} min today${v.slot ? ` · ${v.slot}` : ''}`}</span></h2>
         <div className="seg study-seg" role="group" aria-label="Study minutes today">
           {STUDY_CHOICES.map((m) => (
             <button key={m} aria-pressed={current === m || (current == null && m === v.minutes)} onClick={() => pick(m)}>{choiceLabel(m)}</button>

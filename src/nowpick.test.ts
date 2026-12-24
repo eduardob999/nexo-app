@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { dayCount, nowAt, span, tripPhase } from './nowpick';
+import type { Card } from './types';
+
+const c = (id: string, over: Partial<Card> = {}): Card => ({ id, status: 'open', for: 'you', type: 'TASK', title: id, ...over });
+const at = (hm: string, day = '2026-11-05') => new Date(`${day}T${hm}:00+09:00`);
+const on = (hm: string, day = '2026-11-05') => `${day}T${hm}:00+09:00`;
+const trip = (over: Partial<Card> = {}) => c('trip', { type: 'TRIP', due: on('13:10'), plan: { out: { leave: '13:10', arrive: '13:52' }, back: { leave: '18:00', arrive: '18:45' } }, ...over });
+const lecture = c('lecture', { type: 'CLASS', due: on('14:00'), dueEnd: '15:30' });
+const report = c('report', { type: 'ASSIGNMENT', due: on('17:00') });
+const mail = c('mail', { alarm: true, due: on('21:00') });
+const rent = c('rent', { prio: 'high', due: on('10:00', '2026-11-04') });
+const shop = c('shop', { due: on('20:00') });
+const pick = (hm: string, ...cards: Card[]) => { const p = nowAt(cards, at(hm)); return [p.kind, p.card?.id, p.label, p.when, p.after?.card.id]; };
+
+describe('nowAt', () => {
+  it('puts a trip he leaves for within 90 minutes first', () => {
+    expect(pick('12:45', lecture, report, mail, trip())).toEqual(['trip', 'trip', 'Trip today', 'Leave in 25 min', 'lecture']);
+    expect(pick('11:41', report, trip())[0]).toBe('trip');
+    expect(pick('11:39', report, trip())[0]).toBe('assignment');
+  });
+  it('keeps the trip while he is on the way, and gives way to the class once he is there', () => {
+    expect(pick('13:30', lecture, trip())[3]).toBe('On the way, arrive 13:52');
+    expect(pick('14:10', lecture, trip())).toEqual(['event', 'lecture', 'Now', 'until 15:30', undefined]);
+    expect(pick('17:20', report, trip())[3]).toBe('Way back 18:00');
+    expect(pick('18:20', mail, trip())[3]).toBe('On the way back, arrive 18:45');
+  });
+  it('shows what starts before he has to leave, and the trip when there is half an hour left to pack', () => {
+    const call = c('call', { type: 'CALL', due: on('12:00'), dueEnd: '13:00' });
+    expect(pick('11:55', call, trip())[1]).toBe('call');
+    expect(pick('12:20', call, trip())[1]).toBe('call');
+    expect(pick('12:45', call, trip())[1]).toBe('trip');
+  });
+  it('shows an event from an hour before', () => {
+    expect(pick('13:00', lecture, report)).toEqual(['event', 'lecture', 'Starts soon', 'in 1 h', 'report']);
+    expect(pick('12:59', lecture, report)[0]).toBe('assignment');
+  });
+  it('moves to the next event a quarter of an hour before it, even while one is on', () => {
+    const talk = c('talk', { type: 'MEETING', due: on('15:40') });
+    expect(pick('15:20', lecture, talk)[1]).toBe('lecture');
+    expect(pick('15:26', lecture, talk)[1]).toBe('talk');
+  });
+  it('something with no end is on for a quarter of an hour', () => {
+    const talk = c('talk', { type: 'MEETING', due: on('15:00') });
+    expect(pick('15:05', talk)[3]).toBe('started 5 min ago');
+    expect(pick('15:00', talk)[3]).toBe('starting now');
+    expect(pick('15:15', talk, shop)[1]).toBe('shop');
+  });
+  it('does not treat opening hours as something he is in', () => {
+    const office = c('office', { cal: 'yes', due: on('09:00'), dueEnd: '17:00' });
+    expect(pick('12:00', office, report)[1]).toBe('report');
+  });
+  it('an assignment that can still be handed in comes before a late one, and before an alarm', () => {
+    const late = c('late', { type: 'ASSIGNMENT', due: on('09:00', '2026-11-03') });
+    expect(pick('12:00', late, report, mail)).toEqual(['assignment', 'report', 'Assignment due today', '5 h left', 'mail']);
+    expect(pick('12:00', late, mail)[2]).toBe('Assignment overdue');
+    expect(pick('23:00', c('early', { type: 'ASSIGNMENT', due: on('01:00', '2026-11-06') }))[2]).toBe('Assignment due soon');
+  });
+  it('an assignment due another day is not the thing of the moment', () => {
+    expect(pick('12:00', c('far', { type: 'ASSIGNMENT', due: on('12:00', '2026-11-19') }))[0]).toBe('clear');
+  });
+  it('then an alarm, then an urgent card whose time has passed', () => {
+    expect(pick('12:00', mail, rent, shop).slice(0, 3)).toEqual(['alarm', 'mail', 'Alarm']);
+    expect(pick('12:00', rent, shop)).toEqual(['overdue', 'rent', 'Urgent and overdue', '', 'shop']);
+    expect(pick('12:00', c('u', { prio: 'high', due: '2026-11-05' }), shop)[1]).toBe('shop');
+  });
+  it('otherwise the next thing and the free time before it', () => {
+    expect(pick('12:30', lecture, shop)).toEqual(['next', 'lecture', 'Next', '1 h 30 min free', 'shop']);
+    expect(pick('19:50', shop)).toEqual(['next', 'shop', 'Next', 'in 10 min', undefined]);
+    expect(pick('09:00', trip())).toEqual(['next', 'trip', 'Trip today', 'Leave in 4 h 10 min', undefined]);
+  });
+  it('news is never the next thing', () => {
+    expect(pick('12:00', c('news', { type: 'INFO', due: on('18:00') }), c('hol', { type: 'HOLIDAY', due: '2026-11-05' }))[0]).toBe('clear');
+  });
+  it('with no set times left, the first card of the day', () => {
+    expect(pick('21:00', c('any', { due: '2026-11-05' }), c('old', { due: '2026-11-01' })).slice(0, 4)).toEqual(['todo', 'old', 'First on the list', 'no set times left']);
+  });
+  it('an empty day names the next thing on a later day', () => {
+    const p = nowAt([c('tue', { type: 'MEETING', due: on('14:00', '2026-11-10') })], at('10:00'));
+    expect([p.kind, p.card, p.after?.text]).toEqual(['clear', undefined, 'Tue 14:00']);
+    expect(nowAt([c('far', { type: 'MEETING', due: on('14:00', '2026-11-20') })], at('10:00')).after?.text).toBe('20 Nov 14:00');
+    expect(nowAt([], at('10:00')).after).toBeNull();
+  });
+  it('a trip left open from yesterday does not hide the one he leaves for today', () => {
+    const old = trip({ id: 'old', due: on('13:10', '2026-11-04') });
+    expect(nowAt([old, trip()], at('12:00'), old).card?.id).toBe('trip');
+    expect(nowAt([old, shop], at('09:00'), old).card?.id).toBe('shop');
+  });
+});
+
+describe('tripPhase', () => {
+  it('counts from the day of the trip', () => {
+    expect(tripPhase(trip({ due: on('13:10', '2026-11-04') }), at('09:00')).text).toBe('Not marked finished');
+    expect(tripPhase(trip(), at('13:10')).text).toBe('Leave now');
+    expect(tripPhase(trip(), at('16:00')).phase).toBe('there');
+    expect(tripPhase(trip(), at('19:00')).phase).toBe('open');
+    expect(tripPhase(c('t', { type: 'TRIP', due: '2026-11-05' }), at('09:00')).text).toBe('Today');
+  });
+  it('a way there that ends after midnight is still the same trip', () => {
+    const night = trip({ due: on('23:30', '2026-11-04'), plan: { out: { leave: '23:30', arrive: '00:20' } } });
+    expect(tripPhase(night, at('00:10')).phase).toBe('going');
+  });
+  it('a card moved to another hour goes by its own time, not the old plan', () => {
+    expect(tripPhase(trip({ due: on('16:00') }), at('15:00')).text).toBe('Leave in 1 h');
+  });
+});
+
+describe('dayCount', () => {
+  it('counts his work today and leaves out news, what is ahead and what was finished before', () => {
+    const board = [mail, rent, shop, report, trip(), c('n', { type: 'INFO', due: '2026-11-05' }), c('ahead', { due: '2026-11-08' }), c('far', { type: 'ASSIGNMENT', due: '2026-11-19' })];
+    const done = [
+      c('a', { status: 'done', doneAt: '2026-11-04T15:30:00.000Z' }), c('b', { status: 'done', doneAt: on('08:00') }),
+      c('y', { status: 'done', doneAt: on('23:00', '2026-11-04') }), c('i', { type: 'INFO', status: 'done', doneAt: on('08:00') }),
+      c('x', { status: 'done', doneAt: on('08:00'), discarded: { at: on('08:00'), reason: 'no' } }), c('z', { status: 'done', for: 'nexo', doneAt: on('08:00') }),
+    ];
+    expect(dayCount(board, done, at('12:00'))).toEqual({ done: 2, left: 5 });
+  });
+});
+
+it('span', () => expect([span(45), span(60), span(170)]).toEqual(['45 min', '1 h', '2 h 50 min']));

@@ -1,10 +1,13 @@
 import { DISCARD_REASONS, tickItem } from './cards.ts';
 import { auth } from './firebase';
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { cardTags, holidayLine, placeLabel, placeUrl, ringClass, tagKey } from './cardmeta';
 import { isHis, nexoSection, SECTION_LABEL, SECTION_ORDER } from './nexo';
 import { NexoPanel } from './NexoPanel';
-import { Nearby } from './Nearby';
+import { dayCount, nowAt, tripPhase, type NowPick } from './nowpick';
+import { clipsAt } from './nowclips';
+import { useFold } from './useFold';
+import { StudyBlock } from './eco/Study';
 import { Clipboard } from './Clipboard';
 import { isNewCard } from './seen';
 import { untilLabel } from './sleep';
@@ -13,8 +16,7 @@ import { useSwipe } from './ui/swipe';
 import { SwipeHints } from './ui/SwipeHints';
 import { TodayStrip } from './TodayStrip';
 import { BringList, TripTicket } from './TripTicket';
-import { TripWalk } from './TripWalk';
-import { bringList, currentTrip } from './trips';
+import { bringList, currentTrip, isTrip } from './trips';
 import { effective } from './tripOptions';
 import { cardContacts } from './contacts';
 import { ContactChips } from './ContactChips';
@@ -29,6 +31,11 @@ import { RestCheckin } from './RestCheckin';
 import type { RestRec } from './restmodel';
 import type { Card, CardFile, NexoStatus, Relay, TodayInfo } from './types';
 import { bandOf, countdownText, dueText, meetingLink, minutesToStart, onTodayBoard, sortQueue, type Band, isGetReady } from './urgency';
+
+// The map code loads after the first paint: neither draws anything until it is asked for or has something to say.
+const late = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(() => load().then((C) => ({ default: C }), () => ({ default: (() => null) as ComponentType<P> })));
+const TripWalk = late(() => import('./TripWalk').then((m) => m.TripWalk));
+const Around = late(() => import('./Around').then((m) => m.Around));
 
 interface Props {
   cards: Card[];
@@ -51,6 +58,8 @@ interface Props {
   /** Tick one line of a card's checklist from the Clipboard. Saved as the open card saves it when not given; the preview gives its own. */
   onItem?: ((card: Card, itemId: string, done: boolean) => void) | undefined;
   onWake?: () => void;
+  /** His cards finished today, for the count at the top. */
+  watchDone?: ((on: (cards: Card[]) => void) => () => void) | undefined;
   /** Live files of a card: the picture lives there. For the Clipboard. */
   watchPics?: ((cardId: string, on: (f: CardFile[]) => void) => () => void) | undefined;
   lane?: 'you' | 'nexo';
@@ -157,55 +166,91 @@ function PrepDetail({ card }: { card: Card }) {
   );
 }
 
-const clock = (now: Date, hhmm: string | undefined): number => {
-  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm ?? '');
-  return m ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(m[1]), Number(m[2])).getTime() : Number.NaN;
-};
-
-/** What the alarm says about the trip right now: how long until he has to start moving, or that he is on the way. */
-export function tripCountdown(card: Card, now: Date): string {
-  const out = effective(card.plan?.out, card.plan?.out?.selected);
-  const start = clock(now, out?.start ?? card.plan?.out?.leave) || (card.due ? Date.parse(card.due) : Number.NaN);
-  const arrive = clock(now, out?.arrive ?? card.plan?.out?.arrive);
-  const back = effective(card.plan?.back ?? undefined, card.plan?.back?.selected);
-  const t = now.getTime();
-  if (!Number.isNaN(start) && t < start) {
-    const m = Math.round((start - t) / 60000);
-    return m <= 0 ? 'Leave now' : m < 60 ? `Leave in ${m} min` : `Leave in ${Math.floor(m / 60)} h ${m % 60} min`;
-  }
-  if (!Number.isNaN(arrive) && t < arrive) return `On the way · arrive ${out?.arrive ?? card.plan?.out?.arrive}`;
-  const backStart = clock(now, back?.start ?? card.plan?.back?.leave);
-  if (!Number.isNaN(backStart) && t < backStart) return `Way back ${back?.start ?? card.plan?.back?.leave}`;
-  return 'Not marked finished';
+/** Where he is going, for a map: the plan's own link, else a search for the place it names. */
+function tripMap(card: Card): string | null {
+  const p = card.plan;
+  if (p?.maps && /^https:\/\//.test(p.maps)) return p.maps;
+  const to = p?.to ?? p?.out?.to ?? (p ? undefined : placeLabel(card));
+  return to ? placeUrl(to) : null;
 }
 
 /**
- * The trip happening today, first under the date and title on Today and drawn as an alarm. His words on nmxnv0db5ok0: "The current
- * trip card should go to the very top as if it was an alarm." The route grid and the bring list work here directly.
+ * The trip happening today, drawn as an alarm. His words on nmxnv0db5ok0: "The current trip card should go to the very
+ * top as if it was an alarm." It is the Now panel itself while it is the thing of the moment, and sits right under it for
+ * the rest of the day. What to pack can be ticked here; the routes and what to know are one tap down.
  */
-function TripAlarm({ card, now, onDone, onSelect, onBring }: { card: Card; now: Date; onDone: Props['onDone']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring'] }) {
+function TripAlarm({ card, now, lead, onDone, onSelect, onBring, children }: { card: Card; now: Date; lead: boolean; onDone: Props['onDone']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring']; children?: ReactNode }) {
   const items = bringList(card);
+  const fold = useFold('trip');
+  const { phase, text } = tripPhase(card, now);
+  const way = phase === 'before' || phase === 'going' ? card.plan?.out : phase === 'there' || phase === 'back' ? card.plan?.back : null;
+  const h = effective(way, way?.selected);
+  const train = h?.steps.find((x) => x.kind === 'train');
+  const leave = h?.start ?? way?.leave;
+  const arrive = h?.arrive ?? way?.arrive;
+  const map = tripMap(card);
+  const title = card.title ?? card.id;
+  const actions = (
+    <div className="ta-actions">
+      {map ? <a className="chip-btn" href={map} target="_blank" rel="noopener noreferrer">Map</a> : null}
+      <button type="button" className="chip-btn" onClick={() => onDone(card)}>Trip finished</button>
+    </div>
+  );
+  const bring = items.length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null;
+  // While something else is the thing of the moment the trip is only its times, with the rest one tap down. A trip that
+  // is over and still open keeps its button in sight, since that is all it waits for.
+  const full = lead || phase === 'open';
+  const packed = `${card.bringAs || 'Bring'} ${items.filter((b) => b.got).length} of ${items.length}`;
   return (
-    <section className="trip-alarm" aria-label="Trip now">
-      <p className="ta-kick"><span>Trip today</span><span className="ta-count" aria-live="polite">{tripCountdown(card, now)}</span></p>
-      <h2 className="ta-title">{card.title ?? card.id}</h2>
-      {card.plan ? <TripTicket plan={card.plan} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
-      {items.length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null}
+    <section className={`trip-alarm${lead ? ' lead' : ''}`} aria-label={lead ? 'Now' : 'Trip today'}>
+      <p className="ta-kick"><span>Trip today</span><span className="ta-count" aria-live="polite">{text}</span></p>
+      <h2 className="ta-title"><a href={`#/card/${card.id}`}>{title}</a></h2>
+      {leave ? (
+        <p className="ta-times num">
+          <span>Leave <b>{leave}</b></span>
+          {h?.board ? <span>Train <b>{h.board}</b>{train?.line ? ` ${train.line}` : ''}</span> : null}
+          {arrive ? <span>Arrive <b>{arrive}</b></span> : null}
+        </p>
+      ) : null}
+      {full ? actions : null}
+      {children}
+      {lead ? bring : null}
       <ContactChips items={cardContacts(card)} />
-      <div className="ta-actions"><button type="button" className="chip-btn" onClick={() => onDone(card)}>Trip finished</button><a className="chip-btn" href={`#/card/${card.id}`}>Open the card</a></div>
-      {/* Last, because it arrives a moment later and must not push a button from under his finger. */}
-      <TripWalk card={card} now={now} />
+      <details className="ta-more" {...fold}>
+        <summary>{[lead || !items.length ? '' : packed, card.plan ? 'Routes and what to know' : ''].filter(Boolean).join(', ') || 'More'}</summary>
+        {full ? null : actions}
+        {lead ? null : bring}
+        {card.plan ? <TripTicket plan={card.plan} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
+        <div className="ta-actions"><a className="chip-btn" href={`#/card/${card.id}`}>Open the card</a></div>
+        {/* Last, because it arrives a moment later and must not push a button from under his finger. */}
+        {fold.open ? <Suspense fallback={null}><TripWalk card={card} now={now} /></Suspense> : null}
+      </details>
     </section>
   );
 }
 
-function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickReply, hasDraft, closeable = false, pick = NOPICK }: { onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; onReady?: Props['onReady']; onDiscard?: Props['onDiscard']; onQuickReply?: Props['onQuickReply']; hasDraft: boolean; closeable?: boolean; pick?: PickProps }) {
+/** What comes after the thing of the moment, in one line. */
+function AfterLine({ pick }: { pick: NowPick }) {
+  const a = pick.after;
+  if (!a) return pick.kind === 'todo' || pick.kind === 'clear' ? null : <p className="now-after mut">Nothing else at a set time today</p>;
+  return <a className="now-after" href={`#/card/${a.card.id}`}><span className="mut">{pick.kind === 'clear' ? 'Next' : 'Then'}</span> <b className="num">{a.text}</b> <span className="now-then">{a.card.title ?? a.card.id}</span></a>;
+}
+
+/** Done today against what is left, as one thin line. Nothing to win: it only says where the day stands. */
+function DayRail({ done, left }: { done: number; left: number }) {
+  if (done + left === 0) return null;
+  return <div className="day-rail" aria-hidden="true"><i style={{ width: `${(100 * done) / (done + left)}%` }} /></div>;
+}
+
+function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickReply, hasDraft, closeable = false, pick = NOPICK, lead = false }: { onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; onReady?: Props['onReady']; onDiscard?: Props['onDiscard']; onQuickReply?: Props['onQuickReply']; hasDraft: boolean; closeable?: boolean; pick?: PickProps; /** The row inside the Now panel, whose line above it already says the time left. */ lead?: boolean }) {
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState(false);
   const band = bandOf(card, now);
   const title = card.title ?? card.id;
   const mins = band === 'incoming' ? minutesToStart(card, now) : null;
-  const link = band === 'incoming' ? meetingLink(card) : null;
+  const link = band === 'incoming' || lead ? meetingLink(card) : null;
+  // Its lists are drawn under it as boxes to tick, so they are not also written in the row.
+  const clipped = lead && clipsAt([card], now).shown.length > 0;
   const hol = holidayLine(card, now);
   const heat = band === 'assignment' ? assignmentHeat(card, now) : null;
   // Right marks it done (Done asks first when a draft is unsent, so the row stays), left picks another day.
@@ -219,21 +264,21 @@ function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickRe
         : <button className="ring" aria-label={`Mark done: ${title}`} onClick={() => onDone(card)} />}
       <div className="row-body">
         <button className="row-main" aria-expanded={open} onClick={() => (pick.selecting ? pick.onPick(card) : setOpen(!open))}>
-          {approaching ? <span className="deadline-kicker">{heat?.level === 'overdue' ? 'Overdue' : 'Due soon'}</span> : null}
+          {approaching && !lead ? <span className="deadline-kicker">{heat?.level === 'overdue' ? 'Overdue' : 'Due soon'}</span> : null}
           <span className="row-title">{isNewCard(card) ? <i className="new-dot" aria-label="New message from Nexo" /> : null}{title}</span>
           <span className="row-meta">
             {cardTags(card).map((t) => <span key={t} className={`tagchip tag-${tagKey(t)}`}>{t}</span>)}
             {card.ready ? <span className="tagchip tag-progress">In progress</span> : null}
-            {mins !== null ? <span className="countdown">{countdownText(mins)}</span> : null}
-            {heat ? <span className={`heat-chip heat-${heat.level}${approaching ? ' big' : ''}`}>{heat.label}</span> : null}
+            {mins !== null && !lead ? <span className="countdown">{countdownText(mins)}</span> : null}
+            {heat && !lead ? <span className={`heat-chip heat-${heat.level}${approaching ? ' big' : ''}`}>{heat.label}</span> : null}
             <CalendarIcon />{dueText(card, now)}
             {card.for === 'nexo' ? <span className="draft-flag">With Nexo</span> : null}
             {hasDraft ? <span className="draft-flag"><MailIcon />Draft</span> : null}
           </span>
           {card.ask ? <span className="row-ask"><b>Nexo asks</b> {card.ask}</span> : null}
           {hol ? <span className="row-hol">{hol}</span> : null}
-          <PrepDetail card={card} />
-          {card.last && !card.ask && (open || (card.entryCount ?? 0) >= 2) ? (
+          <PrepDetail card={clipped ? { ...card, bring: [], items: [] } : card} />
+          {card.last && !card.ask && (open || (!lead && (card.entryCount ?? 0) >= 2)) ? (
             <span className="row-last"><b>{card.last.by === 'eduardo' ? 'You' : 'Nexo'}</b> {card.last.text}</span>
           ) : null}
         </button>
@@ -276,20 +321,29 @@ function Row({ onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickRe
   );
 }
 
+const dateKey = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function todayHoliday(cards: Card[], now: Date): Card | undefined {
-  const k = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const k = dateKey(now);
   return cards.find((c) => c.type === 'HOLIDAY' && (c.due ?? '').slice(0, 10) === k);
 }
 
-export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics }: Props) {
+export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone }: Props) {
+  const you = lane === 'you';
   // A trip's panel stays up through the trip even after he replies on it and it becomes Nexo's move (nmxvituy9jtc).
-  const trip = lane === 'you' ? currentTrip(cards, now) : undefined;
-  const mine = sortQueue(cards.filter((c) => c.id !== trip?.id && (lane === 'you' ? onTodayBoard(c, now) : c.for === lane && !isHis(c))), now);
+  const running = you ? currentTrip(cards, now) : undefined;
+  const board = cards.filter((c) => (you ? onTodayBoard(c, now) : c.for === lane && !isHis(c)));
+  const nowIs = you ? nowAt(board, now, running) : null;
+  const leadCard = nowIs?.card;
+  const leadTrip = leadCard && isTrip(leadCard) ? leadCard : undefined;
+  const trip = leadTrip ?? running;
+  // What the Now panel shows is taken out of the lists below, so nothing is on the screen twice.
+  const all = sortQueue(board.filter((c) => c.id !== trip?.id), now);
+  const mine = all.filter((c) => c.id !== leadCard?.id);
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
   // Alarms sit directly under the title, above the panels, so nothing is above them: a mail from his supervisor
   // (2026-12-06), then whatever is about to start (2026-12-10).
   const isAlarm = (b: Band) => b === 'alarm' || b === 'incoming';
-  const alarms = lane === 'you' ? mine.filter((c) => isAlarm(bandOf(c, now))) : [];
+  const alarms = you ? mine.filter((c) => isAlarm(bandOf(c, now))) : [];
   const groups = wanted.filter((b) => !isAlarm(b) || lane !== 'you').flatMap((b): { key: string; band: Band; label: string; items: Card[] }[] => {
     const items = mine.filter((c) => bandOf(c, now) === b);
     if (b !== 'prep') return [{ key: b as string, band: b, label: BAND_LABEL[b], items }];
@@ -305,20 +359,25 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
   const press = () => { setCalledAt(Date.now()); onCallNexo(mail); };
   const titles = new Map(cards.map((c) => [c.id, c.title ?? c.id]));
   const sections = lane === 'nexo' ? SECTION_ORDER.map((k) => ({ key: k, items: mine.filter((c) => nexoSection(c, now) === k) })).filter((g) => g.items.length > 0) : [];
-  const count = lane === 'nexo' ? mine.length : groups.reduce((n, g) => n + g.items.length, 0) + alarms.length + (trip ? 1 : 0);
+  const count = lane === 'nexo' ? mine.length : all.length;
+  const [finished, setFinished] = useState<Card[]>([]);
+  const day = dateKey(now);
+  useEffect(() => (you && watchDone ? watchDone(setFinished) : undefined), [you, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const today = dayCount(trip && !board.includes(trip) ? [...board, trip] : board, finished, now);
   const stamp = now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
   const holiday = lane === 'you' ? todayHoliday(cards, now) : undefined;
   const [selecting, setSelecting] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
   const togglePick = (c: Card) => setPicks((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id]));
   const pickFor = (c: Card): PickProps => ({ selecting, picked: picks.includes(c.id), onPick: togglePick });
+  const row = (c: Card, more: { lead?: boolean; closeable?: boolean } = {}) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} {...more} />;
   const stopSelecting = () => { setSelecting(false); setPicks([]); };
-  const hidden = lane === 'you' ? mine.filter((c) => bandOf(c, now) === 'other').length : 0;
+  const hidden = you ? mine.filter((c) => bandOf(c, now) === 'other').length : 0;
 
   return (
     <main className="screen">
       <header className="top top-wrap">
-        <span className="kicker">{stamp} · {count} {lane === 'you' ? 'LEFT' : 'WITH NEXO'}{nexo?.health && nexo.health.state !== 'asleep' ? (nexo.health.state === 'ok'
+        <span className="kicker">{stamp} · {you ? `${today.done ? `${today.done} DONE, ` : ''}${today.left} LEFT` : `${count} WITH NEXO`}{nexo?.health && nexo.health.state !== 'asleep' ? (nexo.health.state === 'ok'
           ? <i className="health-dot" role="img" aria-label="Nexo is online" title="Nexo is online" />
           : <span className={`health health-${nexo.health.state}`} title={nexo.health.note || undefined}> · {HEALTH_LABEL[nexo.health.state]}</span>) : null}</span>
         <h1>{lane === 'you' ? 'Today' : 'Nexo'}</h1>
@@ -347,21 +406,37 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
             Live chat
           </a>
         </div>
+        {you ? <DayRail {...today} /> : null}
       </header>
-      {/* The trip alarm goes under the date and title, not above them. His words on nmxt2hi0hier: "they appear all the
-          way up even above the date and the heading; that shouldn't happen." It is still the first thing after the header. */}
-      {trip ? <TripAlarm card={trip} now={now} onDone={onDone} onSelect={onTripSelect} onBring={onBring} /> : null}
+      {/* The thing of the moment goes under the date and title, not above them. His words on nmxt2hi0hier: "they appear all
+          the way up even above the date and the heading; that shouldn't happen." */}
+      {nowIs && leadTrip ? (
+        <TripAlarm card={leadTrip} now={now} lead onDone={onDone} onSelect={onTripSelect} onBring={onBring}>
+          <Clipboard bare cards={[{ ...leadTrip, bring: [] }]} now={now} watchPics={watchPics} onItem={onItem} onBring={onBring} />
+          <AfterLine pick={nowIs} />
+        </TripAlarm>
+      ) : nowIs ? (
+        <section className={`now now-${nowIs.kind}`} aria-label="Now">
+          <p className="now-kick"><span>{nowIs.label}</span>{nowIs.when ? <span className="now-when num">{nowIs.when}</span> : null}</p>
+          {leadCard ? (
+            <>
+              <ul className="rows">{row(leadCard, { lead: true })}</ul>
+              <Clipboard bare cards={[leadCard]} now={now} watchPics={watchPics} onItem={onItem} onBring={onBring} />
+            </>
+          ) : <p className="now-none">{mine.length ? 'Nothing left for today' : 'Nothing needs you'}</p>}
+          <AfterLine pick={nowIs} />
+        </section>
+      ) : null}
+      {trip && !leadTrip ? <TripAlarm card={trip} now={now} lead={false} onDone={onDone} onSelect={onTripSelect} onBring={onBring} /> : null}
       {alarms.length > 0 ? (
         <section className="panel alarm-panel" aria-label="Alarm">
           <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>
-          <ul className="rows">
-            {alarms.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
-          </ul>
+          <ul className="rows">{alarms.map((c) => row(c))}</ul>
         </section>
       ) : null}
       {/* nmxyp0oln1rs: the barcode, codes and links of what is about to happen, above everything that is only to be read. */}
-      {/* The trip under way has its bring list in the ticket above, so the Clipboard leaves that one list out. */}
-      {lane === 'you' ? <Clipboard cards={trip ? cards.map((c) => (c.id === trip.id ? { ...c, bring: [] } : c)) : cards} now={now} watchPics={watchPics} onItem={onItem} onBring={onBring} /> : null}
+      {/* The Now panel holds its own card's, and the trip under way has its bring list in the ticket above. */}
+      {you ? <Clipboard cards={cards.filter((c) => c.id !== leadCard?.id).map((c) => (c.id === trip?.id ? { ...c, bring: [] } : c))} now={now} watchPics={watchPics} onItem={onItem} onBring={onBring} /> : null}
       {nexo?.sleepUntil && Date.parse(nexo.sleepUntil) > now.getTime() ? (
         <section className="nexo-panel asleep" aria-live="polite">
           <p className="np-head">Nexo is asleep until {untilLabel(new Date(nexo.sleepUntil), now)}</p>
@@ -370,13 +445,11 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
         </section>
       ) : null}
       <NexoPanel status={nexo} calledAt={calledAt} titles={titles} />
-      {lane === 'you' ? <Relays relays={relays} onAnswer={onAnswerRelay} onClose={onCloseRelay} /> : <Relays mode="answered" relays={answeredRelays} onAnswer={onAnswerRelay} onClose={onCloseRelay} />}
-      {lane === 'you' ? <TodayStrip info={info} now={now} cards={cards} /> : null}
-      {lane === 'you' ? <SunArc now={now.getTime()} next={nextTimed(cards, now.getTime())} /> : null}
-      {lane === 'you' ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
-      {lane === 'you' && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}
-      {/* Card nmw9woh8bpsx: closest combini, station, toilet, pharmacy. Its own button, nothing runs until pressed. */}
-      {lane === 'you' ? <Nearby /> : null}
+      {you ? <TodayStrip info={info} now={now} cards={cards} /> : null}
+      {you ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
+      {you && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}
+      {you ? <StudyBlock cards={cards} /> : null}
+      {you ? <Relays relays={relays} onAnswer={onAnswerRelay} onClose={onCloseRelay} /> : <Relays mode="answered" relays={answeredRelays} onAnswer={onAnswerRelay} onClose={onCloseRelay} />}
       {holiday && !info ? <p className="holiday">{holiday.title ?? 'Holiday today'}</p> : null}
       {fromCache ? <p className="notice">Showing saved data. Waiting for the network. {(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''}</p> : null}
       {lane === 'nexo' && sections.length > 0 ? (
@@ -384,19 +457,17 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
           {sections.map((g) => (
             <section key={g.key}>
               <h2 className={`band-title sec-${g.key}`}>{SECTION_LABEL[g.key]} <span>{g.items.length}</span></h2>
-              <ul className="rows">
-                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} closeable={g.key === 'close'} pick={pickFor(c)} />)}
-              </ul>
+              <ul className="rows">{g.items.map((c) => row(c, { closeable: g.key === 'close' }))}</ul>
             </section>
           ))}
         </div>
-      ) : lane === 'nexo' ? <p className="empty">Nexo has nothing open.</p> : groups.length === 0 ? (alarms.length > 0 ? null : <p className="empty">{lane === 'you' ? 'Nothing needs you.' : 'Nexo has nothing open.'}</p>) : (
+      ) : lane === 'nexo' ? <p className="empty">Nexo has nothing open.</p> : groups.length === 0 ? null : (
         <div className="panel">
           {groups.map((g) => (
             <section key={g.key}>
               <h2 className={`band-title band-${g.key === 'later-prep' ? 'other' : g.band}`}>{g.label} <span>{g.items.length}</span></h2>
               <ul className="rows">
-                {g.items.map((c) => <Row key={c.id} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} />)}
+                {g.items.map((c) => row(c))}
               </ul>
             </section>
           ))}
@@ -405,11 +476,14 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
       {selecting ? (
         <div className="join-bar" role="group" aria-label="Join cards">
           <span>{picks.length === 0 ? 'Tick two or more cards that are one request' : `${picks.length} selected`}</span>
-          <button className="copy-main alt" disabled={picks.length < 2} onClick={() => { onJoin?.(mine.filter((c) => picks.includes(c.id))); stopSelecting(); }}>Join {picks.length >= 2 ? picks.length : ''}</button>
+          <button className="copy-main alt" disabled={picks.length < 2} onClick={() => { onJoin?.(all.filter((c) => picks.includes(c.id))); stopSelecting(); }}>Join {picks.length >= 2 ? picks.length : ''}</button>
           <button className="chip-btn" onClick={stopSelecting}>Cancel</button>
         </div>
       ) : null}
       {hidden > 0 ? <a className="more-link" href="#/upcoming">{hidden} more in Upcoming</a> : null}
+      {you ? <SunArc now={now.getTime()} next={nextTimed(cards, now.getTime())} /> : null}
+      {/* Card nmw9woh8bpsx: closest combini, station, toilet, pharmacy, and ideas for a walk. Nothing runs until pressed. */}
+      {you ? <Suspense fallback={<div className="around" />}><Around cards={cards} info={info} now={now} /></Suspense> : null}
     </main>
   );
 }
