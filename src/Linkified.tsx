@@ -1,6 +1,6 @@
 import { jaRuns } from './eco/ja';
 import { linkify } from './linkify';
-import { openInWeb, opensInWeb } from './openinweb';
+import { isWebTab, openInWeb, opensInWeb } from './openinweb';
 
 /** Japanese runs carry lang="ja", so kanji take Japanese glyph forms inside English text. */
 function Marked({ text }: { text: string }) {
@@ -13,7 +13,9 @@ function Marked({ text }: { text: string }) {
 export function Linkified({ text }: { text: string }) {
   return (
     <>
-      {linkify(text).map((s, i) => (s.kind === 'link'
+      {linkify(text).map((s, i) => (s.kind === 'link' && isWebTab(s.href)
+        ? <a key={i} className="join-link" href="#/web">Open Web tab</a>
+        : s.kind === 'link'
         ? <a key={i} href={s.href} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (opensInWeb(s.href)) { e.preventDefault(); openInWeb(s.href); } }}><Marked text={s.text} /></a>
         : <span key={i}><Marked text={s.text} /></span>))}
     </>

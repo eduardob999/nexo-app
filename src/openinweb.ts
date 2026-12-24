@@ -12,6 +12,11 @@ export function opensInWeb(href: string): boolean {
   } catch { return false; }
 }
 
+/** Nexo's own link to the Web tab. It is drawn as a button and opens the tab in place (card nmxzhtx3dqge). */
+export function isWebTab(href: string): boolean {
+  try { const u = new URL(href); return u.hostname.endsWith('github.io') && u.pathname.startsWith('/nexo-app') && u.hash === '#/web'; } catch { return false; }
+}
+
 let pending: string | null = null;
 export const openInWeb = (url: string): void => { pending = url; window.location.hash = '#/web'; };
 export const takePending = (): string | null => { const u = pending; pending = null; return u; };
