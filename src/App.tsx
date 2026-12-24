@@ -1,5 +1,5 @@
 declare const __APP_VERSION__: string | undefined;
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import type { NewCard } from './addmodel';
 import type { WakeDoc } from './alarm';
@@ -93,6 +93,11 @@ type ThreadScreen = typeof import('./Thread').Thread;
 let threadReady: ThreadScreen | null = null;
 const loadThread = () => import('./Thread').then((m) => { threadReady = m.Thread; return m.Thread; });
 const LazyThread = lazyScreen(loadThread);
+/** Which of the two is chosen once per opened card. Changing it under an open card would remount it and lose what he is typing. */
+function CardScreen(props: ComponentProps<ThreadScreen>) {
+  const [Screen] = useState<ComponentType<ComponentProps<ThreadScreen>>>(() => threadReady ?? LazyThread);
+  return <Suspense fallback={<main className="screen" aria-busy="true" />}><Screen {...props} /></Suspense>;
+}
 if (window.location.hash.startsWith('#/card/')) void loadThread().catch(() => {});
 
 function Loading() {
@@ -128,9 +133,8 @@ function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: 
   useEffect(() => watchCardCalls(uid, card.id, setCalls, (e) => console.warn('[cardcalls]', e)), [uid, card.id]);
   // Whatever way a card was opened, the search offers it again under Recent.
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
-  const Thread = threadReady ?? LazyThread;
   return (
-    <Suspense fallback={<main className="screen" aria-busy="true" />}><Thread card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
+    <CardScreen card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
       widget={(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}
       onBack={goBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
@@ -139,7 +143,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: 
       onReopen={() => { void reopenCard(uid, card.id); flash('Reopened'); }}
       {...(onDone ? { onDone: () => onDone(card) } : {})} {...(onMove ? { onMove: () => onMove(card) } : {})}
       onDelete={() => { void deleteCard(uid, card.id); window.location.hash = '#/'; flash('Card deleted'); }}
-      onAttach={async (files) => { const r = await queueFiles(uid, files, { target: { cardId: card.id }, announce: { id: card.id, ...(card.for ? { for: card.for } : {}), ...(card.status ? { status: card.status } : {}), ...(card.type ? { type: card.type } : {}) } }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached'); return []; }} /></Suspense>
+      onAttach={async (files) => { const r = await queueFiles(uid, files, { target: { cardId: card.id }, announce: { id: card.id, ...(card.for ? { for: card.for } : {}), ...(card.status ? { status: card.status } : {}), ...(card.type ? { type: card.type } : {}) } }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached'); return []; }} />
   );
 }
 

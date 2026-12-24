@@ -1401,7 +1401,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .trip-alarm .clip-bare { padding: 0; } .trip-alarm .now-after { padding: 0; margin: 0 -2px; }
 .trip-alarm { margin-inline: 0; grid-template-columns: minmax(0, 1fr); } .trip-alarm:not(.lead) { animation: none; border-width: 1px; } .trip-alarm:not(.lead) .ta-title { font-size: 18px; }
 .ta-kick { margin: 0; flex-wrap: wrap; } .ta-count { text-transform: none; letter-spacing: 0; font-size: 16px; }
-.ta-title a { display: flex; align-items: center; min-height: 44px; margin-block: -8px; color: inherit; text-decoration: none; }
+.ta-title a { display: flex; align-items: center; min-height: 44px; margin-block: -4px; color: inherit; text-decoration: none; }
 .ta-times { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 15px; } .ta-times b { font-size: 18px; }
 .trip-alarm .ticket { padding: 8px 14px; } .trip-alarm .tkbring button { min-height: 44px; }
 .ta-more > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; font-size: 15px; list-style: none; } .ta-more > summary::-webkit-details-marker { display: none; }
