@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UJI, classify, contrast, eventsFromCards, groundAlpha, hex, moonPhase, palette, season, skyState, sunTimes } from './sky';
+import { UJI, classify, contrast, eventsFromCards, groundAlpha, hex, moonPhase, palette, readable, ridges, season, skyState, sunTimes } from './sky';
 
 const at = (s: string) => Date.parse(s);
 const clock = (ms: number) => { const d = new Date(ms + 9 * 3600_000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
@@ -99,5 +99,20 @@ describe('readability guard', () => {
   });
   it('hides a sky that cannot be made readable', () => {
     expect(groundAlpha('#808080', '#808080', '#808080', 1)).toBe(0);
+  });
+});
+
+describe('the scene colours', () => {
+  it('keeps the muted header text at 4.5 over every sky of a day, light and dark', () => {
+    for (let m = 0; m < 24 * 60; m += 20) {
+      for (const c of palette(at('2026-11-20T00:00:00+09:00') + m * 60_000)) {
+        expect(contrast(hex(readable(c, false)), hex('#5f646c'))).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(hex(readable(c, true)), hex('#bcc0c7'))).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+  it('draws nearer hills stronger than far ones', () => {
+    const [far, , near] = ridges('#cfe6f7', at('2026-11-20T12:00:00+09:00'), false);
+    expect(contrast(hex(near), hex('#ffffff'))).toBeGreaterThan(contrast(hex(far), hex('#ffffff')));
   });
 });

@@ -111,6 +111,10 @@ export interface DayEvent { kind: 'dojo' | 'assignment' | 'rest' | 'kyoto' | 'bi
 
 export type Particle = 'none' | 'rain' | 'snow' | 'petals' | 'leaves' | 'fireflies' | 'stars';
 export interface SkyState {
+  /** The moment drawn, for the season's colours. */
+  at: number;
+  /** Cloud cover, 0 to 1. */
+  cover: number;
   stops: Palette;
   sun: { x: number; y: number } | null;
   moon: { x: number; y: number; phase: number } | null;
@@ -176,7 +180,8 @@ export function skyState(i: SkyInput): SkyState {
     dim = Math.max(0, Math.min(1, d)) * 0.5;
   }
   if (hour >= 23 || hour < 5) dim = Math.max(dim, 0.35);
-  return { stops, sun, moon, stars, particle, intensity, tint, edge, horizon, dim, mark };
+  const cover = w ? (w.kind === 'clear' || w.kind === 'cloud' ? w.cloud : 1) : 0.2;
+  return { at: i.now, cover, stops, sun, moon, stars, particle, intensity, tint, edge, horizon, dim, mark };
 }
 
 /**
@@ -191,6 +196,28 @@ export function groundAlpha(topColor: string, ground: string, ink: string, wante
     if (a <= 0) return 0;
   }
   return 0;
+}
+
+/**
+ * A sky colour made safe to read on: mixed toward white (light) or toward the dark ground until the muted header text keeps
+ * 4.5 against it. `calm` mixes further, for the subtle setting.
+ */
+export function readable(color: string, dark: boolean, calm = 0): string {
+  const to = hex(dark ? '#0f1114' : '#ffffff');
+  const ink = hex(dark ? '#bcc0c7' : '#5f646c');
+  let t = calm;
+  let c = mix(hex(color), to, t);
+  while (contrast(c, ink) < 4.6 && t < 1) { t = Math.min(1, t + 0.04); c = mix(hex(color), to, t); }
+  return toHex(c);
+}
+
+/** The three ridges of hills, far to near: the season's colour, seen through more of the horizon's air the farther it is. */
+export function ridges(horizon: string, ms: number, dark: boolean, tz = UJI.tz): Palette {
+  const base = hex({ spring: '#6f9a72', summer: '#3f7a57', autumn: '#a0673f', winter: '#5d7590' }[season(ms, tz)]);
+  const night = hex('#0a0e1c');
+  const own = dark ? mix(base, night, 0.42) : base;
+  const air = hex(readable(horizon, dark));
+  return [0.48, 0.24, 0.04].map((h) => toHex(mix(own, air, h))) as Palette;
 }
 
 /** Cards, as the few fields the sky needs, to the kinds of day they describe. */

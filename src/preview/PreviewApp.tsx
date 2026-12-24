@@ -243,6 +243,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const st = skyState({ now, weather: classify(code, cloud, temp), events: [{ kind: 'dojo' }, { kind: 'assignment', due: now + 3 * 3_600_000 }, { kind: 'kyoto' }] });
     const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const { data, actions } = kajiFixture();
+    if (which.endsWith('-today')) return (<><Sky state={st} dark={dark} mode={mode === 'full' ? 'full' : 'subtle'} still /><NowPreview which="event" /></>);
     return (<><Sky state={st} dark={dark} mode={mode === 'full' ? 'full' : 'subtle'} still /><KajiView data={data} actions={actions} lang="en" onLang={() => {}} link="" tab="today" /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which.startsWith('guest')) {

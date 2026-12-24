@@ -990,12 +990,6 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji .secret-form .setting > span.kaji-row { flex-wrap: nowrap; gap: 6px; }
 
 /* the live sky: behind everything, never takes a tap */
-.sky { position: fixed; top: 0; left: 0; right: 0; height: 52vh; z-index: -1; pointer-events: none; overflow: hidden; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
-.sky-grad, .sky-svg, .sky-canvas, .sky-edge { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sky-orb { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); }
-.sky-dim { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-.sky-edge { inset: 0; border-radius: 0; }
-@media (prefers-reduced-motion: reduce) { .sky-canvas { display: none; } }
 .kaji-tap { cursor: pointer; } .kaji-tap:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .kaji-tabs button { font-size: 12.5px; padding: 0 2px; }
 .kaji-listtabs { margin: 4px 0 10px; } .kaji-addrow { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px; margin-bottom: 8px; }

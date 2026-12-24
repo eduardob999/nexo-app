@@ -1,0 +1,24 @@
+/* The live background (nmy0u454yq4q): a sky, its sun or moon, clouds and the hills around Uji, behind the header. */
+.sky { position: fixed; top: 0; left: 0; right: 0; height: 250px; z-index: -1; pointer-events: none; overflow: hidden; }
+.sky > * { position: absolute; }
+.sky-grad, .sky-hills, .sky-canvas, .sky-tint, .sky-stars, .sky-lights { inset: 0; width: 100%; height: 100%; }
+.sky-fade { left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, var(--bg)); }
+.sky-sun { width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fffdf2, var(--warm) 75%); box-shadow: 0 0 18px 8px color-mix(in srgb, var(--warm) 55%, transparent), 0 0 70px 40px color-mix(in srgb, var(--warm) 25%, transparent); }
+.sky-moon { width: 26px; height: 26px; margin: -13px; filter: drop-shadow(0 0 10px rgba(200, 214, 255, .55)); }
+.sky-stars i { position: absolute; width: 2px; height: 2px; border-radius: 1px; background: #fff; box-shadow: 0 0 3px #fff; animation: sky-twinkle 4.6s ease-in-out infinite; }
+.sky-cloud { animation: sky-drift 110s ease-in-out infinite alternate; }
+.sky-lights i { position: absolute; width: 3px; height: 3px; border-radius: 2px; background: #ffd58a; box-shadow: 0 0 5px 1px rgba(255, 200, 110, .8); }
+.sky-train { top: 214px; left: 0; display: flex; gap: 2px; opacity: .75; animation: sky-train 48s linear infinite; }
+.sky-train b { width: 17px; height: 7px; border-radius: 2px; background: linear-gradient(transparent 2px, #ffe3a8 2px, #ffe3a8 4px, transparent 4px), #2f5d46; }
+.sky-edge { left: 0; right: 0; top: 0; height: 3px; }
+.sky-dim { position: fixed; inset: 0; }
+@keyframes sky-drift { from { transform: translateX(-34px); } to { transform: translateX(34px); } }
+@keyframes sky-twinkle { 50% { opacity: .25; } }
+@keyframes sky-train { 0% { transform: translateX(-70px); } 40%, 100% { transform: translateX(100vw); } }
+.sky.still * { animation: none !important; }
+.sky.still .sky-train { transform: translateX(62vw); }
+@media (prefers-reduced-motion: reduce) { .sky * { animation: none !important; } .sky-canvas, .sky-train { display: none; } }
+/* A soft halo so the heading stays clear when the sun or a cloud passes behind it. */
+.sky ~ * .top h1, .sky ~ .top h1 { text-shadow: 0 0 10px var(--bg), 0 0 4px var(--bg); }
+.sky-pagoda { display: none; left: 13%; top: 142px; width: 30px; height: 55px; }
+@media (min-width: 900px) { .sky-pagoda { display: block; } }
