@@ -1425,3 +1425,6 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .top-wrap .deck { flex-wrap: wrap; } .top-wrap .chat-btn { flex-grow: 0; } .top-wrap .call-split { min-width: 9.4em; }
 .now .row .where, .now .row a[aria-label^='Open '] { display: inline-flex; align-items: center; min-height: 44px; }
 .now-event .row a[aria-label^='Open '], .now-alarm .row a[aria-label^='Open '] { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/* Her last night in Kaji sleep (nmy0txakb47h) */
+.kaji-lastnight textarea { border: 1px solid var(--edge); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; padding: 9px 10px; resize: vertical; }
+.kaji-sleep-note { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }

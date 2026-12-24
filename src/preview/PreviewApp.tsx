@@ -254,7 +254,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const ledger = [{ id: 'm1', at: Date.parse('2026-11-18T12:00:00+09:00'), by: 'a', paidBy: 'a', amount: 4280, text: 'Supermercado', kind: 'expense' as const }];
     const asks = [{ id: 'q1', kind: 'plan' as const, text: 'Cena en la estación el sábado 28', when: 1, by: 'b', byName: 'Mia', at: 1, state: 'sent' as const }, { id: 'q3', kind: 'call' as const, text: 'I marked that I made the dinner but it did not update', by: 'b', byName: 'Mia', at: 0, state: 'done' as const, answer: 'Nexo here. It is fixed: a finished chore now shows at once.' }];
     const none = which.endsWith('-empty');
-    return <GuestView sleep={none ? [] : previewSleep()} recording={{ open: null, onBed: () => {}, onUp: () => {}, onAdd: () => {} }} data={data} actions={fx.actions} lang={lang as 'en' | 'es' | 'ja'} onLang={() => {}} link="" tab={tab as 'today'} onSignOut={() => {}} previewLists={none ? { lists: [], items: [] } : lists} previewLedger={none ? [] : ledger} previewAsks={none ? [] : asks} previewHousing={housingFixture()} />;
+    return <GuestView sleep={none ? [] : previewSleep()} recording={{ open: null, onBed: () => {}, onUp: () => {}, onSave: async () => {} }} data={data} actions={fx.actions} lang={lang as 'en' | 'es' | 'ja'} onLang={() => {}} link="" tab={tab as 'today'} onSignOut={() => {}} previewLists={none ? { lists: [], items: [] } : lists} previewLedger={none ? [] : ledger} previewAsks={none ? [] : asks} previewHousing={housingFixture()} />;
   }
   if (which.startsWith('kaji')) {
     const fx = kajiVariant(which);

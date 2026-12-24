@@ -276,6 +276,11 @@ function OwnerApp() {
     if (!user) return undefined;
     return watchSleep(user.uid, setSleepRecs, (e) => console.warn('[sleep]', e));
   }, [user]);
+  // Her sleep tab starts from his times, so his last nights go to the household as they are recorded.
+  useEffect(() => {
+    if (!user || !sleep.length) return;
+    void import('./modules/kaji/mirrorsleep').then((m) => m.mirrorRecent(user.uid, sleep)).catch((e: unknown) => console.warn('[sleep share]', e));
+  }, [user, sleep]);
 
   useEffect(() => {
     if (!user) return undefined;

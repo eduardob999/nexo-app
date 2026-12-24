@@ -10,28 +10,29 @@ import { durationHours, type SleepRec } from '../../sleepmodel';
 
 export const SLEEP_KIND = 'kaji-sleep';
 
-export interface SharedNight { id: string; kind: typeof SLEEP_KIND; uid: string; night: string; bed: string; wake: string | null; rating: number | null; at: number }
+export interface SharedNight { id: string; kind: typeof SLEEP_KIND; uid: string; night: string; bed: string; wake: string | null; rating: number | null; note?: string; at: number }
 
 export const sharedId = (uid: string, night: string) => `sleep-${uid}-${night}`;
 
-export function toShared(uid: string, r: SleepRec, at = Date.now()): SharedNight {
-  return { id: sharedId(uid, r.night), kind: SLEEP_KIND, uid, night: r.night, bed: r.bed, wake: r.wake ?? null, rating: r.rating ?? null, at };
+/** `note` goes across only when asked: her comments are for both of them, his sleep notes stay his. */
+export function toShared(uid: string, r: SleepRec, at = Date.now(), withNote = false): SharedNight {
+  return { ...(withNote ? { note: r.note ?? '' } : {}), id: sharedId(uid, r.night), kind: SLEEP_KIND, uid, night: r.night, bed: r.bed, wake: r.wake ?? null, rating: r.rating ?? null, at };
 }
 
 /** His nights that the household copy lacks or has differently. Only what changed is written. */
-export function toMirror(uid: string, own: SleepRec[], shared: SharedNight[], days = 90, today = new Date()): SharedNight[] {
+export function toMirror(uid: string, own: SleepRec[], shared: SharedNight[], days = 90, today = new Date(), withNote = false): SharedNight[] {
   const since = new Date(today.getTime() - days * 86_400_000).toISOString().slice(0, 10);
   const have = new Map(shared.filter((s) => s.uid === uid).map((s) => [s.night, s]));
   return own.filter((r) => r.night >= since && r.bed).flatMap((r) => {
     const h = have.get(r.night);
-    const same = h && h.bed === r.bed && (h.wake ?? null) === (r.wake ?? null) && (h.rating ?? null) === (r.rating ?? null);
-    return same ? [] : [toShared(uid, r)];
+    const same = h && h.bed === r.bed && (h.wake ?? null) === (r.wake ?? null) && (h.rating ?? null) === (r.rating ?? null) && (!withNote || (h.note ?? '') === (r.note ?? ''));
+    return same ? [] : [toShared(uid, r, Date.now(), withNote)];
   });
 }
 
 const asRec = (s: SharedNight): SleepRec => ({ night: s.night, bed: s.bed, wake: s.wake, rating: s.rating });
 
-export interface Cell { bed: string; wake: string | null; hours: number | null; rating: number | null }
+export interface Cell { bed: string; wake: string | null; hours: number | null; rating: number | null; note: string }
 export interface Row { night: string; cells: Record<string, Cell | undefined> }
 
 const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -43,7 +44,7 @@ export function rows(shared: SharedNight[], uids: string[]): Row[] {
     night,
     cells: Object.fromEntries(uids.map((u) => {
       const s = shared.find((x) => x.uid === u && x.night === night);
-      return [u, s ? { bed: hhmm(s.bed), wake: s.wake ? hhmm(s.wake) : null, hours: durationHours(asRec(s)), rating: s.rating } : undefined];
+      return [u, s ? { bed: hhmm(s.bed), wake: s.wake ? hhmm(s.wake) : null, hours: durationHours(asRec(s)), rating: s.rating, note: s.note ?? '' } : undefined];
     })),
   }));
 }

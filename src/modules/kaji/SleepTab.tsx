@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TimeField } from '../../TimeField';
+import { Face } from '../../SleepFeedback';
 import { fmtHours } from '../../sleepmodel';
 import { rows, trend, type SharedNight } from './sharedsleep';
 import type { KajiData } from './ui';
@@ -15,7 +16,8 @@ export interface SleepRecording {
   open: SharedNight | null;
   onBed: () => void;
   onUp: (night: string) => void;
-  onAdd: (night: string, bed: [number, number], wake: [number, number]) => void;
+  /** `exists`: she already has a record for that night, so it is corrected, not added. */
+  onSave: (night: string, bed: [number, number], wake: [number, number], rating: number | null, note: string, exists: boolean) => Promise<void>;
 }
 
 function lastNightKey(now: number): string {
@@ -24,16 +26,43 @@ function lastNightKey(now: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function AddNight({ night, onSave, onClose }: { night: string; onSave: (bed: [number, number], wake: [number, number]) => void; onClose: () => void }) {
-  const [bed, setBed] = useState('23:30');
-  const [up, setUp] = useState('07:30');
-  const split = (s: string): [number, number] => [Number(s.slice(0, 2)), Number(s.slice(3, 5))];
+const yesterdayKey = (now: number) => {
+  const d = new Date(now - 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const clockPair = (s: string): [number, number] => [Number(s.slice(0, 2)), Number(s.slice(3, 5))];
+const timeOf = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
+
+/**
+ * Last night, already filled in (his words, 2026-12-24, nmy0txakb47h: "it's supposed to be the same time as mine but she can add
+ * comments and a rating"). Her own record wins, then his times, then a usual night. Everything can be changed before saving.
+ */
+function LastNight({ night, mine, his, hisName, onSave }: { night: string; mine: SharedNight | undefined; his: SharedNight | undefined; hisName: string; onSave: SleepRecording['onSave'] }) {
+  const from = mine ?? his;
+  const [bed, setBed] = useState(from ? timeOf(from.bed) : '23:30');
+  const [up, setUp] = useState(from?.wake ? timeOf(from.wake) : '07:30');
+  const [rating, setRating] = useState<number | null>(mine?.rating ?? null);
+  const [note, setNote] = useState(mine?.note ?? '');
+  const [state, setState] = useState<'' | 'saved' | 'failed'>('');
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setState(''); };
   return (
-    <form className="sleep-edit" onSubmit={(e) => { e.preventDefault(); onSave(split(bed), split(up)); onClose(); }}>
-      <TimeField label={`Bed, ${label(night)}`} value={bed} onChange={setBed} />
-      <TimeField label="Up" value={up} onChange={setUp} />
-      <button type="submit" className="chip-btn small">Save</button>
-      <button type="button" className="chip-btn small" onClick={onClose}>Cancel</button>
+    <form className="panel kaji-bal kaji-lastnight" aria-label={`Last night, ${label(night)}`}
+      onSubmit={(e) => { e.preventDefault(); setState('saved'); onSave(night, clockPair(bed), clockPair(up), rating, note.trim(), !!mine).catch(() => setState('failed')); }}>
+      <div className="kaji-bal-head"><b>Last night, {label(night)}</b><small className="mut">{mine ? 'Saved' : his ? `${hisName}’s times` : 'Not recorded'}</small></div>
+      <div className="sleep-edit">
+        <TimeField label="Bed" value={bed} onChange={edit(setBed)} />
+        <TimeField label="Up" value={up} onChange={edit(setUp)} />
+      </div>
+      <div className="faces" role="radiogroup" aria-label="How rested">
+        {[1, 2, 3, 4, 5].map((v) => (
+          <button type="button" key={v} role="radio" aria-checked={rating === v} className={`face ${rating === v ? 'on' : ''}`} onClick={() => edit(setRating)(rating === v ? null : v)}>
+            <Face v={v} /><small>{['Awful', 'Poor', 'OK', 'Good', 'Great'][v - 1]}</small>
+          </button>
+        ))}
+      </div>
+      <textarea rows={2} aria-label="Comment" placeholder="Comment" value={note} onChange={(e) => edit(setNote)(e.target.value)} />
+      <button type="submit" className="copy-main big">{state === 'saved' ? 'Saved' : mine ? 'Save changes' : 'Save'}</button>
+      {state === 'failed' ? <p className="kaji-line" role="alert">That was not saved. Try again.</p> : null}
     </form>
   );
 }
@@ -43,12 +72,14 @@ function AddNight({ night, onSave, onClose }: { night: string; onSave: (bed: [nu
  * compare with the two before. Carla records her nights here (`recording`); his come from the sleep card on his Today.
  */
 export function SleepTab({ data, shared, recording }: { data: KajiData; shared: SharedNight[]; recording?: SleepRecording | undefined }) {
-  const [adding, setAdding] = useState(false);
   const uids = data.members.map((m) => m.uid);
   const last = lastNightKey(data.now);
   const table = rows(shared, uids);
   const me = data.members.find((m) => m.uid === data.me);
-  const mineLast = shared.find((s) => s.uid === data.me && s.night === last);
+  const yesterday = yesterdayKey(data.now);
+  const mineLast = shared.find((s) => s.uid === data.me && s.night === yesterday);
+  const other = data.members.find((m) => m.uid !== data.me);
+  const hisLast = shared.find((s) => s.uid === other?.uid && s.night === yesterday && s.wake);
   return (
     <>
       {recording ? (
@@ -62,11 +93,13 @@ export function SleepTab({ data, shared, recording }: { data: KajiData; shared: 
             <>
               <p className="kaji-line mut">Tap when you go to bed and when you get up. Both of you see the nights here.</p>
               <button type="button" className="copy-main big" onClick={recording.onBed}>Go to bed</button>
-              {!mineLast ? (adding ? <AddNight night={last} onSave={(b, w) => recording.onAdd(last, b, w)} onClose={() => setAdding(false)} />
-                : <button type="button" className="chip-btn" onClick={() => setAdding(true)}>Add last night</button>) : null}
             </>
           )}
         </div>
+      ) : null}
+      {recording && !recording.open ? (
+        <LastNight key={`${yesterday}-${mineLast?.at ?? ''}-${hisLast?.bed ?? ''}-${hisLast?.wake ?? ''}`} night={yesterday}
+          mine={mineLast} his={hisLast} hisName={other?.name ?? ''} onSave={recording.onSave} />
       ) : null}
 
       <h2 className="group-title">Last 14 nights</h2>
@@ -104,6 +137,7 @@ export function SleepTab({ data, shared, recording }: { data: KajiData; shared: 
                     {c ? (
                       <>
                         <small>{c.bed}–{c.wake ?? '?'}{c.hours !== null ? ` · ${fmtHours(c.hours)}` : ''}</small>
+                        {c.rating || c.note ? <small className="kaji-sleep-note">{c.rating ? <Face v={c.rating} size={16} /> : null} {c.note}</small> : null}
                         <i className="kaji-sleep-track"><i style={{ left: `${pos(c.bed) * 100}%`, width: `${Math.max(2, ((c.wake ? pos(c.wake) : pos(c.bed) + 0.04) - pos(c.bed)) * 100)}%`, background: memberColor(i) }} /></i>
                       </>
                     ) : <small className="mut">–</small>}

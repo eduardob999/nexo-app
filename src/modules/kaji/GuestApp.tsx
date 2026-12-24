@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { addNight, countScreen, goToBed, imUp } from '../../cards';
+import { addNight, countScreen, goToBed, imUp, editSleep, rateSleep } from '../../cards';
 import { SleepTab, type SleepRecording } from './SleepTab';
 import './nav.css';
 import type { SharedNight } from './sharedsleep';
@@ -129,7 +129,10 @@ function recordingFor(uid: string, sleep: SharedNight[], now: number): SleepReco
     open,
     onBed: () => { void goToBed(uid, new Date()); },
     onUp: (night) => { void imUp(uid, night, new Date()); },
-    onAdd: (night, bed, wake) => { void addNight(uid, night, bed, wake, null, {}, ''); },
+    onSave: (night, bed, wake, rating, note, exists) => {
+      if (!exists) return addNight(uid, night, bed, wake, rating, {}, note);
+      return Promise.all([editSleep(uid, night, { bed, wake }), rateSleep(uid, night, rating, {}, note)]).then(() => {});
+    },
   };
 }
 
@@ -137,7 +140,7 @@ function recordingFor(uid: string, sleep: SharedNight[], now: number): SleepReco
 export function GuestApp({ uid }: { uid: string }) {
   const openPart = useCallback((part: string) => { void countScreen(uid, part).catch(() => {}); }, [uid]);
   const { hid, data, actions } = useKaji(uid);
-  const sleep = useSharedSleep(hid, uid);
+  const sleep = useSharedSleep(hid, uid, true);
   const lang = initialLang();
   const sky = useSky([], undefined, true);
   const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
