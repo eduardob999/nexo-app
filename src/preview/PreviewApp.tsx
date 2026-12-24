@@ -645,6 +645,16 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const info = which === 'outbox-wait' ? { waiting: 1, oldestAt: at, oldestCard: 'b', held: 'tick' } : { failed: [{ cardId: 'b', kind: 'reply', at }], failedCount: 1 };
     return (<><OutboxLine info={info} now={NOW.getTime()} /><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }
+  if (which.startsWith('add-read')) {
+    const TEXT: Record<string, string> = {
+      'add-read': 'Draft the poster at South campus tomorrow 3 to 4pm !1', 'add-read-clash': 'Coffee with Ana at Blue Door today 14:00 for 45 min',
+      'add-read-ja': '明日の15時から16時半まで中央図書館で打ち合わせ 至急', 'add-read-es': 'Llevar la bici al taller el viernes a las 10 y media, urgente',
+      'add-read-long': 'Visit the exhibition at Municipal Museum of Contemporary Glass and Ceramics on 12 Jan 10:00-12:30 for nexo',
+    };
+    try { window.localStorage.removeItem('nexo-draft-add'); } catch { /* storage blocked */ }
+    return (<><Upcoming cards={agendaCards('')} now={AGENDA_NOW} onDone={() => {}} /><AddSheet cards={agendaCards('')} initialText={TEXT[which] ?? ''}
+      onAdd={(c) => { ((window as unknown as { __added?: unknown[] }).__added ??= []).push(c); }} onClose={() => {}} /></>);
+  }
   if (which === 'add') {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><AddSheet onAdd={() => {}} onClose={() => {}} /></>);
   }

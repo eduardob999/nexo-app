@@ -5,14 +5,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { connectDrive, driveReady, warmDrive } from './drive';
 import { addPicked, removePicked } from './addfiles';
 import { usePersisted } from './persist';
-import { onDay } from './later';
-import { parseQuickAdd } from './parse';
-import { dueText } from './urgency';
+import { AddChips } from './AddChips';
+import { clashes, compose, knownPlaces, turnOff, type Hand, type NewCard } from './addmodel';
+import type { Token } from './parse';
+import type { Card } from './types';
 import { checklistLines } from './checklistlines';
 import { readClipboard } from './clipboard';
 
 interface Props {
-  onAdd: (title: string, forWho: 'you' | 'nexo', due: string | null, prio: 'high' | 'normal' | 'low', files: File[], lines: string[], callNow: boolean) => void;
+  onAdd: (card: NewCard, files: File[], lines: string[], callNow: boolean) => void;
+  /** His open cards, for the places on them and to say when the new card would clash. */
+  cards?: Card[];
   /** Preview only: files already chosen. */
   initialFiles?: File[];
   /** Text shared in from another app, put in the box when nothing is half-typed. */
@@ -22,27 +25,30 @@ interface Props {
   onClose: () => void;
 }
 
-/** The typed text with recognised dates and times marked, drawn behind a transparent textarea. */
-function Mirror({ text, tokens }: { text: string; tokens: { start: number; end: number }[] }) {
+/** The typed text with every recognised piece marked, drawn behind a transparent textarea. */
+function Mirror({ text, tokens }: { text: string; tokens: Token[] }) {
   const out: (string | React.JSX.Element)[] = [];
   let at = 0;
   tokens.forEach((k, i) => {
     out.push(text.slice(at, k.start));
-    out.push(<mark key={i}>{text.slice(k.start, k.end)}</mark>);
+    out.push(<mark key={i} className={`m-${k.kind}`}>{text.slice(k.start, k.end)}</mark>);
     at = k.end;
   });
   out.push(text.slice(at) + '​');
   return <div className="mirror" aria-hidden="true">{out}</div>;
 }
 
-export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', day }: Props) {
+const NONE: Card[] = [];
+
+export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', day, cards = NONE }: Props) {
   const [text, setText] = usePersisted('add');
   useEffect(() => { if (initialText && text.trim() !== initialText.trim()) setText(text.trim() ? `${text.trimEnd()}\n${initialText}` : initialText); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [forWho, setForWho] = useState<'you' | 'nexo'>(day ? 'you' : 'nexo');
-  // Soon, not Now: a card he types or shares in is usually something to know or do later, and 'high' put
-  // every shared file in the Urgent band (his words, 2026-11-19, nmwmutysss6t). Now is kept for when he picks it.
-  const [prio, setPrio] = useState<'high' | 'normal' | 'low'>('normal');
+  // A card he types or shares in is usually something to know or do later, so it starts at Soon: 'high' put every
+  // shared file in the Urgent band (his words, 2026-11-19, nmwmutysss6t).
+  const [hand, setHand] = useState<Hand>({});
+  /** Pieces he turned off, so they stay words. */
+  const [off, setOff] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [drive, setDrive] = useState(driveReady());
   const [msg, setMsg] = useState('');
@@ -61,42 +67,35 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', 
     pick(pasted);
     if (!drive) setMsg('Connect Google Drive to upload these');
   };
+  const type = (v: string) => { setText(v); if (!v.trim()) setOff([]); };
   const now = new Date();
-  const parsed = parseQuickAdd(text, now);
-  const due = !day || parsed.tokens.some((t) => t.kind === 'date') ? parsed.due : onDay(parsed.due, day);
+  const places = useMemo(() => knownPlaces(cards), [cards]);
+  const { card, parsed } = compose({ text, now, hand, off, places, day });
+  const clash = useMemo(() => clashes(card, cards, new Date()), [card.due, card.dueEnd, card.place, cards]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = (callNow = false) => {
     // A photo alone is a card: Nexo retitles it after reading the picture.
-    const title = parsed.title || (files.length > 0 ? 'Photo' : '');
+    const title = card.title || (files.length > 0 ? 'Photo' : '');
     if (!title) return;
     // A stale Drive token is renewed here, inside the tap, because a popup opened later would be blocked.
     if (files.length > 0) warmDrive();
     // The text is spent once the card exists, so it must not come back the next time the sheet opens.
     setText('');
     setList('');
-    onAdd(title, forWho, due, prio, files, listOn ? checklistLines(list) : [], callNow && forWho === 'nexo');
+    onAdd({ ...card, title, text: card.text || title }, files, listOn ? checklistLines(list) : [], callNow && card.who === 'nexo');
     onClose();
   };
   return (
     <Sheet label="Add a task" onClose={onClose}>
-      <form className="sheet"
+      <form className="sheet qa-sheet"
         onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <div className="field">
           <Mirror text={text} tokens={parsed.tokens} />
           <label className="sr" htmlFor="add-text">New task</label>
-          <textarea id="add-text" className="add-input" autoFocus rows={1} placeholder="What needs doing? Try “call the office tomorrow 3pm”"
-            value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} enterKeyHint="enter" onKeyDown={(e) => onEnterSend(e, () => submit())} />
+          <textarea id="add-text" className="add-input" autoFocus rows={1} placeholder="What needs doing? Try “call the office tomorrow 3 to 4pm”"
+            value={text} onChange={(e) => type(e.target.value)} onPaste={onPaste} enterKeyHint="enter" onKeyDown={(e) => onEnterSend(e, () => submit())} />
         </div>
-        <div className="chips">
-          <span className={`chip ${due ? 'on' : ''}`}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>
-            {due ? dueText({ id: 'x', status: 'open', for: 'you', due }, now) : 'Today'}
-          </span>
-        </div>
-        <div className="seg" role="group" aria-label="Priority">
-          {([['high', 'Now'], ['normal', 'Soon'], ['low', 'Whenever']] as const).map(([v, label]) => (
-            <button type="button" key={v} aria-pressed={prio === v} onClick={() => setPrio(v)}>{label}</button>
-          ))}
-        </div>
+        <AddChips text={text} parsed={parsed} card={card} hand={hand} off={off} now={now} day={day} places={places} onHand={setHand} onOff={setOff} />
+        {clash.length > 0 ? <ul className="qa-clash" role="status">{clash.slice(0, 3).map((c) => <li key={c}>{c}</li>)}</ul> : null}
         {listOn ? (
           <div className="add-list">
             <label className="sr" htmlFor="add-list">Checklist, one item per line</label>
@@ -127,11 +126,11 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', 
         </div>
         {msg ? <p className="mut" role="status">{msg}</p> : null}
         <div className="sheet-foot">
-          <button type="button" className="chip-btn" onClick={() => setForWho(forWho === 'you' ? 'nexo' : 'you')}>
-            For {forWho === 'you' ? 'me' : 'Nexo'}
+          <button type="button" className="chip-btn" onClick={() => { setHand({ ...hand, who: card.who === 'you' ? 'nexo' : 'you' }); if (parsed.who) setOff(turnOff(['who'], text, parsed, off)); }}>
+            For {card.who === 'you' ? 'me' : 'Nexo'}
           </button>
-          {forWho === 'nexo' ? <button type="button" className="chip-btn call-now" disabled={!parsed.title && files.length === 0} onClick={() => submit(true)}>Add and call Nexo</button> : null}
-          <button type="submit" className="send" aria-label="Add task" disabled={!parsed.title && files.length === 0}>
+          {card.who === 'nexo' ? <button type="button" className="chip-btn call-now" disabled={!card.title && files.length === 0} onClick={() => submit(true)}>Add and call Nexo</button> : null}
+          <button type="submit" className="send" aria-label="Add task" disabled={!card.title && files.length === 0}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           </button>
         </div>

@@ -3,6 +3,7 @@ import { arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDoc
 import type { OutboxInfo } from './outbox';
 import { db } from './firebase';
 import { checklistLines } from './checklistlines';
+import type { NewCard } from './addmodel';
 import type { Ask, AskMode } from './asklogic';
 import type { DraftAttachment, Alloc, Market, Receipt, Card, CardCall, CardFile, Draft, Entry, NexoStatus, Memo, Relay, Resource, TodayInfo } from './types';
 import { todayYmd } from './urgency';
@@ -201,23 +202,25 @@ export function newCardId(now = new Date()): string {
  * one made without a date lands on today; the entry count and last entry are
  * written with it so a list never needs the entries subcollection.
  */
-export function addCard(uid: string, text: string, forWho: 'you' | 'nexo', due?: string | null, prio: 'high' | 'normal' | 'low' = 'normal', cardId?: string, lines: string[] = [], callNow = false): Promise<void> {
+export function addCard(uid: string, c: NewCard, cardId?: string, lines: string[] = [], callNow = false): Promise<void> {
+  const { title, text, who: forWho, prio } = c;
   const now = new Date();
   const ts = now.toISOString();
   const id = cardId ?? newCardId(now);
   const entryId = String(now.getTime());
   const entry = { by: 'eduardo', text, ts };
-  const when = due ?? todayYmd(now);
+  const when = c.due ?? todayYmd(now);
+  const extra = { title, ...(c.dueEnd && c.due ? { dueEnd: c.dueEnd } : {}), ...(c.place ? { place: c.place } : {}) };
   const batch = writeBatch(db);
   // A checklist typed with the card travels with the add intent, so no later intent can arrive before the card exists.
   const items = checklistLines(lines).map((t, i) => ({ id: `it${now.getTime().toString(36)}${i}`, text: t, done: false }));
   batch.set(doc(db, ...root(uid), 'cards', id), {
     // No type on a card for Nexo: it is a request, not a task of his (nmxys85cnyod), and cardTags shows NEXO.
-    status: 'open', for: forWho, ...(forWho === 'you' ? { type: 'TASK' } : {}), title: text, due: when, ts, prio,
+    status: 'open', for: forWho, ...(forWho === 'you' ? { type: 'TASK' } : {}), ...extra, due: when, ts, prio,
     entryCount: 1, last: entry, hasEntries: true, ...(items.length ? { items } : {}),
   });
   batch.set(doc(db, ...root(uid), 'cards', id, 'entries', entryId), entry);
-  intent(batch, uid, { type: 'add', cardId: id, text, for: forWho, due: when, ts, entryId, prio, ...(items.length ? { items: items.map(({ id: iid, text: t }) => ({ id: iid, text: t })) } : {}) });
+  intent(batch, uid, { type: 'add', cardId: id, text, ...extra, for: forWho, due: when, ts, entryId, prio, ...(items.length ? { items: items.map(({ id: iid, text: t }) => ({ id: iid, text: t })) } : {}) });
   // "Add and call Nexo": first a lane wake, answered minutes later out of sight. His words on nmxv45763aba: "when I
   // click add and call nexo it should open the new card and show as nexo responds me". So it writes the same call
   // document as the in-card button, answered at once by the responder on his PC and shown live in the thread the

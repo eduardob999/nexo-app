@@ -1,7 +1,7 @@
 declare const __APP_VERSION__: string | undefined;
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
-import { AddSheet } from './AddSheet';
+import type { NewCard } from './addmodel';
 import type { WakeDoc } from './alarm';
 import type { SleepRec } from './sleepmodel';
 import { warmDrive } from './drive';
@@ -64,6 +64,9 @@ function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): Co
     }
   });
 }
+/** Loaded while Today is idle (below), so a tap on + does not wait for it. */
+const loadAddSheet = () => import('./AddSheet').then((m) => m.AddSheet);
+const AddSheet = lazyScreen(loadAddSheet);
 const FudeModule = lazyScreen(() => import('./modules/fude').then((m) => m.FudeModule));
 const FudeCardWidget = lazyScreen(() => import('./modules/fude/CardWidget').then((m) => m.FudeCardWidget));
 const KajiModule = lazyScreen(() => import('./modules/kaji').then((m) => m.KajiModule));
@@ -353,7 +356,7 @@ function OwnerApp() {
     window.addEventListener(FIND_EVENT, open);
     window.addEventListener('keydown', onKey);
     // Fetched once the first screen is up, so the first press opens it at once.
-    const warm = window.setTimeout(() => { void loadFind().catch(() => {}); void loadUpcoming().catch(() => {}); }, 4000);
+    const warm = window.setTimeout(() => { void loadAddSheet().catch(() => {}); void loadFind().catch(() => {}); void loadUpcoming().catch(() => {}); }, 4000);
     return () => { window.removeEventListener(FIND_EVENT, open); window.removeEventListener('keydown', onKey); window.clearTimeout(warm); };
   }, [signedIn]);
   useEffect(() => {
@@ -429,7 +432,13 @@ function OwnerApp() {
           settings, onSettings: changeSettings }} />
     </Suspense>
   ) : null;
-  const addSheet = adding ? <AddSheet initialText={addText} day={addDay} onClose={() => { setAdding(false); setAddText(''); setAddDay(undefined); }} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).catch(() => flash('Card not saved', 'warn')); void uploadNewCardFiles(user.uid, id, files); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null;
+  const saveNew = (c: NewCard, files: File[], lines: string[], callNow: boolean) => {
+    const id = newCardId();
+    void addCard(user.uid, c, id, lines, callNow).catch(() => flash('Card not saved', 'warn'));
+    void uploadNewCardFiles(user.uid, id, files);
+    if (callNow) window.location.hash = `#/card/${id}`;
+  };
+  const addSheet = adding ? <Suspense fallback={null}><AddSheet cards={cards} initialText={addText} day={addDay} onClose={() => { setAdding(false); setAddText(''); setAddDay(undefined); }} onAdd={saveNew} /></Suspense> : null;
   // Messages, the search and the Add sheet sit beside the screen, not in it, so a change of screen does not take them away.
   const shell = (screen: ReactNode) => <><ToastHost />{screen}{addSheet}{findSheet}{moving ? <Suspense fallback={null}><LaterSheet card={moving} now={new Date()} onMove={(due) => move(moving, due)} onClose={() => setMoving(null)} /></Suspense> : null}</>;
 
@@ -561,7 +570,7 @@ function OwnerApp() {
             })();
           }} /></Suspense>
       ) : null}
-      {addingShared ? <AddSheet initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={(t, w, due, pr, files, lines, callNow) => { const id = newCardId(); void addCard(user.uid, t, w, due, pr, id, lines, callNow).catch(() => flash('Card not saved', 'warn')); void uploadNewCardFiles(user.uid, id, files); if (callNow) window.location.hash = `#/card/${id}`; }} /> : null}
+      {addingShared ? <Suspense fallback={null}><AddSheet cards={cards} initialFiles={addingShared.files} initialText={addingShared.text} onClose={() => setAddingShared(null)} onAdd={saveNew} /></Suspense> : null}
       {confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard"
         onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}
     </>,

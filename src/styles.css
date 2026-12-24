@@ -1342,3 +1342,37 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .mo-colname { font-size: 13px; padding-top: 6px; text-align: center; } .mo-colname small { display: block; min-height: 16px; font-size: 12px; color: var(--muted); }
 .mo-sheet p { margin: 0; } .mo-total { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--edge); } .mo-total b { font-size: 24px; } .mo-entries li { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); } .mo-entries li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .mo-entries small { display: block; color: var(--muted); font-size: 13px; } .mo-entries details { flex-basis: 100%; }
 @media (forced-colors: active) { .mo-track i.now, .mo-colbox i.now, .k.now, .mo-dot.now { background: Highlight; } .mo-track i.then, .mo-colbox i.then, .k.then, .mo-dot.then { background: GrayText; } }
+
+/* quick add: what was read in the sentence, as chips */
+.mirror .m-place { background: var(--prep-tint); color: var(--prep); }
+.mirror .m-prio { background: var(--now-tint); color: var(--now); }
+.mirror .m-who { background: var(--accent-tint); color: var(--accent); }
+.qa-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* With the keyboard up there is room for one line of chips, which slides; the buttons stay in reach. */
+[data-keyboard='open'] .qa-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; }
+[data-keyboard='open'] .qa-chips .qa-chip { flex: none; max-width: 80%; }
+.qa-sheet .sheet-foot { position: sticky; bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); z-index: 1; margin: 0 -20px calc(-1 * (24px + env(safe-area-inset-bottom))); padding: 14px 20px calc(24px + env(safe-area-inset-bottom)); background: var(--surface); }
+[data-keyboard='open'] .qa-sheet { gap: 10px; }
+[data-keyboard='open'] .qa-sheet .sheet-foot { padding-top: 8px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+[data-keyboard='open'] .qa-sheet .mirror { min-height: 0; }
+.qa-chip { --c: var(--muted); --t: transparent; display: inline-flex; max-width: 100%; min-width: 0; border-radius: 22px; background: var(--t); color: var(--c); box-shadow: inset 0 0 0 1px var(--edge); }
+.qa-chip.on { --c: var(--today); --t: var(--today-tint); box-shadow: none; }
+.qa-chip.qa-place.on { --c: var(--prep); --t: var(--prep-tint); }
+.qa-chip.qa-prio.low { --c: var(--ink); --t: var(--chip); }
+.qa-chip.qa-prio.on:not(.low) { --c: var(--now); --t: var(--now-tint); }
+.qa-main { display: inline-flex; align-items: center; gap: 5px; min-width: 44px; height: 44px; padding: 0 11px 0 9px; border: 0; border-radius: 22px; background: transparent; color: inherit; font: 600 14px var(--sans); font-variant-numeric: tabular-nums; }
+.qa-chip.on .qa-main { padding-right: 0; min-width: 0; }
+.qa-main svg { flex: none; }
+.qa-main[aria-expanded='true'] .qa-text { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.qa-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.qa-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 22px; background: transparent; color: inherit; }
+.qa-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; padding: 12px; border-radius: 16px; background: var(--bg); }
+.qa-pick { max-width: 100%; min-width: 44px; height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 15px var(--sans); }
+.qa-pick .qa-text { display: block; }
+.qa-pick[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.qa-lengths { display: flex; flex-wrap: wrap; gap: 8px; }
+.qa-date { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.qa-date input, .qa-input { height: 44px; min-width: 0; padding: 0 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 16px var(--sans); }
+.qa-input { flex: 1 1 100%; }
+.qa-clash { margin: 0; padding: 10px 14px; list-style: none; display: grid; gap: 4px; border-radius: 12px; border-left: var(--eco-edge) solid var(--now); background: var(--now-tint); color: var(--now); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .sheet .draft-more .chip-btn.small { height: 44px; } .sheet .draft-more label.chip-btn { display: inline-flex; align-items: center; } }

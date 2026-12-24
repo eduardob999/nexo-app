@@ -1,35 +1,222 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuickAdd } from './parse';
+import { dueOf, parseQuickAdd, tokenKey } from './parse';
 
 // Mon 2 Nov 2026, noon
 const now = new Date(2026, 10, 2, 12, 0, 0);
+const p = (t: string, off: string[] = [], places: string[] = []) => parseQuickAdd(t, now, { off, places });
+/** day, start, end, place, prio, title */
+type Row = [text: string, date: string | null, time: string | null, end: string | null, place: string | null, title: string];
+const check = (rows: Row[]) => it.each(rows)('%s', (text, date, time, end, place, title) => {
+  const r = p(text);
+  expect({ date: r.date, time: r.time, end: r.end, place: r.place, title: r.title }).toEqual({ date, time, end, place, title });
+});
 
-describe('parseQuickAdd', () => {
+describe('what it already read', () => {
   it('leaves plain text alone', () => {
-    const p = parseQuickAdd('Buy milk', now);
-    expect(p).toEqual({ title: 'Buy milk', due: null, tokens: [] });
+    expect(p('Buy milk')).toEqual({ title: 'Buy milk', date: null, time: null, end: null, place: null, prio: null, who: null, due: null, tokens: [] });
   });
   it('reads tomorrow as a date-only due', () => {
-    const p = parseQuickAdd('Call the office tomorrow', now);
-    expect(p.due).toBe('2026-11-03');
-    expect(p.title).toBe('Call the office');
+    expect(p('Call the office tomorrow').due).toBe('2026-11-03');
+    expect(p('Call the office tomorrow').title).toBe('Call the office');
   });
   it('reads a weekday and a clock time', () => {
-    const p = parseQuickAdd('Submit report by fri 4 pm', now);
-    expect(p.due?.startsWith('2026-11-06T16:00:00')).toBe(true);
-    expect(p.title).toBe('Submit report');
-    expect(p.tokens.map((t) => t.kind)).toEqual(['date', 'time']);
+    const r = p('Submit report by fri 4 pm');
+    expect(r.due?.startsWith('2026-11-06T16:00:00')).toBe(true);
+    expect(r.title).toBe('Submit report');
+    expect(r.tokens.map((t) => t.kind)).toEqual(['date', 'time']);
   });
-  it('picks the next week for the same weekday', () => {
-    expect(parseQuickAdd('Gym monday', now).due).toBe('2026-11-09');
-  });
+  it('picks the next week for the same weekday', () => { expect(p('Gym monday').due).toBe('2026-11-09'); });
   it('reads in N days and 24 hour times', () => {
-    expect(parseQuickAdd('Check in 3 days', now).due).toBe('2026-11-05');
-    expect(parseQuickAdd('Seminar today 15:00', now).due?.startsWith('2026-11-02T15:00')).toBe(true);
+    expect(p('Check in 3 days').due).toBe('2026-11-05');
+    expect(p('Seminar today 15:00').due?.startsWith('2026-11-02T15:00')).toBe(true);
   });
   it('does not treat a bare number as a time', () => {
-    const p = parseQuickAdd('Pay 5 euros', now);
-    expect(p.due).toBeNull();
-    expect(p.title).toBe('Pay 5 euros');
+    expect(p('Pay 5 euros').due).toBeNull();
+    expect(p('Pay 5 euros').title).toBe('Pay 5 euros');
+  });
+});
+
+describe('English', () => {
+  check([
+    ['Dentist 12 Jan', '2027-01-12', null, null, null, 'Dentist'],
+    ['Dentist Jan 12 at 3pm', '2027-01-12', '15:00', null, null, 'Dentist'],
+    ['Talk on January 12th, 2028', '2028-01-12', null, null, null, 'Talk'],
+    ['Pay rent by the 25th of December', '2026-12-25', null, null, null, 'Pay rent'],
+    ['Visit Fri 8 Jan 10:00', '2027-01-08', '10:00', null, null, 'Visit'],
+    ['Dentist 1/12 15:00', '2027-01-12', '15:00', null, null, 'Dentist'],
+    ['Dentist 2027-01-12', '2027-01-12', null, null, null, 'Dentist'],
+    ['Party 25/12', '2026-12-25', null, null, null, 'Party'],
+    ['Meeting tomorrow 15:00-16:30', '2026-11-03', '15:00', '16:30', null, 'Meeting'],
+    ['Meeting tomorrow 3 to 4pm', '2026-11-03', '15:00', '16:00', null, 'Meeting'],
+    ['Meeting from 3pm to 4:30pm on Thursday', '2026-11-05', '15:00', '16:30', null, 'Meeting'],
+    ['Lunch 11 to 1pm', null, '11:00', '13:00', null, 'Lunch'],
+    ['Lunch 11am to 1', null, '11:00', '13:00', null, 'Lunch'],
+    ['Call between 2 and 3pm friday', '2026-11-06', '14:00', '15:00', null, 'Call'],
+    ['Shift sat 22:00-01:00', '2026-11-07', '22:00', '01:00', null, 'Shift'],
+    ['Nap tomorrow 3pm for 45 min', '2026-11-03', '15:00', '15:45', null, 'Nap'],
+    ['Lesson 18:00 for 1.5 hours', null, '18:00', '19:30', null, 'Lesson'],
+    ['Lesson 18:00 for an hour and a half', null, '18:00', '19:30', null, 'Lesson'],
+    ['Lesson 18:00 for 1h30', null, '18:00', '19:30', null, 'Lesson'],
+    ['Call Ana at 3 tomorrow', '2026-11-03', '15:00', null, null, 'Call Ana'],
+    ['Dinner tonight at 8', '2026-11-02', '20:00', null, null, 'Dinner'],
+    ['Lunch at noon with Ana', null, '12:00', null, null, 'Lunch with Ana'],
+    ['Call day after tomorrow', '2026-11-04', null, null, null, 'Call'],
+    ['Review next week', '2026-11-09', null, null, null, 'Review'],
+    ['Check in 2 weeks', '2026-11-16', null, null, null, 'Check'],
+    ['Meeting at Kyoto Station tomorrow 5pm', '2026-11-03', '17:00', null, 'Kyoto Station', 'Meeting'],
+    ['Coffee @Blue Door tomorrow', '2026-11-03', null, null, 'Blue Door', 'Coffee'],
+    ['Coffee @"the blue door" 3pm', null, '15:00', null, 'the blue door', 'Coffee'],
+    ['Print the form at the lab tomorrow', '2026-11-03', null, null, 'lab', 'Print the form'],
+    ['Lunch at Green Leaf with Ana 12:30', null, '12:30', null, 'Green Leaf', 'Lunch with Ana'],
+  ]);
+});
+
+describe('Spanish', () => {
+  check([
+    ['Llamar al banco mañana', '2026-11-03', null, null, null, 'Llamar al banco'],
+    ['Pagar la luz hoy', '2026-11-02', null, null, null, 'Pagar la luz'],
+    ['Dentista el viernes a las 3', '2026-11-06', '15:00', null, null, 'Dentista'],
+    ['Dentista viernes 15:30', '2026-11-06', '15:30', null, null, 'Dentista'],
+    ['Entregar para el miércoles', '2026-11-04', null, null, null, 'Entregar'],
+    ['Entregar antes del miercoles', '2026-11-04', null, null, null, 'Entregar'],
+    ['Cena pasado mañana a las 8 de la noche', '2026-11-04', '20:00', null, null, 'Cena'],
+    ['Reunión de 3 a 4 de la tarde mañana', '2026-11-03', '15:00', '16:00', null, 'Reunión'],
+    ['Reunión de 15:00 a 16:30 el 12 de enero', '2027-01-12', '15:00', '16:30', null, 'Reunión'],
+    ['Reunión a las 3 y media por 45 minutos', null, '15:30', '16:15', null, 'Reunión'],
+    ['Clase a las 10 menos cuarto', '2026-11-03', '09:45', null, null, 'Clase'].slice(0, 6) as Row,
+    ['Revisar en 3 días', '2026-11-05', null, null, null, 'Revisar'],
+    ['Revisar la próxima semana', '2026-11-09', null, null, null, 'Revisar'],
+    ['Comprar pan el sábado que viene', '2026-11-07', null, null, null, 'Comprar pan'],
+    ['Estudiar en la biblioteca mañana', '2026-11-03', null, null, 'biblioteca', 'Estudiar'],
+    ['Cena en Kioto el sábado', '2026-11-07', null, null, 'Kioto', 'Cena'],
+    ['Almuerzo al mediodía', null, '12:00', null, null, 'Almuerzo'],
+  ].map((r) => (r[0] === 'Clase a las 10 menos cuarto' ? ['Clase a las 10 menos cuarto', null, '09:45', null, null, 'Clase'] : r)) as Row[]);
+});
+
+describe('Japanese', () => {
+  check([
+    ['明日銀行に電話', '2026-11-03', null, null, null, '銀行に電話'],
+    ['今日の15時に会議', '2026-11-02', '15:00', null, null, '会議'],
+    ['明後日 15時半 歯医者', '2026-11-04', '15:30', null, null, '歯医者'],
+    ['12月3日に発表', '2026-12-03', null, null, null, '発表'],
+    ['12月3日(木)10:00 発表', '2026-12-03', '10:00', null, null, '発表'],
+    ['2027年1月5日 発表', '2027-01-05', null, null, null, '発表'],
+    ['レポート 金曜まで', '2026-11-06', null, null, null, 'レポート'],
+    ['レポートを金曜日までに出す', '2026-11-06', null, null, null, 'レポートを出す'],
+    ['来週 美容院', '2026-11-09', null, null, null, '美容院'],
+    ['来週の金曜日に会議', '2026-11-13', null, null, null, '会議'],
+    ['会議 明日午後3時から4時', '2026-11-03', '15:00', '16:00', null, '会議'],
+    ['会議 15時〜16時半', null, '15:00', '16:30', null, '会議'],
+    ['会議 明日10時から2時間', '2026-11-03', '10:00', '12:00', null, '会議'],
+    ['明日京都駅で待ち合わせ', '2026-11-03', null, null, '京都駅', '待ち合わせ'],
+    ['1/12 15:00 歯医者', '2027-01-12', '15:00', null, null, '歯医者'],
+    ['3日後に確認', '2026-11-05', null, null, null, '確認'],
+    ['今夜8時に電話', '2026-11-02', '20:00', null, null, '電話'],
+  ]);
+});
+
+describe('words that only look like a day, an hour or a place', () => {
+  it.each([
+    'Buy sun cream', 'Read chapter 3/10', 'Add 1/2 cup of sugar', 'Open 24/7', 'Score was 3-4', 'Buy 2 to 3 lemons', 'Look at Firefox',
+    'Escribir el informe en LaTeX', 'Hablar en español', 'Trabajar por la mañana', 'Write to ana@example.org', 'Wait for 45 min', '日曜大工の本を買う',
+    '2時間かかる', 'Book urgent care visit', 'Ask Nexo about the plan', 'Good at Maths', 'Cambiar de 3 a 4 sillas', 'Work at height rules', 'March with Ana', 'You may 3D print it',
+    'Meet at 3 different shops', 'Fix version 1.12.3', 'Send 100 copies', '3日間の旅行', 'Read a note for Nexo users', 'Set at Google Drive settings', 'Cut 3/4 inch board',
+  ])('%s', (text) => { const r = p(text); expect(r.tokens).toEqual([]); expect(r.title).toBe(text); });
+});
+
+describe('how soon and for whom', () => {
+  it.each([
+    ['Call the bank urgent', 'high', 'Call the bank'], ['Urgent: call the bank', 'high', 'call the bank'], ['Call the bank !1', 'high', 'Call the bank'],
+    ['Call the bank !3', 'low', 'Call the bank'], ['!2 Call the bank', 'normal', 'Call the bank'], ['Llamar al banco urgente', 'high', 'Llamar al banco'],
+    ['Llamar al banco sin prisa', 'low', 'Llamar al banco'], ['至急 銀行に電話', 'high', '銀行に電話'], ['Tidy the desk, not urgent', 'low', 'Tidy the desk'],
+  ])('%s', (text, prio, title) => { const r = p(text); expect(r.prio).toBe(prio); expect(r.title).toBe(title); });
+  it('hands a card to Nexo when it says so at either end', () => {
+    expect(p('Find a hotel in Nara for Nexo')).toMatchObject({ who: 'nexo', title: 'Find a hotel in Nara' });
+    expect(p('Para Nexo: buscar un hotel')).toMatchObject({ who: 'nexo', title: 'buscar un hotel' });
+    expect(p('Make a slide for Nexo in the talk')).toMatchObject({ who: null, title: 'Make a slide for Nexo in the talk' });
+  });
+});
+
+describe('two that could be the day', () => {
+  it('takes the one a word like "by" announces', () => {
+    expect(p('Prepare Monday slides by Friday')).toMatchObject({ date: '2026-11-06', title: 'Prepare Monday slides' });
+  });
+});
+
+describe('a name is read whole or not at all', () => {
+  it('never stops inside a word', () => {
+    expect(p('Friday slides at Blue Door monday 3pm')).toMatchObject({ place: 'Blue Door', time: '15:00' });
+    expect(p('Coffee at Blue Doorway things').place).toBeNull();
+    expect(p('Poster at South campus tomorrow')).toMatchObject({ place: 'South campus', title: 'Poster' });
+    expect(p('Visit at Museum of Glass and Ceramics on 12 Jan')).toMatchObject({ place: null, date: '2027-01-12' });
+    expect(p('Lunch at Green Leaf and call Ana')).toMatchObject({ place: 'Green Leaf', title: 'Lunch and call Ana' });
+  });
+});
+
+describe('turning a piece off', () => {
+  it('puts the words back and leaves the rest', () => {
+    const r = p('Report friday 3pm', [tokenKey('date', 'friday')]);
+    expect(r).toMatchObject({ date: null, time: '15:00', title: 'Report friday' });
+  });
+  it('lets the next candidate have its turn', () => {
+    expect(p('friday notes monday').date).toBe('2026-11-06');
+    expect(p('friday notes monday', [tokenKey('date', 'friday')])).toMatchObject({ date: '2026-11-09', title: 'friday notes' });
+  });
+  it('keeps a place off while its name grows', () => {
+    const off = [tokenKey('place', 'at Green')];
+    expect(p('Lunch at Green', off).place).toBeNull();
+    expect(p('Lunch at Green Leaf', off)).toMatchObject({ place: null, title: 'Lunch at Green Leaf' });
+  });
+  it('knows a piece whatever its case and spacing', () => { expect(tokenKey('date', 'Next  Friday')).toBe(tokenKey('date', 'next friday')); });
+});
+
+describe('places his cards already carry', () => {
+  it('are recognised without a capital', () => {
+    expect(p('Pick up keys at blue door studio tomorrow', [], ['Blue Door Studio'])).toMatchObject({ place: 'blue door studio', date: '2026-11-03', title: 'Pick up keys' });
+    expect(p('Cena en la casa azul', [], ['Casa Azul']).place).toBe('casa azul');
+  });
+  it('may hold any character', () => { expect(() => p('at x', [], ['Room (3) [b] + c/d', '*', 'https://example.org'])).not.toThrow(); });
+});
+
+describe('the day an hour falls on', () => {
+  it('is tomorrow once the hour is well past, and today when it is just gone', () => {
+    expect(p('Call at 9:00').due?.slice(0, 16)).toBe('2026-11-03T09:00');
+    expect(p('Call at 11:30').due?.slice(0, 16)).toBe('2026-11-02T11:30');
+    expect(dueOf('2026-11-02', '09:00', now)?.slice(0, 16)).toBe('2026-11-02T09:00');
+  });
+  it('is next year for a date already gone, and this year for today', () => {
+    expect(p('Trip 1 Nov').date).toBe('2027-11-01');
+    expect(p('Trip 2 Nov').date).toBe('2026-11-02');
+    expect(p('Trip 30 Feb').date).toBeNull();
+  });
+});
+
+describe('what always holds', () => {
+  const words = ['today', 'mañana', '金曜', '12 Jan', '15:00-16:30', '3pm', 'for 45 min', 'at Kyoto Station', '!1', 'for nexo', 'milk', '会議', 'en casa', '1/12', '(', '"', '@', '\n', '😀', '3', 'at', 'a las 3'];
+  it('is that every word is either in the title or marked', () => {
+    let seed = 7;
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    for (let i = 0; i < 3000; i += 1) {
+      const text = Array.from({ length: 1 + rnd(7) }, () => words[rnd(words.length)]).join(rnd(4) ? ' ' : '');
+      const r = p(text);
+      let left = ''; let at = 0;
+      for (const k of r.tokens) { expect(k.start).toBeGreaterThanOrEqual(at); expect(k.end).toBeGreaterThan(k.start); left += text.slice(at, k.start); at = k.end; }
+      left += text.slice(at);
+      const bare = (s: string) => s.replace(/[\s,、;:()（）–—-]+/g, '');
+      expect(bare(r.title)).toBe(bare(/[\p{L}\p{N}\p{S}]/u.test(left) ? left : text));
+      expect(r.time === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)).toBe(true);
+      expect(r.end === null || (r.time !== null && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.end))).toBe(true);
+    }
+  });
+  it('is that all turned off gives the text back', () => {
+    const text = 'Lunch at Green Leaf friday 3 to 4pm !1 for nexo';
+    let off: string[] = [];
+    for (let i = 0; i < 12; i += 1) { const r = p(text, off); if (!r.tokens.length) break; off = [...off, ...r.tokens.map((k) => tokenKey(k.kind, text.slice(k.start, k.end)))]; }
+    expect(p(text, off).title).toBe(text);
+  });
+  it('is quick on a long shared text', () => {
+    const t0 = performance.now();
+    for (let i = 0; i < 20; i += 1) p('Meeting at Kyoto Station on friday 3 to 4pm with notes '.repeat(200));
+    expect((performance.now() - t0) / 20).toBeLessThan(30);
   });
 });
