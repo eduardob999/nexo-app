@@ -5,11 +5,12 @@
  */
 import { enWords, englishWordTarget, parseJaBudget } from './lengths';
 import type { Budget } from './profiles';
+import type { Turn } from './talk';
 
 export type Stage = 'prepare' | 'dictate' | 'check' | 'submit';
 export const STAGES: { key: Stage; label: string }[] = [
   { key: 'prepare', label: 'Prepare' },
-  { key: 'dictate', label: 'Dictate' },
+  { key: 'dictate', label: 'Write' },
   { key: 'check', label: 'Check' },
   { key: 'submit', label: 'Submit' },
 ];
@@ -19,7 +20,9 @@ export type FixWhy = 'slip' | 'grammar' | 'fact';
 export interface Fix { from: string; to: string; why: FixWhy; note: string }
 export interface PieceOption { id: string; find: string; suggest: string; kind: 'idiom' | 'meaning' | 'clarity'; note: string; decision?: 'accept' | 'reject' }
 export interface FactFlag { claim: string; status: 'supported' | 'unconfirmed' | 'contradicted'; quote: string; note: string }
-export type PieceStatus = 'requested' | 'working' | 'ready' | 'error' | 'accepted' | 'discarded';
+export type PieceStatus = 'requested' | 'working' | 'ready' | 'error' | 'accepted' | 'discarded'
+  /** Its words went into the paragraph through Talk; kept so Undo can bring it back. */
+  | 'merged';
 export interface Piece {
   id: string;
   slot: string;
@@ -53,6 +56,12 @@ export interface Compose {
   keep?: string[];
   /** The paragraph open in the Dictate stage. */
   current?: string;
+  /** Talk is in use: a paragraph he has not touched counts with the draft's wording, because skipped means unchanged. */
+  talk?: boolean;
+  view?: 'talk' | 'para';
+  /** A paragraph as Talk or his own edit left it, by slot. Pieces accepted later in the Paragraph view follow it. */
+  yours?: Record<string, string>;
+  turns?: Record<string, Turn>;
   /** He went back to the old ten-step screen for this document. */
   off?: boolean;
 }
@@ -86,7 +95,7 @@ export function splitDraft(draft: string, id: () => string = () => newId('s')): 
 }
 
 export const piecesOf = (c: Compose | undefined, slot: string): Piece[] =>
-  Object.values(c?.pieces ?? {}).filter((p) => p.slot === slot && p.status !== 'discarded').sort((a, b) => a.order - b.order);
+  Object.values(c?.pieces ?? {}).filter((p) => p.slot === slot && p.status !== 'discarded' && p.status !== 'merged').sort((a, b) => a.order - b.order);
 
 export const acceptedOf = (c: Compose | undefined, slot: string): Piece[] => piecesOf(c, slot).filter((p) => p.status === 'accepted');
 
@@ -104,12 +113,17 @@ export function applyOptions(clean: string, options: PieceOption[] | undefined):
 /** What a piece contributes: his own edit when he made one, else the clean text with his accepted options. */
 export const pieceWords = (p: Piece): string => (p.text ?? applyOptions(p.clean ?? p.heard, p.options)).trim();
 
-/** A paragraph's new text: the accepted pieces in order. Empty when nothing is accepted and he did not keep the draft. */
+/** His own words for a paragraph, or '' while it still has the draft's. */
+export const ownText = (c: Compose | undefined, id: string): string =>
+  [(c?.yours?.[id] ?? '').trim(), ...acceptedOf(c, id).map(pieceWords)].filter(Boolean).join(' ');
+
+/** He said it, edited it, or said the draft is fine as it is. */
+export const isMine = (c: Compose | undefined, s: Slot): boolean => s.kind === 'heading' || !!ownText(c, s.id) || !!c?.keep?.includes(s.id);
+
+/** A paragraph's text in the report: his words, else the draft's when he kept it or works in Talk, else nothing. */
 export function slotText(c: Compose | undefined, s: Slot): string {
   if (s.kind === 'heading') return s.text;
-  const got = acceptedOf(c, s.id).map(pieceWords).filter(Boolean).join(' ');
-  if (got) return got;
-  return c?.keep?.includes(s.id) ? s.text : '';
+  return ownText(c, s.id) || (c?.talk || c?.keep?.includes(s.id) ? s.text : '');
 }
 
 /** The full text: headings and paragraphs, a blank line between. A paragraph with nothing yet is left out. */
@@ -132,7 +146,7 @@ export function composeProgress(c: Compose | undefined): ComposeProgress {
   const paras = (c?.slots ?? []).filter((s) => s.kind === 'para');
   const pieces = Object.values(c?.pieces ?? {});
   return {
-    done: paras.filter((s) => slotText(c, s).trim()).length,
+    done: paras.filter((s) => isMine(c, s)).length,
     total: paras.length,
     waiting: pieces.filter((p) => p.status === 'requested' || p.status === 'working').length,
     review: pieces.filter((p) => p.status === 'ready' || p.status === 'error').length,
@@ -142,7 +156,7 @@ export function composeProgress(c: Compose | undefined): ComposeProgress {
 /** The paragraph to open: the one he had open, else the first without his words yet, else the first. */
 export function currentSlot(c: Compose | undefined): Slot | undefined {
   const paras = (c?.slots ?? []).filter((s) => s.kind === 'para');
-  return paras.find((s) => s.id === c?.current) ?? paras.find((s) => !slotText(c, s).trim()) ?? paras[0];
+  return paras.find((s) => s.id === c?.current) ?? paras.find((s) => !isMine(c, s)) ?? paras[0];
 }
 
 /** The heading a paragraph sits under, for the label above it. */
@@ -243,7 +257,7 @@ export function localChecks(text: string, range?: { min?: number; max?: number }
   const rep = repeats(text);
   const lenOk = !range || ((range.min === undefined || words >= range.min) && (range.max === undefined || words <= range.max));
   return [
-    { key: 'dictated', label: notDictated ? `${notDictated} paragraph${notDictated === 1 ? '' : 's'} not dictated yet` : 'Every paragraph is in your words', ok: notDictated === 0, detail: [] },
+    { key: 'dictated', label: notDictated ? `${notDictated} paragraph${notDictated === 1 ? '' : 's'} still in the draft's wording` : 'Every paragraph is yours', ok: notDictated === 0, detail: [] },
     { key: 'length', label: `${words} words${range ? ` (aim ${range.min ?? 0}–${range.max ?? '…'})` : ''}`, ok: lenOk, detail: [] },
     { key: 'dashes', label: dashes.length ? `${dashes.length} dash${dashes.length === 1 ? '' : 'es'} used as punctuation` : 'No em dashes', ok: !dashes.length, detail: dashes },
     { key: 'abbr', label: abbr.length ? `${abbr.length} abbreviation${abbr.length === 1 ? '' : 's'} not defined` : 'Abbreviations defined', ok: !abbr.length, detail: abbr },

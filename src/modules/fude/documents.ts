@@ -56,6 +56,8 @@ export interface FudeDoc {
   flow?: Flow;
   /** Set on a v3 document: the composer (compose.ts) replaces the ten-step screen. `flow` still holds the context, research and submission. */
   compose?: Compose;
+  /** Messages waiting in the Talk view (compose.turns with status requested). */
+  talkRequest?: { status: 'requested' | 'working' | 'ready' | 'error'; at?: string };
   /** The helper is cleaning dictated pieces (compose.pieces with status requested). */
   cleanRequest?: { status: 'requested' | 'working' | 'ready' | 'error'; at?: string };
   /** Content the sources hold and the assignment asks for, missing from the text. */

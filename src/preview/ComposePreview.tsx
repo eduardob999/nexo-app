@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ComposeView, type ComposeApi } from '../modules/fude/Compose';
 import type { FlowApi } from '../modules/fude/Flow';
 import type { FudeDoc } from '../modules/fude/documents';
+import type { Turn } from '../modules/fude/talk';
 import { splitDraft, type Compose, type Piece, type Stage } from '../modules/fude/compose';
 
 const DRAFT = `1. Lecture Content
@@ -47,14 +48,36 @@ function fixture(stage: Stage): FudeDoc {
   } as FudeDoc;
 }
 
+/** Talk part-way: the first paragraph said, the second just placed, the others still the draft's. `state` picks what the last answer is. */
+function talking(state: string): FudeDoc {
+  const d = fixture('dictate');
+  const slots = splitDraft(DRAFT, (() => { let k = 0; return () => `s${++k}`; })());
+  const was = slots[2]?.text ?? '';
+  const now = 'The lecturer then compared X-ray crystallography with cryo-electron microscopy, where frozen samples are imaged using an electron beam, which makes it possible to examine particles without having to produce crystals.';
+  const placed: Turn = { id: 't2', order: 2, status: 'ready', at: '', slot: 's3', kind: 'passage', said: 'he then compared X-ray christallography with cryo electron microscopy where frozen samples are imaged using an electron beam which makes it possible to examine particles without having to produce crystals',
+    reply: 'Your version is in paragraph 2. The definition of cryo-EM went with the draft, so write it out once if you use the short name later.', ask: '', flags: [],
+    changes: [{ op: 'set', slot: 's3', was, now, before: { yours: null, keep: false, pieces: [] }, fixes: [{ from: 'he then', to: 'The lecturer then', why: 'grammar', note: 'The teacher is "the lecturer".' }, { from: 'christallography', to: 'crystallography', why: 'slip', note: 'Misheard.' }, { from: 'beam which', to: 'beam, which', why: 'grammar', note: 'Comma.' }] }] };
+  const first: Turn = { id: 't1', order: 1, status: 'ready', at: '', slot: 's2', kind: 'passage', said: 'at the beginning the lecturer explained the history of virus research', reply: 'Paragraph 1 is yours.', ask: '', flags: [], changes: [] };
+  const offer: Turn = { id: 't3', order: 3, status: 'ready', at: '', slot: 's6', kind: 'question', said: 'my last paragraph is kinda bad don\'t you think?', reply: 'It is the weakest one. It says the lecture connects to your work but not how, so it could be about any research.', ask: 'What did you think about your own work during this lecture?', flags: [], suggest: { slot: 's6', text: 'The lecture showed how a structure can guide a design, which made me think about whether the properties I predict could be used the same way, to decide what to make next.' } };
+  const busy: Turn = { id: 't4', order: 3, status: 'working', at: '', slot: 's4', said: 'negative staining was presented as a quick way to check the particles before collecting data' };
+  const turns: Record<string, Turn> = state === 'new' ? {} : { t1: first, t2: placed, ...(state === 'offer' ? { t3: offer } : state === 'busy' ? { t4: busy } : {}) };
+  const compose: Compose = { v: 3, talk: true, stage: 'dictate', draft: DRAFT, slots, pieces: {}, keep: [], yours: state === 'new' ? {} : { s2: 'At the beginning, the lecturer explained the history of virus research.', s3: now }, turns, current: state === 'offer' ? 's6' : state === 'new' ? 's2' : 's4' };
+  return { ...d, compose, budget: { unit: 'words', max: 90 } } as FudeDoc;
+}
+
+/** The last stage of a Japanese report, with a version pasted. */
+const japanese = (): FudeDoc => { const d = talking('placed'); return { ...d, compose: { ...(d.compose as Compose), stage: 'submit' }, requirements: '全体で1,000字以内にまとめて述べてください。', translationDraft: '【講義内容】\n\n講師はまず、ウイルス研究の歴史について説明した。\n\n【考察・感想】\n\n構造が設計を導くという点が印象に残った。', translationRequest: { status: 'ready', text: 'x', items: [] }, flow: { ...d.flow, lectureLanguage: 'ja', skipTranslation: false } } as FudeDoc; };
+
 /** A report just opened: a request that asks for his own view, sources ticked, no draft. It should open Sources, not the draft. */
 const fresh = (): FudeDoc => { const d = fixture('prepare'); return { ...d, text: '', compose: { v: 3, stage: 'prepare' }, requirements: 'Summarise the lecture and write your own thoughts, 1,000 characters or fewer.' }; };
 
-export function ComposePreview({ stage, blank }: { stage: Stage; blank?: boolean }) {
-  const [doc, setDoc] = useState<FudeDoc>(() => (blank ? fresh() : fixture(stage)));
+export function ComposePreview({ stage, blank, talk }: { stage: Stage; blank?: boolean; talk?: string }) {
+  const [doc, setDoc] = useState<FudeDoc>(() => (talk === 'ja' ? japanese() : talk ? talking(talk) : blank ? fresh() : fixture(stage)));
   const put = (f: (c: Compose) => Compose) => setDoc((d) => ({ ...d, compose: f(d.compose as Compose) }));
   const capi: ComposeApi = {
-    save: (_d, patch) => put((c) => { const x = { ...c } as Record<string, unknown>; for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete x[k]; else x[k] = v; } return x as unknown as Compose; }),
+    save: (_d, patch) => put((c) => { const x = { ...c } as Record<string, unknown>; for (const [k, v] of Object.entries(patch)) { const path = k.split('.'); let at = x; for (const p of path.slice(0, -1)) { at[p] = { ...(at[p] as object) }; at = at[p] as Record<string, unknown>; } const end = path[path.length - 1] as string; if (v === undefined) delete at[end]; else at[end] = v; } return x as unknown as Compose; }),
+    sendTurn: (_d, t) => put((c) => ({ ...c, turns: { ...(c.turns ?? {}), [t.id]: t } })),
+    askTranslation: () => {}, clearTranslation: () => {}, saveJa: (_d, ja) => setDoc((d) => ({ ...d, translationDraft: ja })), checkJa: () => {}, clearCheckJa: () => {},
     addPiece: (_d, p) => put((c) => ({ ...c, current: p.slot, pieces: { ...(c.pieces ?? {}), [p.id]: p } })),
     patchPiece: (_d, pid, patch) => put((c) => { const old = c.pieces?.[pid]; if (!old) return c; const x = { ...old } as Record<string, unknown>; for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete x[k]; else x[k] = v; } return { ...c, pieces: { ...(c.pieces ?? {}), [pid]: x as unknown as Piece } }; }),
     setText: (_d, text) => setDoc((d) => ({ ...d, text })),

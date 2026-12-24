@@ -276,7 +276,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   if (which.startsWith('fude-compose-')) {
     const st = which.slice('fude-compose-'.length);
-    return <ComposePreview key={st} blank={st === 'fresh'} stage={(['prepare', 'dictate', 'check', 'submit'].includes(st) ? st : st === 'fresh' ? 'prepare' : 'dictate') as 'dictate'} />;
+    return <ComposePreview key={st} {...(st.startsWith('talk-') ? { talk: st.slice(5) } : {})} blank={st === 'fresh'} stage={(['prepare', 'dictate', 'check', 'submit'].includes(st) ? st : st === 'fresh' ? 'prepare' : 'dictate') as 'dictate'} />;
   }
   if (which.startsWith('fude-flow-')) {
     // fude-flow-<step>: the assignment flow at that step, with the fixtures of a half-finished 小林 report.

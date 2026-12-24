@@ -12,15 +12,25 @@ import { AnswerStep, ContextStep, PromptStep, RequestStep, SourcesBox, type Flow
 import { STATUS_LABEL } from './assignment';
 import {
   acceptedOf, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, localChecks, newId, OPTION_LABEL, piecesOf,
-  pieceWords, slotText, splitDraft, STAGES, WHY_LABEL, wordRange, type Compose, type Piece, type PieceOption, type PiecePatch, type Slot, type Stage,
-  prepareSection,
+  pieceWords, splitDraft, STAGES, WHY_LABEL, wordRange, type Compose, type Piece, type PieceOption, type PiecePatch, type Slot, type Stage,
+  prepareSection, isMine, ownText,
 } from './compose';
+import { TalkView } from './Talk';
+import type { Turn } from './talk';
+import { Submit } from './Submit';
 import { missingOwnInput } from './flow';
 import { enWords } from './lengths';
 
 /** What the composer needs from the module, on top of the flow's own calls. */
 export interface ComposeApi {
   save: (doc: FudeDoc, patch: Record<string, unknown>) => void;
+  /** A message in Talk; also how a failed one is sent again. */
+  sendTurn: (doc: FudeDoc, turn: Turn) => void;
+  askTranslation: (doc: FudeDoc, text: string) => void;
+  clearTranslation: (doc: FudeDoc) => void;
+  saveJa: (doc: FudeDoc, ja: string) => void;
+  checkJa: (doc: FudeDoc, en: string, ja: string) => void;
+  clearCheckJa: (doc: FudeDoc) => void;
   addPiece: (doc: FudeDoc, piece: Piece) => void;
   patchPiece: (doc: FudeDoc, pid: string, patch: PiecePatch, clean?: boolean) => void;
   setText: (doc: FudeDoc, text: string) => void;
@@ -90,7 +100,7 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
   const own = missingOwnInput(doc).length;
   // Decided once on opening, so a section does not close under him while he is typing in it.
   const [first] = useState(() => prepareSection({ hasDraft: started || !!draft.trim(), hasRequest, sources: ctx, ownMissing: own }));
-  const start = () => { capi.save(doc, { draft, slots: splitDraft(draft), pieces: {}, keep: [], current: undefined, stage: 'dictate' }); onStart(); };
+  const start = () => { capi.save(doc, { draft, slots: splitDraft(draft), pieces: {}, yours: {}, turns: {}, keep: [], current: undefined, talk: true, stage: 'dictate' }); onStart(); };
   return (
     <div className="cmp-prep">
       <details className="panel cmp-sec" open={first === 1 || undefined}>
@@ -112,15 +122,15 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
         <div className="cmp-open">
         <details className="cmp-inner"><summary>Draft prompt to paste into a model</summary><PromptStep doc={doc} api={api} kind="draft" /></details>
         <textarea id="cmp-draft" className="hw-answer cmp-draft" rows={12} autoCorrect="off" value={draft} readOnly={started}
-          placeholder="Paste the first draft here, headings included. You will read it paragraph by paragraph and dictate your own version."
+          placeholder="Paste the first draft here, headings included. You will put it in your own words by talking."
           onChange={(e) => box.change(e.target.value)} onBlur={box.blur} />
         <div className="fude-tool-actions">
           <span className="fude-tool-count">{enWords(draft)} words · {splitDraft(draft).filter((s) => s.kind === 'para').length} paragraphs</span>
           {started
-            ? <ConfirmButton className="tool-chip" label="Start over from a new draft" armedLabel="Tap again: drops what you dictated" onConfirm={() => capi.save(doc, { slots: [], pieces: {}, keep: [], current: undefined })} />
-            : <button type="button" className="flow-primary" disabled={!draft.trim()} onClick={start}>Start dictating</button>}
+            ? <ConfirmButton className="tool-chip" label="Start over from a new draft" armedLabel="Tap again: drops what you dictated" onConfirm={() => capi.save(doc, { slots: [], pieces: {}, yours: {}, turns: {}, keep: [], current: undefined })} />
+            : <button type="button" className="flow-primary" disabled={!draft.trim()} onClick={start}>Put it in your words</button>}
         </div>
-        {started ? <p className="mut">Dictation has started, so the draft is fixed. To add a paragraph the draft lacks, use “New paragraph” in Dictate.</p> : null}
+        {started ? <p className="mut">Dictation has started, so the draft is fixed. Change it in Write.</p> : null}
         </div>
       </details>
     </div>
@@ -130,19 +140,22 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
 // ---- Dictate -----------------------------------------------------------------------------------------------------
 function Dictate({ doc, capi, onCheck }: { doc: FudeDoc; capi: ComposeApi; onCheck: () => void }) {
   const c = doc.compose as Compose;
-  const [view, setView] = useState<'para' | 'all'>('para');
+  // A report already submitted before Talk existed opens as it was; everything else opens in Talk.
+  const view = c.view ?? (doc.flow?.submittedAt && !c.talk ? 'para' : 'talk');
+  const setView = (v: 'talk' | 'para') => capi.save(doc, { view: v });
+  useEffect(() => { if (view === 'talk' && !c.talk) capi.save(doc, { talk: true }); }, [view, c.talk]); // eslint-disable-line react-hooks/exhaustive-deps
   const paras = (c.slots ?? []).filter((s) => s.kind === 'para');
   const slot = currentSlot(c);
-  const open = (s: Slot) => { capi.save(doc, { current: s.id }); setView('para'); window.scrollTo(0, 0); };
+  const open = (s: Slot) => { capi.save(doc, { current: s.id }); window.scrollTo(0, 0); };
   const prog = composeProgress(c);
   return (
     <>
       <div className="cmp-viewbar" role="group" aria-label="View">
+        <button type="button" className={`tool-chip${view === 'talk' ? ' on' : ''}`} aria-pressed={view === 'talk'} onClick={() => setView('talk')}>Talk</button>
         <button type="button" className={`tool-chip${view === 'para' ? ' on' : ''}`} aria-pressed={view === 'para'} onClick={() => setView('para')}>Paragraph</button>
-        <button type="button" className={`tool-chip${view === 'all' ? ' on' : ''}`} aria-pressed={view === 'all'} onClick={() => setView('all')}>Whole text</button>
-        <span className="fude-tool-count">{prog.done} of {prog.total} in your words{prog.waiting ? ` · ${prog.waiting} cleaning` : ''}</span>
+        {prog.waiting ? <span className="fude-tool-count">{prog.waiting} cleaning</span> : null}
       </div>
-      {view === 'all' ? <Overview doc={doc} onOpen={open} onCheck={onCheck} /> : slot ? <ParagraphView key={slot.id} doc={doc} capi={capi} slot={slot} index={paras.indexOf(slot)} total={paras.length} onOpen={open} onCheck={onCheck} /> : null}
+      {view === 'talk' ? <TalkView doc={doc} capi={capi} onCheck={onCheck} /> : slot ? <ParagraphView key={slot.id} doc={doc} capi={capi} slot={slot} index={paras.indexOf(slot)} total={paras.length} onOpen={open} onCheck={onCheck} /> : null}
     </>
   );
 }
@@ -168,7 +181,7 @@ function ParagraphView({ doc, capi, slot, index, total, onOpen, onCheck }: { doc
   };
   const toggleKeep = () => capi.save(doc, { keep: kept ? (c.keep ?? []).filter((k) => k !== slot.id) : [...(c.keep ?? []), slot.id] });
   const addAfter = () => { const s: Slot = { id: newId('s'), kind: 'para', text: '' }; capi.save(doc, { slots: insertSlot(c.slots ?? [], slot.id, s), current: s.id }); };
-  const yours = slotText(c, slot);
+  const yours = isMine(c, slot);
   return (
     <>
       <div className="cmp-nav">
@@ -182,9 +195,10 @@ function ParagraphView({ doc, capi, slot, index, total, onOpen, onCheck }: { doc
       </section>
       <section className="panel cmp-card" aria-label="Your version">
         <span className="kicker">Your version</span>
+        {c.yours?.[slot.id] ? <p className="cmp-yours">{c.yours[slot.id]}</p> : null}
         {accepted.length ? (
           <p className="cmp-yours">{accepted.map((p) => <AcceptedPiece key={p.id} doc={doc} capi={capi} p={p} />)}</p>
-        ) : kept ? <p className="cmp-yours mut">Keeping the draft's wording for this paragraph.</p> : <p className="mut">Nothing yet. Read the draft, then dictate your version below, a sentence or a few at a time.</p>}
+        ) : c.yours?.[slot.id] ? null : kept ? <p className="cmp-yours mut">Keeping the draft's wording for this paragraph.</p> : <p className="mut">Nothing yet. Read the draft, then dictate your version below, a sentence or a few at a time.</p>}
         {live.map((p) => <PieceCard key={p.id} doc={doc} capi={capi} p={p} />)}
         <label className="cmp-input">
           <span className="sr">Dictate here</span>
@@ -197,7 +211,7 @@ function ParagraphView({ doc, capi, slot, index, total, onOpen, onCheck }: { doc
           <button type="button" className="flow-primary" disabled={!heard.trim()} onClick={send}>Clean</button>
         </div>
         <div className="fude-tool-actions cmp-small">
-          {!accepted.length && slot.text ? <button type="button" className={`tool-chip${kept ? ' on' : ''}`} aria-pressed={!!kept} onClick={toggleKeep}>Keep the draft wording</button> : null}
+          {!ownText(c, slot.id) && slot.text ? <button type="button" className={`tool-chip${kept ? ' on' : ''}`} aria-pressed={!!kept} onClick={toggleKeep}>Keep the draft wording</button> : null}
           <button type="button" className="tool-chip" onClick={addAfter}>New paragraph after this</button>
         </div>
       </section>
@@ -331,31 +345,10 @@ function PieceCard({ doc, capi, p }: { doc: FudeDoc; capi: ComposeApi; p: Piece 
   );
 }
 
-/** The whole text, paragraph by paragraph, each with the draft paragraph it replaces beside it. */
-function Overview({ doc, onOpen, onCheck }: { doc: FudeDoc; onOpen: (s: Slot) => void; onCheck: () => void }) {
-  const c = doc.compose as Compose;
-  return (
-    <section className="cmp-overview" aria-label="Whole text">
-      {(c.slots ?? []).map((s) => {
-        if (s.kind === 'heading') return <h2 key={s.id} className="cmp-h">{s.text}</h2>;
-        const yours = slotText(c, s);
-        const waiting = piecesOf(c, s.id).filter((p) => p.status !== 'accepted').length;
-        return (
-          <button key={s.id} type="button" className={`cmp-row${yours ? '' : ' todo'}`} onClick={() => onOpen(s)}>
-            <span className="cmp-yours-col">{yours || <span className="mut">Not dictated yet{waiting ? ` · ${waiting} waiting` : ''}</span>}</span>
-            <span className="cmp-draft-col">{s.text || 'No draft paragraph'}</span>
-          </button>
-        );
-      })}
-      <div className="flow-nav"><span /><button type="button" className="flow-next ready" onClick={onCheck}>Final check</button></div>
-    </section>
-  );
-}
-
 // ---- Check -------------------------------------------------------------------------------------------------------
 function Check({ doc, api, capi, text, onDictate }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; text: string; onDictate: () => void }) {
   const c = doc.compose as Compose;
-  const notDictated = (c.slots ?? []).filter((s) => s.kind === 'para' && !slotText(c, s).trim()).length;
+  const notDictated = (c.slots ?? []).filter((s) => s.kind === 'para' && !isMine(c, s)).length;
   const checks = localChecks(text, wordRange(doc), notDictated);
   const ac = doc.assignmentCheck;
   const acBusy = ac?.status === 'requested' || ac?.status === 'working';
@@ -386,7 +379,7 @@ function Check({ doc, api, capi, text, onDictate }: { doc: FudeDoc; api: FlowApi
             </li>
           ))}
         </ul>
-        {notDictated ? <div className="fude-tool-actions"><button type="button" className="tool-chip" onClick={onDictate}>Back to dictation</button></div> : null}
+        {notDictated ? <div className="fude-tool-actions"><button type="button" className="tool-chip" onClick={onDictate}>Back to the text</button></div> : null}
       </section>
       <section className="panel fude-tool" aria-label="Requirements">
         <header className="fude-tool-head"><h3>Requirements</h3><p>Does the text do every part the assignment asks?</p></header>
@@ -425,56 +418,6 @@ function Check({ doc, api, capi, text, onDictate }: { doc: FudeDoc; api: FlowApi
         ) : null}
       </section>
       <SourcesBox doc={doc} api={api} text={text} />
-    </div>
-  );
-}
-
-// ---- Submit ------------------------------------------------------------------------------------------------------
-function Submit({ doc, api, capi, text }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; text: string }) {
-  const [copied, setCopied] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const flow = doc.flow ?? {};
-  const ja = flow.lectureLanguage === 'ja' ? (doc.translationDraft ?? '').trim() : '';
-  const done = !!flow.submittedAt;
-  const archive = (doc as FudeDoc & { archiveRequest?: { status: string; path?: string } }).archiveRequest;
-  useEffect(() => setCopied(false), [text]);
-  const submit = async () => {
-    setBusy(true); setErr('');
-    try { await api.submit(doc, { english: text.trim(), ...(ja ? { japanese: ja } : {}) }); } catch { setErr('Could not save. Check the connection and try again.'); }
-    setBusy(false);
-  };
-  return (
-    <div className="fude-tools">
-      <section className="panel fude-tool" aria-label="Final text">
-        <header className="fude-tool-head"><h3>Final text</h3><p>{enWords(text)} words. Paste it into KULMS.</p></header>
-        <pre className="flow-pre cmp-final">{text}</pre>
-        <div className="fude-tool-actions">
-          <button type="button" className="flow-primary" disabled={!text.trim()} onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Copied' : 'Copy text'}</button>
-        </div>
-      </section>
-      {flow.lectureLanguage === 'ja' ? (
-        <section className="panel fude-tool" aria-label="Japanese">
-          <header className="fude-tool-head"><h3>Japanese submission</h3><p>{ja ? `Japanese pasted (${ja.length} characters).` : 'The lecture was in Japanese, so the report goes in Japanese. The translation prompt and check are on the old screen, steps 8 and 9.'}</p></header>
-          <div className="fude-tool-actions"><button type="button" className="tool-chip" onClick={() => { capi.save(doc, { off: true }); api.save(doc, { step: 8, v: 2 }); }}>Translate on the old screen</button></div>
-        </section>
-      ) : null}
-      <section className="panel fude-tool" aria-label="Submit">
-        <ul className="flow-checks">
-          <li className={flow.aiRulesChecked ? 'ok' : 'no'}><span aria-hidden="true">{flow.aiRulesChecked ? '✓' : '○'}</span>Checked the course's generative-AI rules (disclosure, limits)</li>
-        </ul>
-        {!flow.aiRulesChecked && !done ? <div className="fude-tool-actions"><button type="button" className="tool-chip" onClick={() => api.save(doc, { aiRulesChecked: true })}>I checked them</button></div> : null}
-        {done ? (<>
-          <p className="fude-tool-warn">Submitted {new Date(flow.submittedAt as string).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.
-            {archive?.status === 'ready' ? ' Archived on the computer.' : archive?.status === 'error' ? ' The archive could not be written.' : ' Archiving…'}</p>
-          <div className="fude-tool-actions"><ConfirmButton className="tool-chip" label="Undo: not submitted" onConfirm={() => api.reopen(doc)} /></div>
-        </>) : (
-          <div className="fude-tool-actions">
-            <button type="button" className="flow-primary" disabled={busy || !text.trim()} onClick={() => { void submit(); }}>{busy ? 'Saving…' : doc.cardId && api.canCloseCard ? 'Mark submitted and close the card' : 'Mark submitted'}</button>
-          </div>
-        )}
-        {err ? <p className="fude-tool-warn" role="alert">{err}</p> : null}
-      </section>
     </div>
   );
 }

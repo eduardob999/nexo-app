@@ -1217,7 +1217,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 /* ---- Fude v3, the composer (Compose.tsx): phone first, one column; the whole-text view gets two columns on a wide screen. */
 .cmp-stages { position: sticky; top: calc(52px + env(safe-area-inset-top)); z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 14px 0 4px; padding: 4px; border-radius: 16px; background: var(--chip); }
 .cmp-stages button { min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font: 600 14px var(--sans); display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 4px; }
-.cmp-stages button.now { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.cmp-stages button.now { margin: 0; background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
 .cmp-stages small { font: 500 12px var(--mono); color: var(--accent); }
 .cmp-card { padding: 14px 16px 16px; display: grid; gap: 12px; }
 .cmp-card > .kicker, .cmp-draftcard > .kicker { text-transform: uppercase; letter-spacing: .08em; }
@@ -1274,22 +1274,56 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .cmp-more > *:not(summary) { margin-top: 8px; }
 .cmp-input textarea { width: 100%; font: 17px/1.5 var(--sans); min-height: 110px; }
 .cmp-small { margin-top: -4px; }
-.cmp-overview { display: grid; gap: 8px; margin-top: 12px; }
 .cmp-h { margin: 14px 4px 2px; font: 700 18px var(--sans); }
-.cmp-row { display: grid; gap: 8px; text-align: left; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 16px; background: var(--surface); font: 15px/1.55 var(--sans); color: var(--ink); }
-.cmp-row.todo { background: transparent; border-style: dashed; }
-.cmp-draft-col { color: var(--muted); font-size: 13px; line-height: 1.5; padding-top: 8px; border-top: 1px solid var(--line); }
 .cmp-detail { margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .cmp-gaps li { padding-top: 10px; border-top: 1px solid var(--line); } .cmp-gaps li:first-child { border-top: 0; padding-top: 0; }
 .cmp-gaps .tool-chip { margin-top: 8px; }
 .cmp-final { max-height: 50vh; font: 14px/1.55 var(--sans); }
+/* Talk: the report reads as one page. The draft's wording is quieter, the paragraph he is at has a bar, the answer sits under what it changed. */
+.talk { margin-top: 12px; }
+.talk-hint { margin: 0 4px 10px; font-size: 15px; line-height: 1.5; }
+.talk-key { display: flex; align-items: center; gap: 8px; margin: 0 4px 4px; font-size: 13px; color: var(--muted); }
+.talk-key span { width: 18px; height: 12px; border-radius: 4px; background: var(--chip); }
+.talk-text { display: grid; gap: 4px; }
+.talk-p { display: grid; grid-template-columns: 22px 1fr; gap: 6px; width: 100%; padding: 10px 12px 10px 8px; border: 0; border-left: 3px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: 17px/1.6 var(--sans); text-align: left; scroll-margin: 120px; }
+.talk-p.draft { background: var(--chip); }
+.talk-p.here { border-left-color: var(--accent); }
+.talk-n { padding-top: 5px; font: 500 12px var(--mono); color: var(--muted); text-align: right; }
+.talk-acts { padding: 6px 12px 10px; justify-content: flex-start; }
+.talk-acts .cmp-more { flex-basis: 100%; }
+.talk-edit { display: grid; gap: 8px; padding: 8px 0; }
+.talk-edit textarea { font: 17px/1.6 var(--sans); }
+.talk-a { display: grid; gap: 10px; margin: 6px 0 12px 12px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 16px; background: var(--surface); font: 16px/1.5 var(--sans); }
+.talk-a p { margin: 0; }
+.talk-said { color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.talk-ask { font-weight: 600; }
+.talk-flags { margin: 0; padding-left: 18px; font-size: 14px; }
+.talk-offer { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--accent-tint); }
+.talk-offer button, .talk-left button { justify-self: start; }
+.talk-left { display: grid; gap: 6px; font-size: 14px; }
+.talk-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.talk-foot .cmp-more summary { padding: 12px 0; }
+.talk .tool-chip, .cmp-viewbar .tool-chip { min-height: 44px; border-radius: 22px; }
+.talk-past { margin: 8px 4px; }
+.talk-past > summary { padding: 14px 0; }
+.talk-past p { margin: 0; }
+.screen.cmp:has(.talk-bar) { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
+.talk-bar { position: fixed; left: 0; right: 0; bottom: var(--eco-keyboard-inset, 0px); z-index: 15; max-width: 640px; margin: 0 auto; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--edge); }
+.talk-status { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 6px; font: 500 12px var(--mono); color: var(--muted); }
+.talk-status .bad { color: var(--now); }
+.talk-say { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
+.talk-say textarea { width: 100%; min-height: 48px; max-height: 38dvh; field-sizing: content; font: 17px/1.5 var(--sans); resize: none; }
+.talk-say button { min-height: 48px; }
+.talk-counts { display: grid; gap: 4px; margin: 0; font-size: 14px; }
+.talk-counts div { display: flex; justify-content: space-between; gap: 12px; }
+.talk-counts dd { margin: 0; font: 500 14px var(--mono); }
 .cmp-foot { margin: 28px 4px 0; text-align: center; font-size: 13px; }
 .link-btn { border: 0; background: none; padding: 0; color: var(--muted); text-decoration: underline; font: inherit; }
 .cmp .flow-checks li { align-items: flex-start; }
 @media (min-width: 900px) {
   .screen.cmp { max-width: 1040px; }
-  .cmp-row { grid-template-columns: 1fr 1fr; gap: 20px; }
-  .cmp-draft-col { padding-top: 0; border-top: 0; padding-left: 16px; border-left: 1px solid var(--line); }
+  .talk { max-width: 760px; margin-inline: auto; }
+  .talk-bar { max-width: 784px; }
   .cmp-dictate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 }
 

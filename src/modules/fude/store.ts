@@ -11,6 +11,7 @@ import type { ContextSources } from './flow';
 import type { CompareRequest } from './edits';
 import type { CardFile } from '../../types';
 import type { Piece, PiecePatch } from './compose';
+import type { Turn } from './talk';
 
 const col = (uid: string) => collection(db, 'users', uid, 'homework');
 const ref = (uid: string, id: string) => doc(db, 'users', uid, 'homework', id);
@@ -318,6 +319,11 @@ export function saveCompose(uid: string, id: string, patch: Record<string, unkno
 /** A dictated piece, and the request the helper answers. One write, so the helper never sees one without the other. */
 export function addPiece(uid: string, id: string, piece: Piece): Promise<void> {
   return updateDoc(dref(uid, id), { [`compose.pieces.${piece.id}`]: piece, 'compose.current': piece.slot, cleanRequest: { status: 'requested', at: new Date().toISOString() } });
+}
+
+/** A message in the Talk view, and the request the helper answers. Also how a failed one is sent again. */
+export function sendTurn(uid: string, id: string, turn: Turn): Promise<void> {
+  return updateDoc(dref(uid, id), { [`compose.turns.${turn.id}`]: turn, talkRequest: { status: 'requested', at: new Date().toISOString() } });
 }
 
 /** Change one piece. `clean: true` sends it back to the cleaner (after he corrected what was heard). */

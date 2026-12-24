@@ -55,3 +55,6 @@ export function lengthVerdict(ja: string, b: CharBudget | undefined): Verdict {
 
 /** The submission page's own counter includes the HTML it wraps around each paragraph, so it reads a little higher. */
 export const editorCounterNote = 'KULMS\'s editor shows a higher number because it counts its HTML tags (about 100 for ten paragraphs). The course counts your text.';
+
+/** The text without its 【...】 heading lines. */
+export const headingless = (s: string): string => (s ?? '').split('\n').filter((l) => !/^\s*【.*】\s*$/.test(l)).join('\n');

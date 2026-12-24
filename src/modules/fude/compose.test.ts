@@ -71,7 +71,7 @@ describe('local checks', () => {
     const by = Object.fromEntries(checks.map((c) => [c.key, c]));
     expect(by.dashes?.ok).toBe(false);
     expect(by.length?.ok).toBe(false);
-    expect(by.dictated?.label).toBe('1 paragraph not dictated yet');
+    expect(by.dictated?.label).toBe('1 paragraph still in the draft\'s wording');
     expect(by.repeats?.detail[0]).toBe('2 paragraphs open with “the lecture”');
   });
   it('word range from the course guide when the lecture was in Japanese', () => {
