@@ -54,6 +54,7 @@ export function WebPreview({ which }: { which: string }) {
     : which === 'web-file' ? { ...base, file: { id: 'f', name: 'timetable-2027.pdf', size: 1_240_000 } }
     : which === 'web-pc' ? { ...base, w: 1300, h: 760, desktop: true, field: { ...card, x: 60, y: 160, top: 160, w: 420, next: false } }
     : which === 'web-next' ? { ...base, field: card }
+    : which === 'web-ready' ? { ...base, ask: { ...ask, ready: true, text: 'The library sends a code that lasts ten minutes. It goes out when you say you are here.' } }
     : which === 'web-going' ? { ...base, ask: { ...ask, going: true } }
     : which === 'web-away' ? { ...base, tab: 2, ask: { ...ask, tab: 1 } }
     : which === 'web-ask' ? { ...base, field: password, ask }

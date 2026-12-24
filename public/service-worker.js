@@ -274,6 +274,8 @@ self.addEventListener('push', (event) => {
     data: { url: d.url || '#/' },
     // Every kind of notification buzzes in its own rhythm, since Android gives a web app only one sound.
     vibrate: VIBRATIONS[d.pattern] || VIBRATIONS.gentle,
+    // Without this a second notice in the same place (the ten-minute call after the one an hour ahead) arrives in silence.
+    renotify: Boolean(d.tag),
   }));
 });
 

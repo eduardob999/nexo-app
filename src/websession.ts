@@ -38,6 +38,8 @@ export interface WebMeta {
   own?: [number, number, number, number, number][];
   tabs: WebTabInfo[]; tab?: number | null; w?: number; h?: number; starting?: boolean; notice?: string; line?: 1; rtc?: { id: string; sdp: string };
   field?: WebField; ask?: { id: string; kind: 'input' | 'allow'; text: string; tab?: number; going?: boolean;
+    /** Nexo waits for him before a step that runs out, so his press says he is there. */
+    ready?: boolean;
     /** One thing at a time: which of how many, and where its control is, in picture pixels from the top of the page. */
     step?: number; steps?: number; spot?: [number, number, number, number] };
   sites?: SignedSite[]; start?: { pins: StartSite[]; recent: StartSite[] }; pinned?: boolean; desktop?: boolean; wants?: WebWants; file?: WebFile; copied?: { id: string; text: string };

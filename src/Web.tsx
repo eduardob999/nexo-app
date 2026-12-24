@@ -69,14 +69,14 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
       <div className={`web-progress ${phase === 'connecting' || meta?.starting || meta?.loading || (state.busy && !state.direct) ? 'on' : ''}`} aria-hidden="true" />
       {ask ? (
         <section className="web-ask" role="alertdialog" aria-label="Nexo needs you">
-          <p><strong>{ask.kind === 'allow' ? 'Allow this?' : ask.going ? 'You look signed in.' : 'Nexo needs you'}</strong> {ask.going ? 'Nexo goes on in a moment.' : ask.text}</p>
+          <p><strong>{ask.kind === 'allow' ? 'Allow this?' : ask.going ? 'You look signed in.' : ask.ready ? 'Ready when you are.' : 'Nexo needs you'}</strong> {ask.going ? 'Nexo goes on in a moment.' : ask.text}</p>
           {ask.steps && !ask.going ? <p className="web-steps">Step {ask.step} of {ask.steps}<i aria-hidden="true">{Array.from({ length: ask.steps }, (_, i) => <b key={i} data-on={i < (ask.step ?? 1) || undefined} />)}</i></p> : null}
           <div className="web-row">
             {ask.tab ? <button type="button" className="chip-btn web-start" onClick={() => send({ t: 'tab', id: ask.tab! })}>Show the page</button> : null}
             {ask.going ? <button type="button" className="chip-btn" onClick={() => send({ t: 'notyet', id: ask.id })}>Not yet</button>
               : <button type="button" className="chip-btn" onClick={() => answer(false)}>{ask.kind === 'allow' ? 'No' : 'Stop'}</button>}
             {ask.step && ask.step > 1 && !ask.going ? <button type="button" className="chip-btn" onClick={() => send({ t: 'step', id: ask.id, to: ask.step! - 1 })}>Back</button> : null}
-            {ask.step && ask.step < (ask.steps ?? 0) && !ask.going ? <button type="button" className="chip-btn primary" onClick={() => send({ t: 'step', id: ask.id, to: ask.step! + 1 })}>Next</button> : <button type="button" className="chip-btn primary" onClick={() => answer(true)}>{ask.kind === 'allow' ? 'Allow' : ask.going ? 'Go on now' : 'Continue'}</button>}
+            {ask.step && ask.step < (ask.steps ?? 0) && !ask.going ? <button type="button" className="chip-btn primary" onClick={() => send({ t: 'step', id: ask.id, to: ask.step! + 1 })}>Next</button> : <button type="button" className="chip-btn primary" onClick={() => answer(true)}>{ask.kind === 'allow' ? 'Allow' : ask.going ? 'Go on now' : ask.ready ? 'I am here' : 'Continue'}</button>}
           </div>
         </section>
       ) : null}
