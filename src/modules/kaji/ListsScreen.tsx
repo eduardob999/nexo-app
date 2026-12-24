@@ -8,11 +8,15 @@ import { addItem, addLedger, addList, removeItem, setItemMoney, tickItem, watchI
 import { memberColor } from './view';
 import type { KajiData } from './ui';
 
+/** The list he had open last, on this phone. */
+function lastList(hid: string): string | null { try { return localStorage.getItem(`nexo-kaji-list:${hid}`); } catch { return null; } }
+
 /** Shared lists: shopping, trips, anything the two keep together. Live for both, one document per item. */
 export function ListsScreen({ data, lang, preview }: { data: KajiData; lang: Lang; preview?: { lists: KList[]; items: KItem[] } }) {
   const [lists, setLists] = useState<KList[]>(preview?.lists ?? []);
   const [items, setItems] = useState<KItem[]>(preview?.items ?? []);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(() => lastList(data.hid));
+  useEffect(() => { if (pick && !preview) try { localStorage.setItem(`nexo-kaji-list:${data.hid}`, pick); } catch { /* storage blocked */ } }, [pick, preview, data.hid]);
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [bought, setBought] = useState<{ id: string; amount: string } | null>(null);

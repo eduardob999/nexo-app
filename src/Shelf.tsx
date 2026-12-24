@@ -2,6 +2,7 @@ import { useState } from 'react';
 import './shelf.css';
 import { ConfirmButton, useOneTap } from './ConfirmButton';
 import { doneByDay, fits, groupResources, isWebLink, KIND_LABEL, recentDone, shortTarget } from './shelf';
+import { useKept } from './useKept';
 import type { Card, Relay, Resource } from './types';
 
 interface Props {
@@ -69,11 +70,11 @@ function AddForm({ onAdd, onClose }: { onAdd: Props['onAdd']; onClose: () => voi
 }
 
 export function Shelf({ done, closed, resources, onAdd, onArchive, onClearDone, onReopen, onShowOlder, now = new Date() }: Props) {
-  const [tab, setTab] = useState<'saved' | 'done' | 'threads'>('saved');
-  const [q, setQ] = useState('');
+  const [tab, setTab] = useKept<'saved' | 'done' | 'threads'>('shelf.tab', 'saved');
+  const [q, setQ] = useKept<string>('shelf.q', '');
   const [adding, setAdding] = useState(false);
-  const [old, setOld] = useState(false);
-  const [more, setMore] = useState(false);
+  const [old, setOld] = useKept<boolean>('shelf.old', false);
+  const [more, setMore] = useKept<boolean>('shelf.more', false);
   const one = useOneTap();
   const archive = (r: Resource, on: boolean) => one(() => onArchive(r, on));
   const saved = resources.filter((r) => fits(q, r.title, r.note, r.url));

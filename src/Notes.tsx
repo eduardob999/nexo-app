@@ -1,3 +1,4 @@
+import { useKept } from './useKept';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { usePersisted } from './persist';
 import { pickMemos, splitNote, tagCounts } from './notes';
@@ -15,8 +16,8 @@ const SEARCH_FROM = 9;
 
 export function Notes({ memos, onKeep, onDelete, onCard }: { memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void; onCard?: (text: string) => void }) {
   const [text, setText] = usePersisted('memo');
-  const [tag, setTag] = useState('');
-  const [q, setQ] = useState('');
+  const [tag, setTag] = useKept<string>('notes.tag', '');
+  const [q, setQ] = useKept<string>('notes.q', '');
   const [open, setOpen] = useState<Memo | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => { const a = box.current; if (a) { a.style.height = 'auto'; if (text) a.style.height = `${a.scrollHeight}px`; } }, [text]);

@@ -30,12 +30,16 @@ export function navigate(to: string, y: number): Dir {
   if (from) kept.set(from, y);
   const n = step(stack, to);
   stack = n.stack;
+  back = n.dir === 'back';
   target = n.dir === 'back' ? kept.get(to) ?? 0 : 0;
   return n.dir;
 }
 
 /** Whether the screen being shown has to start further down than its top. */
 export const returning = (): boolean => target > 0;
+/** He pressed Back to the screen being shown, rather than going to it anew. */
+let back = false;
+export const cameBack = (): boolean => back;
 
 /** One step back inside the app, or Today when this screen was opened directly (a notification, a link). */
 export function goBack(): void {
