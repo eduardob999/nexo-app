@@ -13,7 +13,7 @@ import { STATUS_LABEL } from './assignment';
 import {
   acceptedOf, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, localChecks, newId, OPTION_LABEL, piecesOf,
   pieceWords, splitDraft, STAGES, WHY_LABEL, wordRange, type Compose, type Piece, type PieceOption, type PiecePatch, type Slot, type Stage,
-  prepareSection, isMine, isNote, ownText, SOURCE_NOTE,
+  prepareSection, requestState, isMine, isNote, ownText, SOURCE_NOTE,
 } from './compose';
 import { TalkView } from './Talk';
 import type { Turn } from './talk';
@@ -101,7 +101,8 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
   const box = useField(`${doc.id}-draft`, c.draft ?? (started ? '' : doc.text), (v) => capi.save(doc, { draft: v }));
   const draft = box.value;
   const ctx = (doc.flow?.contextItems ?? []).filter((i) => i.on).length;
-  const hasRequest = !!(doc.requirements ?? '').trim();
+  const request = requestState(doc);
+  const hasRequest = request === 'filled';
   const own = missingOwnInput(doc).length;
   // Decided once on opening, so a section does not close under him while he is typing in it.
   const [first] = useState(() => prepareSection({ hasDraft: started || !!draft.trim(), hasRequest, sources: ctx, ownMissing: own }));
@@ -116,7 +117,7 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
   return (
     <div className="cmp-prep">
       <details className="panel cmp-sec" open={first === 1 || undefined}>
-        <summary><b>1</b> Request<span className="mut">{(doc.requirements ?? '').trim() ? 'filled in' : 'empty'}</span></summary>
+        <summary><b>1</b> Request<span className="mut">{{ empty: 'empty', waiting: 'instructions missing', filled: 'filled in' }[request]}</span></summary>
         <RequestStep doc={doc} api={api} />
       </details>
       <details className="panel cmp-sec" open={first === 2 || undefined}>

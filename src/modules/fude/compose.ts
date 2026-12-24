@@ -143,6 +143,14 @@ export function assemble(c: Compose | undefined): string {
   return (c?.slots ?? []).map((s) => slotText(c, s)).filter((t) => t.trim()).join('\n\n');
 }
 
+/** Nexo opens a report's card before he has the assignment page, with a list that says the instructions are "to paste here". Until
+ *  he pastes them, on the card or in the box, the request is not filled in. */
+export function requestState(d: { requirements?: string | undefined; fromCard?: { requirements?: string } | undefined }): 'empty' | 'waiting' | 'filled' {
+  const t = (d.requirements ?? '').trim();
+  if (!t) return 'empty';
+  return /to paste here/i.test(t) && t === (d.fromCard?.requirements ?? '').trim() ? 'waiting' : 'filled';
+}
+
 /**
  * The Prepare section to open: the first one not properly done, so the screen never starts at the draft over an empty request
  * or missing input (his report, 24 Dec 2026). Research is optional. A draft already written or being dictated opens the draft.

@@ -1,4 +1,5 @@
 /** The screens of the assignment flow (flow.ts). Each step is one card; the editor and the checks of step 6 and 7-8 stay in Screen.tsx. */
+import { requestState } from './compose';
 import type { VersionsApi } from './Versions';
 import { ConfirmButton } from '../../ConfirmButton';
 import { usePersisted } from '../../persist';
@@ -111,7 +112,8 @@ export function RequestStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
       <textarea id="flow-request" className="hw-answer fude-tool-box" rows={12} value={req} autoCorrect="off"
         placeholder="Paste the assignment exactly as given: every part, length, language, what to relate it to, how to submit. Then add a numbered list of requirements."
         onChange={(e) => box.change(e.target.value)} onBlur={box.blur} />
-      {!req.trim() ? <p className="fude-tool-warn">Nothing here yet. Nexo fills this when it opens the card; paste the instructions if it has not.</p> : <p className="mut">Saved when you leave the box. Every later prompt and check uses this text.</p>}
+      {!req.trim() ? <p className="fude-tool-warn">Nothing here yet. Nexo fills this when it opens the card; paste the instructions if it has not.</p>
+        : requestState(doc) === 'waiting' && req.trim() === (doc.requirements ?? '').trim() ? <p className="fude-tool-warn">This is only Nexo&rsquo;s list. Paste the assignment page under it, or on the card.</p> : <p className="mut">Saved when you leave the box. Every later prompt and check uses this text.</p>}
       <LanguageBox doc={doc} api={api} />
     </section>
   );

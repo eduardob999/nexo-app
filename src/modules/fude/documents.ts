@@ -52,6 +52,8 @@ export interface FudeDoc {
   /** The Japanese he pasted back (kept so it survives a reload) and the helper's comparison of it with `text`. */
   /** The assignment's instructions, pasted as given. The assignment check judges the text against them. */
   requirements?: string;
+  /** What the card said when the document was last brought up to date from it (relaunch/fude_new.py). */
+  fromCard?: { title?: string; requirements?: string; due?: string };
   /** Set on an assignment document: the nine-step flow (flow.ts). Without it the document keeps the plain editor screen. */
   flow?: Flow;
   /** Set on a v3 document: the composer (compose.ts) replaces the ten-step screen. `flow` still holds the context, research and submission. */

@@ -77,8 +77,12 @@ const japanese = (): FudeDoc => { const d = talking('placed'); return { ...d, co
 /** A report just opened: a request that asks for his own view, sources ticked, no draft. It should open Sources, not the draft. */
 const fresh = (): FudeDoc => { const d = fixture('prepare'); return { ...d, text: '', compose: { v: 3, stage: 'prepare' }, requirements: 'Summarise the lecture and write your own thoughts, 1,000 characters or fewer.' }; };
 
+/** A report whose card came before its instructions. */
+const LIST = 'Due Monday 12:00. Checklist: 1) the instructions from the assignment page, to paste here; 2) submit inline.';
+const waiting = (): FudeDoc => ({ ...fresh(), requirements: LIST, fromCard: { requirements: LIST } });
+
 export function ComposePreview({ stage, blank, talk }: { stage: Stage; blank?: boolean; talk?: string }) {
-  const [doc, setDoc] = useState<FudeDoc>(() => (talk === 'ja' ? japanese() : talk ? talking(talk) : blank ? fresh() : fixture(stage)));
+  const [doc, setDoc] = useState<FudeDoc>(() => (talk === 'ja' ? japanese() : talk === 'wait' ? waiting() : talk ? talking(talk) : blank ? fresh() : fixture(stage)));
   const put = (f: (c: Compose) => Compose) => setDoc((d) => ({ ...d, compose: f(d.compose as Compose) }));
   const capi: ComposeApi = {
     save: (_d, patch) => put((c) => { const x = { ...c } as Record<string, unknown>; for (const [k, v] of Object.entries(patch)) { const path = k.split('.'); let at = x; for (const p of path.slice(0, -1)) { at[p] = { ...(at[p] as object) }; at = at[p] as Record<string, unknown>; } const end = path[path.length - 1] as string; if (v === undefined) delete at[end]; else at[end] = v; } return x as unknown as Compose; }),

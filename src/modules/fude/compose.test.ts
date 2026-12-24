@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, requirementsLine, splitDraft, withComposer, wordRange, type Compose, type Piece, prepareSection } from './compose';
+import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, requirementsLine, splitDraft, withComposer, wordRange, type Compose, type Piece, prepareSection, requestState } from './compose';
 
 const FINAL = `${process.env.HOME}/git/report-system/assignments/2026-12-21-kimura-structural-virology/final.md`;
 const seq = () => { let n = 0; return () => `s${++n}`; };
@@ -88,6 +88,16 @@ describe('local checks', () => {
     expect(by.abbr?.detail.join(' ')).not.toContain('cryo-EM');
     expect(repeats(text).length).toBeLessThanOrEqual(8);
     expect(splitDraft(text).filter((s) => s.kind === 'heading').map((s) => s.text)).toEqual(['1. Lecture Content', '2. Discussion']);
+  });
+});
+
+describe('requestState', () => {
+  const list = '1) the instructions, to paste here; 2) submit inline';
+  it('does not call a list that waits for the instructions filled in', () => {
+    expect(requestState({ requirements: ' ' })).toBe('empty');
+    expect(requestState({ requirements: list, fromCard: { requirements: list } })).toBe('waiting');
+    expect(requestState({ requirements: `${list}\n\nSummarise the lecture.`, fromCard: { requirements: list } })).toBe('filled');
+    expect(requestState({ requirements: 'Summarise the lecture.' })).toBe('filled');
   });
 });
 
