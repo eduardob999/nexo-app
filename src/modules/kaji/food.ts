@@ -1,5 +1,5 @@
 import { mealsAtHome, type Presence } from './home';
-import type { Interval, LogEvent, Member, Names, PlannedItem, Settings } from './model';
+import type { Interval, LogEvent, Member, Names, PlannedItem, Settings, TaskType } from './model';
 import { dayKey, dayStart, DAY, JST, weekday } from './time';
 
 /**
@@ -153,4 +153,40 @@ export function coverage(x: CoverageInput): Slot[] {
 export function gapsNow(slots: Slot[], now: number, tz = JST): Slot[] {
   const evening = now - dayStart(now, tz) >= 17 * 3_600_000;
   return slots.filter((s) => s.missing > 0 && (s.day === 0 || (s.day === 1 && evening)));
+}
+
+/** Cooking a meal, as opposed to packing it, washing up after it or breakfast, which leaves nothing over. */
+export const cooks = (id: string): boolean => id === 'cena' || id === 'congelar' || id.startsWith('make-lunch');
+/** How long after cooking it is still worth asking what is left. */
+export const LEFT_FOR = 4 * 3_600_000;
+
+/**
+ * The one question about food worth asking this person now, or nothing. Nobody counted a single portion on the Food screen in its
+ * first days while they logged twelve lunches, dinners and boxes, so the count is asked where the cooking is already logged.
+ * `left`: they cooked, is anything over? `ate`: it is a mealtime at home, nothing was cooked for it, and there is food ready.
+ */
+export type FoodQuestion = { kind: 'left'; key: string; taskId: string; place: Place } | { kind: 'ate'; key: string; meal: 'lunch' | 'dinner'; dishes: Dish[] };
+
+export function foodQuestion(x: Omit<CoverageInput, 'days'> & { me: string; tasks: Pick<TaskType, 'id'>[]; answered: readonly string[] }): FoodQuestion | null {
+  const tz = x.tz ?? JST;
+  const cooked = x.log.filter((e) => e.kind === 'done' && cooks(e.taskId) && x.now - e.at < LEFT_FOR && e.at <= x.now + 60_000).sort((a, b) => b.at - a.at);
+  const mine = cooked.find((e) => e.uid === x.me && !x.answered.includes(`left-${e.id}`) && x.tasks.some((k) => k.id === e.taskId));
+  if (mine) return { kind: 'left', key: `left-${mine.id}`, taskId: mine.taskId, place: mine.taskId === 'congelar' ? 'freezer' : 'fridge' };
+  const ready = x.dishes.filter((k) => !k.pantry && k.fridge + k.freezer > 0).sort((a, b) => b.fridge - a.fridge || b.freezer - a.freezer);
+  if (!ready.length) return null;
+  const meals = mealsAtHome(x.now, x.members, x.busy, x.presence, x.settings, tz);
+  for (const [index, meal] of [[1, 'lunch'], [2, 'dinner']] as const) {
+    const m = meals[index];
+    if (!m || x.now < m.from || x.now > m.to + 2 * 3_600_000 || !m.home.includes(x.me)) continue;
+    const key = `ate-${dayKey(x.now, tz)}-${meal}`;
+    const fresh = cooked.some((e) => (meal === 'dinner' ? e.taskId === 'cena' : e.taskId.startsWith('make-lunch')));
+    if (!fresh && !x.answered.includes(key)) return { kind: 'ate', key, meal, dishes: ready };
+  }
+  return null;
+}
+
+/** The dishes to offer for what is left: the ones named lately first, then what is already in stock, then the rest. Pantry meals leave nothing over. */
+export function offerDishes(dishes: Dish[], recent: readonly string[]): Dish[] {
+  const rank = (x: Dish) => { const i = recent.indexOf(x.id); return i >= 0 ? i : x.fridge + x.freezer > 0 ? 100 : 200; };
+  return dishes.filter((x) => !x.pantry).map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map((k) => k.x);
 }

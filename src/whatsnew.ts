@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-25T02:15', area: 'kaji', title: 'Leftovers counted as you go', text: 'After cooking, Kaji asks what is left over and of which dish. At a meal at home it offers what is ready.', href: '#/kaji/food' },
   { at: '2026-12-25T01:55', area: 'kaji', title: 'Lists can be corrected', text: 'Tap an item to change it, price it, move it or remove it. Edit list renames or deletes a list, with Undo.', href: '#/kaji/lists' },
   { at: '2026-12-25T01:40', area: 'nexo', title: 'Plans', text: 'One place for a big thing made of many cards, like a move. Name it, tick the cards it suggests, and see what is next.', href: '#/plans', top: true },
   { at: '2026-12-25T01:20', area: 'study', title: 'Kanji without leaving Nexo', text: 'Kanjiba on Today opens the first question at once, and Back is Today. No sound here; the full app has it.', href: '#/practice' },

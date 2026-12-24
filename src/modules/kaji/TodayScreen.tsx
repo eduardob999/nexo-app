@@ -10,6 +10,7 @@ import { requestUndo, sendAction, watchAsks, type KList } from './store';
 import { HowLongSheet, KindSheet, LogSheet, RateSheet } from './Sheets';
 import { customTask, eventFromTimer, isOpenTimer, OPEN_TASK, type Kind } from './quicklog';
 import { DismissSheet, RescheduleSheet } from './MoveSheets';
+import { FoodAsk } from './FoodAsk';
 import { FoodStrip } from './FoodStrip';
 import { HomeStrip } from './HomeStrip';
 import { capMinutes, isStartEcho, logIdOf } from './sharedtimer';
@@ -259,6 +260,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
           <button className="chip-btn" onClick={timer.cancel}>{t(lang, 'stop')}</button>
         </div>
       ) : null}
+      <FoodAsk data={data} actions={actions} lang={lang} />
       {/* The guest app opens on her own chores (2026-12-24): they were three screens down, under food, requests and Do it now. */}
       {guest ? <>{chores}{waiting}</> : waiting}
       <FoodStrip data={data} lang={lang} {...(onFood ? { onOpen: onFood } : {})} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverage, DEFAULT_RESERVE, dishesOf, gapsNow, reserveOf, STARTING_DISHES, totals, type CoverageInput, type FoodDoc } from './food';
+import { cooks, coverage, DEFAULT_RESERVE, dishesOf, foodQuestion, gapsNow, offerDishes, reserveOf, STARTING_DISHES, totals, type CoverageInput, type FoodDoc } from './food';
 import { DEFAULT_SETTINGS, type LogEvent, type PlannedItem } from './model';
 import { atHm, dayStart, DAY } from './time';
 
@@ -69,5 +69,36 @@ describe('coverage', () => {
     expect(gapsNow(run([]), NOW).every((s) => s.day === 0)).toBe(true);
     const evening = atHm(dayStart(NOW), '17:30');
     expect(gapsNow(run([], { now: evening }), evening).map((s) => s.day)).toEqual([0, 1, 1]);
+  });
+});
+
+describe('the question about food', () => {
+  const at = (h: string) => atHm(dayStart(NOW), h);
+  const done = (taskId: string, h: string, uid = 'a'): LogEvent => ({ id: `${taskId}${h}`, taskId, uid, kind: 'done', at: at(h), minutes: 30, planned: true });
+  const ask = (h: string, log: LogEvent[], docs: FoodDoc[] = [], extra: Record<string, unknown> = {}) =>
+    foodQuestion({ now: at(h), me: 'a', tasks: [{ id: 'cena' }, { id: 'congelar' }, { id: 'make-lunch-x' }], answered: [], members, busy: {}, settings: DEFAULT_SETTINGS, plan: [], log, dishes: dishesOf(docs), ...extra });
+  it('knows cooking from packing and washing up', () => {
+    expect(['cena', 'congelar', 'make-lunch-jqm'].every(cooks)).toBe(true);
+    expect(['bento', 'desayuno', 'platos-cena'].some(cooks)).toBe(false);
+  });
+  it('asks the cook what is left, once and only for a while', () => {
+    const q = ask('20:00', [done('cena', '19:45')]);
+    expect(q).toMatchObject({ kind: 'left', taskId: 'cena', place: 'fridge' });
+    expect(ask('20:00', [done('cena', '19:45')], [], { answered: [q!.key] })).toBeNull();
+    expect(ask('20:00', [done('cena', '19:45', 'b')])).toBeNull();
+    expect(ask('23:50', [done('cena', '19:45')])).toBeNull();
+    expect(ask('17:00', [done('congelar', '16:50')])).toMatchObject({ place: 'freezer' });
+  });
+  it('at a meal at home offers what is ready, the fridge first, unless it was cooked fresh', () => {
+    expect(ask('12:30', [], stock(0, 2))).toMatchObject({ kind: 'ate', meal: 'lunch' });
+    expect(ask('12:30', [], stock(0, 0, 3))).toBeNull();
+    expect(ask('16:00', [], stock(2, 0))).toBeNull();
+    expect(ask('19:50', [done('cena', '19:40', 'b')], stock(2, 0))).toBeNull();
+    expect(ask('12:30', [], stock(2, 0), { busy: { a: [{ start: at('10:00'), end: at('15:00'), place: 'Lab' }] } })).toBeNull();
+  });
+  it('offers the dishes named lately first and no pantry meals', () => {
+    const list = offerDishes(dishesOf(stock(1, 0)), ['burgers']);
+    expect(list.slice(0, 2).map((x) => x.id)).toEqual(['burgers', 'pizza']);
+    expect(list.some((x) => x.pantry)).toBe(false);
   });
 });
