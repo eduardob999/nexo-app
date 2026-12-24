@@ -10,19 +10,24 @@ export function parseTags(raw: string): string[] {
   return out.slice(0, 3);
 }
 
-/**
- * Memos matching the query (in the text or a tag), grouped by first tag, biggest group first, "Untagged"
- * last, newest first inside a group.
- */
-export function groupMemos(memos: Memo[], query: string): { tag: string; items: Memo[] }[] {
-  const q = query.trim().toLowerCase();
-  const hit = memos.filter((m) => !q || m.text.toLowerCase().includes(q) || m.tags.some((t) => t.includes(q.replace(/^#/, ''))));
-  const by = new Map<string, Memo[]>();
-  for (const m of hit) {
-    const k = m.tags[0] ?? '';
-    by.set(k, [...(by.get(k) ?? []), m]);
-  }
-  return [...by.entries()]
-    .map(([tag, items]) => ({ tag, items: items.sort((a, b) => b.ts.localeCompare(a.ts)) }))
-    .sort((a, b) => (a.tag === '' ? 1 : b.tag === '' ? -1 : b.items.length - a.items.length || a.tag.localeCompare(b.tag)));
+/** A note as he types it: "#words" become its tags, and the ones at the end are taken out of the text. */
+export function splitNote(raw: string): { text: string; tags: string[] } {
+  const tags = parseTags((raw.match(/(?:^|\s)#[^\s#,.;:!?。、]+/g) ?? []).join(' '));
+  const text = raw.replace(/(?:(?:^|\s+)#[^\s#,.;:!?。、]+)+\s*$/, '').trim();
+  return { text: text || raw.trim(), tags };
+}
+
+/** Newest first, narrowed to a tag and to the words searched for. */
+export function pickMemos(memos: readonly Memo[], tag: string, query: string): Memo[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return memos
+    .filter((m) => (!tag || m.tags.includes(tag)) && words.every((w) => m.text.toLowerCase().includes(w) || m.tags.some((t) => t.includes(w.replace(/^#/, '')))))
+    .sort((a, b) => b.ts.localeCompare(a.ts));
+}
+
+/** Every tag with how many notes carry it, the most used first. */
+export function tagCounts(memos: readonly Memo[]): { tag: string; n: number }[] {
+  const by = new Map<string, number>();
+  for (const m of memos) for (const t of m.tags) by.set(t, (by.get(t) ?? 0) + 1);
+  return [...by].map(([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
 }

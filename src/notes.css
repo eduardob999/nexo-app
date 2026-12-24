@@ -1,0 +1,17 @@
+/* Notes (Notes.tsx): one box that grows, the tags, and the notes themselves. */
+.nt-new { display: flex; align-items: flex-end; gap: 8px; margin-top: 16px; padding: 8px 8px 8px 20px; border: 1px solid var(--edge); border-radius: 26px; background: var(--surface); }
+.nt-new:focus-within { border-color: var(--accent); }
+.nt-new textarea { flex: 1; min-width: 0; max-height: 46vh; padding: 7px 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: 400 17px/1.45 var(--sans); }
+.nt-new button { flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 20px; background: var(--chip); color: var(--ink); font: 600 15px var(--sans); } .nt-new .nt-keep { background: var(--accent); color: var(--on-accent); }
+.nt-tags { display: flex; gap: 8px; margin: 16px -16px 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.nt-tags button { flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--chip); color: var(--ink); font: 550 15px var(--sans); } .nt-tags button span { color: var(--muted); font-weight: 500; }
+.nt-tags button[aria-pressed='true'] { background: var(--ink); color: var(--bg); } .nt-tags button[aria-pressed='true'] span { color: inherit; opacity: .7; }
+.notes .search-input { margin-top: 12px; }
+.nt-list { list-style: none; margin: 16px 0 0; padding: 0; } .nt-list li + li { border-top: 1px solid var(--line); }
+.nt-list button { display: grid; gap: 6px; width: 100%; padding: 16px 20px; border: 0; background: transparent; color: inherit; font: 400 17px/1.45 var(--sans); text-align: left; }
+.nt-text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+:is(.nt-list, .nt-sheet) small { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 14px; }
+.nt-none { margin: 28px 8px; color: var(--muted); font-size: 17px; line-height: 1.5; }
+.nt-sheet { display: grid; gap: 14px; padding: 8px 24px 24px; } .nt-full { margin: 0; max-height: 56vh; overflow-y: auto; font-size: 18px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nt-acts { display: flex; gap: 8px; margin-top: 6px; } .nt-acts button { height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: var(--chip); color: var(--ink); font: 600 16px var(--sans); } .nt-acts .nt-del { margin-left: auto; background: transparent; color: var(--now); }
+@media (hover: hover) { .nt-list button:hover { background: color-mix(in srgb, var(--chip) 45%, transparent); } }

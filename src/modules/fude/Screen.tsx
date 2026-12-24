@@ -6,7 +6,7 @@ import { RewriteBox } from './Rewrite';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SAVE_TEXT, useField, useSavedText } from './field';
 import { Camera } from './Camera';
-import { applyFix, docMode, sortDocs, type DocMode, type FudeDoc, type Note } from './documents';
+import { applyFix, docMode, type DocMode, type FudeDoc, type Note } from './documents';
 import { lintText, PROFILES, profileById } from './profiles';
 import { SuggestBar } from './SuggestBar';
 import { ChangesPanel } from './ChangesPanel';
@@ -16,11 +16,12 @@ import { AutoReview } from './autoreview';
 import { TranslatePanel } from './TranslatePanel';
 import { STATUS_LABEL, tally } from './assignment';
 import { ComposeView } from './Compose';
+import { Shelf } from './Shelf';
 import { isCompose } from './compose';
 import { clampStep, compileContext, firstOpenStep, headerFor, isFlow, jaBudgetOf, LAST_STEP, meJaRule, storedStep, SUBMIT_STEP } from './flow';
 import { AnswerStep, CompareBox, ContextStep, EditsBox, HeaderBox, JaRequirementBox, SourcesBox, NaturalizeStep, PromptStep, RequestStep, SkipTranslation, StepBar, StepHead, StepNav, SubmitStep, FeedbackStep, type FlowApi } from './Flow';
 import { connectDrive, driveReady } from '../../drive';
-import { cleanProposal, orderedItems, progress, sortSets, type ChatMsg, type ExportRec, type HomeworkItem, type HomeworkSet, type ItemKind, type Question } from './model';
+import { cleanProposal, orderedItems, progress, type ChatMsg, type ExportRec, type HomeworkItem, type HomeworkSet, type ItemKind, type Question } from './model';
 
 interface Props {
   sets: HomeworkSet[];
@@ -77,6 +78,8 @@ interface Props {
   onClearSelection?: (doc: FudeDoc) => void;
   /** What the assignment flow needs from the host (Flow.tsx). A document with `flow` and no api falls back to the plain editor. */
   flowApi?: FlowApi;
+  /** A fixed clock, for previews. */
+  now?: Date;
 }
 
 const dueLabel = (due?: string) => (due ? new Date(due).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No deadline');
@@ -308,7 +311,7 @@ function NewSet({ onCreate }: { onCreate: Props['onCreate'] }) {
   return (
     <form className="panel hw-new" onSubmit={(e) => { e.preventDefault(); onCreate(title, due ? new Date(due).toISOString() : undefined); setTitle(''); setDue(''); }}>
       <label className="sr" htmlFor="hw-title">Title</label>
-      <input id="hw-title" className="reply-input" placeholder="New set, for example L21 文型・練習" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input id="hw-title" className="reply-input" placeholder="Title, for example L21 文型・練習" value={title} onChange={(e) => setTitle(e.target.value)} />
       <label className="mut" htmlFor="hw-due">Deadline (optional)</label>
       <input id="hw-due" className="reply-input" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
       <button type="submit" className="send-wide" disabled={!title.trim()}>Create set</button>
@@ -625,7 +628,7 @@ function NewDoc({ onCreate }: { onCreate: (title: string, profile: string, due?:
   return (
     <form className="panel hw-new" onSubmit={(e) => { e.preventDefault(); onCreate(title, profile, due ? new Date(due).toISOString() : undefined, mode); setTitle(''); setDue(''); }}>
       <label className="sr" htmlFor="fd-title">Title</label>
-      <input id="fd-title" className="reply-input" placeholder="New document, for example the Yamashita report" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input id="fd-title" className="reply-input" placeholder="Title, for example Yamashita report" value={title} onChange={(e) => setTitle(e.target.value)} />
       <label className="mut" htmlFor="fd-profile">Kind of writing</label>
       <select id="fd-profile" className="reply-input" value={profile} onChange={(e) => setProfile(e.target.value)}>
         {PROFILES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -640,9 +643,7 @@ function NewDoc({ onCreate }: { onCreate: (title: string, profile: string, due?:
   );
 }
 
-export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs = {}, onPhotos, onRead, onConfirm, onDiscard, onCheck, onContext, chat = [], onChat, exports = [], onExport, docs = [], onCreateDoc, onSaveDoc, onModeDoc, onFactsDoc, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, notes = [], onReviewDoc, onNoteStatus, onBase, onSelection, onClearSelection, onSendBackDraft, flowApi }: Props) {
-  const list = sortSets(sets);
-  const docList = sortDocs(docs);
+export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs = {}, onPhotos, onRead, onConfirm, onDiscard, onCheck, onContext, chat = [], onChat, exports = [], onExport, docs = [], onCreateDoc, onSaveDoc, onModeDoc, onFactsDoc, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, notes = [], onReviewDoc, onNoteStatus, onBase, onSelection, onClearSelection, onSendBackDraft, flowApi, now }: Props) {
   const openDoc = openId ? docs.find((d) => d.id === openId && !d.deleted) : undefined;
   if (openDoc && flowApi?.compose && isCompose(openDoc)) return <ComposeView key={openDoc.id} doc={openDoc} api={flowApi} capi={flowApi.compose} />;
   if (openDoc && onSaveDoc) return <DocView key={openDoc.id} doc={openDoc} notes={notes} onSave={onSaveDoc} onMode={onModeDoc} onFacts={onFactsDoc} onRequirements={onRequirements} onAssignmentCheck={onAssignmentCheck} onClearAssignmentCheck={onClearAssignmentCheck} onTranslate={onTranslate} onClearTranslate={onClearTranslate} onSaveTranslation={onSaveTranslation} onCheckTranslation={onCheckTranslation} onClearTranslationCheck={onClearTranslationCheck} onReview={onReviewDoc} onNote={onNoteStatus} onBase={onBase} onSelection={onSelection} onClearSelection={onClearSelection} onSendBack={onSendBackDraft} flowApi={flowApi} />;
@@ -691,42 +692,5 @@ export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs =
       </main>
     );
   }
-  return (
-    <main className="screen">
-      <header className="top"><div><span className="kicker">NEXO SUITE</span><h1>Fude</h1></div></header>
-      <p className="mut hw-how">Photograph a book page, read the questions from it, type your answers. Ask for a hint, then an explanation if you need one. Reports and emails get a word count, rule notes and a proofread. Nothing is answered or changed for you.</p>
-      {docList.length > 0 ? (
-        <>
-          <h2 className="group-title">Documents</h2>
-          <ul className="browse panel">
-            {docList.map((d) => (
-              <li key={d.id}>
-                <a className="browse-row" href={`#/homework/${encodeURIComponent(d.id)}`}>
-                  <span><b>{d.title}</b><small>{profileById(d.profile).name} · {dueLabel(d.due)}</small></span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      <h2 className="group-title">Exercise sets</h2>
-      {list.length === 0 ? <p className="empty">No exercise sets yet.</p> : (
-        <ul className="browse panel">
-          {list.map((s) => {
-            const p = progress(s);
-            return (
-              <li key={s.id}>
-                <a className="browse-row" href={`#/homework/${encodeURIComponent(s.id)}`}>
-                  <span><b>{s.title}</b><small>{dueLabel(s.due)} · {p.answered} of {p.total} answered</small></span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <h2 className="group-title">New exercise set</h2>
-      <NewSet onCreate={onCreate} />
-      {onCreateDoc ? (<><h2 className="group-title">New document</h2><NewDoc onCreate={onCreateDoc} /></>) : null}
-    </main>
-  );
+  return <Shelf sets={sets} docs={docs} now={now} newSet={<NewSet onCreate={onCreate} />} newDoc={onCreateDoc ? <NewDoc onCreate={onCreateDoc} /> : undefined} />;
 }

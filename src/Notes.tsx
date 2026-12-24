@@ -1,47 +1,69 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { usePersisted } from './persist';
-import { groupMemos, parseTags } from './notes';
+import { pickMemos, splitNote, tagCounts } from './notes';
 import { ConfirmButton } from './ConfirmButton';
 import { readClipboard } from './clipboard';
+import { flash } from './toast';
+import { Linkified } from './Linkified';
+import { Sheet } from './ui/Sheet';
 import type { Memo } from './types';
+import './notes.css';
 
-export function Notes({ memos, onKeep, onDelete }: { memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void }) {
+const day = (ts: string) => new Date(ts).toLocaleDateString('en-GB', { timeZone: 'Asia/Tokyo', day: 'numeric', month: 'short' });
+/** The search box is only worth its place once the list is longer than a screen. */
+const SEARCH_FROM = 9;
+
+export function Notes({ memos, onKeep, onDelete, onCard }: { memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void; onCard?: (text: string) => void }) {
   const [text, setText] = usePersisted('memo');
-  const [tags, setTags] = useState('');
+  const [tag, setTag] = useState('');
   const [q, setQ] = useState('');
-  const groups = groupMemos(memos, q);
-  const allTags = [...new Set(memos.flatMap((m) => m.tags))].sort();
+  const [open, setOpen] = useState<Memo | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => { const a = box.current; if (a) { a.style.height = 'auto'; if (text) a.style.height = `${a.scrollHeight}px`; } }, [text]);
+  const tags = tagCounts(memos);
+  const on = tags.some((t) => t.tag === tag) ? tag : '';
+  const list = pickMemos(memos, on, q);
+  const keep = () => { const n = splitNote(text); if (!n.text) return; onKeep(n.text, n.tags.length || !on ? n.tags : [on]); setText(''); };
   return (
-    <main className="screen">
-      <header className="top"><div><span className="kicker">WORTH KEEPING</span><h1>Notes</h1></div></header>
-      <form className="res-add memo-form" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; onKeep(text.trim(), parseTags(tags)); setText(''); setTags(''); }}>
-        <label className="sr" htmlFor="memo-text">Something worth keeping</label>
-        <textarea id="memo-text" className="relay-answer" rows={3} placeholder="Something worth keeping" value={text} onChange={(e) => setText(e.target.value)} />
-        <label className="sr" htmlFor="memo-tags">Tags</label>
-        <input id="memo-tags" className="search-input" placeholder="Tags, up to three (research japan)" value={tags} onChange={(e) => setTags(e.target.value)} />
-        <div className="draft-more">
-          <button type="submit" className="copy-main" disabled={!text.trim()}>Keep it</button>
-          <button type="button" className="chip-btn" onClick={() => { void readClipboard().then(({ text: t }) => { if (t) setText(text ? `${text}\n${t}` : t); }); }}>Paste</button>
-        </div>
+    <main className="screen notes">
+      <header className="top"><h1>Notes</h1></header>
+      <form className="nt-new" onSubmit={(e) => { e.preventDefault(); keep(); }}>
+        <label className="sr" htmlFor="memo-text">A new note</label>
+        <textarea id="memo-text" ref={box} rows={1} placeholder={on ? `New note in #${on}` : 'New note. Add #tags anywhere'} value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); keep(); } }} />
+        {text.trim() ? <button type="submit" className="nt-keep">Keep</button>
+          : <button type="button" className="nt-paste" onClick={() => { void readClipboard().then(({ text: t }) => { if (t) setText(t); }); }}>Paste</button>}
       </form>
-      <label className="sr" htmlFor="memo-q">Search text or tag</label>
-      <input id="memo-q" className="search-input" type="search" placeholder="Search text or tag" value={q} onChange={(e) => setQ(e.target.value)} />
-      {allTags.length ? (
-        <div className="qchips" role="group" aria-label="Tags">
-          {allTags.map((t) => <button key={t} type="button" className="qchip" onClick={() => setQ(q === t ? '' : t)}>#{t}</button>)}
+      {tags.length > 0 ? (
+        <div className="nt-tags" role="group" aria-label="Tags">
+          <button type="button" aria-pressed={on === ''} onClick={() => setTag('')}>All <span>{memos.length}</span></button>
+          {tags.map((t) => <button key={t.tag} type="button" aria-pressed={on === t.tag} onClick={() => setTag(on === t.tag ? '' : t.tag)}>{t.tag} <span>{t.n}</span></button>)}
         </div>
       ) : null}
-      {memos.length === 0 ? <p className="empty">Nothing kept yet.</p> : groups.length === 0 ? <p className="empty">Nothing matches.</p> : null}
-      {groups.map((g) => (
-        <section key={g.tag || 'untagged'} className="day-group">
-          <h2 className="day-title">{g.tag ? `#${g.tag}` : 'Untagged'} <span className="mut">{g.items.length}</span></h2>
-          <ul className="res-list panel-flat memo-list">
-            {g.items.map((m) => (
-              <li key={m.id} className="res"><span className="memo-text">{m.text}</span><span className="mut">{new Date(m.ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{m.tags.length ? ` · ${m.tags.map((t) => `#${t}`).join(' ')}` : ''}</span>{onDelete ? <ConfirmButton label="Delete" ariaLabel="Delete this note" onConfirm={() => onDelete(m)} /> : null}</li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {memos.length >= SEARCH_FROM ? <><label className="sr" htmlFor="memo-q">Search notes</label><input id="memo-q" className="search-input" type="search" placeholder="Search notes" value={q} onChange={(e) => setQ(e.target.value)} /></> : null}
+      {memos.length === 0 ? <p className="nt-none">Ideas, names, links: anything that is not a task. Nothing is kept yet.</p> : list.length === 0 ? <p className="nt-none">No note matches.</p> : (
+        <ul className="nt-list panel">
+          {list.map((m) => (
+            <li key={m.id}><button type="button" onClick={() => setOpen(m)}>
+              <span className="nt-text">{m.text}</span>
+              <small>{day(m.ts)}{m.tags.map((t) => <span key={t}>#{t}</span>)}</small>
+            </button></li>
+          ))}
+        </ul>
+      )}
+      {open ? (
+        <Sheet label="Note" onClose={() => setOpen(null)}>
+          <div className="nt-sheet">
+            <p className="nt-full"><Linkified text={open.text} /></p>
+            <small>{day(open.ts)}{open.tags.map((t) => <span key={t}>#{t}</span>)}</small>
+            <div className="nt-acts">
+              <button type="button" onClick={() => { const t = open.text; setOpen(null); void navigator.clipboard.writeText(t).then(() => flash('Copied'), () => flash('Copy failed', 'warn')); }}>Copy</button>
+              {onCard ? <button type="button" onClick={() => { const t = open.text; setOpen(null); onCard(t); }}>Make a card</button> : null}
+              {onDelete ? <ConfirmButton className="nt-del" label="Delete" ariaLabel="Delete this note" onConfirm={() => { const m = open; setOpen(null); onDelete(m); }} /> : null}
+            </div>
+          </div>
+        </Sheet>
+      ) : null}
     </main>
   );
 }

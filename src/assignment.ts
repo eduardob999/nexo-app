@@ -19,7 +19,7 @@ export function workHours(card: Card & { workHours?: number }): number {
   return 3;
 }
 
-function dueDate(raw: string): Date {
+export function dueDate(raw: string): Date {
   return raw.length <= 10 ? new Date(`${raw}T23:59:59`) : new Date(raw);
 }
 

@@ -526,7 +526,7 @@ function OwnerApp() {
   const screenOf = (tab: Route['name']) => (
       <Suspense fallback={<Loading />}>
       {tab === 'notes' ? (
-        <Notes memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} />
+        <Notes memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} onCard={(t) => { setAddText(t); setAdding(true); }} />
       ) : tab === 'sleep' ? (
         <SleepScreen recs={sleep} cards={cards} now={new Date()} wake={wake} rest={rest}
           restActions={{
