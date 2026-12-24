@@ -55,3 +55,18 @@ export function liveView(calls: CardCall[], entries: Entry[], now: number): Live
   if (call.status === 'error') return callWouldAnswer(entries) ? { kind: 'error', text: call.error || 'Nexo could not answer here.' } : null;
   return null;
 }
+
+/** A plain reply is read within 15 minutes, and the answer takes a few more. */
+export const USUAL_MS = 18 * 60_000;
+/** Past this he is told that it is late, instead of a time that has gone by. */
+const LATE_MS = 30 * 60_000;
+
+/** When the answer to his last message comes. Null when Nexo owes him nothing: it spoke last, the card is done, or a call is being answered. */
+export function waitView(card: Card, entries: Entry[], live: LiveView | null, now: number): { late: boolean; at: string } | null {
+  const last = entries[entries.length - 1];
+  if (live || card.status === 'done' || last?.by !== 'eduardo') return null;
+  const sent = Date.parse(last.ts);
+  if (!Number.isFinite(sent)) return null;
+  const by = new Date(Math.max(sent + USUAL_MS, now + 60_000));
+  return { late: now - sent > LATE_MS, at: `${String(by.getHours()).padStart(2, '0')}:${String(by.getMinutes()).padStart(2, '0')}` };
+}

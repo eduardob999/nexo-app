@@ -17,7 +17,7 @@ import { dueText, isEasyToMiss } from './urgency';
 import { ConfirmButton } from './ConfirmButton';
 import { connectDrive, driveReady } from './drive';
 import { readClipboard } from './clipboard';
-import { callReopens, callWouldAnswer, hasResponse, liveView } from './callfor';
+import { callReopens, callWouldAnswer, hasResponse, liveView, waitView } from './callfor';
 import { suggestedReplies } from './suggest';
 import { askChoices, choiceText, toggleChoice } from './askoptions';
 
@@ -120,13 +120,13 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
   const [clock, setClock] = useState(() => Date.now());
   const pendingCall = calls.some((c) => c.status === 'new' || c.status === 'working');
   useEffect(() => {
-    if (!pendingCall) return;
-    const id = window.setInterval(() => setClock(Date.now()), 5000);
+    const id = window.setInterval(() => setClock(Date.now()), pendingCall ? 5000 : 30_000);
     return () => window.clearInterval(id);
   }, [pendingCall]);
   const live = liveView(calls, entries, Math.max(clock, now.getTime()));
   const answering = live?.kind === 'thinking';
   const [hint, setHint] = useState('');
+  const wait = onCallNexo ? waitView(card, entries, live, clock) : null;
   // Closed cards keep the button (nmxqz4rbsv50): an in-card answer that closes the card must not take away the way
   // to ask it the next question. The press reopens the card when it has something to answer.
   const canCall = !!onCallNexo && (hasResponse(card, entries) || !!text.trim() || !!live);
@@ -296,6 +296,12 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
             </li>
           );
         })}
+        {wait ? (
+          <li className="wait-line" role="status">
+            <span>{wait.late ? 'Not answered yet' : `Usually answered by ${wait.at}`}</span>
+            {hasResponse(card, entries) ? <button type="button" className="chip-btn small" onClick={() => onCallNexo?.('', false)}>Answer now</button> : null}
+          </li>
+        ) : null}
         {live?.kind === 'thinking' ? (
           <li className="bubble-wrap nexo" role="status" aria-label="Nexo is answering">
             <div className="bubble typing" aria-hidden="true"><i /><i /><i /></div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callReopens, callWouldAnswer, hasResponse, liveView, UNREACHED_MS } from './callfor';
+import { callReopens, callWouldAnswer, hasResponse, liveView, UNREACHED_MS, waitView } from './callfor';
 import type { Card, CardCall, Entry } from './types';
 
 const card = (ts?: string): Card => ({ id: 'c', status: 'open', for: 'you', ...(ts ? { ts } : {}) });
@@ -90,5 +90,22 @@ describe('a second and later follow-up on one card', () => {
     expect(callWouldAnswer(es)).toBe(false);
     const third = c('3', '2026-12-17T03:01:00.000Z', { status: 'new' });
     expect(liveView([first, second, third], [...es, e('eduardo', 'g')], T + 61_000)).toEqual({ kind: 'thinking', note: 'Sending to Nexo' });
+  });
+});
+
+describe('when his message is answered', () => {
+  const at = new Date(2026, 11, 25, 10, 0).getTime();
+  const card = { id: 'c', status: 'open' } as Card;
+  const said = (by: string) => [{ id: '1', by, text: 'x', ts: new Date(at).toISOString() }] as Entry[];
+  it('names the time, then says it is late', () => {
+    expect(waitView(card, said('eduardo'), null, at + 60_000)).toEqual({ late: false, at: '10:18' });
+    expect(waitView(card, said('eduardo'), null, at + 25 * 60_000)).toEqual({ late: false, at: '10:26' });
+    expect(waitView(card, said('eduardo'), null, at + 31 * 60_000)!.late).toBe(true);
+  });
+  it('says nothing when Nexo owes nothing', () => {
+    expect(waitView(card, said('nexo'), null, at)).toBeNull();
+    expect(waitView({ ...card, status: 'done' }, said('eduardo'), null, at)).toBeNull();
+    expect(waitView(card, said('eduardo'), { kind: 'thinking', note: '' }, at)).toBeNull();
+    expect(waitView(card, [], null, at)).toBeNull();
   });
 });
