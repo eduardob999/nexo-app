@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isEcoSummary, dueAt } from '../../eco/contract';
 import { COURSE_FIXTURE as L } from './fixture';
-import { answer, blocks, courseSummary, dueNow, EMPTY, finish, GAPS, inline, merge, moveTo, nextDue, nextLesson, stepAt, streak, toLessons, toProgress } from './model';
+import { answer, blocks, courseSummary, dueNow, EMPTY, finish, GAPS, inline, changes, moveTo, nextDue, nextLesson, stepAt, streak, toLessons, toProgress } from './model';
 
 const T = Date.parse('2026-12-24T23:30:00+09:00');
 const DAY = 86_400_000;
@@ -39,15 +39,17 @@ describe('the course', () => {
     expect(nextDue(L.slice(1), p)).toBeNull();
     expect(nextDue(L, p)).toBe('2026-12-25');
   });
-  it('merges two devices without losing either', () => {
+  it('saves only what changed, so a page left open undoes nothing', () => {
     const base = finish(EMPTY, L[0]!, T);
     const a = answer(base, 'l01r1', true, T + DAY);
     const b = finish(base, L[1]!, T + DAY);
-    for (const m of [merge(a, b), merge(b, a)]) {
-      expect(m.recall.l01r1).toEqual(a.recall.l01r1);
-      expect(Object.keys(m.done).sort()).toEqual(['l01', 'l02']);
-      expect(m.days['2026-12-25']).toEqual({ n: 1, l: 1 });
-    }
+    expect(changes(base, a)).toEqual({ done: {}, at: {}, recall: { l01r1: a.recall.l01r1 }, days: { '2026-12-25': { n: 1, l: 0 } }, last: T + DAY });
+    const second = changes(base, b);
+    expect(Object.keys(second.done)).toEqual(['l02']);
+    expect(second.recall.l01r1).toBeUndefined();
+    expect(second.days).toEqual({ '2026-12-25': { n: 0, l: 1 } });
+    expect(changes(a, answer(a, 'l01r1', true, T + DAY)).days).toEqual({ '2026-12-25': { n: 1, l: 0 } });
+    expect(changes(base, base)).toMatchObject({ done: {}, at: {}, recall: {}, days: {} });
   });
   it('counts days in a row, today or not yet', () => {
     const p = finish(finish(EMPTY, L[0]!, T - DAY), L[1]!, T);

@@ -64,15 +64,16 @@ export function toProgress(raw: unknown): Progress {
   return { v: 1, done: pick(o.done, num), at: pick(o.at, num), recall: pick(o.recall, isMark), days: pick(o.days, isDay), last: num(o.last) ? o.last : null };
 }
 
-/** The saved copy and the server's, or two devices: nothing finished or answered is lost. `a` wins where neither says. */
-export function merge(a: Progress, b: Progress): Progress {
-  const recall = { ...b.recall };
-  for (const [k, m] of Object.entries(a.recall)) { const o = recall[k]; if (!o || m.n >= o.n) recall[k] = m; }
-  const days = { ...b.days };
-  for (const [k, d] of Object.entries(a.days)) { const o = days[k]; days[k] = o ? { n: Math.max(o.n, d.n), l: Math.max(o.l, d.l) } : d; }
-  const done = { ...b.done };
-  for (const [k, t] of Object.entries(a.done)) done[k] = Math.min(t, done[k] ?? t);
-  return { v: 1, done, at: { ...b.at, ...a.at }, recall, days, last: Math.max(a.last ?? 0, b.last ?? 0) || null };
+export interface Changes { done: Record<string, number>; at: Record<string, number>; recall: Record<string, Mark>; days: Record<string, { n: number; l: number }>; last: number | null }
+const changed = <T,>(a: Record<string, T>, b: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(b).filter(([k, v]) => a[k] !== v));
+
+/**
+ * What to write after `from` became `to`: only the entries that changed, and what to add to a day's counts. A page left open on
+ * one device then never puts its old answers over those given on another.
+ */
+export function changes(from: Progress, to: Progress): Changes {
+  const days = Object.entries(changed(from.days, to.days)).map(([k, d]) => [k, { n: d.n - (from.days[k]?.n ?? 0), l: d.l - (from.days[k]?.l ?? 0) }] as const);
+  return { done: changed(from.done, to.done), at: changed(from.at, to.at), recall: changed(from.recall, to.recall), days: Object.fromEntries(days), last: to.last };
 }
 
 export const nextLesson = (ls: readonly CourseLesson[], p: Progress): CourseLesson | undefined => ls.find((l) => !p.done[l.id]);

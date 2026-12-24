@@ -177,13 +177,18 @@ function Done({ lesson, all, progress }: { lesson: CourseLesson; all: CourseLess
   );
 }
 
-/** What was due when he opened it. One not known comes round again at the end, until it is known; only the first answer counts. */
+/** What was due when he opened it. One not known comes round again at the end, until it is known; only the first answer
+ * counts. One answered on another device meanwhile is passed over. */
 function Review({ lessons, progress, onChange }: { lessons: CourseLesson[]; progress: Progress; onChange: Props['onChange'] }) {
   const start = useMemo(() => dueNow(lessons, progress, Date.now()), []);   // eslint-disable-line react-hooks/exhaustive-deps
   const [queue, setQueue] = useState<(Due & { again?: boolean })[]>(start);
-  const [i, setI] = useState(0);
+  const [from, setI] = useState(0);
   const [shown, setShown] = useState(false);
   const [knew, setKnew] = useState(0);
+  const [asked, setAsked] = useState(0);
+  const due = new Set(dueNow(lessons, progress, Date.now()).map((d) => d.id));
+  let i = from;
+  while (queue[i] && !queue[i]?.again && !due.has(queue[i]?.id ?? '')) i++;
   const q = queue[i];
   if (!q) {
     const back = nextDue(lessons, progress);
@@ -191,7 +196,7 @@ function Review({ lessons, progress, onChange }: { lessons: CourseLesson[]; prog
       <main className="screen cr-player cr-done">
         <div className="cr-step">
           <span className="cr-seal"><Icon d={TICK} size={34} /></span>
-          <h1>{start.length ? `${knew} of ${start.length} known` : 'Nothing due'}</h1>
+          <h1>{asked ? `${knew} of ${asked} known` : 'Nothing due'}</h1>
           <p className="cr-hint">{back ? `The next questions come back ${dayName(back)}.` : 'Questions arrive when you finish a lesson.'}</p>
         </div>
         <footer className="cr-foot"><a className="cr-main" href={HOME}>Back to the course</a></footer>
@@ -199,7 +204,7 @@ function Review({ lessons, progress, onChange }: { lessons: CourseLesson[]; prog
     );
   }
   const say = (ok: boolean) => {
-    if (!q.again) { onChange((p) => answer(p, q.id, ok, Date.now())); if (ok) setKnew(knew + 1); }
+    if (!q.again) { onChange((p) => answer(p, q.id, ok, Date.now())); setAsked(asked + 1); if (ok) setKnew(knew + 1); }
     if (!ok) setQueue([...queue, { ...q, again: true }]);
     setShown(false); setI(i + 1);
   };

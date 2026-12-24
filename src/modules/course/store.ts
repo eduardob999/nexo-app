@@ -1,6 +1,6 @@
-import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, increment, setDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
-import { courseSummary, EMPTY, merge, toLessons, toProgress, type CourseLesson, type Progress } from './model';
+import { changes, courseSummary, EMPTY, toLessons, toProgress, type CourseLesson, type Progress } from './model';
 
 const lessonsCol = (uid: string) => collection(db, 'users', uid, 'course');
 const stateDoc = (uid: string) => doc(db, 'users', uid, 'courseProgress', 'state');
@@ -26,11 +26,15 @@ export async function load(uid: string, show: (x: Loaded) => void): Promise<void
     }) : null,
     getDoc(stateDoc(uid)).then((d) => toProgress(d.data())),
   ]);
-  show({ lessons: fresh ?? ls, progress: merge(st, state), sure: !!fresh });
+  show({ lessons: fresh ?? ls, progress: state, sure: !!fresh });
 }
 
-/** Saves the progress and the line the rest of Nexo shows. Offline both wait on the device and go out later. */
-export function save(uid: string, lessons: readonly CourseLesson[], p: Progress): void {
-  void setDoc(stateDoc(uid), { ...p, updatedAt: Date.now() }, { merge: true }).catch((e: unknown) => console.warn('[course]', e));
+/** Saves what changed since `from`, and the line the rest of Nexo shows. Offline both wait on the device and go out later. */
+export function save(uid: string, lessons: readonly CourseLesson[], from: Progress, p: Progress): void {
+  const c = changes(from, p);
+  const days = Object.fromEntries(Object.entries(c.days).map(([k, d]) => [k, { n: increment(d.n), l: increment(d.l) }]));
+  // A merge writes an empty map as it is, which would empty the saved one.
+  const maps = Object.fromEntries(Object.entries({ done: c.done, at: c.at, recall: c.recall, days }).filter(([, m]) => Object.keys(m).length));
+  void setDoc(stateDoc(uid), { v: 1, ...maps, last: c.last, updatedAt: Date.now() }, { merge: true }).catch((e: unknown) => console.warn('[course]', e));
   void setDoc(doc(db, 'users', uid, 'eco', 'course'), courseSummary(lessons, p, Date.now())).catch((e: unknown) => console.warn('[course]', e));
 }
