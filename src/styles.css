@@ -1307,3 +1307,6 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .ask-opt.on::before { content: '\2713\00a0'; }
 .ask-send { background: var(--accent); border-color: var(--accent); color: #fff; margin-left: auto; }
 .ask-send:disabled { opacity: .4; }
+
+/* Guest Today: her chores first, then the other person's timer (2026-12-24). */
+.kaji-list + .kaji-other, .kaji-empty + .kaji-other { margin-top: 12px; }

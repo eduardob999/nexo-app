@@ -172,26 +172,9 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   const runTask = running ? byId.get(running.taskId) : undefined;
   // no chore yet, or one that is no longer in the list: Finish then asks what it was, so a timer can always be ended
   const open = isOpenTimer(running) || (running !== null && !runTask && data.tasks.length > 0);
-  return (
+  // What asks her or informs her: the other person's timer and the swaps waiting for an answer.
+  const waiting = (
     <>
-      {open && running ? (
-        <div className="panel kaji-run" role="status">
-          <div><small className="mut">{running.pausedAt === undefined ? t(lang, 'running') : t(lang, 'paused')}</small><b>{t(lang, 'quickRunning')}</b></div>
-          <span className="kaji-clock">{clockText(endAt(running, timer.now()) - running.start)}</span>
-          <button className="copy-main" onClick={() => setFlow({ step: 'kind', run: running, end: endAt(running, timer.now()) })}>{t(lang, 'finish')}</button>
-          <button className="chip-btn" onClick={timer.toggle}>{running.pausedAt === undefined ? t(lang, 'pause') : t(lang, 'resume')}</button>
-          <button className="chip-btn" onClick={timer.cancel}>{t(lang, 'discard')}</button>
-        </div>
-      ) : null}
-      {running && runTask ? (
-        <div className="panel kaji-run" role="status">
-          <div><small className="mut">{running.pausedAt === undefined ? t(lang, 'running') : t(lang, 'paused')}</small><b>{runTask.icon} {taskName(runTask, lang)}</b></div>
-          <span className="kaji-clock">{clockText(endAt(running, timer.now()) - running.start)}</span>
-          <button className="copy-main" onClick={() => finish(runTask, mine.find((i) => i.id === running.itemId) ?? null, running)}>{t(lang, 'finish')}</button>
-          <button className="chip-btn" onClick={timer.toggle}>{running.pausedAt === undefined ? t(lang, 'pause') : t(lang, 'resume')}</button>
-          <button className="chip-btn" onClick={timer.cancel}>{t(lang, 'stop')}</button>
-        </div>
-      ) : null}
       {othersTiming.map((o) => {
         const task = o.taskId ? byId.get(o.taskId) : undefined;
         const time = o.minutes >= 60 ? `${Math.floor(o.minutes / 60)} ${t(lang, 'hourShort')} ${o.minutes % 60} ${t(lang, 'minutes')}` : `${o.minutes} ${t(lang, 'minutes')}`;
@@ -208,10 +191,11 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
           <span><button className="copy-main" onClick={() => void actions.answerSwap(s, true)}>{t(lang, 'accept')}</button> <button className="chip-btn" onClick={() => void actions.answerSwap(s, false)}>{t(lang, 'decline')}</button></span>
         </div>
       ))}
+    </>
+  );
+  const chores = (
+    <>
       {swapErr ? <p className="notice" role="alert">{t(lang, 'swapFailed')}</p> : null}
-      <FoodStrip data={data} lang={lang} {...(onFood ? { onOpen: onFood } : {})} />
-      <AskButton data={data} lang={lang} actions={actions} asks={asks} />
-      {guest && owner ? <DoItNow data={data} lang={lang} owner={owner.name} asks={actionAsks} pending={pendingIds} send={sendAct} undo={undoAct} {...(previewLists ? { previewLists } : {})} /> : null}
       <h2 className="group-title">{t(lang, 'yourChores')}</h2>
       {mine.length === 0 ? (
         <div className="panel kaji-empty"><b>{t(lang, 'nothingToday')}</b><p className="mut">{t(lang, 'nothingTodayHelp')}</p></div>
@@ -253,6 +237,34 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
           })}
         </ul>
       )}
+    </>
+  );
+  return (
+    <>
+      {open && running ? (
+        <div className="panel kaji-run" role="status">
+          <div><small className="mut">{running.pausedAt === undefined ? t(lang, 'running') : t(lang, 'paused')}</small><b>{t(lang, 'quickRunning')}</b></div>
+          <span className="kaji-clock">{clockText(endAt(running, timer.now()) - running.start)}</span>
+          <button className="copy-main" onClick={() => setFlow({ step: 'kind', run: running, end: endAt(running, timer.now()) })}>{t(lang, 'finish')}</button>
+          <button className="chip-btn" onClick={timer.toggle}>{running.pausedAt === undefined ? t(lang, 'pause') : t(lang, 'resume')}</button>
+          <button className="chip-btn" onClick={timer.cancel}>{t(lang, 'discard')}</button>
+        </div>
+      ) : null}
+      {running && runTask ? (
+        <div className="panel kaji-run" role="status">
+          <div><small className="mut">{running.pausedAt === undefined ? t(lang, 'running') : t(lang, 'paused')}</small><b>{runTask.icon} {taskName(runTask, lang)}</b></div>
+          <span className="kaji-clock">{clockText(endAt(running, timer.now()) - running.start)}</span>
+          <button className="copy-main" onClick={() => finish(runTask, mine.find((i) => i.id === running.itemId) ?? null, running)}>{t(lang, 'finish')}</button>
+          <button className="chip-btn" onClick={timer.toggle}>{running.pausedAt === undefined ? t(lang, 'pause') : t(lang, 'resume')}</button>
+          <button className="chip-btn" onClick={timer.cancel}>{t(lang, 'stop')}</button>
+        </div>
+      ) : null}
+      {/* The guest app opens on her own chores (2026-12-24): they were three screens down, under food, requests and Do it now. */}
+      {guest ? <>{chores}{waiting}</> : waiting}
+      <FoodStrip data={data} lang={lang} {...(onFood ? { onOpen: onFood } : {})} />
+      <AskButton data={data} lang={lang} actions={actions} asks={asks} />
+      {guest && owner ? <DoItNow data={data} lang={lang} owner={owner.name} asks={actionAsks} pending={pendingIds} send={sendAct} undo={undoAct} {...(previewLists ? { previewLists } : {})} /> : null}
+      {guest ? null : chores}
       <h2 className="group-title">{t(lang, 'home')}</h2>
       <HomeStrip data={data} actions={actions} lang={lang} />
       {theirs.length ? (
