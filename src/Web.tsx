@@ -13,7 +13,7 @@ import { keyMove, Typed } from './webkeys';
 import { KeepLogin, Suggest, Under, type Typed as TypedLogin } from './WebExtras';
 import { canKeep, pick } from './webkept';
 import { ConfirmButton } from './ConfirmButton';
-import { fit, FULL, hostOf, ownAt, overField, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
+import { fit, FULL, hostOf, ownAt, overField, ringAt, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
 import { Line } from './webdirect';
 import './web.css';
 
@@ -70,11 +70,13 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
       {ask ? (
         <section className="web-ask" role="alertdialog" aria-label="Nexo needs you">
           <p><strong>{ask.kind === 'allow' ? 'Allow this?' : ask.going ? 'You look signed in.' : 'Nexo needs you'}</strong> {ask.going ? 'Nexo goes on in a moment.' : ask.text}</p>
+          {ask.steps && !ask.going ? <p className="web-steps">Step {ask.step} of {ask.steps}<i aria-hidden="true">{Array.from({ length: ask.steps }, (_, i) => <b key={i} data-on={i < (ask.step ?? 1) || undefined} />)}</i></p> : null}
           <div className="web-row">
             {ask.tab ? <button type="button" className="chip-btn web-start" onClick={() => send({ t: 'tab', id: ask.tab! })}>Show the page</button> : null}
             {ask.going ? <button type="button" className="chip-btn" onClick={() => send({ t: 'notyet', id: ask.id })}>Not yet</button>
               : <button type="button" className="chip-btn" onClick={() => answer(false)}>{ask.kind === 'allow' ? 'No' : 'Stop'}</button>}
-            <button type="button" className="chip-btn primary" onClick={() => answer(true)}>{ask.kind === 'allow' ? 'Allow' : ask.going ? 'Go on now' : 'Continue'}</button>
+            {ask.step && ask.step > 1 && !ask.going ? <button type="button" className="chip-btn" onClick={() => send({ t: 'step', id: ask.id, to: ask.step! - 1 })}>Back</button> : null}
+            {ask.step && ask.step < (ask.steps ?? 0) && !ask.going ? <button type="button" className="chip-btn primary" onClick={() => send({ t: 'step', id: ask.id, to: ask.step! + 1 })}>Next</button> : <button type="button" className="chip-btn primary" onClick={() => answer(true)}>{ask.kind === 'allow' ? 'Allow' : ask.going ? 'Go on now' : 'Continue'}</button>}
           </div>
         </section>
       ) : null}
@@ -382,6 +384,7 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
           }} />
       ) : null}
       {pulled ? <p className="web-pull" role="status">Release to reload</p> : null}
+      {meta?.ask?.spot && !meta.ask.going && !meta.dialog && !(typing && field && Math.abs((field.top ?? field.y) - meta.ask.spot[1]) < 4 && Math.abs((field.x ?? 0) - meta.ask.spot[0]) < 4) ? <i className="web-ring" aria-hidden="true" style={ringAt(view, meta.ask.spot, place?.page ? spotY.shown + spotY.pull : 0, box)} /> : null}
       {typing && field ? <FieldBox id={typing} direct={direct} onSecret={onSecret} onWord={onWord} field={field} send={send} flush={flush} style={overField(view, place?.page ? field : { ...field, top: field.y }, place?.page ? spotY.shown + spotY.pull : 0, box)} /> : null}
       {dot ? <i key={dot.k} className="web-dot" style={{ left: dot.x, top: dot.y }} /> : null}
     </div>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fit, FULL, hold, hostOf, makeKeys, openPicture, pan, Scroller, publicHalf, seal, sessionKey, showField, toPage, unseal, WebSession, zoomAt, type ClientDoc, type FrameDoc, type PcDoc, type WebEvent, type WebState, overField } from './websession';
+import { fit, FULL, hold, hostOf, makeKeys, openPicture, pan, Scroller, publicHalf, seal, sessionKey, showField, toPage, unseal, WebSession, zoomAt, type ClientDoc, type FrameDoc, type PcDoc, type WebEvent, type WebState, overField, ringAt } from './websession';
 
 const text = (s: string) => new TextEncoder().encode(s);
 const JPG = new Uint8Array([0xff, 0xd8, 1, 2]);
@@ -310,6 +310,9 @@ describe('the box over a field', () => {
   const f = { kind: 'text' as const, label: 'x', x: 16, w: 200, y: 100, top: 900, h: 44 };
   it('sits on the field, wherever the page is scrolled', () => {
     expect(overField(FULL, f, 800, b)).toEqual({ left: 16, top: 100, width: 200, height: 44 });
+  });
+  it('rings the control of a step wherever the page stands', () => {
+    expect(ringAt(FULL, [10, 900, 100, 40], 800, b)).toEqual({ left: 5, top: 95, width: 110, height: 50 });
   });
   it('is wide and tall enough to use over a small one, and stays inside', () => {
     expect(overField(FULL, { ...f, x: 370, w: 12, h: 14 }, 800, b)).toEqual({ left: 240, top: 85, width: 150, height: 44 });

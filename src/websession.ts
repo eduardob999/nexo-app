@@ -37,7 +37,9 @@ export interface WebMeta {
   /** Parts in sight that move by themselves: left, top, width, height in picture pixels, and 1 sideways + 2 up and down. */
   own?: [number, number, number, number, number][];
   tabs: WebTabInfo[]; tab?: number | null; w?: number; h?: number; starting?: boolean; notice?: string; line?: 1; rtc?: { id: string; sdp: string };
-  field?: WebField; ask?: { id: string; kind: 'input' | 'allow'; text: string; tab?: number; going?: boolean };
+  field?: WebField; ask?: { id: string; kind: 'input' | 'allow'; text: string; tab?: number; going?: boolean;
+    /** One thing at a time: which of how many, and where its control is, in picture pixels from the top of the page. */
+    step?: number; steps?: number; spot?: [number, number, number, number] };
   sites?: SignedSite[]; start?: { pins: StartSite[]; recent: StartSite[] }; pinned?: boolean; desktop?: boolean; wants?: WebWants; file?: WebFile; copied?: { id: string; text: string };
   dialog?: { type: string; text: string };
 }
@@ -50,7 +52,7 @@ export type WebEvent =
   | { t: 'files'; id: string; files: { name: string; type: string; parts: number[] }[] }
   | { t: 'select'; i: number } | { t: 'tab' | 'close'; id: number }
   | { t: 'touch'; p: 'start' | 'move' | 'end' | 'cancel'; x: number; y: number } | { t: 'hold'; x: number; y: number } | { t: 'unhold' | 'keptlogin' }
-  | { t: 'places'; on: boolean } | { t: 'login'; site: string; user: string; password: string } | { t: 'rtc'; id: string; sdp: string } | { t: 'next' } | { t: 'notyet'; id: string } | { t: 'sites'; on: boolean } | { t: 'signout'; site: string }
+  | { t: 'places'; on: boolean } | { t: 'login'; site: string; user: string; password: string } | { t: 'step'; id: string; to: number } | { t: 'rtc'; id: string; sdp: string } | { t: 'next' } | { t: 'notyet'; id: string } | { t: 'sites'; on: boolean } | { t: 'signout'; site: string }
   | { t: 'dialog'; ok: boolean; text?: string } | { t: 'answer'; id: string; ok: boolean };
 
 export type Phase = 'connecting' | 'live' | 'silent' | 'elsewhere' | 'failed';
@@ -431,6 +433,12 @@ export function overField(v: View, f: WebField, moved: number, b: Box): { left: 
     left: clamp((f.x ?? 0) * s - v.x, 0, b.stageW - width),
     top: (f.top ?? f.y) * s - v.y - moved * s + (f.h * s - height) / 2, width, height,
   };
+}
+
+/** The ring around the control of his step, a little outside it. */
+export function ringAt(v: View, [x, top, w, h]: [number, number, number, number], moved: number, b: Box): { left: number; top: number; width: number; height: number } {
+  const s = scale(b) * v.z;
+  return { left: x * s - v.x - 5, top: top * s - v.y - moved * s - 5, width: w * s + 10, height: h * s + 10 };
 }
 
 const GLIDE = 325;          // ms; how long a flick takes to run out, as phones do it
