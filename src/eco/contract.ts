@@ -7,7 +7,7 @@ export const ECO_CONTRACT_VERSION = 1 as const;
 export const ECO_FIREBASE_VERSION = '12.19.0';
 export const ECO_ORIGIN = 'https://eduardob999.github.io';
 
-export type EcoAppId = 'nexo' | 'kanjiba' | 'gre' | 'portfolio' | 'jlpt' | 'guitar';
+export type EcoAppId = 'nexo' | 'kanjiba' | 'gre' | 'portfolio' | 'jlpt' | 'guitar' | 'course';
 
 export const ECO_APPS: Record<EcoAppId, { name: string; base: string; public: boolean }> = {
   nexo: { name: 'Nexo', base: `${ECO_ORIGIN}/nexo-app/`, public: true },
@@ -15,6 +15,7 @@ export const ECO_APPS: Record<EcoAppId, { name: string; base: string; public: bo
   gre: { name: 'GRE Quant', base: '', public: false }, // not hosted; see section 7
   portfolio: { name: 'Portfolio', base: `${ECO_ORIGIN}/portfolio-website/`, public: true },
   jlpt: { name: 'JLPT', base: `${ECO_ORIGIN}/jlpt-app/`, public: true }, // = ECO_JLPT (v1.1, section 10.3)
+  course: { name: 'Course', base: `${ECO_ORIGIN}/nexo-app/`, public: true }, // v1.5, section 14: a module of Nexo
   guitar: { name: 'Guitar', base: `${ECO_ORIGIN}/GHAPP/`, public: true }, // v1.3, section 12
 };
 
@@ -27,7 +28,7 @@ export const ecoPath = (uid: string, app: Exclude<EcoAppId, 'portfolio'>) => ['u
  */
 export interface EcoSummary {
   v: 1;
-  app: 'kanjiba' | 'gre' | 'nexo' | 'jlpt' | 'guitar';
+  app: 'kanjiba' | 'gre' | 'nexo' | 'jlpt' | 'guitar' | 'course';
   /** Epoch ms of this write. */
   updatedAt: number;
   /** App build version (package.json version + short hash if available). */

@@ -1,6 +1,6 @@
 import type { IconName } from './find/icons';
 import type { EcoDocs } from './eco/useEco';
-import { ecoLine, ecoView } from './eco/useEco';
+import { courseLine, ecoLine, ecoView } from './eco/useEco';
 import { isTrip } from './trips';
 import type { Card } from './types';
 import { dueText, onTodayBoard } from './urgency';
@@ -11,7 +11,7 @@ export const TILE_GROUPS: { id: TileGroup; label: string }[] = [
 ];
 
 const STUDY_TILES = ['kanjiba', 'jlpt', 'guitar', 'gre'] as const;
-type StudyTile = (typeof STUDY_TILES)[number];
+type StudyTile = (typeof STUDY_TILES)[number] | 'course';
 
 export interface Tile {
   id: string; group: TileGroup; label: string; hint: string; href: string; icon: IconName;
@@ -58,7 +58,11 @@ export function browseTiles({ cards, memos, docs, now, extra, apps }: TileData):
     t('work', 'web', 'Web', 'Ask and browse', '#/web', 'globe'),
     t('study', 'study', 'Study', 'Plan, streak and weak spots', '#/study', 'chart'),
     ...study,
-    ...extra.map((m) => t('study', m.id, m.name, m.hint, `#/${m.route}`, 'book')),
+    ...extra.map((m) => {
+      // The course sends a summary like the other study apps; its tile shows the next lesson and the questions due.
+      const d = m.id === 'course' ? docs.course : undefined;
+      return t('study', m.id, m.name, d ? courseLine(d, now) : m.hint, `#/${m.route}`, 'book', { ...(m.id === 'course' ? { app: 'course' as const } : {}), ...(d ? { count: ecoView(d, now).due, unit: 'due' } : {}) });
+    }),
     t('home', 'kaji/lists', 'Lists', 'Shopping and packing', '#/kaji/lists', 'today'),
     t('home', 'kaji/money', 'Money', 'Receipts and allocations', '#/kaji/money', 'coin'),
     t('home', 'kaji/chores', 'Chores', 'Whose turn it is', '#/kaji/chores', 'home'),

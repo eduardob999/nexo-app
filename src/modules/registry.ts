@@ -1,6 +1,7 @@
 import { ECO_APPS, ECO_JLPT } from '../eco/contract';
 import { withFromNexo } from '../eco/useEco';
 import { fudeManifest } from './fude/manifest';
+import { courseManifest } from './course/manifest';
 import { kajiManifest } from './kaji/manifest';
 import type { ModuleManifest } from './types';
 
@@ -18,4 +19,4 @@ export const APPS: ModuleManifest[] = [
 ];
 
 /** Every module the host knows. Browse lists these; adding an app to the ecosystem is one line here. */
-export const MODULES: ModuleManifest[] = [fudeManifest, kajiManifest, ...APPS];
+export const MODULES: ModuleManifest[] = [fudeManifest, kajiManifest, courseManifest, ...APPS];

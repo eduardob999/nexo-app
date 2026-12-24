@@ -27,7 +27,8 @@ export function studyPageFixture(mode: string): EcoDocs {
     weak: [['直す', 'missed 7 of 9, vocab reading', '直'], ['骨', 'missed 6 of 9, kanji writing', '骨'], ['承る', 'missed 5 of 8, vocab reading', '承'], ['締め切り', 'missed 5 of 9, vocab writing', '締'], ['誤解', 'missed 4 of 8, vocab reading', '誤']].map(([label, note, h]) => ({ label: label!, note: note!, href: url('kanjiba', `browse?item=${h}`) })),
   });
   if (mode === 'one' || mode === 'late') return { kanjiba };
-  return { guitar: { v: 1, app: 'guitar', updatedAt: at, appVersion: '0.1.0', dueNow: 6, dueSchedule: [], newToday: 0, doneToday: 2, streakDays: 4, lastAnswerAt: at, headline: '6 skills due, 2 runs today',
+  return { course: { v: 1, app: 'course', updatedAt: at, appVersion: 'nexo', dueNow: 4, dueSchedule: [], newToday: 1, doneToday: 0, streakDays: 2, lastAnswerAt: at, headline: 'Lesson 3 of 5 · 6 min',
+    primary: { label: 'Open', href: `${ECO_ORIGIN}/nexo-app/#/course` }, links: [] }, guitar: { v: 1, app: 'guitar', updatedAt: at, appVersion: '0.1.0', dueNow: 6, dueSchedule: [], newToday: 0, doneToday: 2, streakDays: 4, lastAnswerAt: at, headline: '6 skills due, 2 runs today',
     primary: { label: 'Practise', href: `${ECO_ORIGIN}/GHAPP/#/practise.auto` }, links: [] }, kanjiba, jlpt: base('jlpt', {
     dueNow: 33, todayTarget: 45, todayDone: 12, doneToday: 12, streakDays: 5, headline: 'Dojo 12/45 questions today · 127 this week', history: history(4.7, 40, 45), accuracy30: 0.64,
     weak: [['〜わけにはいかない', 'cannot very well do · missed 5 of 7'], ['〜ものの', 'although · missed 4 of 6'], ['〜にかかわらず', 'regardless of · missed 4 of 7']].map(([label, note], i) => ({ label: label!, note: note!, href: url('jlpt', `d/map/n2-${i}`) })),

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { isEcoSummary, dueAt } from '../../eco/contract';
+import { COURSE_FIXTURE as L } from './fixture';
+import { answer, blocks, courseSummary, dueNow, EMPTY, finish, GAPS, inline, merge, moveTo, nextDue, nextLesson, stepAt, streak, toLessons, toProgress } from './model';
+
+const T = Date.parse('2026-12-24T23:30:00+09:00');
+const DAY = 86_400_000;
+
+describe('the course', () => {
+  it('gives the questions of a finished lesson back the next day, in Tokyo days', () => {
+    const p = finish(EMPTY, L[0]!, T);
+    expect(dueNow(L, p, T)).toHaveLength(0);
+    expect(dueNow(L, p, T + 31 * 60_000).map((r) => r.id)).toEqual(['l01r1', 'l01r2']);   // one minute past midnight
+    expect(nextLesson(L, p)?.id).toBe('l02');
+  });
+  it('spaces what is known and starts over what is not', () => {
+    let p = finish(EMPTY, L[0]!, T);
+    let t = T;
+    const seen: string[] = [];
+    for (let i = 0; i < 7; i++) { p = answer(p, 'l01r1', true, t); seen.push(p.recall.l01r1!.d); t = Date.parse(`${p.recall.l01r1!.d}T12:00:00+09:00`); }
+    expect(seen[0]).toBe('2026-12-27');
+    expect(p.recall.l01r1).toMatchObject({ b: GAPS.length - 1, n: 7, m: 0 });
+    p = answer(p, 'l01r1', false, T);
+    expect(p.recall.l01r1).toEqual({ b: 0, d: '2026-12-25', n: 8, m: 1 });
+  });
+  it('leaves the schedule alone when a lesson is read again', () => {
+    const p = answer(finish(EMPTY, L[0]!, T), 'l01r1', true, T);
+    expect(finish(p, L[0]!, T + DAY).recall.l01r1).toEqual(p.recall.l01r1);
+    expect(finish(p, L[0]!, T + DAY).done.l01).toBe(T);
+  });
+  it('opens a lesson where he left it, and at the start when it got shorter or was finished', () => {
+    expect(stepAt(L[0]!, moveTo(EMPTY, 'l01', 2))).toBe(2);
+    expect(stepAt(L[0]!, moveTo(EMPTY, 'l01', 9))).toBe(0);
+    expect(stepAt(L[0]!, finish(moveTo(EMPTY, 'l01', 2), L[0]!, T))).toBe(0);
+  });
+  it('does not ask a question whose lesson went away', () => {
+    const p = finish(EMPTY, L[0]!, T);
+    expect(dueNow(L.slice(1), p, T + DAY)).toHaveLength(0);
+    expect(nextDue(L.slice(1), p)).toBeNull();
+    expect(nextDue(L, p)).toBe('2026-12-25');
+  });
+  it('merges two devices without losing either', () => {
+    const base = finish(EMPTY, L[0]!, T);
+    const a = answer(base, 'l01r1', true, T + DAY);
+    const b = finish(base, L[1]!, T + DAY);
+    for (const m of [merge(a, b), merge(b, a)]) {
+      expect(m.recall.l01r1).toEqual(a.recall.l01r1);
+      expect(Object.keys(m.done).sort()).toEqual(['l01', 'l02']);
+      expect(m.days['2026-12-25']).toEqual({ n: 1, l: 1 });
+    }
+  });
+  it('counts days in a row, today or not yet', () => {
+    const p = finish(finish(EMPTY, L[0]!, T - DAY), L[1]!, T);
+    expect(streak(p, T)).toBe(2);
+    expect(streak(p, T + DAY)).toBe(2);
+    expect(streak(p, T + 2 * DAY)).toBe(0);
+  });
+  it('writes a summary the rest of Nexo accepts', () => {
+    const s = courseSummary(L, EMPTY, T);
+    expect(isEcoSummary(s)).toBe(true);
+    expect(s).toMatchObject({ app: 'course', headline: 'Lesson 1 of 5 · 5 min', todayTarget: 1, todayDone: 0, dueNow: 0, newToday: 1 });
+    const after = courseSummary(L, finish(EMPTY, L[0]!, T), T);
+    expect(after).toMatchObject({ todayDone: 1, dueNow: 0, newToday: 0 });
+    expect(dueAt(after, T + DAY)).toBe(2);
+    expect(JSON.stringify(after)).not.toContain('yeast');
+  });
+  it('has nothing for today when all lessons are done and nothing is due', () => {
+    const p = L.reduce((q, l) => finish(q, l, T), EMPTY);
+    expect(courseSummary(L, { ...p, days: {} }, T)).toMatchObject({ headline: 'All lessons done', todayTarget: 0 });
+  });
+  it('drops what it cannot show and keeps the rest', () => {
+    const raw = [{ ...L[1]!, steps: [{ kind: 'video' }, ...L[1]!.steps] }, { ...L[0]!, recall: undefined, sources: 'x' }, { id: 'bad' }, null, { ...L[2]!, steps: [{ kind: 'choice', q: 'q', why: 'w', options: ['a', 'b'], answer: 5 }] }];
+    const ls = toLessons(raw);
+    expect(ls.map((l) => l.id)).toEqual(['l01', 'l02']);
+    expect(ls[1]!.steps).toHaveLength(3);
+    expect(ls[0]).toMatchObject({ recall: [], sources: [] });
+    expect(toProgress({ done: { a: 1, b: 'x' }, recall: { q: { b: 0, d: 'soon', n: 1, m: 0 } }, days: 3 })).toEqual({ ...EMPTY, done: { a: 1 } });
+    expect(toProgress(undefined)).toEqual(EMPTY);
+  });
+  it('reads the small text format', () => {
+    expect(inline('a **b** *c* `d*e` 2 * 3 * 4')).toEqual([{ t: 'text', s: 'a ' }, { t: 'b', s: 'b' }, { t: 'text', s: ' ' }, { t: 'i', s: 'c' }, { t: 'text', s: ' ' }, { t: 'code', s: 'd*e' }, { t: 'text', s: ' 2 * 3 * 4' }]);
+    expect(blocks('One\ntwo\n\nThen\n- a\n  more\n- b')).toEqual([
+      { t: 'p', c: [{ t: 'text', s: 'One two' }] }, { t: 'p', c: [{ t: 'text', s: 'Then' }] }, { t: 'ul', items: [[{ t: 'text', s: 'a more' }], [{ t: 'text', s: 'b' }]] },
+    ]);
+  });
+});

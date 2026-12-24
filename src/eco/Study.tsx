@@ -8,7 +8,7 @@ import {
   bufferLine, buildStudyPlan, hhmm, mayWritePlan, progress, STUDY_CHOICES, timedToday,
   type NexoStudyPlan, type StudySummaries,
 } from './plan';
-import { asOfLabel, useEco, writePlan } from './useEco';
+import { asOfLabel, courseToday, useEco, writePlan } from './useEco';
 import './hub.css';
 
 /** Where Start goes for each app, with ?from=nexo so the app shows its Back to Nexo chip (CONTRACT 3.3, 10.2). */
@@ -68,6 +68,9 @@ export function studyView(summaries: StudySummaries, plan: NexoStudyPlan, now: n
 const goLabel = (r: StudyRow) => (r.met ? 'More' : r.planned ? 'Start' : 'Open');
 const Chevron = () => <svg className="study-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>;
 
+const Tick = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5" /></svg>;
+const Play = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17l14-8.5z" /></svg>;
+
 function choiceLabel(m: number): string { return m === 0 ? 'Rest' : `${m}`; }
 
 /**
@@ -101,9 +104,10 @@ export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: bool
   };
   const shown = stored && stored.day === today ? stored : next;
   const v = studyView(docs, shown, now, page);
+  const course = v.rest && !page ? null : courseToday(docs.course, now);
   const current = chosen ?? (shown.chosen ?? null);
 
-  if (v.allDone && !page) {
+  if (v.allDone && !page && (!course || course.met)) {
     return <a className="study-done" href="#/study"><b>Study done</b><span className="num"> · {v.minutes} min</span><Chevron /></a>;
   }
   const amount = v.rest ? 'Rest day' : `${v.minutes} min`;
@@ -115,11 +119,16 @@ export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: bool
           <a key={r.app} className="study-pill num" data-app={r.app} data-met={r.met ? '' : undefined} data-stale={r.stale ? '' : undefined} href={r.href}
             aria-label={`${goLabel(r)} ${r.name}${r.target > 0 ? `, ${r.done} of ${r.target} done` : ''}${r.stale ? `, as of ${r.asOf}` : ''}`}>
             {r.met
-              ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5" /></svg>
-              : <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17l14-8.5z" /></svg>}
+              ? <Tick />
+              : <Play />}
             <span>{r.name}</span>{r.target > 0 ? <span className="study-n">{r.done}/{r.target}</span> : null}
           </a>
         ))}
+        {course ? (
+          <a className="study-pill num" data-app="course" data-met={course.met ? '' : undefined} href="#/course" aria-label={`Course, ${course.met ? 'done today' : course.line}`}>
+            {course.met ? <Tick /> : <Play />}<span>Course</span>{course.due && !course.met ? <span className="study-n">{course.due}</span> : null}
+          </a>
+        ) : null}
       </section>
     );
   }
@@ -133,7 +142,7 @@ export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: bool
           ))}
         </div>
       </div>
-      {v.rows.length ? (
+      {v.rows.length || course ? (
         <ul className="study-rows">
           {v.rows.map((r) => (
             <li key={r.app} className="study-row" data-app={r.app} data-stale={r.stale ? '' : undefined} data-met={r.met || !r.planned ? '' : undefined}>
@@ -149,6 +158,12 @@ export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: bool
               </span>
             </li>
           ))}
+          {course ? (
+            <li className="study-row" data-app="course" data-met={course.met ? '' : undefined}>
+              <span className="study-text"><span className="study-name">Course</span><small className="num">{course.line}</small></span>
+              <span className="study-side"><a className="study-go" href="#/course" aria-label={`${course.met ? 'More' : 'Start'} Course`}>{course.met ? 'More' : 'Start'}</a></span>
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </section>

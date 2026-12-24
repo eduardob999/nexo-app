@@ -50,6 +50,8 @@ import type { Card, CardCall, Draft, Entry, NexoStatus, TrainOption, TripStep } 
 import type { EditRequest } from '../modules/fude/edits';
 import type { TodayInfo } from '../strip';
 import { StudyPage } from '../eco/StudyPage';
+import { CourseView } from '../modules/course/View';
+import { COURSE_FIXTURE, courseProgressFixture } from '../modules/course/fixture';
 import { studyPageFixture } from './studyFixture';
 import { setEcoSource, type EcoDocs } from '../eco/useEco';
 import { ECO_ORIGIN, type EcoSummary } from '../eco/contract';
@@ -79,6 +81,8 @@ function studyFixture(mode: string): EcoDocs {
   } as EcoSummary);
   const done = mode === 'study-done';
   return {
+    course: { v: 1, app: 'course', updatedAt: t - 25 * 60_000, appVersion: 'nexo', dueNow: done ? 0 : 4, dueSchedule: [], newToday: done ? 0 : 1, doneToday: done ? 4 : 0, streakDays: 2, lastAnswerAt: t - 30 * 60_000, headline: 'Lesson 3 of 5 · 6 min',
+      primary: { label: 'Open', href: `${ECO_ORIGIN}/nexo-app/#/course` }, links: [], ...{ todayDone: done ? 1 : 0, todayTarget: 1 } },
     guitar: { v: 1, app: 'guitar', updatedAt: t - 25 * 60_000, appVersion: '0.1.0', dueNow: 6, dueSchedule: [], newToday: 0, doneToday: 2, streakDays: 4, lastAnswerAt: t - 30 * 60_000, headline: '6 skills due, 2 runs today',
     primary: { label: 'Practise', href: `${ECO_ORIGIN}/GHAPP/#/practise.auto` }, links: [] },
     kanjiba: base('kanjiba', { dueNow: done ? 0 : 180, buffered: 4212, bufferClearBy: '2027-03-14', todayTarget: mode === 'study-goal' ? 22 : 90, todayDone: done ? 92 : 34,
@@ -214,6 +218,13 @@ function ClipListPreview() {
     onBring={(c, n, got) => { log([c.id, n, got]); setCs((all) => all.map((x) => (x.id === c.id ? { ...x, bring: (x.bring ?? []).map((b, i) => (i === n ? { ...b, got } : b)) } : x))); }} /><TabBar current="today" draftCount={0} /></>);
 }
 
+/** The course on an invented topic. Its links leave the preview, so `course-review` and `course-<step>` open each screen. */
+function CoursePreview({ mode }: { mode: string }) {
+  const [p, setP] = useState(() => courseProgressFixture(mode));
+  const openId = mode === 'review' ? 'review' : ['read', 'ask', 'choice'].includes(mode) ? 'l03' : undefined;
+  return <><CourseView lessons={mode === 'loading' ? null : COURSE_FIXTURE} progress={p} openId={openId} onChange={(f) => setP(f)} />{openId ? null : <TabBar current="browse" draftCount={0} />}</>;
+}
+
 export function PreviewApp({ route }: { route?: string } = {}) {
   const which = route ?? window.location.hash.replace('#/preview', '').replace(/^\//, '');
   if (which.endsWith('-queued')) {
@@ -222,6 +233,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return <><PendingBar s={s} onFinish={() => {}} /><PreviewApp route={which.slice(0, -'-queued'.length)} /></>;
   }
   applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none|study-goal|page-(?:full|one|old|none|late))$/.exec(which)?.[1] ?? 'absent');
+  if (which.startsWith('course-')) return <CoursePreview key={which} mode={which.slice(7)} />;
   if (which.startsWith('now-')) { applyEcoFixture('study-busy'); return <NowPreview which={which.slice(4)} />; }
   if (which.startsWith('study-eco-')) return <><StudyPage cards={[]} /><TabBar current="browse" draftCount={0} /></>;
   if (which.startsWith('eco-')) {

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { dueAt, ECO_APPS, ECO_STALE_MS, isEcoStudyPlan, isEcoSummary, type EcoSummary } from './contract';
+import { dueAt, ECO_APPS, ECO_STALE_MS, isEcoStudyPlan, isEcoSummary, type EcoSummary, type EcoSummaryExtras } from './contract';
 import { isKanjiGoal, type KanjiGoal, type NexoStudyPlan } from './plan';
 
 /**
@@ -185,6 +185,21 @@ export function ecoLine(v: EcoView): string {
   const parts = [v.newToday ? `${v.newToday} new` : '', v.doneToday ? `${v.doneToday} done today` : '',
     v.streak > 1 ? `${v.streak}-day streak` : ''].filter(Boolean);
   return parts.join(' · ') || (v.due ? 'Ready for a round' : 'Nothing due');
+}
+
+/** The course in a line. Its lesson does not change with the days, so an old summary is still right and is not greyed. */
+export function courseLine(s: EcoSummary, now: number): string {
+  const due = ecoView(s, now).due;
+  return [s.headline.slice(0, 80), due ? `${due} to recall` : ''].filter(Boolean).join(' · ');
+}
+
+/** The course on the study block: today's part of it is one lesson, or the questions due when no lesson is left. */
+export function courseToday(s: (EcoSummary & EcoSummaryExtras) | undefined, now: number): { line: string; due: number; met: boolean } | null {
+  if (!s) return null;
+  const v = ecoView(s, now);
+  const met = v.newToday != null && (s.todayDone ?? 0) > 0;
+  const left = s.headline.startsWith('Lesson ');
+  return met || left || v.due ? { line: courseLine(s, now), due: v.due, met } : null;
 }
 
 /** Today shows the tile only when there is something to study or a session happened today. */

@@ -35,6 +35,9 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --eco-app-jlpt: #6fcfa2; } }
 :root[data-theme='dark'] { --eco-app-jlpt: #6fcfa2; }
 .eco-tile[data-app='jlpt'], .eco-hub-row[data-app='jlpt'] { --eco-tile-c: var(--eco-app-jlpt); }
+:root { --eco-app-course: #a03a12; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --eco-app-course: #ffb08a; } }
+:root[data-theme='dark'] { --eco-app-course: #ffb08a; }
 :root { --eco-app-guitar: #6240e8; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --eco-app-guitar: #a896ff; } }
 :root[data-theme='dark'] { --eco-app-guitar: #a896ff; }
@@ -60,6 +63,7 @@ h2.study-title { margin: 0; font-size: inherit; font-weight: inherit; }
   border-top: 1px solid var(--line); border-inline-start: 4px solid var(--eco-tile-c);
 }
 .study-row[data-app='jlpt'] { --eco-tile-c: var(--eco-app-jlpt); }
+.study-row[data-app='course'] { --eco-tile-c: var(--eco-app-course); }
 .study-text { display: grid; gap: 2px; min-width: 0; }
 .study-name { font-weight: 700; font-size: 16px; color: var(--eco-tile-c); }
 .study-text small { color: var(--muted); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
