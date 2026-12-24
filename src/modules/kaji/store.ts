@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDoc, getDocFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import type { Award, AwardLists } from './awards';
 import { answered } from './answered';
@@ -121,7 +121,10 @@ function watchDoc<T>(ref: ReturnType<typeof doc>, on: (x: T | null) => void): ()
 }
 export const watchHousehold = (hid: string, on: (h: HouseholdDoc | null) => void) => watchDoc<HouseholdDoc>(house(hid), on);
 export const watchSettings = (hid: string, on: (s: Settings) => void) => watchDoc<Settings>(doc(sub(hid, 'settings'), 'main'), (s) => on({ ...DEFAULT_SETTINGS, ...(s ?? {}) }));
-export const watchPlan = (hid: string, on: (p: PlanDoc | null) => void) => watchDoc<PlanDoc>(doc(sub(hid, 'plan'), 'current'), on);
+/** `fresh`: the server's plan, not only this phone's copy of an earlier one. */
+export function watchPlan(hid: string, on: (p: PlanDoc | null, fresh: boolean) => void): () => void {
+  return onSnapshot(doc(sub(hid, 'plan'), 'current'), { includeMetadataChanges: true }, (s) => on(s.exists() ? (s.data() as PlanDoc) : null, !s.metadata.fromCache), () => on(null, false));
+}
 export const watchBusy = (hid: string, on: (b: BusyDoc | null) => void) => watchDoc<BusyDoc>(doc(sub(hid, 'busy'), 'main'), on);
 
 export function watchTasks(hid: string, on: (t: TaskType[]) => void): () => void {
@@ -168,6 +171,31 @@ export function logEvent(hid: string, ev: Omit<LogEvent, 'id'>): Promise<string>
 export const undoLog = (hid: string, id: string) => deleteDoc(doc(sub(hid, 'log'), id));
 export function savePlan(hid: string, by: string, items: PlannedItem[]): Promise<void> {
   return setDoc(doc(sub(hid, 'plan'), 'current'), clean({ items, at: Date.now(), by, v: PLAN_VERSION } satisfies PlanDoc));
+}
+/** The week worked out again, written only over the plan it was worked out from. False when that one changed meanwhile. */
+export function replan(hid: string, by: string, from: number | undefined, items: PlannedItem[]): Promise<boolean> {
+  const ref = doc(sub(hid, 'plan'), 'current');
+  return runTransaction(db, async (t) => {
+    const s = await t.get(ref);
+    if ((s.exists() ? (s.data() as PlanDoc).at : undefined) !== from) return false;
+    t.set(ref, clean({ items, at: Date.now(), by, v: PLAN_VERSION } satisfies PlanDoc));
+    return true;
+  });
+}
+/** Someone moved or removed one chore: done on the plan as it is on the server, so a move made on the other phone meanwhile stays. */
+export async function changePlan(hid: string, by: string, mine: PlannedItem[], change: (items: PlannedItem[]) => PlannedItem[]): Promise<void> {
+  const ref = doc(sub(hid, 'plan'), 'current');
+  if (navigator.onLine) {
+    try {
+      await runTransaction(db, async (t) => {
+        const s = await t.get(ref);
+        const items = change(s.exists() ? (s.data() as PlanDoc).items : mine);
+        t.set(ref, clean({ items, at: Date.now(), by, v: PLAN_VERSION } satisfies PlanDoc));
+      });
+      return;
+    } catch (e) { if ((e as { code?: string }).code !== 'unavailable') throw e; }
+  }
+  await savePlan(hid, by, change(mine));     // no signal: kept on the phone and sent later
 }
 export interface NotToday { uid: string; taskId: string; day: string }
 export function watchNotToday(hid: string, on: (n: NotToday[]) => void): () => void {

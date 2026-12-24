@@ -26,7 +26,7 @@ import type { SharedNight } from './sharedsleep';
 import { useSharedSleep } from './useSharedSleep';
 import { Setup } from './Setup';
 import { backHome, goOut, type Presence } from './home';
-import { watchAwards, addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, saveSettings, saveSurvey, savePlan, saveTask, setAway, setPresence,
+import { watchAwards, addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, saveSettings, saveSurvey, changePlan, replan, saveTask, setAway, setPresence,
   watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchFood, adjustPortions, saveDish, saveReserve, watchSettings, watchSurvey, watchSwaps, watchTasks,
   type BusyDoc, type HouseholdDoc, type NotToday, type PlanDoc, type Swap } from './store';
 import { dayKey, MIN, weekday } from './time';
@@ -119,6 +119,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   const away = useMemo(() => Object.fromEntries(Object.entries(awayDocs).map(([u, d]) => [u, d.until ?? 0])), [awayDocs]);
   const [busy, setBusy] = useState<BusyDoc | null>(null);
   const [planDoc, setPlanDoc] = useState<PlanDoc | null>(null);
+  const [planFresh, setPlanFresh] = useState(false);
   const [swaps, setSwaps] = useState<Swap[]>([]);
   const [notToday, setNotToday] = useState<NotToday[]>([]);
   const [food, setFood] = useState<FoodDoc[] | undefined>(undefined);
@@ -128,7 +129,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   useEffect(() => {
     if (!hid) return undefined;
     const subs = [watchHousehold(hid, setHouse), watchTasks(hid, setTasks), watchLog(hid, setLog), watchSurvey(hid, setSurvey), watchSettings(hid, setSettings), watchAwayDocs(hid, setAwayDocs),
-      watchBusy(hid, setBusy), watchPlan(hid, setPlanDoc), watchSwaps(hid, setSwaps), watchNotToday(hid, setNotToday), watchAwards(hid, setAwards), watchFood(hid, setFood)];
+      watchBusy(hid, setBusy), watchPlan(hid, (p, fresh) => { setPlanDoc(p); setPlanFresh(fresh); }), watchSwaps(hid, setSwaps), watchNotToday(hid, setNotToday), watchAwards(hid, setAwards), watchFood(hid, setFood)];
     return () => subs.forEach((u) => u());
   }, [hid]);
 
@@ -147,8 +148,13 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   const estimates = useMemo(() => Object.fromEntries(tasks.map((x) => [x.id, estimateFor(x, log, survey, members)])), [tasks, log, survey, members]);
   const existing = useRef<PlannedItem[]>([]);
   existing.current = planDoc?.items ?? [];
+  const planAt = useRef<number | undefined>(undefined);
+  planAt.current = planDoc?.at;
+  const [again, setAgain] = useState(0);
   const [computed, setComputed] = useState<{ items: PlannedItem[]; unplaced: Unplaced[] }>({ items: [], unplaced: [] });
   const lastSaved = useRef('');
+  /** What someone moved by hand, on either phone: it is shown at once, not at the next five minutes. */
+  const pins = useMemo(() => (planDoc?.items ?? []).filter((i) => i.pinned).map((i) => `${i.id} ${i.uid} ${i.start}`).sort().join('|'), [planDoc]);
   useEffect(() => {
     if (!hid || !house || tasks.length === 0 || members.length === 0) return undefined;
     const handle = window.setTimeout(() => {
@@ -159,16 +165,27 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       const out = makePlan({ now, horizonDays: 7, tasks, members, estimates, log, busy: busyBy, existing: existing.current, settings, swaps, awayUntil: away, presence: awayDocs, notToday: notToday.filter((n) => n.day >= today), declines });
       setComputed({ items: out.items, unplaced: out.unplaced });
       const sig = JSON.stringify(out.items.map((i) => [i.id, i.uid, i.start, i.end, i.pinned ? 1 : 0]));
-      if (sig !== lastSaved.current && sig !== JSON.stringify(existing.current.map((i) => [i.id, i.uid, i.start, i.end, i.pinned ? 1 : 0]))) { lastSaved.current = sig; void savePlan(hid, uid, out.items); }
+      // Worked out from an old copy, it is only shown: written, it would undo what the other phone changed since.
+      if (planFresh && sig !== lastSaved.current && sig !== JSON.stringify(existing.current.map((i) => [i.id, i.uid, i.start, i.end, i.pinned ? 1 : 0]))) {
+        lastSaved.current = sig;
+        const redo = () => { lastSaved.current = ''; };
+        replan(hid, uid, planAt.current, out.items).then((ok) => { if (!ok) { redo(); setAgain((n) => n + 1); } }, redo);
+      }
     }, 1200);
     return () => window.clearTimeout(handle);
-  }, [hid, house, tasks, members, estimates, log, busy, settings, away, awayDocs, swaps, notToday, slot, uid]);
+  }, [hid, house, tasks, members, estimates, log, busy, settings, away, awayDocs, swaps, notToday, slot, uid, planFresh, pins, again]);
 
   const forBonus = useRef({ log, tasks, members, plan: computed.items });
   forBonus.current = { log, tasks, members, plan: computed.items };
 
   const actions = useMemo<KajiActions | null>(() => {
     if (!hid) return null;
+    // On the screen at once, then on the server's plan.
+    const change = (f: (items: PlannedItem[]) => PlannedItem[]) => {
+      const mine = existing.current;
+      setPlanDoc((p) => (p ? { ...p, items: f(p.items) } : p));
+      return changePlan(hid, uid, mine, f);
+    };
     return {
       logDone: async (taskId, minutes, r, o) => {
         const f = forBonus.current;
@@ -186,20 +203,20 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       notToday: async (item) => addNotToday(hid, uid, item.taskId, dayKey(item.start)),
       reschedule: async (item, start, reason, note, toUid) => {
         await logEvent(hid, { taskId: item.taskId, uid, kind: 'rescheduled', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, newStart: start, ...(reason ? { reason } : {}), ...(note ? { note: note.slice(0, 200) } : {}) });
-        await savePlan(hid, uid, existing.current.map((x) => (x.id === item.id ? { ...x, ...(toUid ? { uid: toUid } : {}), start, end: start + (item.end - item.start), pinned: true } : x)));
+        await change((all) => all.map((x) => (x.id === item.id ? { ...x, ...(toUid ? { uid: toUid } : {}), start, end: start + (item.end - item.start), pinned: true } : x)));
       },
       dismiss: async (item, reason, note) => {
         await logEvent(hid, { taskId: item.taskId, uid, kind: 'dismissed', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, reason, ...(note ? { note: note.slice(0, 200) } : {}) });
-        await savePlan(hid, uid, existing.current.filter((x) => x.id !== item.id));
+        await change((all) => all.filter((x) => x.id !== item.id));
       },
-      move: async (item, to, start) => savePlan(hid, uid, existing.current.map((x) => (x.id === item.id ? { ...x, uid: to, start, end: start + (item.end - item.start), pinned: true } : x))),
+      move: async (item, to, start) => change((all) => all.map((x) => (x.id === item.id ? { ...x, uid: to, start, end: start + (item.end - item.start), pinned: true } : x))),
       askSwap: async (item, to) => proposeSwap(hid, item, to),
       answerSwap: async (s, accept) => {
         await answerSwap(hid, s.id, accept ? 'accepted' : 'declined');
         // pinned on the item the swap is about, found by id or, when a re-plan changed the id, by chore and time; the planner applies it again on every re-plan
         if (accept) {
           const next = applySwaps(existing.current, [{ ...s, state: 'accepted' }], Date.now());
-          if (next !== existing.current) await savePlan(hid, uid, next);
+          if (next !== existing.current) await change((all) => applySwaps(all, [{ ...s, state: 'accepted' }], Date.now()));
         }
       },
       saveTask: async (task, before) => saveTask(hid, uid, task, before),
