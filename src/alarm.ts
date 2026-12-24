@@ -47,11 +47,20 @@ function hm(s: string | undefined): number | null {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
+/** The starts of the calendar events a card is linked to. */
+export function eventStarts(card: Card): string[] {
+  const xs = Array.isArray(card.calEvent) ? card.calEvent : card.calEvent ? [card.calEvent] : [];
+  return xs.map((e) => (e as { start?: unknown } | null)?.start).filter((s): s is string => typeof s === 'string' && s.length >= 10);
+}
+
 /** When something on this card has to start tomorrow: a trip's leave time if it has one, else the card's own time. */
 function startOf(card: Card, tomorrow: string): number | null {
   const due = card.due ?? '';
   if (due.length <= 10 || due.slice(0, 10) !== tomorrow) return null;
   const at = hm(due.slice(11, 16));
+  // A card about the dinner on the 31st, to be settled by the 26th, is not a dinner on the 26th.
+  const events = eventStarts(card);
+  if (events.length && !events.some((s) => s.slice(0, 10) === tomorrow)) return null;
   // 00:00 is how a deadline "by the end of the day" is stored, and a report to submit online is not something
   // he has to be awake early for: neither is an event with a start time.
   if (at === null || at === 0 || (card.type ?? '').toUpperCase() === 'ASSIGNMENT') return null;

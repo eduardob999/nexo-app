@@ -118,3 +118,11 @@ describe('dayCount', () => {
 });
 
 it('span', () => expect([span(45), span(60), span(170)]).toEqual(['45 min', '1 h', '2 h 50 min']));
+
+describe('a trip that begins with a bus', () => {
+  it('counts down to the departure, not to leaving', () => {
+    const t = trip({ plan: { out: { leave: '13:10', arrive: '13:52', options: [{ id: 's', leave: '13:10', start: '13:10', arrive: '13:52', txt: '', steps: [{ kind: 'train', board: '13:10', line: 'Campus shuttle bus' }] }] } } });
+    expect(tripPhase(t, at('12:50')).text).toBe('Bus departs in 20 min');
+    expect(nowAt([t], at('09:00')).when).toBe('Bus departs in 4 h 10 min');
+  });
+});

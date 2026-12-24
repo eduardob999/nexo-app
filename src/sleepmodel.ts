@@ -1,4 +1,4 @@
-import { needsTravel, suggestWake, ymd, type WakePrefs } from './alarm';
+import { eventStarts, needsTravel, suggestWake, ymd, type WakePrefs } from './alarm';
 import type { Card } from './types';
 
 /** One night, as stored in users/{uid}/sleep/{night}. */
@@ -263,7 +263,9 @@ const MAX_EARLIER_BED_MIN = 60;
  */
 export function pullsWake(c: Card): boolean {
   const type = (c.type ?? '').toUpperCase();
-  if (type === 'INFO' || /^info:/i.test(c.title ?? '')) return false;
+  if (/^info:/i.test(c.title ?? '')) return false;
+  // An INFO card is news, unless it is the card of something on his calendar at that very time, somewhere or online: a class, a call he accepted.
+  if (type === 'INFO' && !eventStarts(c).some((s) => s.length > 10 && s.slice(0, 16) === (c.due ?? '').slice(0, 16))) return false;
   if (c.plan || c.trip) return true;
   if (/^(home|casa|自宅|家)\b/i.test((c.place ?? '').trim())) return false;
   if (needsTravel(c)) return true;

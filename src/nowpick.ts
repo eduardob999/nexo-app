@@ -1,6 +1,7 @@
 import { daysBetween, dayText, hm, itemOf, nowIn, type Item } from './agenda';
 import { assignmentHeat, type AssignmentHeat } from './assignment';
 import { isTrip } from './trips';
+import { firstRide } from './tripOptions';
 import type { Card } from './types';
 import { bandOf, isEasyToMiss, sortQueue } from './urgency';
 
@@ -55,8 +56,9 @@ export function tripPhase(card: Card, now: Date): { phase: TripPhase; mins: numb
   if (!i || i.start === null) return i && i.day >= day ? { ...open, text: 'Today' } : open;
   const t = min - daysBetween(day, i.day) * DAY;
   const { arrive, backLeave, backArrive } = i.trip ?? {};
-  if (t < i.start) return { phase: 'before', mins: i.start - t, text: `Leave in ${span(i.start - t)}` };
-  if (t < i.start + 1) return { phase: 'before', mins: 0, text: 'Leave now' };
+  const ride = firstRide(card.plan?.out);
+  if (t < i.start) return { phase: 'before', mins: i.start - t, text: `${ride ? `${ride.word} departs` : 'Leave'} in ${span(i.start - t)}` };
+  if (t < i.start + 1) return { phase: 'before', mins: 0, text: ride ? `${ride.word} departs now` : 'Leave now' };
   if (arrive !== undefined && t < arrive) return { phase: 'going', mins: arrive - t, text: `On the way, arrive ${hm(arrive)}` };
   if (backLeave !== undefined && t < backLeave) return { phase: 'there', mins: backLeave - t, text: `Way back ${hm(backLeave)}` };
   if (backArrive !== undefined && t < backArrive) return { phase: 'back', mins: backArrive - t, text: `On the way back, arrive ${hm(backArrive)}` };
@@ -125,7 +127,7 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   if (late) return pick('overdue', late, 'Urgent and overdue', '');
 
   const n = items.find((i) => i.at > t && i.at < DAY);
-  if (n) return pick('next', n.card, n.kind === 'trip' ? 'Trip today' : 'Next', n.kind === 'trip' ? `Leave in ${span(n.at - t)}` : n.at - t < 30 ? `in ${span(n.at - t)}` : `${span(n.at - t)} free`, n.at);
+  if (n) return pick('next', n.card, n.kind === 'trip' ? 'Trip today' : 'Next', n.kind === 'trip' ? `${(() => { const ride = firstRide(n.card.plan?.out); return ride ? `${ride.word} departs` : 'Leave'; })()} in ${span(n.at - t)}` : n.at - t < 30 ? `in ${span(n.at - t)}` : `${span(n.at - t)} free`, n.at);
   const todo = queue.find((c) => !isNews(c) && !isTrip(c) && ['qa', 'urgent', 'overdue', 'today'].includes(bandOf(c, now)));
   if (todo) return pick('todo', todo, 'First on the list', 'no set times left');
   return pick('clear', undefined, 'Now', '');

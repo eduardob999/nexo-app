@@ -19,7 +19,7 @@ import { SwipeHints } from './ui/SwipeHints';
 import { TodayStrip } from './TodayStrip';
 import { BringList, TripTicket } from './TripTicket';
 import { bringList, currentTrip, isTrip } from './trips';
-import { effective } from './tripOptions';
+import { effective, firstRide } from './tripOptions';
 import { cardContacts } from './contacts';
 import { ContactChips } from './ContactChips';
 import { assignmentHeat } from './assignment';
@@ -191,6 +191,7 @@ function TripAlarm({ card, now, lead, onDone, onReady, onSelect, onBring, childr
   const h = effective(way, way?.selected);
   const train = h?.steps.find((x) => x.kind === 'train');
   const leave = h?.start ?? way?.leave;
+  const ride = firstRide(way, way?.selected);
   const arrive = h?.arrive ?? way?.arrive;
   const map = tripMap(card);
   const title = card.title ?? card.id;
@@ -212,11 +213,12 @@ function TripAlarm({ card, now, lead, onDone, onReady, onSelect, onBring, childr
       <h2 className="ta-title"><a href={`#/card/${card.id}`}>{title}</a></h2>
       {leave ? (
         <p className="ta-times num">
-          <span>Leave <b>{leave}</b></span>
-          {h?.board ? <span>Train <b>{h.board}</b>{train?.line ? ` ${train.line}` : ''}</span> : null}
+          {ride ? <span>{ride.word} departs <b>{ride.at}</b></span> : <span>Leave <b>{leave}</b></span>}
+          {!ride && h?.board ? <span>{/bus|shuttle|バス/i.test(train?.line ?? '') ? 'Bus' : 'Train'} <b>{h.board}</b>{train?.line ? ` ${train.line}` : ''}</span> : null}
           {arrive ? <span>Arrive <b>{arrive}</b></span> : null}
         </p>
       ) : null}
+      {ride ? <p className="ta-stop">Be at the stop by <b className="num">{ride.by}</b>{ride.stop ? <span className="mut">{ride.stop}</span> : null}</p> : null}
       {full ? actions : null}
       {children}
       {lead ? bring : null}

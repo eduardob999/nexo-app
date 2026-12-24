@@ -37,3 +37,19 @@ describe('sleep target from his own nights (nmxvw14jrwy5)', () => {
     expect(hhmm(p.bedAt) >= '22:25' && hhmm(p.bedAt) < '23:00').toBe(true);
   });
 });
+
+describe('what tomorrow really holds', () => {
+  const card = (x: Partial<Card>): Card => ({ id: 'x', status: 'open', for: 'you', ...x });
+  const wake = (cards: Card[]) => hhmm(planSleep({ recs: [], cards, now, prefs: DEFAULT_PREFS }).wakeAt);
+  const call = { type: 'INFO', title: 'Call with friends', due: '2026-12-21T08:00:00+09:00', place: 'Online' };
+  it('a call he accepted counts even on an INFO card, news does not', () => {
+    expect(wake([card({ ...call, calEvent: [{ start: '2026-12-21T08:00:00+09:00' }] })])).toBe('07:15');
+    expect(wake([card(call)])).toBe('07:30');
+    expect(wake([card({ ...call, title: 'Info: call with friends', calEvent: [{ start: '2026-12-21T08:00:00+09:00' }] })])).toBe('07:30');
+  });
+  it('the day a card must be settled by is not the day of its event', () => {
+    const dinner = { type: 'TASK', title: 'Dinner: pick a place', due: '2026-12-21T06:30:00+09:00', place: 'City centre' };
+    expect(wake([card({ ...dinner, calEvent: { start: '2026-12-31T20:00:00+09:00' } })])).toBe('07:30');
+    expect(wake([card({ ...dinner, calEvent: { start: '2026-12-21T06:30:00+09:00' } })])).toBe('05:00');
+  });
+});

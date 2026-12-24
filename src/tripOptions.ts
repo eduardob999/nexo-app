@@ -48,6 +48,22 @@ export function effective(side: PlanSide | null | undefined, selected?: string):
   return { option, startLabel: startLabel(steps[0]), start: startOf(option), ...(board ? { board } : {}), arrive: option.arrive, steps };
 }
 
+/** How long before it departs to be at the stop, when the way to it is not in the plan. */
+export const AT_STOP_MIN = 5;
+export interface FirstRide { word: 'Bus' | 'Train'; at: string; by: string; stop?: string }
+/**
+ * A journey that begins with the vehicle itself, with no walk to it: the campus shuttle. Its time is a departure, and "Leave 11:00"
+ * for a shuttle that departs at 11:00 is how it is missed (found on the trip of 25 December). Undefined when the first step is his own.
+ */
+export function firstRide(side: PlanSide | null | undefined, selected?: string): FirstRide | undefined {
+  const h = effective(side, selected), s = h?.steps[0];
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s?.board ?? '');
+  if (!h || !s || s.kind !== 'train' || !m) return undefined;
+  const by = Math.max(0, Number(m[1]) * 60 + Number(m[2]) - AT_STOP_MIN);
+  const stop = side?.legs?.find((l) => l.t === s.board)?.txt ?? undefined;
+  return { word: /bus|shuttle|バス/i.test(s.line ?? '') ? 'Bus' : 'Train', at: s.board as string, by: `${String(Math.floor(by / 60)).padStart(2, '0')}:${String(by % 60).padStart(2, '0')}`, ...(stop ? { stop } : {}) };
+}
+
 /** A bare number becomes "platform 1"; anything else the lookup gave ("1番線") is shown as it came. */
 const pf = (p: string | null | undefined): string => (p ? (/^\d+$/.test(p) ? `platform ${p}` : p) : '');
 

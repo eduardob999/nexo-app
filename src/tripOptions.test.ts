@@ -21,7 +21,7 @@ describe('train options on a ticket', () => {
   });
 });
 
-import { chosen, effective, optionId, stepLines } from './tripOptions';
+import { chosen, effective, firstRide, optionId, stepLines } from './tripOptions';
 import type { PlanSide, TrainOption } from './types';
 
 const itin = (id: string, start: string, board: string, arrive: string, extra: Partial<TrainOption> = {}): TrainOption => ({
@@ -70,5 +70,18 @@ describe('choosing a journey', () => {
     expect(h.steps).toEqual([]);
     expect(h.startLabel).toBe('Start');
     expect(h.start).toBe('08:43');
+  });
+});
+
+describe('a journey that begins with the vehicle', () => {
+  const side = (steps: unknown[], extra = {}): PlanSide => ({ leave: '11:00', arrive: '11:50', options: [{ id: 's', start: '11:00', leave: '11:00', arrive: '11:50', txt: '', steps }], ...extra }) as unknown as PlanSide;
+  const bus = { kind: 'train', board: '11:00', alight: '11:50', from: 'North campus', to: 'South campus', line: 'Campus shuttle bus' };
+  it('is a departure, with a time to be at the stop and where the stop is', () => {
+    expect(firstRide(side([bus], { legs: [{ t: '11:00', txt: 'Shuttle from the main gate' }] }))).toEqual({ word: 'Bus', at: '11:00', by: '10:55', stop: 'Shuttle from the main gate' });
+    expect(firstRide(side([{ ...bus, line: 'Green line', board: '09:02' }]))).toEqual({ word: 'Train', at: '09:02', by: '08:57' });
+  });
+  it('is not one when the walk there is in the plan, or there is no plan', () => {
+    expect(firstRide(side([{ kind: 'walk', start: '10:50', min: 10 }, bus]))).toBeUndefined();
+    expect(firstRide(undefined)).toBeUndefined();
   });
 });
