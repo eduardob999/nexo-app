@@ -1,5 +1,6 @@
 import { copyText } from './copy';
 import { FindButton } from './find/FindButton';
+import { mailLink, MAX_LINK } from './handoff';
 import { ConfirmButton } from './ConfirmButton';
 import { knownAddresses, Recipients, type Lists } from './Recipients';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -15,7 +16,8 @@ import type { Card, CardFile, Draft, DraftAttachment, NexoStatus } from './types
 
 interface Props {
   drafts: Draft[];
-  onCopied: (id: string) => void;
+  /** `opened`: it went to his mail app or the share menu, nothing is on the clipboard. */
+  onCopied: (id: string, opened?: boolean) => void;
   onSent: (id: string) => void;
   onDiscard: (id: string) => void;
   onSend: (draft: Draft) => void;
@@ -310,6 +312,24 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
       onCopied(draft.id);
     });
   };
+  // Sending it himself: his mail app opens with everything in place, a message without an address goes to the share menu.
+  const phone = window.matchMedia('(pointer: coarse)').matches;
+  const mailTo = mailLink(draft, phone ? Infinity : MAX_LINK);
+  const [pasted, setPasted] = useState(false);
+  const openMail = () => { if (mailTo?.paste) { copy(); setPasted(true); } else onCopied(draft.id, true); setLeft(true); };
+  const canShare = !mailTo && phone && typeof navigator.share === 'function';
+  const share = () => { navigator.share({ text: body }).then(() => { onCopied(draft.id, true); setAsk(true); }, () => { /* closed without choosing */ }); };
+  // Back from the other app, he is asked whether it went out, so a sent draft does not stay here as unsent.
+  const [left, setLeft] = useState(false);
+  const [ask, setAsk] = useState(Boolean(draft.copiedAt));
+  useEffect(() => {
+    if (!left && !flash) return undefined;
+    let away = document.hidden;
+    const see = () => { if (document.hidden) away = true; else if (away) setAsk(true); };
+    const blur = () => { away = true; };
+    document.addEventListener('visibilitychange', see); window.addEventListener('blur', blur); window.addEventListener('focus', see);
+    return () => { document.removeEventListener('visibilitychange', see); window.removeEventListener('blur', blur); window.removeEventListener('focus', see); };
+  }, [left, flash]);
   const change = needs || revising ? null : lastChange(draft);
   const hunks = useMemo(() => (diff && change ? draftDiff(change.before, body) : []), [diff, change?.before, body]); // eslint-disable-line react-hooks/exhaustive-deps
   const state = draft.editedAt && !(Date.parse(draft.revisedAt ?? '') > Date.parse(draft.editedAt)) ? `Edited by you ${dayHm(draft.editedAt)}`
@@ -323,7 +343,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
     <li className="draft" id={`draft-${draft.id}`}>
       {card || copied || state ? <div className="d-meta">
         {card ? <a className="draft-card-link" href={`#/card/${card.id}`}>Card: {card.title ?? card.id}</a> : null}
-        {copied ? <span className="pill-ok">COPIED</span> : <span className="d-when">{state}</span>}
+        {copied ? <span className="pill-ok">{flash ? 'COPIED' : 'COPIED OR OPENED'}</span> : <span className="d-when">{state}</span>}
       </div> : null}
       <div className="d-head">
         {contact ? <Field label="Reply to" value={contact} copyLabel="Copy reply-to" /> : null}
@@ -387,9 +407,19 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
               {requested || revising ? <div className="d-go one">{copyBtn('copy-main alt')}</div>
                 : to ? <div className="d-go">{sendBtn('send-main')}{copyBtn('copy-main alt')}</div>
                   : <div className="d-go">{copyBtn('send-main')}{sendBtn('copy-main alt')}</div>}
+              {revising || requested ? null : ask ? (
+                <div className="d-asksent" role="group" aria-label="Did you send it?">
+                  <b>Did you send it?</b>
+                  <button type="button" className="chip-btn small d-next" onClick={() => onSent(draft.id)}>I sent it</button>
+                  <button type="button" className="chip-btn small" onClick={() => setAsk(false)}>Not yet</button>
+                </div>
+              ) : mailTo ? <a className="d-hand" href={mailTo.href} onClick={openMail}>Open in my mail app</a>
+                : canShare ? <button type="button" className="d-hand" onClick={share}>Share to LINE or another app</button> : null}
+              {!ask && !revising && !requested && nAtt > 0 && (mailTo || canShare) ? <p className="d-sends">{nAtt === 1 ? 'The attached file does' : 'The attached files do'} not go along to the other app. Add {nAtt === 1 ? 'it' : 'them'} there.</p> : null}
+              {pasted ? <p className="d-sends">The text is copied. Paste it into the mail.</p> : null}
               {armed ? <p className="send-confirm">{to ? `To ${to}` : 'No address on this draft'}{draft.cc?.length ? ` · Cc ${draft.cc.join(', ')}` : ''}{draft.bcc?.length ? ` · Bcc ${draft.bcc.join(', ')}` : ''}{draft.subject ? ` · ${draft.subject}` : ''}</p> : null}
               <div className="draft-more">
-                <button className={`chip-btn small${copied ? ' d-next' : ''}`} onClick={() => onSent(draft.id)}>I sent it</button>
+                {ask && !revising && !requested ? null : <button className={`chip-btn small${copied ? ' d-next' : ''}`} onClick={() => onSent(draft.id)}>I sent it</button>}
                 {revising ? null : <button className="chip-btn small" onClick={() => open('edit')}>Edit</button>}
                 {revising ? null : <button className="chip-btn small" onClick={() => open('revise')}>Ask Nexo to revise</button>}
                 {attachBtn}

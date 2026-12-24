@@ -32,6 +32,8 @@
 
 .d-go { display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, auto); gap: 8px; } .d-go.one { grid-template-columns: minmax(0, 1fr); }
 .d-go .copy-main { height: 52px; padding: 0 18px; }
+.d-hand { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 23px; background: transparent; color: var(--accent); font: inherit; font-weight: 600; text-decoration: none; }
+.d-asksent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 18px; background: var(--accent-tint); } .d-asksent b { flex: 1 1 auto; font-weight: 600; }
 .d-next { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .d-right { margin-left: auto; }
 .d-recipients-edit { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--line); } .d-recipients-edit > .draft-more, .d-recipients-edit > .d-addr-row { align-self: stretch; }

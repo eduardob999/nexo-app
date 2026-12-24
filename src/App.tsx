@@ -575,7 +575,7 @@ function OwnerApp() {
           onAttachExisting={(d, f) => { if (f.driveId) void attachToDraft(user.uid, d, { id: f.id, name: f.name ?? 'file', ...(f.type ? { type: f.type } : {}), driveId: f.driveId, ...(f.viewUrl ? { viewUrl: f.viewUrl } : {}) }); }}
           onDetach={(d, id) => { void detachFromDraft(user.uid, d, id); }}
           onUpload={async (d, files) => { const r = await queueFiles(user.uid, files, { target: d.linkedNote ? { cardId: d.linkedNote } : {}, draftId: d.id }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached to draft'); }}
-          onCopied={(id) => { void markCopied(user.uid, id); flash('Copied'); }}
+          onCopied={(id, opened) => { void markCopied(user.uid, id); if (!opened) flash('Copied'); }}
           onSent={(id) => { const d = drafts.find((x) => x.id === id); const linked = d ? cardClosedBySend(d, drafts, cards) : undefined; const lc = cards.find((x) => x.id === linked); const close = lc && !lc.ready && !isTrip(lc) ? linked : undefined; void markSent(user.uid, id, close); if (close) flash('Sent, card marked done'); }}
           onDiscard={(id) => { void discardDraft(user.uid, id); }}
           nexo={nexo} onMailCheck={() => { void requestMailCheck(user.uid); }}
