@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDoc, getDocFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import type { Award, AwardLists } from './awards';
 import type { HouseholdDoc } from './household';
@@ -242,6 +242,24 @@ export const setItemMoney = (hid: string, id: string, price: number, ledgerId?: 
 export const tickItem = (hid: string, by: string, id: string, done: boolean) =>
   updateDoc(doc(sub(hid, 'listitems'), id), done ? { done: true, doneBy: by, doneAt: Date.now() } : { done: false, doneBy: '', doneAt: 0 });
 export const removeItem = (hid: string, id: string) => deleteDoc(doc(sub(hid, 'listitems'), id));
+/** Correct an item, or move it. A price of 0 takes the price away. */
+export const editItem = (hid: string, id: string, x: { text: string; price: number; listId: string }) =>
+  updateDoc(doc(sub(hid, 'listitems'), id), { text: x.text.trim(), listId: x.listId, price: x.price > 0 ? x.price : deleteField() });
+export const renameList = (hid: string, id: string, title: string) => updateDoc(doc(sub(hid, 'lists'), id), { title: title.trim() });
+/** The list and its items go together, or none do. */
+export function removeList(hid: string, id: string, items: readonly KItem[]): Promise<void> {
+  const b = writeBatch(db);
+  for (const i of items.slice(0, 450)) b.delete(doc(sub(hid, 'listitems'), i.id));
+  b.delete(doc(sub(hid, 'lists'), id));
+  return b.commit();
+}
+/** Undo of a removal: the same documents, as they were. */
+export function putBackList(hid: string, list: KList | null, items: readonly KItem[]): Promise<void> {
+  const b = writeBatch(db);
+  if (list) b.set(doc(sub(hid, 'lists'), list.id), clean(list));
+  for (const i of items.slice(0, 450)) b.set(doc(sub(hid, 'listitems'), i.id), clean(i));
+  return b.commit();
+}
 
 // ---- money ledger
 export function watchLedger(hid: string, on: (e: LedgerEntry[]) => void): () => void {

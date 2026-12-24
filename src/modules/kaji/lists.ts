@@ -42,3 +42,13 @@ export const SUGGESTED: { en: string; es: string; ja: string; items?: string[] }
   { en: 'Daiso', es: 'Daiso', ja: 'ダイソー', items: ['El coagulante para el aceite'] },
   { en: 'Shopping', es: 'Compras', ja: '買い物' }, { en: 'Trips', es: 'Viajes', ja: '旅行' }, { en: 'Home', es: 'Casa', ja: '家' },
 ];
+
+/**
+ * The lists an empty list's name may have been meant for, fullest first. Somebody typed "Hooks for the keys" where a new
+ * list is named, and could not undo it (21 December). Nothing for a list that has been used or for a ready-made one.
+ */
+export function meantFor<L extends { id: string; title: string }>(current: L, lists: readonly L[], items: readonly { listId: string }[], max = 3): L[] {
+  const n = (id: string) => items.filter((i) => i.listId === id).length;
+  if (n(current.id) > 0 || SUGGESTED.some((s) => Object.values(s).includes(current.title))) return [];
+  return lists.filter((l) => l.id !== current.id && n(l.id) > 0).sort((a, b) => n(b.id) - n(a.id)).slice(0, max);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counts, ordered, splitLines } from './lists';
+import { counts, meantFor, ordered, splitLines, SUGGESTED } from './lists';
 import type { KItem } from './store';
 
 const it_ = (id: string, at: number, done = false, doneAt = 0): KItem => ({ id, listId: 'l', text: id, done, by: 'a', at, doneAt });
@@ -35,5 +35,15 @@ describe('list prices and Money', () => {
   it('turns a bought item into an equal-split expense paid by the buyer', async () => {
     const { itemExpense } = await import('./lists');
     expect(itemExpense({ ...it_('x', 1), text: 'Coagulante' }, 'Daiso', 'b', 110.4, 7)).toEqual({ at: 7, by: 'b', paidBy: 'b', amount: 110, text: 'Coagulante (Daiso)', kind: 'expense' });
+  });
+});
+
+describe('a list that was meant as an item', () => {
+  const lists = [{ id: 'a', title: 'Shopping run' }, { id: 'b', title: 'Trip' }, { id: 'c', title: 'Hooks for the keys' }];
+  const items = [{ listId: 'b' }, { listId: 'a' }, { listId: 'a' }];
+  it('offers the lists in use, fullest first', () => { expect(meantFor(lists[2]!, lists, items).map((l) => l.id)).toEqual(['a', 'b']); });
+  it('stays quiet once the list is used, and for a ready-made one', () => {
+    expect(meantFor(lists[2]!, lists, [...items, { listId: 'c' }])).toEqual([]);
+    expect(meantFor({ id: 'd', title: SUGGESTED[0]!.en }, lists, items)).toEqual([]);
   });
 });
