@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, splitDraft, wordRange, type Compose, type Piece } from './compose';
+import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, splitDraft, wordRange, type Compose, type Piece, prepareSection } from './compose';
 
 const FINAL = `${process.env.HOME}/git/report-system/assignments/2026-12-21-kimura-structural-virology/final.md`;
 const seq = () => { let n = 0; return () => `s${++n}`; };
@@ -88,5 +88,16 @@ describe('local checks', () => {
     expect(by.abbr?.detail.join(' ')).not.toContain('cryo-EM');
     expect(repeats(text).length).toBeLessThanOrEqual(8);
     expect(splitDraft(text).filter((s) => s.kind === 'heading').map((s) => s.text)).toEqual(['1. Lecture Content', '2. Discussion']);
+  });
+});
+
+describe('prepareSection', () => {
+  const base = { hasDraft: false, hasRequest: true, sources: 2, ownMissing: 0 };
+  it('opens the first section that is not properly done', () => {
+    expect(prepareSection({ ...base, hasRequest: false })).toBe(1);
+    expect(prepareSection({ ...base, sources: 0 })).toBe(2);
+    expect(prepareSection({ ...base, ownMissing: 1 })).toBe(2);
+    expect(prepareSection(base)).toBe(4);
+    expect(prepareSection({ ...base, hasRequest: false, hasDraft: true })).toBe(4);
   });
 });

@@ -47,8 +47,11 @@ function fixture(stage: Stage): FudeDoc {
   } as FudeDoc;
 }
 
-export function ComposePreview({ stage }: { stage: Stage }) {
-  const [doc, setDoc] = useState<FudeDoc>(() => fixture(stage));
+/** A report just opened: a request that asks for his own view, sources ticked, no draft. It should open Sources, not the draft. */
+const fresh = (): FudeDoc => { const d = fixture('prepare'); return { ...d, text: '', compose: { v: 3, stage: 'prepare' }, requirements: 'Summarise the lecture and write your own thoughts, 1,000 characters or fewer.' }; };
+
+export function ComposePreview({ stage, blank }: { stage: Stage; blank?: boolean }) {
+  const [doc, setDoc] = useState<FudeDoc>(() => (blank ? fresh() : fixture(stage)));
   const put = (f: (c: Compose) => Compose) => setDoc((d) => ({ ...d, compose: f(d.compose as Compose) }));
   const capi: ComposeApi = {
     save: (_d, patch) => put((c) => { const x = { ...c } as Record<string, unknown>; for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete x[k]; else x[k] = v; } return x as unknown as Compose; }),

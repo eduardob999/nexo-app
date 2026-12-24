@@ -13,7 +13,9 @@ import { STATUS_LABEL } from './assignment';
 import {
   acceptedOf, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, localChecks, newId, OPTION_LABEL, piecesOf,
   pieceWords, slotText, splitDraft, STAGES, WHY_LABEL, wordRange, type Compose, type Piece, type PieceOption, type PiecePatch, type Slot, type Stage,
+  prepareSection,
 } from './compose';
+import { missingOwnInput } from './flow';
 import { enWords } from './lengths';
 
 /** What the composer needs from the module, on top of the flow's own calls. */
@@ -84,15 +86,19 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
   const box = useField(`${doc.id}-draft`, c.draft ?? (started ? '' : doc.text), (v) => capi.save(doc, { draft: v }));
   const draft = box.value;
   const ctx = (doc.flow?.contextItems ?? []).filter((i) => i.on).length;
+  const hasRequest = !!(doc.requirements ?? '').trim();
+  const own = missingOwnInput(doc).length;
+  // Decided once on opening, so a section does not close under him while he is typing in it.
+  const [first] = useState(() => prepareSection({ hasDraft: started || !!draft.trim(), hasRequest, sources: ctx, ownMissing: own }));
   const start = () => { capi.save(doc, { draft, slots: splitDraft(draft), pieces: {}, keep: [], current: undefined, stage: 'dictate' }); onStart(); };
   return (
     <div className="cmp-prep">
-      <details className="panel cmp-sec" open={!(doc.requirements ?? '').trim() || undefined}>
+      <details className="panel cmp-sec" open={first === 1 || undefined}>
         <summary><b>1</b> Request<span className="mut">{(doc.requirements ?? '').trim() ? 'filled in' : 'empty'}</span></summary>
         <RequestStep doc={doc} api={api} />
       </details>
-      <details className="panel cmp-sec">
-        <summary><b>2</b> Sources<span className="mut">{ctx ? `${ctx} ticked` : 'none yet'}</span></summary>
+      <details className="panel cmp-sec" open={first === 2 || undefined}>
+        <summary><b>2</b> Sources<span className="mut">{ctx ? `${ctx} ticked` : 'none yet'}{own ? ' · your view missing' : ''}</span></summary>
         <p className="mut cmp-pad">Note photos, the lecture transcript and mail. Every fact in your dictation is checked against what is ticked here, the request and ME.md.</p>
         <ContextStep doc={doc} api={api} />
       </details>
@@ -101,8 +107,9 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
         <PromptStep doc={doc} api={api} kind="research" />
         <AnswerStep doc={doc} api={api} />
       </details>
-      <section className="panel cmp-sec cmp-open">
-        <h2><b>4</b> First draft</h2>
+      <details className="panel cmp-sec" open={first === 4 || undefined}>
+        <summary><b>4</b> First draft<span className="mut">{draft.trim() ? 'written' : 'empty'}</span></summary>
+        <div className="cmp-open">
         <details className="cmp-inner"><summary>Draft prompt to paste into a model</summary><PromptStep doc={doc} api={api} kind="draft" /></details>
         <textarea id="cmp-draft" className="hw-answer cmp-draft" rows={12} autoCorrect="off" value={draft} readOnly={started}
           placeholder="Paste the first draft here, headings included. You will read it paragraph by paragraph and dictate your own version."
@@ -114,7 +121,8 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
             : <button type="button" className="flow-primary" disabled={!draft.trim()} onClick={start}>Start dictating</button>}
         </div>
         {started ? <p className="mut">Dictation has started, so the draft is fixed. To add a paragraph the draft lacks, use “New paragraph” in Dictate.</p> : null}
-      </section>
+        </div>
+      </details>
     </div>
   );
 }

@@ -117,6 +117,16 @@ export function assemble(c: Compose | undefined): string {
   return (c?.slots ?? []).map((s) => slotText(c, s)).filter((t) => t.trim()).join('\n\n');
 }
 
+/**
+ * The Prepare section to open: the first one not properly done, so the screen never starts at the draft over an empty request
+ * or missing input (his report, 24 Dec 2026). Research is optional. A draft already written or being dictated opens the draft.
+ */
+export function prepareSection(x: { hasDraft: boolean; hasRequest: boolean; sources: number; ownMissing: number }): 1 | 2 | 4 {
+  if (x.hasDraft) return 4;
+  if (!x.hasRequest) return 1;
+  return x.sources === 0 || x.ownMissing > 0 ? 2 : 4;
+}
+
 export interface ComposeProgress { done: number; total: number; waiting: number; review: number }
 export function composeProgress(c: Compose | undefined): ComposeProgress {
   const paras = (c?.slots ?? []).filter((s) => s.kind === 'para');
