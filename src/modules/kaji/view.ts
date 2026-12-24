@@ -71,3 +71,12 @@ const parts = (ms: number) => { const [, m, d] = dayKey(ms).split('-').map(Numbe
 export const shortDate = (ms: number): string => { const p = parts(ms); return `${p.d} ${p.m}`; };
 /** "16 to 22 Nov", or "30 Nov to 6 Dec". */
 export const dateRange = (from: number, to: number): string => { const a = parts(from); return `${a.m === parts(to).m ? a.d : shortDate(from)} to ${shortDate(to)}`; };
+
+/**
+ * The time Kaji's screens count with. It moves in steps, so nothing is worked out again every second, but never stays behind the
+ * newest entry: a chore just finished counts at once in the balance and the statistics. An entry from a phone whose clock runs
+ * ahead cannot push it past the real time.
+ */
+export function screenNow(step: number, log: Pick<LogEvent, 'at'>[], real: number): number {
+  return log.reduce((n, e) => (e.at > n && e.at <= real ? e.at : n), step);
+}

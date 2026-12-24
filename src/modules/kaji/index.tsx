@@ -1,4 +1,5 @@
 import { kept } from '../../kept';
+import { screenNow } from './view';
 import { addMoves, applyMoves, loadMoves, movesBetween, storeMoves, type Move } from './moves';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countScreen } from '../../cards';
@@ -250,7 +251,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   }, [hid, uid, settings, stored, house]);
 
   const data = useMemo<KajiData | null>(() => (hid && house && members.length ? {
-    hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, swaps, estimates, now: slot * 5 * MIN, ...(food ? { food } : {}),
+    hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, swaps, estimates, now: screenNow(slot * 5 * MIN, log, Date.now()), ...(food ? { food } : {}),
   } : null), [hid, house, members, tasks, log, survey, settings, away, awayDocs, busy, computed, swaps, estimates, slot, uid, food]);
   return { hid, data, actions };
 }

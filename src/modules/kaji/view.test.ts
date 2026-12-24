@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LogEvent, PlannedItem, SwapRecord } from './model';
-import { dateRange, freqText, groupByDay, isDone, latestSwap, memberColor, recentDone, shortDate, swapButtonState, todayFor } from './view';
+import { dateRange, freqText, groupByDay, isDone, latestSwap, memberColor, recentDone, screenNow, shortDate, swapButtonState, todayFor } from './view';
 import { DAY, MIN } from './time';
 
 const NOW = Date.parse('2026-11-20T18:00:00+09:00');
@@ -69,5 +69,13 @@ describe('words for how often and when', () => {
     expect(shortDate(at('2026-11-18T00:30'))).toBe('18 Nov');
     expect(dateRange(at('2026-11-16T00:00'), at('2026-11-22T23:59'))).toBe('16 to 22 Nov');
     expect(dateRange(at('2026-11-30T00:00'), at('2026-12-06T23:59'))).toBe('30 Nov to 6 Dec');
+  });
+});
+
+describe('the time the screens count with', () => {
+  it('follows the newest entry, never the future', () => {
+    expect(screenNow(1000, [], 5000)).toBe(1000);
+    expect(screenNow(1000, [{ at: 400 }, { at: 3000 }, { at: 2000 }], 5000)).toBe(3000);
+    expect(screenNow(1000, [{ at: 9000 }], 5000)).toBe(1000);
   });
 });
