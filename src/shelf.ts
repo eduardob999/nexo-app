@@ -40,3 +40,31 @@ export function recentDone(cards: Card[]): Card[] {
   const t = (c: Card) => Date.parse((c as Card & { doneAt?: string }).doneAt ?? c.due ?? '') || 0;
   return [...cards].sort((a, b) => t(b) - t(a));
 }
+
+/** Whether every word he typed is somewhere in these texts, in any order. */
+export function fits(query: string, ...texts: (string | undefined)[]): boolean {
+  const all = texts.join(' ').toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((w) => all.includes(w));
+}
+
+/** Finished cards under the day they were finished, in the order given. A card with no time comes under "Earlier". */
+export function doneByDay(cards: Card[], now: Date): { day: string; cards: Card[] }[] {
+  const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const out: { day: string; cards: Card[] }[] = [];
+  for (const c of cards) {
+    const d = new Date(c.doneAt ?? '');
+    const day = Number.isNaN(d.getTime()) ? 'Earlier' : key(d) === key(now) ? 'Today' : key(d) === key(yesterday) ? 'Yesterday'
+      : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+    const same = out.find((g) => g.day === day);
+    if (same) same.cards.push(c); else out.push({ day, cards: [c] });
+  }
+  return out;
+}
+
+/** The last part of a path or the site of a link: what a row shows of where it leads. */
+export function shortTarget(target: string): string {
+  const t = target.trim();
+  if (!isWebLink(t)) return t.split(/[\\/]/).filter(Boolean).pop() ?? t;
+  return t.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0] ?? t;
+}

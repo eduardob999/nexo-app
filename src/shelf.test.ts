@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doneCutoff, groupResources, isWebLink, onlyDone, recentDone } from './shelf';
+import { doneByDay, fits, shortTarget, doneCutoff, groupResources, isWebLink, onlyDone, recentDone } from './shelf';
 import type { Card, Resource } from './types';
 
 const r = (id: string, kind: string, extra: Partial<Resource> = {}): Resource => ({ id, kind, title: id, ...extra });
@@ -39,5 +39,20 @@ describe('the Shelf asks for a window, not everything', () => {
   it('onlyDone drops a card that was reopened after the window query matched it', () => {
     const cards = [{ id: 'a', status: 'done' }, { id: 'b', status: 'open' }] as never[];
     expect(onlyDone(cards).map((c: { id: string }) => c.id)).toEqual(['a']);
+  });
+});
+
+describe('finding things on the Shelf', () => {
+  it('needs every word, in any order', () => {
+    expect([fits('', 'a'), fits('card scan', 'Scan of the card'), fits('card x', 'Scan of the card'), fits('a', undefined)]).toEqual([true, true, false, false]);
+  });
+  it('puts finished cards under their day', () => {
+    const now = new Date(2026, 10, 2, 9);
+    const at = (d: Date, id: string) => ({ id, status: 'done', doneAt: d.toISOString() }) as Card;
+    const days = doneByDay([at(new Date(2026, 10, 2, 8), 'a'), at(new Date(2026, 10, 1, 23), 'b'), at(new Date(2026, 9, 28, 8), 'c'), { id: 'd', status: 'done' } as Card], now);
+    expect(days.map((g) => [g.day, g.cards.map((c) => c.id).join()])).toEqual([['Today', 'a'], ['Yesterday', 'b'], ['Wed 28 Oct', 'c'], ['Earlier', 'd']]);
+  });
+  it('shows the site of a link and the name of a file', () => {
+    expect([shortTarget('https://www.a.example/b/c?d'), shortTarget('/home/me/docs/card.pdf'), shortTarget('C:\\x\\y.txt')]).toEqual(['a.example', 'card.pdf', 'y.txt']);
   });
 });

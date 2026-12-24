@@ -1,0 +1,13 @@
+.sh-top { display: flex; align-items: flex-end; justify-content: space-between; } .search-input.sh-find { display: block; width: calc(100% - 16px); max-width: none; margin: 12px 8px 0; box-sizing: border-box; }
+.sh-tabs { display: flex; gap: 8px; margin: 12px 8px 4px; overflow-x: auto; } .sh-tabs button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 99px; background: var(--surface); color: var(--ink); font-size: 15px; }
+.sh-tabs button[aria-pressed='true'] { background: var(--accent-tint); border-color: transparent; color: var(--accent); font-weight: 600; } .sh-tabs span { opacity: .7; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.sh-group { margin: 18px 16px 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.screen .sh-list { list-style: none; margin: 0 8px; padding: 0; background: var(--surface); border: 1px solid var(--edge); border-radius: 20px; overflow: hidden; }
+.sh-list li { display: flex; align-items: center; gap: 4px; padding-right: 6px; } .sh-list li + li { border-top: 1px solid var(--line); }
+.sh-list .sh-main { flex: 1; min-width: 0; min-height: 56px; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 10px 6px 10px 14px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: none; }
+.sh-main > span { min-width: 0; display: grid; gap: 2px; } .sh-main b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; } .sh-main small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; white-space: pre-line; } .sh-done b { font-weight: 500; }
+.sh-glyph { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent); }
+.sh-act { flex: none; min-width: 44px; min-height: 44px; } .sh-empty { margin: 24px 16px; color: var(--muted); } .sh-foot { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 8px 0; }
+.sh-add { margin: 12px 8px 0; padding: 14px; background: var(--surface); border: 1px solid var(--edge); border-radius: 20px; }
+@media (hover: hover) { .sh-main:hover { background: var(--chip); } }
+.sh-add .sh-tabs { margin: 0; flex-wrap: wrap; } .sh-add .sh-tabs button { padding: 0 14px; }
