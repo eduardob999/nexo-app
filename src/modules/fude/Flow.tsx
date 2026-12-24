@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FudeDoc } from './documents';
 import { decodeText, chosenContext, compileContext, DEFAULT_SOURCES, draftPrompt, factSheet, firstOpenStep, headerFor, jaBudgetOf, LAST_STEP, meBlock, missingOwnInput, ownInputNeeds, ownInputTitle, researchPrompt, SOURCE_LABEL, STEPS, stepDone, styleFor, submitLang, type ContextItem, type ContextSources } from './flow';
 import { diffWords, changedWords } from './diff';
-import { CLAIM_LABEL, STATUS_LABEL, tally, unresolvedClaims } from './assignment';
+import { byWorry, CLAIM_LABEL, STATUS_LABEL, tally, unresolvedClaims } from './assignment';
 import { driftWarnings, EDIT_LABEL, listItems } from './edits';
 import { editorCounterNote, englishWordTarget, enWords, jaChars, lengthVerdict } from './lengths';
 import { NATURALIZE_HEAD, NATURALIZE_SEQUENCE, naturalizeApplyPrompt, naturalizeCheckPrompt, naturalizeDiagnosePrompt, naturalizeExamplePrompt, naturalizePrompt } from './naturalize';
@@ -620,7 +620,7 @@ export function JaRequirementBox({ doc, api, ja }: { doc: FudeDoc; api: FlowApi;
 export function SourcesBox({ doc, api, text }: { doc: FudeDoc; api: FlowApi; text: string }) {
   const chk = doc.sourcesCheck;
   const busy = chk?.status === 'requested' || chk?.status === 'working';
-  const items = chk?.status === 'ready' ? chk.items ?? [] : [];
+  const items = chk?.status === 'ready' ? byWorry(chk.items ?? []) : [];
   const outdated = chk?.status === 'ready' && chk.text !== text;
   return (
     <details className="panel hw-context" open={!!chk || undefined}>

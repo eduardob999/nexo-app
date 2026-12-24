@@ -18,7 +18,7 @@ export function tally(items: ReqItem[]): { met: number; total: number; done: boo
 }
 
 /** The claims of a text against his sources: each with the verbatim quote that backs it, or none. */
-export type ClaimStatus = 'supported' | 'weak' | 'unsupported';
+export type ClaimStatus = 'supported' | 'weak' | 'unsupported' | 'contradicted';
 export interface ClaimItem { claim: string; status: ClaimStatus; quote: string; note: string }
 export interface SourcesCheck {
   status: 'requested' | 'working' | 'ready' | 'error';
@@ -27,7 +27,10 @@ export interface SourcesCheck {
   message?: string;
   at?: string;
 }
-export const CLAIM_LABEL: Record<ClaimStatus, string> = { supported: 'Supported', weak: 'Check', unsupported: 'No source' };
+export const CLAIM_LABEL: Record<ClaimStatus, string> = { supported: 'Supported', weak: 'Check', unsupported: 'No source', contradicted: 'Sources say otherwise' };
+const WORRY: Record<ClaimStatus, number> = { contradicted: 0, unsupported: 1, weak: 2, supported: 3 };
+/** The claims to deal with first at the top, each kind in the order of the text. */
+export const byWorry = (items: ClaimItem[]): ClaimItem[] => [...items].sort((a, b) => WORRY[a.status] - WORRY[b.status]);
 /** Claims still to resolve: anything not fully supported. */
 export const unresolvedClaims = (items: ClaimItem[]): number => items.filter((i) => i.status !== 'supported').length;
 

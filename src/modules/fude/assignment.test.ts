@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tally, unresolvedClaims, type ReqItem } from './assignment';
+import { byWorry, tally, unresolvedClaims, type ClaimStatus, type ReqItem } from './assignment';
 
 const it1 = (status: ReqItem['status']): ReqItem => ({ req: 'x', status, evidence: '', gap: '' });
 
@@ -11,8 +11,9 @@ describe('tally', () => {
 
 describe('claims', () => {
   it('counts every claim that is not fully supported', () => {
-    const c = (status: 'supported' | 'weak' | 'unsupported') => ({ claim: 'x', status, quote: '', note: '' });
+    const c = (status: ClaimStatus) => ({ claim: 'x', status, quote: '', note: '' });
     expect(unresolvedClaims([c('supported'), c('weak'), c('unsupported')])).toBe(2);
+    expect(byWorry([c('supported'), c('weak'), c('unsupported'), c('contradicted')]).map((i) => i.status)).toEqual(['contradicted', 'unsupported', 'weak', 'supported']);
     expect(unresolvedClaims([])).toBe(0);
   });
 });

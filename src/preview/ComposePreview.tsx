@@ -40,6 +40,11 @@ function fixture(stage: Stage): FudeDoc {
   return {
     id: 'fdcmp', title: 'Kimura report (15 Dec lecture): submit on KULMS by Mon 21 Dec 12:00', profile: 'report-en', cardId: 'n-asg', due: '2026-12-21T12:00:00+09:00', createdAt: '2026-12-16T01:00:00Z', updatedAt: '2026-12-21T02:00:00Z',
     text: stage === 'prepare' ? DRAFT : text, compose,
+    ...(stage === 'check' ? { sourcesCheck: { status: 'ready', text, items: [
+      { claim: 'The lecture was about bread', status: 'supported', quote: 'Lecture 4: how bread rises', note: '' },
+      { claim: 'The network traps gas', status: 'weak', quote: 'a network that may trap gas', note: 'The sheet says it may trap gas, not that it does.' },
+      { claim: 'Longer kneading gave significantly taller loaves', status: 'contradicted', quote: '有意差なし（p = 0.21）', note: 'The sheet says the difference was not significant.' },
+      { claim: 'Rye bread was first baked in 1650', status: 'unsupported', quote: '', note: 'The sheet gives no date.' }] } as FudeDoc['sourcesCheck'] } : {}),
     requirements: 'English lecture, English report. 1. Summary of the lecture. 2. Your own thoughts, related to your research.',
     flow: { v: 2, lectureLanguage: 'en', skipTranslation: true, contextItems: [{ id: 'c1', source: 'drive', title: 'note 2: cryo-EM vs negative stain', text: 'cryo-EM: frozen sample, electron beam, no crystal needed', on: true }] },
     ...(stage === 'check' ? {

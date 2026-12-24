@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-25T05:50', area: 'fude', title: 'Claims your sources deny', text: 'The sources check lists them first, with the passage that says otherwise.', href: '#/homework' },
   { at: '2026-12-25T03:30', area: 'kaji', title: 'Works without signal', text: 'Go out and Back home show at once. A question or call sent without signal is kept and arrives once.', href: '#/kaji' },
   { at: '2026-12-25T02:58', area: 'nexo', title: 'Ask Nexo from any program', text: 'On the PC, Ctrl+Alt+N opens a small chat window with the cursor ready. Esc closes it.' },
   { at: '2026-12-25T02:44', area: 'fude', title: 'Submit says what is still open', text: 'Before you hand in, it shows if a requirement was not checked or not met, or if the text changed since.', href: '#/homework' },
