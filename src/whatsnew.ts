@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-25T02:55', area: 'fude', title: 'Every new assignment opens the same way', text: 'Older ones not begun yet, slides included, use the four-stage screen. Prepare ends with a button to the first draft.', href: '#/homework' },
   { at: '2026-12-25T02:40', area: 'nexo', title: 'Cards open on what matters', text: 'Links say what they are, newest first, and long lists of links and facts fold. Add to a plan is under More.', href: '#/' },
   { at: '2026-12-25T02:25', area: 'kaji', title: 'No food alarm without a count', text: 'Kaji warned of missing meals before any portion was counted. It now waits for the first count, and chores come first.', href: '#/kaji' },
   { at: '2026-12-25T02:15', area: 'kaji', title: 'Leftovers counted as you go', text: 'After cooking, Kaji asks what is left over and of which dish. At a meal at home it offers what is ready.', href: '#/kaji/food' },

@@ -1225,7 +1225,8 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji-leisure-time { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ---- Fude v3, the composer (Compose.tsx): phone first, one column; the whole-text view gets two columns on a wide screen. */
-.cmp-stages { position: sticky; top: calc(52px + env(safe-area-inset-top)); z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 14px 0 4px; padding: 4px; border-radius: 16px; background: var(--chip); }
+.cmp-next { display: block; margin: 16px 0 0 auto; } .cmp-sec[open] + .cmp-next { display: none; } .cmp-sec { scroll-margin-top: calc(124px + env(safe-area-inset-top)); }
+.cmp-stages { position: sticky; top: calc(60px + env(safe-area-inset-top)); z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 14px 0 4px; padding: 4px; border-radius: 16px; background: var(--chip); }
 .cmp-stages button { min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font: 600 14px var(--sans); display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 4px; }
 .cmp-stages button.now { margin: 0; background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
 .cmp-stages small { font: 500 12px var(--mono); color: var(--accent); }

@@ -68,6 +68,14 @@ export interface Compose {
 
 export const isCompose = (d: { compose?: Compose | undefined }): boolean => !!d.compose && !d.compose.off;
 
+/**
+ * An assignment nobody has written in yet opens in the composer, also when it was made before the composer existed. Nothing is
+ * stored until he does something; one with text, or handed in, or sent back to the old screen, stays as it is.
+ */
+export function withComposer<T extends { compose?: Compose | undefined; flow?: { submittedAt?: string | undefined } | undefined; text?: string }>(d: T): T {
+  return d.compose || !d.flow || d.flow.submittedAt || (d.text ?? '').trim() ? d : { ...d, compose: { v: 3, stage: 'prepare' } };
+}
+
 export const newId = (p: string): string => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** A line that reads as a heading: numbered ("1. Lecture Content"), bracketed (【考察】), markdown, or short with no full stop. */

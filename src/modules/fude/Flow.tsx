@@ -138,7 +138,7 @@ export function LanguageBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
 const SOURCE_NOTE: Record<keyof ContextSources, string> = {
   gmail: 'Search your Gmail, including mail you sent yourself',
   drive: 'Search Drive for notes, transcripts and slides',
-  mailspring: 'Read Mailspring (read only; the senders list applies)',
+  mailspring: 'Your lab mail. Reads only',
   past: 'Earlier submitted works, for style and structure',
 };
 

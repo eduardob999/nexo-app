@@ -43,6 +43,9 @@ export interface ComposeApi {
 
 const dueText = (due?: string) => (due ? new Date(due).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'no deadline');
 
+/** A presentation is handed in like a report, but it is not one, so the header does not call it that. */
+const SLIDES = /slides|presentation|発表資料|スライド/i;
+
 /** The composer. `doc.compose` is set; the old screen stays one tap away for anything it still does (the Japanese translation). */
 export function ComposeView({ doc, api, capi }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi }) {
   const c = doc.compose as Compose;
@@ -61,7 +64,7 @@ export function ComposeView({ doc, api, capi }: { doc: FudeDoc; api: FlowApi; ca
   };
   return (
     <main className="screen hw cmp">
-      <header className="thread-top"><a className="icon-btn" aria-label="Back" href="#/homework"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></a><span className="kicker">Report · due {dueText(doc.due)}</span></header>
+      <header className="thread-top"><a className="icon-btn" aria-label="Back" href="#/homework"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></a><span className="kicker">{SLIDES.test(doc.title) ? 'Slides' : 'Report'} · due {dueText(doc.due)}</span></header>
       <h1 className="thread-title">{doc.title}</h1>
       <nav className="cmp-stages" aria-label="Stages">
         {STAGES.map((s) => (
@@ -103,6 +106,13 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
   // Decided once on opening, so a section does not close under him while he is typing in it.
   const [first] = useState(() => prepareSection({ hasDraft: started || !!draft.trim(), hasRequest, sources: ctx, ownMissing: own }));
   const start = () => { capi.save(doc, { draft, slots: splitDraft(draft), pieces: {}, yours: {}, turns: {}, keep: [], current: undefined, talk: true, stage: 'dictate' }); onStart(); };
+  const toDraft = () => {
+    const a = document.getElementById('cmp-draft') as HTMLTextAreaElement | null, sec = a?.closest('details.cmp-sec') as HTMLDetailsElement | null;
+    if (!a || !sec) return;
+    sec.open = true;
+    sec.scrollIntoView({ block: 'start' });
+    a.focus({ preventScroll: true });
+  };
   return (
     <div className="cmp-prep">
       <details className="panel cmp-sec" open={first === 1 || undefined}>
@@ -111,7 +121,7 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
       </details>
       <details className="panel cmp-sec" open={first === 2 || undefined}>
         <summary><b>2</b> Sources<span className="mut">{ctx ? `${ctx} ticked` : 'none yet'}{own ? ' · your view missing' : ''}</span></summary>
-        <p className="mut cmp-pad">Note photos, the lecture transcript and mail. Every fact in your dictation is checked against what is ticked here, the request and ME.md.</p>
+        <p className="mut cmp-pad">Note photos, the lecture transcript and mail. Every fact in your dictation is checked against what is ticked here, the request, and what Nexo knows about you.</p>
         <ContextStep doc={doc} api={api} />
       </details>
       <details className="panel cmp-sec">
@@ -135,6 +145,7 @@ function Prepare({ doc, api, capi, onStart }: { doc: FudeDoc; api: FlowApi; capi
         {started ? <p className="mut">Dictation has started, so the draft is fixed. Change it in Write.</p> : null}
         </div>
       </details>
+      {started || draft.trim() ? null : <button type="button" className="flow-primary cmp-next" onClick={toDraft}>Next, the first draft</button>}
     </div>
   );
 }
@@ -400,7 +411,7 @@ function Check({ doc, api, capi, text, onDictate }: { doc: FudeDoc; api: FlowApi
         ) : null}
       </section>
       <section className="panel fude-tool" aria-label="Gaps">
-        <header className="fude-tool-head"><h3>What your sources have that the text does not</h3><p>Found only from your notes, the transcript, the request and ME.md. Nothing is added to the text.</p></header>
+        <header className="fude-tool-head"><h3>What your sources have that the text does not</h3><p>Found only from your notes, the transcript, the request, and what Nexo knows about you. Nothing is added to the text.</p></header>
         <div className="fude-tool-actions">
           {gcBusy ? <span className="mut" role="status">Comparing the text with your sources…</span>
             : <button type="button" className="flow-primary" disabled={!text.trim()} onClick={() => capi.askGaps(doc, text)}>{gc ? 'Look again' : 'Look for gaps'}</button>}

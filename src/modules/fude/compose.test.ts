@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, splitDraft, wordRange, type Compose, type Piece, prepareSection } from './compose';
+import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, splitDraft, withComposer, wordRange, type Compose, type Piece, prepareSection } from './compose';
 
 const FINAL = `${process.env.HOME}/git/report-system/assignments/2026-12-21-kimura-structural-virology/final.md`;
 const seq = () => { let n = 0; return () => `s${++n}`; };
@@ -99,5 +99,16 @@ describe('prepareSection', () => {
     expect(prepareSection({ ...base, ownMissing: 1 })).toBe(2);
     expect(prepareSection(base)).toBe(4);
     expect(prepareSection({ ...base, hasRequest: false, hasDraft: true })).toBe(4);
+  });
+});
+
+describe('which screen an assignment opens in', () => {
+  it('is the composer while nothing is written, and never for one that is begun, handed in or sent back', () => {
+    const composer = (d: Parameters<typeof withComposer>[0]) => withComposer(d).compose;
+    expect(composer({ flow: {}, text: ' ' })).toEqual({ v: 3, stage: 'prepare' });
+    expect(composer({ flow: {}, text: 'A line.' })).toBeUndefined();
+    expect(composer({ flow: { submittedAt: 'x' }, text: '' })).toBeUndefined();
+    expect(composer({ text: '' })).toBeUndefined();
+    expect(composer({ flow: {}, text: '', compose: { v: 3, off: true } })?.off).toBe(true);
   });
 });

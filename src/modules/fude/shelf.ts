@@ -1,7 +1,7 @@
 /** Fude's first screen: what is being written now, how far it is and how long is left. Pure, so every rule is tested. */
 import { assignmentHeat, dueDate, type AssignmentHeat } from '../../assignment';
 import type { Card } from '../../types';
-import { composeProgress, isCompose, STAGES } from './compose';
+import { composeProgress, isCompose, STAGES, withComposer } from './compose';
 import { docMode, type FudeDoc } from './documents';
 import { currentStep, isFlow, STEPS } from './flow';
 import { progress, type HomeworkSet } from './model';
@@ -30,7 +30,7 @@ const DAY = 86_400_000;
 const flowPart = (step: number): number => (step <= 5 ? 0 : step <= 7 ? 1 : step <= 9 ? 2 : 3);
 
 function stageOf(d: FudeDoc): { part: number; stage: string } {
-  if (isCompose(d)) {
+  if (isCompose(withComposer(d))) {
     const c = d.compose;
     const p = composeProgress(c);
     const key = c?.stage ?? (c?.slots?.length ? 'dictate' : 'prepare');
