@@ -23,7 +23,7 @@ export interface NewThing {
 
 export const WHATS_NEW: readonly NewThing[] = [
   { at: '2026-12-25T01:20', area: 'nexo', title: 'Read and reply on Today', text: 'Tap a card on Today to read the whole last message, follow its links and write back without opening it.', href: '#/', top: true },
-  { at: '2026-12-25T01:05', area: 'nexo', title: 'When Nexo answers', text: 'Under your message a card says by when it is usually answered. Answer now starts it at once.', href: '#/' },
+  { at: '2026-12-25T01:05', area: 'nexo', title: 'When Nexo answers', text: 'A card says by when your message is usually answered, and Answer now starts it at once. Today shows what is still waiting.', href: '#/' },
   { at: '2026-12-25T00:50', area: 'nexo', title: 'A draft opens in your mail app', text: 'Address, subject and text are filled in. Without an address it opens the share menu. Back in Nexo, one tap marks it sent.', href: '#/drafts', top: true },
   { at: '2026-12-25T00:32', area: 'nexo', title: 'From one card to the next', text: 'Next, at the end of a card, opens the one after it in your queue. Back still goes to Today.', href: '#/', top: true },
   { at: '2026-12-24T22:14', area: 'nexo', title: 'Search finds your notes and reports', text: 'Also Shelf links and what is left on Kaji lists, by the words inside them.', href: '#/search' },

@@ -70,3 +70,18 @@ export function waitView(card: Card, entries: Entry[], live: LiveView | null, no
   const by = new Date(Math.max(sent + USUAL_MS, now + 60_000));
   return { late: now - sent > LATE_MS, at: `${String(by.getHours()).padStart(2, '0')}:${String(by.getMinutes()).padStart(2, '0')}` };
 }
+
+/** The same from the list, which knows a card's last message only. */
+export const waitOf = (card: Card, now: number): ReturnType<typeof waitView> => (card.last && card.for === 'nexo' ? waitView(card, [{ id: 'last', ...card.last }], null, now) : null);
+
+/** Everything he is waiting on Nexo for, in one line for Today. Null when nothing is. */
+export function waitSummary(cards: Card[], now: number): string | null {
+  const w = cards.map((c) => waitOf(c, now)).filter((x) => x !== null);
+  if (!w.length) return null;
+  const late = w.filter((x) => x.late).length;
+  const by = w.filter((x) => !x.late).map((x) => x.at);
+  const head = `Nexo has ${w.length} ${w.length === 1 ? 'message' : 'messages'} of yours`;
+  if (late === w.length) return `${head}, not answered yet`;
+  // One time is said only when it covers them all; the order of clock times breaks at midnight.
+  return w.length === 1 ? `${head}, usually answered by ${by[0]}` : late ? `${head}, ${late} late` : `${head}`;
+}

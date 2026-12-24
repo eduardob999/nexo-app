@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callReopens, callWouldAnswer, hasResponse, liveView, UNREACHED_MS, waitView } from './callfor';
+import { callReopens, callWouldAnswer, hasResponse, liveView, UNREACHED_MS, waitOf, waitSummary, waitView } from './callfor';
 import type { Card, CardCall, Entry } from './types';
 
 const card = (ts?: string): Card => ({ id: 'c', status: 'open', for: 'you', ...(ts ? { ts } : {}) });
@@ -107,5 +107,17 @@ describe('when his message is answered', () => {
     expect(waitView({ ...card, status: 'done' }, said('eduardo'), null, at)).toBeNull();
     expect(waitView(card, said('eduardo'), { kind: 'thinking', note: '' }, at)).toBeNull();
     expect(waitView(card, [], null, at)).toBeNull();
+  });
+});
+
+describe('what he is waiting on, from the lists', () => {
+  const at = new Date(2026, 11, 25, 10, 0).getTime();
+  const sent = (minutes: number, x: Partial<Card> = {}) => ({ id: `c${minutes}`, status: 'open', for: 'nexo', last: { by: 'eduardo', text: 'x', ts: new Date(at - minutes * 60_000).toISOString() }, ...x }) as Card;
+  it('counts only his unanswered messages', () => {
+    expect(waitSummary([sent(2)], at)).toBe('Nexo has 1 message of yours, usually answered by 10:16');
+    expect(waitSummary([sent(2), sent(40)], at)).toBe('Nexo has 2 messages of yours, 1 late');
+    expect(waitSummary([sent(40)], at)).toBe('Nexo has 1 message of yours, not answered yet');
+    expect(waitSummary([sent(2, { status: 'done' }), sent(2, { for: 'you' }), sent(2, { last: { by: 'nexo', text: 'x', ts: 'x' } as Card['last'] & object })], at)).toBeNull();
+    expect(waitOf({ id: 'n', status: 'open', for: 'nexo' } as Card, at)).toBeNull();
   });
 });

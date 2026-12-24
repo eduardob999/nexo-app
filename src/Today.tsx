@@ -1,4 +1,5 @@
 import { RowReply, RowSaid } from './RowReply';
+import { waitOf, waitSummary } from './callfor';
 import { DISCARD_REASONS, tickItem } from './cards.ts';
 import { auth } from './firebase';
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
@@ -249,6 +250,7 @@ function DayRail({ done, left }: { done: number; left: number }) {
 function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickReply, hasDraft, closeable = false, pick = NOPICK, lead = false }: { watchSaid?: Props['watchSaid']; onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; onReady?: Props['onReady']; onDiscard?: Props['onDiscard']; onQuickReply?: Props['onQuickReply']; hasDraft: boolean; closeable?: boolean; pick?: PickProps; /** The row inside the Now panel, whose line above it already says the time left. */ lead?: boolean }) {
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState(false);
+  const wait = waitOf(card, now.getTime());
   const band = bandOf(card, now);
   const title = card.title ?? card.id;
   const mins = band === 'incoming' ? minutesToStart(card, now) : null;
@@ -276,7 +278,7 @@ function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard
             {mins !== null && !lead ? <span className="countdown">{countdownText(mins)}</span> : null}
             {heat && !lead ? <span className={`heat-chip heat-${heat.level}${approaching ? ' big' : ''}`}>{heat.label}</span> : null}
             <CalendarIcon />{dueText(card, now)}
-            {card.for === 'nexo' ? <span className="draft-flag">With Nexo</span> : null}
+            {card.for === 'nexo' ? <span className="draft-flag">{wait ? (wait.late ? 'Not answered yet' : `Usually answered by ${wait.at}`) : 'With Nexo'}</span> : null}
             {hasDraft ? <span className="draft-flag"><MailIcon />Draft</span> : null}
           </span>
           {card.ask ? <span className="row-ask"><b>Nexo asks</b> {card.ask}</span> : null}
@@ -369,6 +371,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
   const sections = lane === 'nexo' ? SECTION_ORDER.map((k) => ({ key: k, items: mine.filter((c) => nexoSection(c, now) === k) })).filter((g) => g.items.length > 0) : [];
   const count = lane === 'nexo' ? mine.length : all.length;
   const [finished, setFinished] = useState<Card[]>([]);
+  const waits = you ? waitSummary(cards, now.getTime()) : null;
   const day = dateKey(now);
   useEffect(() => (you && watchDone ? watchDone(setFinished) : undefined), [you, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const today = dayCount(trip && !board.includes(trip) ? [...board, trip] : board, finished, now);
@@ -492,6 +495,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
           <button className="chip-btn" onClick={stopSelecting}>Cancel</button>
         </div>
       ) : null}
+      {waits ? <a className="more-link" href="#/nexo">{waits}</a> : null}
       {hidden > 0 ? <a className="more-link" href="#/upcoming">{hidden} more in Upcoming</a> : null}
       {/* Card nmw9woh8bpsx: closest combini, station, toilet, pharmacy, and ideas for a walk. Nothing runs until pressed. */}
       {you ? <Suspense fallback={<div className="around" />}><Around cards={cards} info={info} now={now} /></Suspense> : null}
