@@ -97,8 +97,8 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .row-title { font-size: 17px; font-weight: 600; line-height: 1.3; }
 .row-last { font-size: 15px; font-weight: 500; color: var(--muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .row-said { margin-top: 6px; max-height: 17em; overflow-y: auto; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; } .row-said b { font-weight: 600; } .row-said a { color: var(--accent); text-decoration: underline; }
-/* Both scroll by themselves, so the row's pan-y does not reach them, and a sideways drag would be the browser's Back. */
-.row-said, .row-reply textarea { touch-action: pan-y; overscroll-behavior-x: none; }
+/* A sideways drag is the browser's Back. Where he writes, or chooses text, it must not take him off the page. */
+textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; overscroll-behavior-x: none; }
 .row-reply { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; } .row-reply textarea { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 22px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.35; resize: none; }
 .row-last b { color: var(--ink); font-weight: 600; }
 .row-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font: 500 13px var(--mono); color: var(--meta); }
