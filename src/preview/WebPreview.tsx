@@ -36,6 +36,8 @@ const MSGS: ChatMsg[] = [
 
 /** What the tab would have sent, for a script to look at. */
 const WIDE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="760"><rect width="1300" height="760" fill="#fff"/><rect width="1300" height="64" fill="#234"/><g font-family="sans-serif" fill="#fff" font-size="20"><text x="60" y="40">Example Library</text><text x="1010" y="40">Books   Loans   Help</text></g><g font-family="sans-serif" fill="#222"><text x="60" y="130" font-size="26">Sign in</text><rect x="60" y="160" width="420" height="44" fill="#fff" stroke="#888"/><text x="60" y="270" font-size="16">Opening hours, new arrivals and your loans are on this page.</text></g></svg>')}`;
+const mark = (c: string, t: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${c}"/><text x="16" y="23" font-size="19" font-family="sans-serif" text-anchor="middle" fill="#fff">${t}</text></svg>`)}`;
+const PINS = ([['Library', 'library', '', true], ['Courses', 'courses', mark('#1b4b7a', 'C'), false], ['Mail', 'mail', mark('#c5221f', 'M'), true], ['Search', 'search', '', false], ['Shop', 'shop', mark('#e07b00', 'S'), false], ['生協', 'coop', '', false], ['Post office', 'post', mark('#b8000b', 'P'), false], ['City water office', 'water', '', false]] as const).map(([name, h, icon, on]) => ({ name, url: `https://${h}.example/`, icon, in: on }));
 const sentEvents: WebEvent[] = [];
 (window as unknown as { webSent: WebEvent[] }).webSent = sentEvents;
 
@@ -47,6 +49,7 @@ export function WebPreview({ which }: { which: string }) {
   const ask = { id: 'a', kind: 'input' as const, text: 'Sign in to the library, so your books can be renewed.' };
   const sites = [{ site: 'google.com', since: '2026-11-01', until: '2027-12-01' }, { site: 'library.example', since: '2026-11-05', until: 'restart' }];
   const meta: WebMeta = which === 'web-type' ? { ...base, field: password }
+    : which === 'web-start' ? { ...base, tabs: [{ id: 1, title: '', url: '' }], start: { pins: PINS, recent: [{ name: 'Opening hours in the holidays, Example Museum', url: 'https://museum.example/hours', icon: '', in: false }, { name: 'Bus times', url: 'https://bus.example/', icon: PINS[1]!.icon, in: false }] } }
     : which === 'web-wants' ? { ...base, wants: { id: 'w', many: false, accept: '.pdf' } }
     : which === 'web-file' ? { ...base, file: { id: 'f', name: 'timetable-2027.pdf', size: 1_240_000 } }
     : which === 'web-pc' ? { ...base, w: 1300, h: 760, desktop: true, field: { ...card, x: 60, y: 160, top: 160, w: 420, next: false } }

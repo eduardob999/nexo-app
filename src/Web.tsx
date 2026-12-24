@@ -7,6 +7,7 @@ import { onEnterSend } from './enterkey';
 import { db } from './firebase';
 import { Linkified } from './Linkified';
 import { usePersisted } from './persist';
+import { WebStart } from './WebStart';
 import { SendFile, TakeFile } from './WebFiles';
 import { keyMove, Typed } from './webkeys';
 import { ConfirmButton } from './ConfirmButton';
@@ -71,7 +72,10 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
         </section>
       ) : null}
       {meta?.notice ? <p className="web-notice" role="status">{meta.notice}</p> : null}
+      <div className="web-mid">
       <Stage state={state} send={send} onSize={onSize} blank={live && !tab?.url} holdSize={chatOpen} typing={over ? `${tab?.id}|${tab?.url}|${field?.id ?? field?.label}` : null} flush={flush} mouse={mouse && live} />
+      {live && meta?.start ? <WebStart start={meta.start} send={send} /> : null}
+      </div>
       {toCopy ? <p className="web-notice web-row"><span>The text is ready.</span><button type="button" className="chip-btn small web-end" onClick={() => { void navigator.clipboard.writeText(toCopy).then(() => setToCopy('')); }}>Copy it</button></p> : null}
       {phase === 'silent' || phase === 'elsewhere' || phase === 'failed' ? (
         <div className="web-cover" role="status">
@@ -444,7 +448,6 @@ function Tabs({ meta, send, onClose }: { meta: WebMeta; send: ViewProps['send'];
       <div className="web-row">
         <button type="button" className="chip-btn primary" onClick={() => act({ t: 'new' })}>New tab</button>
         <button type="button" className="chip-btn" onClick={() => act({ t: 'forward' })}>Forward</button>
-        <button type="button" className="chip-btn" onClick={() => act({ t: 'desktop', on: !meta.desktop })}>{meta.desktop ? 'Phone page' : 'Computer page'}</button>
         <button type="button" className="icon-btn web-end" aria-label="Close the list" onClick={onClose}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
       </div>
       <ul>{meta.tabs.map((t) => (
@@ -453,6 +456,10 @@ function Tabs({ meta, send, onClose }: { meta: WebMeta; send: ViewProps['send'];
           <button type="button" className="icon-btn" aria-label={`Close ${t.title || 'tab'}`} onClick={() => send({ t: 'close', id: t.id })}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
         </li>
       ))}</ul>
+      <div className="web-row">
+        <button type="button" className="chip-btn" onClick={() => act({ t: 'desktop', on: !meta.desktop })}>{meta.desktop ? 'Phone page' : 'Computer page'}</button>
+        {meta.start ? null : <button type="button" className="chip-btn" onClick={() => act(meta.pinned ? { t: 'unpin' } : { t: 'pin' })}>{meta.pinned ? 'Remove from start page' : 'Add to start page'}</button>}
+      </div>
       <Signed sites={meta.sites} send={send} />
     </section>
   );

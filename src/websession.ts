@@ -16,6 +16,8 @@ export interface WebField {
   /** Another empty field follows in the same form. */
   next?: boolean;
 }
+/** A button on the start page. `icon` is a data address or empty. */
+export interface StartSite { name: string; url: string; icon: string; in: boolean }
 /** A page asks for a file. */
 export interface WebWants { id: string; many: boolean; accept: string }
 /** A file a page gave. `parts` once its pieces can be fetched. */
@@ -25,7 +27,7 @@ export interface SignedSite { site: string; since: string; until: string }
 export interface WebMeta {
   tabs: WebTabInfo[]; tab?: number | null; w?: number; h?: number; starting?: boolean; notice?: string;
   field?: WebField; ask?: { id: string; kind: 'input' | 'allow'; text: string; tab?: number; going?: boolean };
-  sites?: SignedSite[]; desktop?: boolean; wants?: WebWants; file?: WebFile; copied?: { id: string; text: string };
+  sites?: SignedSite[]; start?: { pins: StartSite[]; recent: StartSite[] }; pinned?: boolean; desktop?: boolean; wants?: WebWants; file?: WebFile; copied?: { id: string; text: string };
   dialog?: { type: string; text: string };
 }
 export type WebEvent =
@@ -33,7 +35,7 @@ export type WebEvent =
   | { t: 'tap'; x: number; y: number } | { t: 'scroll'; x: number; y: number; dx?: number; dy: number; k?: number }
   | { t: 'type'; text: string; replace?: boolean; enter?: boolean; next?: boolean } | { t: 'key'; k: string; n?: number }
   | { t: 'click'; x: number; y: number; n?: number; right?: boolean } | { t: 'hover'; x: number; y: number } | { t: 'drag'; x: number; y: number; x2: number; y2: number }
-  | { t: 'copy' | 'copied' | 'nofile' } | { t: 'desktop'; on: boolean } | { t: 'getfile' | 'gotfile'; id: string }
+  | { t: 'copy' | 'copied' | 'nofile' } | { t: 'pin' } | { t: 'unpin'; url?: string } | { t: 'desktop'; on: boolean } | { t: 'getfile' | 'gotfile'; id: string }
   | { t: 'files'; id: string; files: { name: string; type: string; parts: number[] }[] }
   | { t: 'select'; i: number } | { t: 'tab' | 'close'; id: number }
   | { t: 'next' } | { t: 'notyet'; id: string } | { t: 'sites'; on: boolean } | { t: 'signout'; site: string }

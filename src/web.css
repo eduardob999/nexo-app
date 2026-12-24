@@ -45,3 +45,17 @@ textarea.web-field { padding: 8px 12px; resize: none; } .web-field::placeholder 
 .web .web-keys[data-composing] { opacity: 1; border: 2px solid var(--accent); border-radius: 6px; } .web .web-keys:focus-visible { outline: none; }
 .web-stage:has(.web-keys:focus-visible)::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); pointer-events: none; z-index: 2; }
 @media (min-width: 900px) { .web-panel, .web-chat, .web-type { width: min(720px, 100%); margin-inline: auto; border-radius: 16px 16px 0 0; border-inline: 1px solid var(--edge); box-sizing: border-box; } }
+/* The start page, over the empty stage of a new tab. */
+.web-mid { position: relative; flex: 1 1 0; min-height: 90px; display: flex; flex-direction: column; }
+.web-home { position: absolute; inset: 0; overflow-y: auto; background: var(--bg); padding: 16px; z-index: 1; }
+.web-home-in { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .web-home h2 { margin: 0; font-size: 17px; } .web-home ul { list-style: none; margin: 0; padding: 0; }
+.web-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-bottom: 12px !important; } .web-tiles li { position: relative; }
+.web-tiles li > button:first-child { width: 100%; height: 100%; min-height: 112px; padding: 14px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid var(--edge); border-radius: 18px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.web-tiles small { margin-top: -6px; font-size: 12px; font-weight: 500; color: var(--accent); }
+.web-home button[aria-busy] { background: var(--accent-tint); border-color: var(--accent); } .web-home button:active { transform: scale(.98); }
+.web-icon { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; background: var(--accent-tint); color: var(--accent); font: 700 19px var(--sans, system-ui); overflow: hidden; }
+.web-icon:has(img) { background: #fff; box-shadow: inset 0 0 0 1px var(--edge); } .web-icon img { width: 28px; height: 28px; object-fit: contain; }
+.web-tiles .web-off { position: absolute; top: -6px; right: -6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: #fff; }
+.web-off::before { content: ''; position: absolute; width: 28px; height: 28px; border-radius: 50%; background: var(--late, #b3261e); } .web-off svg { position: relative; }
+.web-last li > button { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); text-align: left; font-size: 16px; } .web-last .web-icon { width: 36px; height: 36px; }
+.web-last span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .web-last small { display: block; font-size: 13px; color: var(--muted); }
