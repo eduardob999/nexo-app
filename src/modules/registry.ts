@@ -10,6 +10,8 @@ export const APPS: ModuleManifest[] = [
     external: { app: 'kanjiba', href: withFromNexo(`${ECO_APPS.kanjiba.base}#/study.practice`) } },
   { id: 'jlpt', name: ECO_JLPT.name, hint: 'Workbook sections, N5 to N1', route: '', collections: ['users/{uid}/eco'],
     external: { app: 'jlpt', href: withFromNexo(`${ECO_JLPT.base}#/today`) } },
+  { id: 'guitar', name: ECO_APPS.guitar.name, hint: 'Short practice, scored by ear', route: '', collections: ['users/{uid}/eco'],
+    external: { app: 'guitar', href: withFromNexo(`${ECO_APPS.guitar.base}#/practise.auto`) } },
   { id: 'gre', name: ECO_APPS.gre.name, hint: 'Private, on your computer', route: '', collections: [], external: { app: 'gre', href: '' } },
   { id: 'portfolio', name: ECO_APPS.portfolio.name, hint: 'Your public page: you and Kanjiba', route: '', collections: [],
     external: { app: 'portfolio', href: ECO_APPS.portfolio.base } },

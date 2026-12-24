@@ -175,7 +175,7 @@ export function ecoView(s: EcoSummary, now: number): EcoView {
     asOf: asOfLabel(s.updatedAt),
     headline: s.headline.slice(0, 80),
     href: withFromNexo(s.primary.href),
-    label: 'Study',
+    label: s.app === 'guitar' ? 'Play' : 'Study',
   };
 }
 

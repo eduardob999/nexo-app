@@ -4,7 +4,9 @@ import { cardTags } from '../cardmeta';
 import { draftName } from '../draftorder';
 import type { Card, Draft } from '../types';
 import type { Settings } from '../settings';
+import { ECO_APPS } from '../eco/contract';
 import { STUDY_START } from '../eco/Study';
+import { withFromNexo } from '../eco/useEco';
 import { MODULES } from '../modules/registry';
 import { foldHay, score, tokens, fold, type Folded } from './rank';
 
@@ -47,7 +49,7 @@ const go = (href: string, title: string, sub: string, icon: IconName, alias: str
 /** Every screen, with what it is called in Spanish and Japanese and what he would type to reach it. */
 export function screenItems(): Item[] {
   const kaji = (tab: string, title: string, alias: string) => go(`#/kaji/${tab}`, title, 'Kaji', 'home', `kaji casa house 家事 ${alias}`);
-  const own = new Set(['fude', 'kaji', 'kanjiba', 'jlpt', 'gre', 'portfolio']);
+  const own = new Set(['fude', 'kaji', 'kanjiba', 'jlpt', 'guitar', 'gre', 'portfolio']);
   return [
     go('#/', 'Today', 'What needs you now', 'today', 'hoy queue inicio home 今日'),
     go('#/upcoming', 'Upcoming', 'The week ahead', 'week', 'week calendar semana calendario próximos agenda 予定 来週 カレンダー'),
@@ -92,6 +94,7 @@ export function actionItems(d: Doers): Item[] {
     act('mail', 'Check my mail', 'Calls Nexo with a mail check', 'mail', 'email inbox correo revisar gmail メール 確認', { run: d.checkMail }),
     act('kanjiba', 'Start Kanjiba', 'Kanji session', 'book', 'study kanji estudiar 漢字 勉強', { href: STUDY_START.kanjiba }),
     act('jlpt', 'Start JLPT', 'Workbook session', 'book', 'study dojo japanese japonés estudiar 日本語 勉強 能力試験', { href: STUDY_START.jlpt }),
+    act('guitar', 'Start guitar', 'Practice session', 'book', 'practise practice music chords guitarra tocar música acordes ギター 練習', { href: withFromNexo(`${ECO_APPS.guitar.base}#/practise.auto`) }),
     act('chat', 'Chat with Nexo', 'Live chat', 'chat', 'message mensaje hablar チャット', { href: '#/chat' }),
     ...(d.wakeNexo ? [act('wake', 'Wake Nexo', 'It is asleep now', 'bell', 'despertar 起こす', { run: d.wakeNexo })] : []),
     act('theme', dark ? 'Use the light theme' : 'Use the dark theme', 'Display', 'gear', 'theme mode dark light tema claro oscuro ダーク', { run: () => d.onSettings({ ...d.settings, theme: dark ? 'light' : 'dark' }) }),

@@ -79,6 +79,8 @@ function studyFixture(mode: string): EcoDocs {
   } as EcoSummary);
   const done = mode === 'study-done';
   return {
+    guitar: { v: 1, app: 'guitar', updatedAt: t - 25 * 60_000, appVersion: '0.1.0', dueNow: 6, dueSchedule: [], newToday: 0, doneToday: 2, streakDays: 4, lastAnswerAt: t - 30 * 60_000, headline: '6 skills due, 2 runs today',
+    primary: { label: 'Practise', href: `${ECO_ORIGIN}/GHAPP/#/practise.auto` }, links: [] },
     kanjiba: base('kanjiba', { dueNow: done ? 0 : 180, buffered: 4212, bufferClearBy: '2027-03-14', todayTarget: mode === 'study-goal' ? 22 : 90, todayDone: done ? 92 : 34,
       doneToday: done ? 92 : 34, headline: 'N3: 180 due, 4,212 in buffer' }),
     jlpt: base('jlpt', { dueNow: done ? 0 : 33, todayTarget: 45, todayDone: done ? 45 : 12, headline: done ? 'Dojo 45/45 questions today · 160 this week' : 'Dojo 12/45 questions today · 127 this week' }),

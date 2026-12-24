@@ -7,7 +7,7 @@ export const ECO_CONTRACT_VERSION = 1 as const;
 export const ECO_FIREBASE_VERSION = '12.19.0';
 export const ECO_ORIGIN = 'https://eduardob999.github.io';
 
-export type EcoAppId = 'nexo' | 'kanjiba' | 'gre' | 'portfolio' | 'jlpt';
+export type EcoAppId = 'nexo' | 'kanjiba' | 'gre' | 'portfolio' | 'jlpt' | 'guitar';
 
 export const ECO_APPS: Record<EcoAppId, { name: string; base: string; public: boolean }> = {
   nexo: { name: 'Nexo', base: `${ECO_ORIGIN}/nexo-app/`, public: true },
@@ -15,6 +15,7 @@ export const ECO_APPS: Record<EcoAppId, { name: string; base: string; public: bo
   gre: { name: 'GRE Quant', base: '', public: false }, // not hosted; see section 7
   portfolio: { name: 'Portfolio', base: `${ECO_ORIGIN}/portfolio-website/`, public: true },
   jlpt: { name: 'JLPT', base: `${ECO_ORIGIN}/jlpt-app/`, public: true }, // = ECO_JLPT (v1.1, section 10.3)
+  guitar: { name: 'Guitar', base: `${ECO_ORIGIN}/GHAPP/`, public: true }, // v1.3, section 12
 };
 
 /** Path of a summary doc. Firestore segments: users/{uid}/eco/{app}. */
@@ -26,7 +27,7 @@ export const ecoPath = (uid: string, app: Exclude<EcoAppId, 'portfolio'>) => ['u
  */
 export interface EcoSummary {
   v: 1;
-  app: 'kanjiba' | 'gre' | 'nexo' | 'jlpt';
+  app: 'kanjiba' | 'gre' | 'nexo' | 'jlpt' | 'guitar';
   /** Epoch ms of this write. */
   updatedAt: number;
   /** App build version (package.json version + short hash if available). */

@@ -10,6 +10,9 @@ export const TILE_GROUPS: { id: TileGroup; label: string }[] = [
   { id: 'work', label: 'Work' }, { id: 'study', label: 'Study' }, { id: 'home', label: 'Home' }, { id: 'records', label: 'Records' },
 ];
 
+const STUDY_TILES = ['kanjiba', 'jlpt', 'guitar', 'gre'] as const;
+type StudyTile = (typeof STUDY_TILES)[number];
+
 export interface Tile {
   id: string; group: TileGroup; label: string; hint: string; href: string; icon: IconName;
   /** A number worth seeing before opening it. Left out when it is zero. */
@@ -17,7 +20,7 @@ export interface Tile {
   /** What the number counts, for the screen reader. */
   unit?: string;
   /** A Study app: its own colour. */
-  app?: 'kanjiba' | 'jlpt' | 'gre';
+  app?: StudyTile;
   /** Numbers older than two days are shown muted. */
   stale?: boolean;
 }
@@ -43,9 +46,10 @@ export function browseTiles({ cards, memos, docs, now, extra, apps }: TileData):
   const trip = next(trips, at);
   const t = (group: TileGroup, id: string, label: string, hint: string, href: string, icon: IconName, more: Partial<Tile> = {}): Tile => ({ group, id, label, hint, href, icon, ...more });
   const study: Tile[] = apps.filter((a) => a.app !== 'portfolio').flatMap((a): Tile[] => {
-    const d = a.app === 'kanjiba' || a.app === 'jlpt' || a.app === 'gre' ? docs[a.app] : undefined;
-    if (d) { const v = ecoView(d, now); return [t('study', a.id, v.name, ecoLine(v), v.href, 'book', { count: v.due, unit: 'due', app: a.app as 'kanjiba' | 'jlpt' | 'gre', stale: v.stale })]; }
-    return a.href ? [t('study', a.id, a.name, a.hint, a.href, 'book', a.app === 'kanjiba' || a.app === 'jlpt' || a.app === 'gre' ? { app: a.app } : {})] : [];
+    const app = STUDY_TILES.find((x) => x === a.app);
+    const d = app && docs[app];
+    if (app && d) { const v = ecoView(d, now); return [t('study', a.id, v.name, ecoLine(v), v.href, 'book', { count: v.due, unit: 'due', app, stale: v.stale })]; }
+    return a.href ? [t('study', a.id, a.name, a.hint, a.href, 'book', app ? { app } : {})] : [];
   });
   return [
     t('work', 'nexo', 'Nexo', nexo ? 'Cards with it now' : 'Nothing with it', '#/nexo', 'nexo', { count: nexo, unit: nexo === 1 ? 'card' : 'cards' }),

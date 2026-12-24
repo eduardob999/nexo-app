@@ -8,6 +8,7 @@
 .tile-records { --c: var(--muted); --c-tint: var(--chip); }
 .tile[data-app='kanjiba'] { --c: var(--eco-app-kanjiba); --c-tint: color-mix(in srgb, var(--eco-app-kanjiba) 13%, transparent); }
 .tile[data-app='jlpt'] { --c: var(--eco-app-jlpt); --c-tint: color-mix(in srgb, var(--eco-app-jlpt) 13%, transparent); }
+.tile[data-app='guitar'] { --c: var(--eco-app-guitar, #6240e8); --c-tint: color-mix(in srgb, var(--eco-app-guitar, #6240e8) 13%, transparent); }
 .tile[data-app='gre'] { --c: var(--eco-app-gre); --c-tint: color-mix(in srgb, var(--eco-app-gre) 13%, transparent); }
 .tile-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 13px; background: var(--c-tint); color: var(--c); }
 .tile-text { display: grid; gap: 1px; min-width: 0; }

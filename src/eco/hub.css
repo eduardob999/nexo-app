@@ -35,6 +35,10 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --eco-app-jlpt: #6fcfa2; } }
 :root[data-theme='dark'] { --eco-app-jlpt: #6fcfa2; }
 .eco-tile[data-app='jlpt'], .eco-hub-row[data-app='jlpt'] { --eco-tile-c: var(--eco-app-jlpt); }
+:root { --eco-app-guitar: #6240e8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --eco-app-guitar: #a896ff; } }
+:root[data-theme='dark'] { --eco-app-guitar: #a896ff; }
+.eco-tile[data-app='guitar'] { --eco-tile-c: var(--eco-app-guitar); }
 
 /* Answers a day, one hue from light to dark, checked as an ordinal ramp on both surfaces. */
 :root { --heat-0: var(--chip); --heat-1: #a5aeff; --heat-2: #8591ff; --heat-3: #6271ff; --heat-4: #3b4eff; }

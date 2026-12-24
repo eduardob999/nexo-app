@@ -30,6 +30,13 @@ describe('Browse tiles', () => {
     expect(get(data(), 'gre')).toBeUndefined();
     expect(get(data(), 'portfolio')?.group).toBe('records');
   });
+  it('shows what the guitar app reported, and links it before it has', () => {
+    const guitar = { v: 1 as const, app: 'guitar' as const, updatedAt: now - 60_000, appVersion: '1', dueNow: 6, dueSchedule: [{ at: now - 1, n: 1 }], newToday: 0, doneToday: 2, streakDays: 4,
+      lastAnswerAt: now - 60_000, headline: '', primary: { label: 'Practise', href: 'https://eduardob999.github.io/GHAPP/#/practise.auto' }, links: [] };
+    const apps = [{ id: 'guitar', name: 'Guitar', hint: 'Short practice', app: 'guitar', href: 'https://example.org/g' }];
+    expect(get(data({ apps, docs: { guitar } }), 'guitar')).toMatchObject({ app: 'guitar', count: 7, hint: '2 done today · 4-day streak', href: 'https://eduardob999.github.io/GHAPP/?from=nexo#/practise.auto' });
+    expect(get(data({ apps }), 'guitar')).toMatchObject({ app: 'guitar', hint: 'Short practice', href: 'https://example.org/g' });
+  });
   it('gives a module added to the registry a Study tile', () => {
     expect(get(data({ extra: [{ id: 'course', name: 'Course', hint: 'x', route: 'course' }] }), 'course')).toMatchObject({ group: 'study', href: '#/course' });
   });

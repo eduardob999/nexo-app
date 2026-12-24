@@ -4,10 +4,11 @@ import { FindButton } from '../find/FindButton';
 import type { Card } from '../types';
 import { ECO_APPS, type EcoStudyApp } from './contract';
 import { accuracies, count, dueAhead, fmt, HEAT_WEEKS, heatmap, studyDays, studyStreak, weakItems, weekLine, weekRows, withHistory, type DueDay, type Heat, type StudyDay } from './insight';
+import { EcoTile } from './EcoTile';
 import { jaRuns } from './ja';
 import { bufferLine, type StudySummaries } from './plan';
 import { StudyBlock } from './Study';
-import { useEco, withFromNexo } from './useEco';
+import { ecoView, useEco, withFromNexo } from './useEco';
 import './study.css';
 
 const nameOf = (a: EcoStudyApp) => ECO_APPS[a].name;
@@ -86,6 +87,7 @@ export function StudyPage({ cards }: { cards: Card[] }) {
           </ul>
         </Section>
       ) : null}
+      {docs.guitar ? <EcoTile v={ecoView(docs.guitar, now)} where="browse" /> : null}
       {x.buffer ? <Section id="buffer" title="Backlog" note={nameOf('kanjiba')}><p className="sp-buffer num">{x.buffer}</p></Section> : null}
     </main>
   );
