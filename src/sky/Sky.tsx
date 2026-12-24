@@ -1,6 +1,7 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
 import { countFor, make, spawn, step, type P } from './particles';
-import { readable, ridges, type Particle, type SkyState } from './sky';
+import { hex, mix, readable, ridges, toHex, type Particle, type SkyState } from './sky';
+import type { Scene } from './gl';
 import './sky.css';
 
 function draw(ctx: CanvasRenderingContext2D, kind: Particle, ps: P[], w: number, h: number, dark: boolean): void {
@@ -15,25 +16,10 @@ function draw(ctx: CanvasRenderingContext2D, kind: Particle, ps: P[], w: number,
   ctx.globalAlpha = 1;
 }
 
-/* Hills around Uji, far to near, on a 400 by 250 field that stretches with the screen. */
-const HILLS = [
-  'M0 168C30 152 52 140 78 138C104 136 118 158 146 156C178 153 196 118 232 116C262 114 280 140 306 138C338 136 356 118 400 122V250H0Z',
-  'M0 176C26 170 48 156 76 160C108 165 124 184 158 180C190 176 204 152 236 156C268 160 290 182 322 174C352 167 372 148 400 152V250H0Z',
-  'M0 196C34 188 60 178 96 186C128 193 150 206 190 204C228 202 248 182 286 184C322 186 344 204 400 190V250H0Z',
-];
-const STARS = [[6, 14], [14, 40], [22, 9], [31, 28], [39, 52], [47, 12], [55, 36], [63, 8], [70, 47], [77, 22], [84, 11], [90, 38], [96, 19], [12, 62], [52, 62], [87, 58]] as const;
-/** Cloud shapes on a 120 by 40 field: a flat base and three rounded tops. */
-const CLOUD = 'M14 34C4 34 2 22 14 21C13 10 30 5 39 14C45 1 72 0 77 17C90 10 104 17 101 24C116 22 121 34 104 34Z';
-
-/** A small mix of clouds: how many and how thick follows the cover, and nothing is drawn under a clear sky. */
-function clouds(cover: number): { left: number; top: number; w: number; s: number }[] {
-  const all = [{ left: 58, top: 12, w: 130, s: 90 }, { left: 4, top: 70, w: 96, s: 120 }, { left: 76, top: 76, w: 84, s: 75 }, { left: 30, top: 24, w: 150, s: 140 }, { left: 40, top: 96, w: 110, s: 100 }];
-  return all.slice(0, cover < 0.15 ? 0 : Math.min(5, 1 + Math.round(cover * 4)));
-}
-
 /** The sky behind the app: a scene of the hours and the weather. Fixed, never takes a tap, still when less motion is asked for. */
 export function Sky({ state, dark, mode, still }: { state: SkyState; dark: boolean; mode: 'subtle' | 'full'; still?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const land = useRef<HTMLCanvasElement>(null);
   const reduce = still ?? (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const { particle, intensity } = state;
   useEffect(() => {
@@ -69,37 +55,37 @@ export function Sky({ state, dark, mode, still }: { state: SkyState; dark: boole
   const [top, mid] = state.stops.map((c) => readable(c, dark, calm)) as [string, string];
   const low = `color-mix(in srgb, ${state.stops[2]} ${mode === 'full' ? 72 : 55}%, var(--bg))`;
   const hills = ridges(state.stops[2], state.at, dark);
-  const night = !!state.moon;
-  /* Sun and moon keep to the right of the title: their arc runs from 56% to 92% of the width, down to the ridges. */
-  const orb = (o: { x: number; y: number }) => ({ left: `${56 + o.x * 36}%`, top: `${126 - o.y * 110}px` });
   const cover = state.cover;
-  const moon = state.moon;
+  /* Sun and moon keep to the right of the title: their arc runs from 56% to 92% of the width, down to the hills. */
+  const orb = (o: { x: number; y: number }) => ({ x: 0.56 + o.x * 0.36, y: 132 - o.y * 112 });
+  const scene = JSON.stringify({
+    top, mid, ground: '', low: state.stops[2], ridges: hills, dark, cover, stars: state.stars > 0.1 ? state.stars * (dark ? 1 : 0.55) : 0,
+    sun: state.sun ? { ...orb(state.sun), low: state.sun.y < 0.45, a: Math.max(0.2, (dark ? 0.8 : 1) - cover * 0.7) } : null,
+    moon: state.moon ? { ...orb(state.moon), phase: state.moon.phase, a: Math.max(0.3, 1 - cover * 0.6) } : null,
+    lights: !!state.moon,
+  });
+  useEffect(() => {
+    const el = land.current;
+    if (!el) return undefined;
+    let off: (() => void) | null = null, gone = false;
+    const css = getComputedStyle(el);
+    const bg = css.getPropertyValue('--bg').trim() || (dark ? '#0f1114' : '#ffffff');
+    const sc = JSON.parse(scene) as Scene;
+    const tone = (c: string, part: number) => toHex(mix(hex(c), hex(bg), part));
+    void import('./gl').then((m) => {
+      if (gone) return;
+      off = m.paint(el, { ...sc, ground: bg, low: tone(sc.low, mode === 'full' ? 0.22 : 0.42) }, hex, !!reduce);
+      if (off) el.classList.add('on');
+    }, () => undefined);
+    return () => { gone = true; off?.(); };
+  }, [scene, mode, reduce, dark]);
   return (
     <div className={`sky${reduce ? ' still' : ''}${mode === 'full' ? ' full' : ''}`} aria-hidden="true">
       <div className="sky-grad" style={{ background: `linear-gradient(180deg, ${top} 0px, ${mid} 96px, ${low} 176px, var(--bg) 250px)` }} />
-      {state.stars > 0.1 ? <div className="sky-stars" style={{ opacity: state.stars * (dark ? 1 : 0.6) }}>{STARS.map(([x, y], i) => <i key={i} style={{ left: `${x}%`, top: y, animationDelay: `${(i % 7) * 0.7}s` }} />)}</div> : null}
-      {state.sun ? <div className="sky-sun" style={{ ...orb(state.sun), '--warm': state.sun.y < 0.45 ? '#ff9d4d' : '#ffd24a', opacity: Math.max(0.15, (dark ? 0.75 : 1) - cover * 0.8) } as CSSProperties} /> : null}
-      {moon ? (
-        <svg className="sky-moon" viewBox="-12 -12 24 24" style={{ ...orb(moon), opacity: Math.max(0.25, 1 - cover * 0.7) }}>
-          {/* The lit side: half a disc and the terminator, an ellipse whose width follows the phase. */}
-          <circle r="10" fill={dark ? '#2b3150' : '#d9deea'} />
-          <path fill={dark ? '#f4f0dc' : '#8f9ac2'} d={`M0 -10A10 10 0 0 ${moon.phase < 0.5 ? 1 : 0} 0 10A${Math.abs(Math.cos(2 * Math.PI * moon.phase)) * 10} 10 0 0 ${(moon.phase < 0.25 || (moon.phase > 0.5 && moon.phase < 0.75)) ? 0 : 1} 0 -10`} />
-        </svg>
-      ) : null}
-      {clouds(cover).map((c) => (
-        <svg key={c.left} className="sky-cloud" viewBox="0 0 120 40" width={c.w} style={{ left: `${c.left}%`, top: c.top, animationDuration: `${c.s}s`, opacity: dark ? 0.12 + cover * 0.1 : 0.5 + cover * 0.3 }}>
-          <path d={CLOUD} fill={dark ? '#aeb8cc' : cover > 0.7 ? '#eceef2' : '#ffffff'} />
-        </svg>
-      ))}
-      <svg className="sky-hills" viewBox="0 0 400 250" preserveAspectRatio="none">
-        {HILLS.map((d, i) => <path key={d} d={d} fill={hills[i]} />)}
-      </svg>
-      {/* A five-storey pagoda on the hills, for wide screens where the sides are open. */}
-      <svg className="sky-pagoda" viewBox="0 0 24 44" fill={hills[2]}><path d="M11.5 0h1v7h-1zM7 12l5-5 5 5zM9 12h6v4H9zM5 20l7-5 7 5zM8 20h8v4H8zM3 28l9-5 9 5zM7 28h10v5H7zM1 37l11-5 11 5zM6 37h12v7H6z" /></svg>
-      {night ? <div className="sky-lights">{[[14, 196], [19, 203], [44, 212], [66, 194], [71, 199], [86, 205]].map(([x, y]) => <i key={x} style={{ left: `${x}%`, top: y }} />)}</div> : null}
+      {/* A new canvas for a new scene: a context that was drawn on keeps its size and program. */}
+      <canvas ref={land} key={`${scene}${mode}${reduce}`} className="sky-land" />
       {state.horizon ? <div className="sky-train"><b /><b /><b /></div> : null}
       {particle !== 'none' ? <canvas ref={canvas} className="sky-canvas" /> : null}
-      <div className="sky-fade" />
       {state.edge ? <div className="sky-edge" style={{ background: state.edge.color, opacity: 0.35 + state.edge.strength * 0.65 }} /> : null}
       {state.tint ? <div className="sky-tint" style={{ background: state.tint.color, opacity: state.tint.strength * 0.25 }} /> : null}
       {dark && state.dim > 0 ? <div className="sky-dim" style={{ background: `rgba(0,0,0,${state.dim})` }} /> : null}
