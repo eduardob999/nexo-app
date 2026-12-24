@@ -179,7 +179,7 @@ function tripMap(card: Card): string | null {
  * top as if it was an alarm." It is the Now panel itself while it is the thing of the moment, and sits right under it for
  * the rest of the day. What to pack can be ticked here; the routes and what to know are one tap down.
  */
-function TripAlarm({ card, now, lead, onDone, onSelect, onBring, children }: { card: Card; now: Date; lead: boolean; onDone: Props['onDone']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring']; children?: ReactNode }) {
+function TripAlarm({ card, now, lead, onDone, onReady, onSelect, onBring, children }: { card: Card; now: Date; lead: boolean; onDone: Props['onDone']; onReady?: Props['onReady']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring']; children?: ReactNode }) {
   const items = bringList(card);
   const fold = useFold('trip');
   const { phase, text } = tripPhase(card, now);
@@ -193,6 +193,7 @@ function TripAlarm({ card, now, lead, onDone, onSelect, onBring, children }: { c
   const actions = (
     <div className="ta-actions">
       {map ? <a className="chip-btn" href={map} target="_blank" rel="noopener noreferrer">Map</a> : null}
+      {onReady ? <button type="button" className="chip-btn" onClick={() => onReady(card)}>Ready</button> : null}
       <button type="button" className="chip-btn" onClick={() => onDone(card)}>Trip finished</button>
     </div>
   );
@@ -330,9 +331,10 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
 export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone }: Props) {
   const you = lane === 'you';
   // A trip's panel stays up through the trip even after he replies on it and it becomes Nexo's move (nmxvituy9jtc).
-  const running = you ? currentTrip(cards, now) : undefined;
+  // A trip he marked Ready leaves the top and is an ordinary row under In progress (nmy18t6vdwl0).
+  const running = you ? currentTrip(cards.filter((c) => !c.ready), now) : undefined;
   const board = cards.filter((c) => (you ? onTodayBoard(c, now) : c.for === lane && !isHis(c)));
-  const nowIs = you ? nowAt(board, now, running) : null;
+  const nowIs = you ? nowAt(board.filter((c) => !(c.ready && isTrip(c))), now, running) : null;
   const leadCard = nowIs?.card;
   const leadTrip = leadCard && isTrip(leadCard) ? leadCard : undefined;
   const trip = leadTrip ?? running;
@@ -411,7 +413,7 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
       {/* The thing of the moment goes under the date and title, not above them. His words on nmxt2hi0hier: "they appear all
           the way up even above the date and the heading; that shouldn't happen." */}
       {nowIs && leadTrip ? (
-        <TripAlarm card={leadTrip} now={now} lead onDone={onDone} onSelect={onTripSelect} onBring={onBring}>
+        <TripAlarm card={leadTrip} now={now} lead onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring}>
           <Clipboard bare cards={[{ ...leadTrip, bring: [] }]} now={now} watchPics={watchPics} onItem={onItem} onBring={onBring} />
           <AfterLine pick={nowIs} />
         </TripAlarm>
@@ -427,7 +429,7 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
           <AfterLine pick={nowIs} />
         </section>
       ) : null}
-      {trip && !leadTrip ? <TripAlarm card={trip} now={now} lead={false} onDone={onDone} onSelect={onTripSelect} onBring={onBring} /> : null}
+      {trip && !leadTrip ? <TripAlarm card={trip} now={now} lead={false} onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring} /> : null}
       {alarms.length > 0 ? (
         <section className="panel alarm-panel" aria-label="Alarm">
           <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>
