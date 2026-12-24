@@ -1,5 +1,5 @@
 import { useKept } from './useKept';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, useEffect } from 'react';
 import { usePersisted } from './persist';
 import { pickMemos, splitNote, tagCounts } from './notes';
 import { ConfirmButton } from './ConfirmButton';
@@ -14,11 +14,20 @@ const day = (ts: string) => new Date(ts).toLocaleDateString('en-GB', { timeZone:
 /** The search box is only worth its place once the list is longer than a screen. */
 const SEARCH_FROM = 9;
 
-export function Notes({ memos, onKeep, onDelete, onCard }: { memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void; onCard?: (text: string) => void }) {
+export function Notes({ asked, memos, onKeep, onDelete, onCard }: { /** One note to open, from the search. */ asked?: { id?: string } | undefined; memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void; onCard?: (text: string) => void }) {
   const [text, setText] = usePersisted('memo');
   const [tag, setTag] = useKept<string>('notes.tag', '');
   const [q, setQ] = useKept<string>('notes.q', '');
   const [open, setOpen] = useState<Memo | null>(null);
+  const took = useRef<object | null>(null);
+  useEffect(() => {
+    const m = asked?.id && took.current !== asked ? memos.find((x) => x.id === asked.id) : undefined;
+    if (!m || !asked) return;
+    took.current = asked;
+    setOpen(m);
+    // So closing it and coming back later does not open it again.
+    window.history.replaceState(window.history.state, '', '#/notes');
+  }, [asked, memos]);
   const box = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => { const a = box.current; if (a) { a.style.height = 'auto'; if (text) a.style.height = `${a.scrollHeight}px`; } }, [text]);
   const tags = tagCounts(memos);

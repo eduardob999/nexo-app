@@ -1,3 +1,4 @@
+import { unescaped } from '../../useHash';
 import { useEffect, useState } from 'react';
 import { ConfirmButton } from '../../ConfirmButton';
 import { t } from './i18n';
@@ -8,6 +9,7 @@ import { addItem, addLedger, addList, removeItem, setItemMoney, tickItem, watchI
 import { memberColor } from './view';
 import type { KajiData } from './ui';
 
+const askedList = (): string | null => { const m = /^#\/kaji\/lists\/([^/?]+)/.exec(window.location.hash); return m ? unescaped(m[1] as string) : null; };
 /** The list he had open last, on this phone. */
 function lastList(hid: string): string | null { try { return localStorage.getItem(`nexo-kaji-list:${hid}`); } catch { return null; } }
 
@@ -16,6 +18,8 @@ export function ListsScreen({ data, lang, preview }: { data: KajiData; lang: Lan
   const [lists, setLists] = useState<KList[]>(preview?.lists ?? []);
   const [items, setItems] = useState<KItem[]>(preview?.items ?? []);
   const [pick, setPick] = useState<string | null>(() => lastList(data.hid));
+  // The search names the list it found something on. Taken once, so his own choice after it stands.
+  useEffect(() => { const on = () => { const id = askedList(); if (id) { setPick(id); window.history.replaceState(window.history.state, '', '#/kaji/lists'); } }; on(); window.addEventListener('hashchange', on); return () => window.removeEventListener('hashchange', on); }, []);
   useEffect(() => { if (pick && !preview) try { localStorage.setItem(`nexo-kaji-list:${data.hid}`, pick); } catch { /* storage blocked */ } }, [pick, preview, data.hid]);
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');

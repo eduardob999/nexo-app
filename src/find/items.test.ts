@@ -1,3 +1,4 @@
+import { toSaved } from './saved';
 import { describe, expect, it, vi } from 'vitest';
 import type { Card, Draft } from '../types';
 import { parseHead, parseRows, stale, FRESH_MS } from './history';
@@ -102,5 +103,26 @@ describe('addresses and recents', () => {
     const r = (k: string) => ({ key: k, title: k, href: k });
     expect(pushRecent([r('a'), r('b')], r('b')).map((x) => x.key)).toEqual(['b', 'a']);
     expect(pushRecent([r('a'), r('b')], r('c'), 2).map((x) => x.key)).toEqual(['c', 'a']);
+  });
+});
+
+describe('what he keeps outside the cards', () => {
+  const saved = toSaved(
+    [{ id: 'm1', text: 'Bakery near the station\nopens at seven', ts: '2026-12-01', tags: ['food'] }, { id: 'm2', text: 'Gone bakery', ts: '', tags: [], deleted: true }],
+    [{ id: 'r1', title: 'Bakery map', kind: 'link', url: 'https://example.org/map' }, { id: 'r2', title: 'Scan', kind: 'file', url: '/home/me/a.pdf' }],
+    [{ id: 'd1', title: 'Lecture report', text: 'Yeast and the bakery', updatedAt: '2026-12-02' }], [{ id: 'h1', title: 'Homework 3', items: { 1: { prompt: 'Describe a bakery' }, 2: null } }],
+    [{ id: 'l1', title: 'Groceries' }], [{ id: 'i1', listId: 'l1', text: 'Bakery bread', done: false }, { id: 'i2', listId: 'l1', text: 'Bakery cake', done: true }, { id: 'i3', listId: 'gone', text: 'Bakery', done: false }]);
+  const all = buildItems([], [], [], doers, now, saved);
+  it('finds each by its words and leaves out what is deleted or bought', () => {
+    const got = search(all, 'bakery', new Set(['saved'])).find((x) => x.group === 'saved')!.items;
+    expect(got.map((i) => i.key).sort()).toEqual(['line:i1', 'link:r1', 'note:m1', 'report:d1', 'report:h1']);
+  });
+  it('opens the thing itself', () => {
+    const by = (k: string) => all.find((i) => i.key === k)!;
+    expect(by('note:m1').href).toBe('#/notes/m1');
+    expect(by('report:h1').href).toBe('#/homework/h1');
+    expect(by('line:i1').href).toBe('#/kaji/lists/l1');
+    expect(by('link:r1').run).toBeTypeOf('function');
+    expect(by('link:r2').href).toBe('#/shelf');
   });
 });

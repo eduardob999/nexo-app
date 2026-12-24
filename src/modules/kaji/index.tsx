@@ -54,7 +54,7 @@ const TABS: Tab[] = ['today', 'food', 'balance', 'stats', 'awards', 'sleep', 'ch
 
 /** The tab an address names, or null when it names none (`#/kaji`, a join link, another screen). */
 export function tabInHash(hash: string): Tab | null {
-  const k = /^#\/kaji\/([a-z]+)$/.exec(hash)?.[1];
+  const k = /^#\/kaji\/([a-z]+)(?:\/|$)/.exec(hash)?.[1];
   return k && ([...TABS, 'week', 'history', 'house'] as string[]).includes(k) ? (k as Tab) : null;
 }
 

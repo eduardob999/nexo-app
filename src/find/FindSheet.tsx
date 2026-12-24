@@ -4,6 +4,7 @@ import { noteRecent, recents } from '../recent';
 import { sortQueue, onTodayBoard } from '../urgency';
 import type { Card, Draft } from '../types';
 import { loadHistory } from './history';
+import { loadSaved, type Saved } from './saved';
 import { actionItems, buildItems, bestMatch, GROUP_LABEL, search, type Doers, type Group, type HistoryRow, type Item, type Section } from './items';
 import { Glyph } from './Glyph';
 import { marks, snippet, tokens } from './rank';
@@ -20,6 +21,7 @@ interface Props {
   onClose: () => void;
   /** Preview only: finished cards and the text already typed. With `history` set, nothing reads Firestore. */
   history?: HistoryRow[];
+  saved?: Saved;
   initial?: string;
 }
 
@@ -41,12 +43,13 @@ function firstSections(uid: string, items: Item[], cards: Card[], now: Date): { 
 }
 
 /**
- * One search for everything: open and finished cards, drafts, screens and actions, on one full-height sheet with the field
+ * One search for everything: open and finished cards, drafts, notes, reports, links, lists, screens and actions, on one full-height sheet with the field
  * already focused. Enter opens the marked result, the arrow keys move the mark.
  */
-export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, history: fixture, initial = '' }: Props) {
+export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, history: fixture, saved: savedFixture, initial = '' }: Props) {
   const [q, setQ] = useState(initial);
   const [history, setHistory] = useState<HistoryRow[]>(fixture ?? []);
+  const [saved, setSaved] = useState<Saved | undefined>(savedFixture);
   const [ready, setReady] = useState(!!fixture);
   const [full, setFull] = useState<ReadonlySet<Group>>(new Set());
   /** The marked result. Before anything is typed none is, so Enter does nothing by surprise. */
@@ -57,13 +60,14 @@ export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, histo
     if (fixture) return undefined;
     let on = true;
     void loadHistory(uid, (rows) => { if (on) setHistory(rows); }).finally(() => { if (on) setReady(true); });
+    void loadSaved(uid, (v) => { if (on) setSaved(v); }).catch((e: unknown) => console.warn('[find]', e));
     return () => { on = false; };
   }, [uid, fixture]);
 
   // The list is built once per opening and when the cards or the history change, never on a keystroke.
   const stamp = useRef(now).current;
   const doRef = useRef(doers); doRef.current = doers;
-  const items = useMemo(() => buildItems(cards, drafts, history, doRef.current, stamp), [cards, drafts, history, stamp]);
+  const items = useMemo(() => buildItems(cards, drafts, history, doRef.current, stamp, saved), [cards, drafts, history, stamp, saved]);
   // The field itself always updates first; the results follow in the same frame unless the phone is busy.
   const query = useDeferredValue(q);
   const ts = useMemo(() => tokens(query), [query]);

@@ -7,10 +7,13 @@ import type { Settings } from '../settings';
 import { ECO_APPS } from '../eco/contract';
 import { STUDY_START } from '../eco/Study';
 import { withFromNexo } from '../eco/useEco';
+import { isWebLink } from '../shelf';
+import { openInWeb, opensInWeb } from '../openinweb';
+import type { Saved } from './saved';
 import { MODULES } from '../modules/registry';
 import { foldHay, score, tokens, fold, type Folded } from './rank';
 
-export type Group = 'open' | 'done' | 'draft' | 'screen' | 'action';
+export type Group = 'open' | 'done' | 'draft' | 'saved' | 'screen' | 'action';
 
 export interface Item {
   /** Unique across groups: `card:<id>`, `draft:<id>`, `go:<href>`, `do:<name>`. */
@@ -29,10 +32,11 @@ export interface Item {
   f?: Folded;
 }
 
-export const GROUP_LABEL: Record<Group, string> = { open: 'Open cards', draft: 'Drafts', screen: 'Go to', action: 'Do', done: 'Done cards' };
-const ORDER: Group[] = ['open', 'draft', 'screen', 'action', 'done'];
+export const GROUP_LABEL: Record<Group, string> = { open: 'Open cards', draft: 'Drafts', saved: 'Notes, reports, links and lists', screen: 'Go to', action: 'Do', done: 'Done cards' };
+const NOTHING: Saved = { memos: [], resources: [], reports: [], lines: [] };
+const ORDER: Group[] = ['open', 'draft', 'saved', 'screen', 'action', 'done'];
 /** What a group shows before "Show all". */
-export const SHOWN: Record<Group, number> = { open: 6, draft: 4, screen: 5, action: 4, done: 6 };
+export const SHOWN: Record<Group, number> = { open: 6, draft: 4, saved: 5, screen: 5, action: 4, done: 6 };
 
 /** What the search can do, given by the app. Every one of these exists as a button somewhere else. */
 export interface Doers {
@@ -136,6 +140,26 @@ function draftItem(d: Draft): Item {
   };
 }
 
+/** Everything he keeps outside the cards: notes, reports, the Shelf's links, what is still on a list. */
+function savedItems(v: Saved, now: Date): Item[] {
+  const one = (key: string, title: string, sub: string, icon: IconName, more: Partial<Item>): Item => ({ key, group: 'saved', title, sub, icon, ...more });
+  return [
+    ...v.memos.map((m) => {
+      const [first = '', ...rest] = m.text.split('\n');
+      const long = first.length > 90;
+      return one(`note:${m.id}`, long ? `${first.slice(0, 88)}…` : first, ['Note', shortDay(m.ts)].filter(Boolean).join(' · '), 'note',
+        { alias: m.tags.join(' '), text: long ? m.text : rest.join(' '), href: `#/notes/${encodeURIComponent(m.id)}`, boost: recency(m.ts, now) });
+    }),
+    ...v.reports.map((d) => one(`report:${d.id}`, d.title, ['Fude', shortDay(d.at)].filter(Boolean).join(' · '), 'pen', { text: d.text, href: `#/homework/${encodeURIComponent(d.id)}`, boost: 6 + recency(d.at, now) })),
+    ...v.resources.map((r) => {
+      const url = r.url ?? '';
+      return one(`link:${r.id}`, r.title, r.archived ? 'Shelf · archived' : 'Shelf', isWebLink(url) ? 'globe' : 'shelf',
+        { alias: `${r.kind} ${url}`, text: r.note ?? '', boost: r.archived ? 0 : 6, ...(isWebLink(url) ? { run: () => { if (opensInWeb(url)) openInWeb(url); else window.open(url, '_blank', 'noopener'); } } : { href: '#/shelf' }) });
+    }),
+    ...v.lines.map((l) => one(`line:${l.id}`, l.text, `On the list ${l.list}`, 'today', { alias: l.list, href: `#/kaji/lists/${encodeURIComponent(l.listId)}`, boost: 6 })),
+  ];
+}
+
 /** One card from the server's index (CONTRACT 11.2). */
 export interface HistoryRow { id: string; title: string; status: string; type: string; due: string; day: string; text: string }
 
@@ -143,14 +167,14 @@ export interface HistoryRow { id: string; title: string; status: string; type: s
  * Everything the box searches. Open cards and drafts are the live ones in memory. The index adds the rest: a card it still
  * calls open but memory does not hold was closed since the index was written, so it is shown as done.
  */
-export function buildItems(cards: Card[], drafts: Draft[], history: readonly HistoryRow[], doers: Doers, now: Date): Item[] {
+export function buildItems(cards: Card[], drafts: Draft[], history: readonly HistoryRow[], doers: Doers, now: Date, saved: Saved = NOTHING): Item[] {
   const seen = new Set(cards.map((c) => c.id));
   // Two parts of the index read on either side of a rewrite can both hold the same card.
   const past = history.filter((r) => !seen.has(r.id) && seen.add(r.id)).map((r): Item => ({
     key: `card:${r.id}`, group: 'done', icon: 'done', title: r.title || r.id, sub: ['Done', r.day ? shortDay(r.day) : '', r.type].filter(Boolean).join(' · '),
     alias: `${r.type} ${r.id}`, text: r.text, href: `#/card/${encodeURIComponent(r.id)}`, boost: recency(r.day, now),
   }));
-  const all = [...cards.map((c) => cardItem(c, now)), ...drafts.map(draftItem), ...screenItems(), ...actionItems(doers), ...past];
+  const all = [...cards.map((c) => cardItem(c, now)), ...drafts.map(draftItem), ...savedItems(saved, now), ...screenItems(), ...actionItems(doers), ...past];
   for (const i of all) i.f = foldHay({ title: i.title, ...(i.alias ? { alias: i.alias } : {}), ...(i.text ? { text: i.text } : {}) });
   return all;
 }
