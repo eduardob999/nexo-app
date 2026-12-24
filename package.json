@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:plan": "rolldown src/modules/kaji/plan-cli.ts --format esm --platform node -o ../PM/relaunch/kaji-plan.mjs",
+    "build:spoken": "rolldown src/voice/cli.ts --format esm --platform node -o ../PM/relaunch/spoken-card.mjs",
     "ui": "node scripts/ui-audit.mjs"
   },
   "dependencies": {

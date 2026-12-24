@@ -230,6 +230,19 @@ export function addCard(uid: string, c: NewCard, cardId?: string, lines: string[
   return batch.commit();
 }
 
+/**
+ * A correction to something he has just sent (a voice note heard wrong), in a batch of the caller's. The sync changes the
+ * entry itself while Nexo has not answered, and adds the correction as a reply once it has.
+ */
+export function amend(batch: ReturnType<typeof writeBatch>, uid: string, a: { cardId: string; entryId: string; text: string; card?: NewCard }): void {
+  const c = a.card;
+  const due = c?.due ?? todayYmd(new Date());
+  intent(batch, uid, {
+    type: 'amend', cardId: a.cardId, entryId: a.entryId, text: a.text, at: new Date().toISOString(),
+    ...(c ? { title: c.title, due, for: c.who, prio: c.prio, ...(c.dueEnd && c.due ? { dueEnd: c.dueEnd } : {}), ...(c.place ? { place: c.place } : {}) } : {}),
+  });
+}
+
 /** The pictures attached to a card, read from its files subcollection (the card document holds only their names). */
 export function watchFiles(uid: string, cardId: string, onFiles: (f: CardFile[]) => void, onError: (e: Error) => void): () => void {
   return onSnapshot(collection(db, ...root(uid), 'cards', cardId, 'files'), (snap) => {

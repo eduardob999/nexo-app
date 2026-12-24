@@ -206,9 +206,13 @@ function findTimes(t: string): Found<Hours>[] {
     // Two plain numbers are a score or a count. One of them has to look like a clock.
     if (!ha && !hb && !u1 && !u2 && !colon(m1, h1) && !colon(m2, h2)) return null;
     if (/^(and|y)$/i.test(sep as string) && !/^(between|entre)/i.test(m[0])) return null;
-    const end = clock(Number(h2), Number(m2 ?? 0), hb ?? (ha && Number(h2) <= 12 ? ha : undefined));
-    let start = clock(Number(h1), Number(m1 ?? 0), ha ?? (hb && Number(h1) <= 12 ? hb : undefined));
-    if (start === null || end === null || start === end) return null;
+    // "de 3 a 4:30", "2-3:30": with no half said and a first hour that is a bare small number, it is the afternoon.
+    const loose = !ha && !hb && m1 === undefined && !u1 && Number(h1) >= 1 && Number(h1) <= 6;
+    let end = clock(Number(h2), Number(m2 ?? 0), hb ?? (ha && Number(h2) <= 12 ? ha : undefined));
+    let start = clock(Number(h1), Number(m1 ?? 0), ha ?? (hb && Number(h1) <= 12 ? hb : undefined), loose);
+    if (start === null || end === null) return null;
+    if (loose && end < start && end + 720 > start) end += 720;
+    if (start === end) return null;
     // "11 to 1pm" and "11am to 1": the half said once belongs to the other side when the hours would run backwards.
     if (!ha && hb && start > end && start >= 720) start -= 720;
     let to = end;
@@ -239,6 +243,7 @@ function findTimes(t: string): Found<Hours>[] {
     const start = clock(Number(m[1]), 0, halfOf(m[3], m[4], m[5]), true);
     return start === null ? null : { value: { start: (start + off + 1440) % 1440 }, rank: 5 };
   });
+  collect(out, t, re(`${L}(?:at|by)\\s+(\\d{1,2})\\.([0-5]\\d)${R}`), (m) => one(m[1], m[2], undefined, 4, true));
   // "at 3", only when nothing it could be counting follows
   collect(out, t, re(`${L}at\\s+(\\d{1,2})(?=\\s*(?:$|[\\0,.;!?)]|(?:with|in|on|for|about|and|to|by|tomorrow|today|tonight)${R}))(?![:.]\\d)`), (m) => one(m[1], undefined, undefined, 3, true));
   collect(out, t, re(`${L}(?:at\\s+)?(noon|midnight)${R}|${L}(?:al?\\s+)?(mediod[ií]a|medianoche)${R}|(正午)に?`), (m) => ({ value: { start: /night|noche/i.test(m[0]) ? 0 : 720 }, rank: 3 }));

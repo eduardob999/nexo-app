@@ -52,6 +52,8 @@ interface Props {
   onAttach?: (files: File[]) => Promise<{ name: string; url: string }[] | void>;
   /** Call Nexo from inside the card, answered live (nmxo90hic4u9). `text` is what he typed, sent with the press, or ''. */
   onCallNexo?: (text: string, reopen: boolean) => void;
+  /** Record a reply. */
+  onVoice?: () => void;
   /** This card's in-card calls, for the typing bubble, the answer and a failure. */
   calls?: CardCall[];
 }
@@ -83,7 +85,7 @@ const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: 'near
 
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
-export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onAttach, onCallNexo, calls = [] }: Props) {
+export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
   const [attaching, setAttaching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -373,6 +375,8 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
             {/* Paste leaves once he types: the field takes a long-press paste, and the text needs the width. */}
             {text ? null : <button type="button" className="field-btn" aria-label="Paste" title="Paste" onClick={pasteButton}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /></svg></button>}
+            {text || !onVoice ? null : <button type="button" className="field-btn" aria-label="Reply by voice" title="Reply by voice" onClick={onVoice}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg></button>}
             {onAttach ? <button type="button" className="field-btn" aria-label="Attach a photo or file" title="Attach" aria-expanded={attaching} onClick={() => setAttaching((a) => !a)}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg></button> : null}
           </div>

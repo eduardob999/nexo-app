@@ -1,5 +1,5 @@
 declare const __APP_VERSION__: string | undefined;
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import type { NewCard } from './addmodel';
 import type { WakeDoc } from './alarm';
@@ -41,6 +41,10 @@ import { isShareLoad, takeShared, type Shared } from './share';
 import { Today } from './Today';
 import type { Card, CardCall, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
 import { useRoute } from './useHash';
+import { VOICE_EVENT, voiceOpen as voiceFlag } from './voice/flag';
+import type { VoiceNote, VoiceTarget } from './voice/core';
+import type { Take } from './voice/recorder';
+import type { VoiceSet } from './voice/store';
 import { takeAddFlag } from './eco/launch';
 import { badgeCount, showBadge } from './badge';
 
@@ -66,6 +70,9 @@ function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): Co
 /** Loaded while Today is idle (below), so a tap on + does not wait for it. */
 const loadAddSheet = () => import('./AddSheet').then((m) => m.AddSheet);
 const AddSheet = lazyScreen(loadAddSheet);
+const VoiceSheet = lazyScreen(() => import('./voice/VoiceSheet').then((m) => m.VoiceSheet));
+const VoiceTray = lazyScreen(() => import('./voice/VoiceTray').then((m) => m.VoiceTray));
+const VoiceEdit = lazyScreen(() => import('./voice/VoiceEdit').then((m) => m.VoiceEdit));
 const FudeModule = lazyScreen(() => import('./modules/fude').then((m) => m.FudeModule));
 const FudeCardWidget = lazyScreen(() => import('./modules/fude/CardWidget').then((m) => m.FudeCardWidget));
 const KajiModule = lazyScreen(() => import('./modules/kaji').then((m) => m.KajiModule));
@@ -124,7 +131,7 @@ function ClosedThread({ uid, id, drafts, fromCache }: { uid: string; id: string;
   return <main className="screen center"><p className="notice">{card === undefined ? 'Loading' : fromCache ? 'This card is not saved on this phone. It opens when there is a connection.' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
-function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void }) {
+function ThreadView({ uid, card, drafts, onDone, onMove, onVoice }: { uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   useEffect(() => watchEntries(uid, card.id, setEntries, (e) => console.warn('[entries]', e)), [uid, card.id]);
   const [pics, setPics] = useState<CardFile[]>([]);
@@ -141,7 +148,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove }: { uid: string; card: 
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
       onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
       onReopen={() => { void reopenCard(uid, card.id); flash('Reopened'); }}
-      {...(onDone ? { onDone: () => onDone(card) } : {})} {...(onMove ? { onMove: () => onMove(card) } : {})}
+      {...(onDone ? { onDone: () => onDone(card) } : {})} {...(onMove ? { onMove: () => onMove(card) } : {})} {...(onVoice ? { onVoice } : {})}
       onDelete={() => { void deleteCard(uid, card.id); window.location.hash = '#/'; flash('Card deleted'); }}
       onAttach={async (files) => { const r = await queueFiles(uid, files, { target: { cardId: card.id }, announce: { id: card.id, ...(card.for ? { for: card.for } : {}), ...(card.status ? { status: card.status } : {}), ...(card.type ? { type: card.type } : {}) } }); flash(r.waiting > 0 ? 'Saved on this phone, sending' : 'Attached'); return []; }} />
   );
@@ -162,6 +169,13 @@ function OwnerApp() {
   const [fromCache, setFromCache] = useState(true);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
+  /** Voice notes (src/voice/). The tray is asked for only while a note is under way. */
+  const [speaking, setSpeaking] = useState<VoiceTarget | 'card' | null>(null);
+  const [voiceOn, setVoiceOn] = useState(voiceFlag);
+  const [fixing, setFixing] = useState<VoiceNote | null>(null);
+  const voiceEmpty = useCallback(() => setVoiceOn(false), []);
+  const holdPlus = useRef<{ timer: number; fired: boolean }>({ timer: 0, fired: false });
+  useEffect(() => { const on = () => setVoiceOn(voiceFlag()); window.addEventListener(VOICE_EVENT, on); return () => window.removeEventListener(VOICE_EVENT, on); }, []);
   /** The one search (src/find/). `addText` is what was typed there when he chose to make a card of it. */
   const [finding, setFinding] = useState(false);
   const [addText, setAddText] = useState('');
@@ -221,10 +235,10 @@ function OwnerApp() {
   useEffect(() => {
     if (!user) return;
     // The "New card" home-screen shortcut (manifest) opens the Add sheet once.
-    const { add, url } = takeAddFlag(window.location);
-    if (!add) return;
+    const { add, voice, url } = takeAddFlag(window.location);
+    if (!add && !voice) return;
     window.history.replaceState(null, '', url);
-    setAdding(true);
+    if (voice) setSpeaking('card'); else setAdding(true);
   }, [user]);
 
   useEffect(() => {
@@ -457,9 +471,19 @@ function OwnerApp() {
     void uploadNewCardFiles(user.uid, id, files);
     if (callNow) window.location.hash = `#/card/${id}`;
   };
-  const addSheet = adding ? <Suspense fallback={null}><AddSheet cards={cards} initialText={addText} day={addDay} onClose={() => { setAdding(false); setAddText(''); setAddDay(undefined); }} onAdd={saveNew} /></Suspense> : null;
+  const sendNote = (take: Take, target: VoiceTarget | null, set?: VoiceSet) => {
+    void import('./voice/store').then((m) => m.sendVoice(user.uid, take, target, set, () => flash('The voice note was not sent', 'warn'))).catch((e: unknown) => {
+      void import('./voice/store').then((m) => m.keepTake(take));
+      flash(e instanceof Error ? e.message : 'The voice note was not sent', 'warn');
+    });
+  };
+  const voiceUi = <>
+    {speaking ? <Suspense fallback={null}><VoiceSheet label={speaking === 'card' ? 'Voice note' : 'Reply by voice'} onSend={(t) => sendNote(t, speaking === 'card' ? null : speaking)} onClose={() => setSpeaking(null)} /></Suspense> : null}
+    {fixing ? <Suspense fallback={null}><VoiceEdit uid={user.uid} note={fixing} cards={cards} onClose={() => setFixing(null)} /></Suspense> : null}
+  </>;
+  const addSheet = adding ? <Suspense fallback={null}><AddSheet cards={cards} initialText={addText} day={addDay} onClose={() => { setAdding(false); setAddText(''); setAddDay(undefined); }} onAdd={saveNew} onVoice={(t, set) => sendNote(t, null, set)} /></Suspense> : null;
   // Messages, the search and the Add sheet sit beside the screen, not in it, so a change of screen does not take them away.
-  const shell = (screen: ReactNode) => <><ToastHost />{screen}{addSheet}{findSheet}{moving ? <Suspense fallback={null}><LaterSheet card={moving} now={new Date()} onMove={(due) => move(moving, due)} onClose={() => setMoving(null)} /></Suspense> : null}</>;
+  const shell = (screen: ReactNode) => <><ToastHost />{voiceOn ? <Suspense fallback={null}><VoiceTray uid={user.uid} onEdit={setFixing} onEmpty={voiceEmpty} /></Suspense> : null}{screen}{addSheet}{voiceUi}{findSheet}{moving ? <Suspense fallback={null}><LaterSheet card={moving} now={new Date()} onMove={(due) => move(moving, due)} onClose={() => setMoving(null)} /></Suspense> : null}</>;
 
   if (route.name === 'web') return shell(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);
 
@@ -468,7 +492,7 @@ function OwnerApp() {
   }
 
   if (route.name === 'card') {
-    return shell(<><MoveScreen key={`card:${route.id}`}>{card ? <ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} /> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />}</MoveScreen>{card && confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</>);
+    return shell(<><MoveScreen key={`card:${route.id}`}>{card ? <ThreadView key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} /> : <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} />}</MoveScreen>{card && confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null}</>);
   }
 
   const tab = route.name;
@@ -565,7 +589,10 @@ function OwnerApp() {
         </label>
       ) : null}
       {tab === 'today' ? (
-        <button className="fab" aria-label="Add a task" onClick={() => setAdding(true)}>
+        <button className="fab" aria-label="Add a task" title="Hold for a voice note" onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={() => { const h = holdPlus.current; h.fired = false; window.clearTimeout(h.timer); h.timer = window.setTimeout(() => { h.fired = true; navigator.vibrate?.(15); setSpeaking('card'); }, 450); }}
+          onPointerUp={() => window.clearTimeout(holdPlus.current.timer)} onPointerLeave={() => window.clearTimeout(holdPlus.current.timer)} onPointerCancel={() => window.clearTimeout(holdPlus.current.timer)}
+          onClick={() => { if (holdPlus.current.fired) { holdPlus.current.fired = false; return; } setAdding(true); }}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       ) : null}

@@ -1,3 +1,4 @@
+import { VoicePreview } from './VoicePreview';
 import { OutboxLine } from '../OutboxLine';
 import { WebPreview } from './WebPreview';
 import { PendingBar } from '../PendingUploads';
@@ -648,6 +649,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const info = which === 'outbox-wait' ? { waiting: 1, oldestAt: at, oldestCard: 'b', held: 'tick' } : { failed: [{ cardId: 'b', kind: 'reply', at }], failedCount: 1 };
     return (<><OutboxLine info={info} now={NOW.getTime()} /><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }
+  if (which.startsWith('voice')) return <VoicePreview which={which} />;
   if (which.startsWith('add-read')) {
     const TEXT: Record<string, string> = {
       'add-read': 'Draft the poster at South campus tomorrow 3 to 4pm !1', 'add-read-clash': 'Coffee with Ana at Blue Door today 14:00 for 45 min',

@@ -55,6 +55,19 @@
   ],
   "shortcuts": [
     {
+      "name": "Voice note",
+      "short_name": "Voice note",
+      "description": "Start recording at once",
+      "url": "./?add=voice",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "New card",
       "short_name": "New card",
       "description": "Add a task to Today",

@@ -11,6 +11,7 @@ describe('New card shortcut', () => {
     expect(takeAddFlag({ pathname: '/nexo-app/', search: '?add=1', hash: '' })).toEqual({ add: true, url: '/nexo-app/' });
     expect(takeAddFlag({ pathname: '/nexo-app/', search: '?add=1&x=2', hash: '#/' })).toEqual({ add: true, url: '/nexo-app/?x=2#/' });
     expect(takeAddFlag({ pathname: '/nexo-app/', search: '', hash: '#/drafts' }).add).toBe(false);
+    expect(takeAddFlag({ pathname: '/nexo-app/', search: '?add=voice', hash: '' })).toEqual({ add: false, voice: true, url: '/nexo-app/' });
   });
 });
 
@@ -31,9 +32,9 @@ describe('manifests', () => {
       expect(m.icons.some((i: { sizes: string }) => i.sizes === '512x512')).toBe(true);
     }
   });
-  it('has shortcuts for New card, Drafts and Fude that route to the right screen', () => {
+  it('has shortcuts for Voice note, New card, Drafts and Fude that route to the right screen', () => {
     const by = Object.fromEntries(nexo.shortcuts.map((s: { name: string; url: string }) => [s.name, s.url]));
-    expect(Object.keys(by)).toEqual(['New card', 'Drafts', 'Fude']);
+    expect(Object.keys(by)).toEqual(['Voice note', 'New card', 'Drafts', 'Fude']);
     const u = (x: string) => new URL(x, 'https://eduardob999.github.io/nexo-app/');
     expect(takeAddFlag(u(by['New card'])).add).toBe(true);
     expect(parseHash(u(by.Drafts).hash)).toEqual({ name: 'drafts' });
