@@ -6,6 +6,8 @@
  * Everything but the numbering is encrypted with a key made for this one session and held in memory only, so what he types
  * and what the pages show cannot be read from Firestore, or from the offline copy on the phone. Nothing here is stored.
  */
+import type { LineDoc } from './webdirect';
+
 export interface WebTabInfo { id: number; title: string; url: string }
 export interface WebField {
   kind: 'text' | 'select'; label: string; y: number; h: number;
@@ -15,7 +17,13 @@ export interface WebField {
   id?: string; x?: number; w?: number; top?: number;
   /** Another empty field follows in the same form. */
   next?: boolean;
+  /** It belongs to a sign-in of this site, with this name filled in so far. */
+  login?: { site: string; user: string };
+  /** What the phone's own keyboard may offer to fill. */
+  auto?: string;
 }
+export interface WebPlace { name: string; url: string }
+export interface WebUnder { id: string; link: string; image: string; label: string; text: string }
 /** A button on the start page. `icon` is a data address or empty. */
 export interface StartSite { name: string; url: string; icon: string; in: boolean }
 /** A page asks for a file. */
@@ -25,7 +33,10 @@ export interface WebFile { id: string; name: string; size: number; parts?: numbe
 /** A site he signed in to. `until`: a day, or 'restart' when the site forgets him with the browser. */
 export interface SignedSite { site: string; since: string; until: string }
 export interface WebMeta {
-  tabs: WebTabInfo[]; tab?: number | null; w?: number; h?: number; starting?: boolean; notice?: string;
+  back?: 1; forward?: 1; loading?: 1; under?: WebUnder; places?: WebPlace[]; entered?: { id: string; site: string };
+  /** Parts in sight that move by themselves: left, top, width, height in picture pixels, and 1 sideways + 2 up and down. */
+  own?: [number, number, number, number, number][];
+  tabs: WebTabInfo[]; tab?: number | null; w?: number; h?: number; starting?: boolean; notice?: string; line?: 1; rtc?: { id: string; sdp: string };
   field?: WebField; ask?: { id: string; kind: 'input' | 'allow'; text: string; tab?: number; going?: boolean };
   sites?: SignedSite[]; start?: { pins: StartSite[]; recent: StartSite[] }; pinned?: boolean; desktop?: boolean; wants?: WebWants; file?: WebFile; copied?: { id: string; text: string };
   dialog?: { type: string; text: string };
@@ -38,7 +49,8 @@ export type WebEvent =
   | { t: 'copy' | 'copied' | 'nofile' } | { t: 'pin' } | { t: 'unpin'; url?: string } | { t: 'desktop'; on: boolean } | { t: 'getfile' | 'gotfile'; id: string }
   | { t: 'files'; id: string; files: { name: string; type: string; parts: number[] }[] }
   | { t: 'select'; i: number } | { t: 'tab' | 'close'; id: number }
-  | { t: 'next' } | { t: 'notyet'; id: string } | { t: 'sites'; on: boolean } | { t: 'signout'; site: string }
+  | { t: 'touch'; p: 'start' | 'move' | 'end' | 'cancel'; x: number; y: number } | { t: 'hold'; x: number; y: number } | { t: 'unhold' | 'keptlogin' }
+  | { t: 'places'; on: boolean } | { t: 'login'; site: string; user: string; password: string } | { t: 'rtc'; id: string; sdp: string } | { t: 'next' } | { t: 'notyet'; id: string } | { t: 'sites'; on: boolean } | { t: 'signout'; site: string }
   | { t: 'dialog'; ok: boolean; text?: string } | { t: 'answer'; id: string; ok: boolean };
 
 export type Phase = 'connecting' | 'live' | 'silent' | 'elsewhere' | 'failed';
@@ -46,7 +58,7 @@ export type Phase = 'connecting' | 'live' | 'silent' | 'elsewhere' | 'failed';
 export interface Place { page: string; y: number; h: number; full: number; k?: number }
 /** A piece of the page the phone holds, and where on the page it goes. */
 export interface Pic { url: string; page: string; y: number; h: number }
-export interface WebState { phase: Phase; meta: WebMeta | null; at: Place | null; pics: Pic[]; busy: boolean }
+export interface WebState { /** Straight to the PC, not through Firestore. */ direct?: boolean; phase: Phase; meta: WebMeta | null; at: Place | null; pics: Pic[]; busy: boolean }
 
 export interface PcDoc { sid: string; pub: string; ack: number; n: number; d: Uint8Array }
 export type PicKind = 'frame' | 'more';
@@ -55,7 +67,10 @@ export interface ClientDoc {
   sid: string; pub: string; opened: number; w: number; h: number; beat: number; tall: 1; mouse?: 1;
   q: { n: number; d: Uint8Array }[]; closed?: boolean;
 }
+export interface DirectLine { open: boolean; offer(): Promise<string>; accept(sdp: string): Promise<void>; put(d: ClientDoc): boolean; end(): void }
 export interface Wire {
+  /** A direct line to the PC, where the device can make one. */
+  line?(on: (d: LineDoc) => void, onChange: (open: boolean) => void): DirectLine;
   putPart?(name: string, d: FrameDoc): Promise<void>;
   getPart?(name: string): Promise<FrameDoc | null>;
   put(d: ClientDoc): Promise<void>;
@@ -64,6 +79,8 @@ export interface Wire {
 }
 
 const INFO = 'nexo-browser-v1';
+const LINE_WAIT = 12_000;   // ms for a direct line to open
+const LINE_TRIES = 4;
 const PART = 700_000;
 export const BEAT_MS = 30_000;
 export const SILENT_MS = 15_000;
@@ -136,6 +153,11 @@ export class WebSession {
   private dirty = false;
   private over = false;
   private chain: Promise<void> = Promise.resolve();
+  private line: DirectLine | null = null;
+  private lineId = '';
+  private tries = 0;
+  private lineTimer: ReturnType<typeof setTimeout> | undefined;
+  private stored = { at: 0, q: 0 };       // the last write to Firestore: when, and how much was waiting in it
   state: WebState = { phase: 'connecting', meta: null, at: null, pics: [], busy: false };
 
   constructor(private wire: Wire, private size: { w: number; h: number }, private on: (s: WebState) => void, private mouse = false) {}
@@ -186,6 +208,8 @@ export class WebSession {
     const had = this.q.length;
     this.q = this.q.filter((i) => i.n > d.ack);
     this.set({ phase: 'live', meta });
+    if (meta.line) this.reach();
+    if (meta.rtc && meta.rtc.id === this.lineId) { this.lineId = ''; void this.line?.accept(meta.rtc.sdp).catch(() => this.line?.end()); }
     if (had > 0 && this.q.length === 0) this.write();   // so nothing he typed stays in the document, sealed or not
     const held = [...this.heldFrame];
     this.heldFrame.clear();
@@ -217,6 +241,34 @@ export class WebSession {
     if (gone.length > 0) setTimeout(() => gone.forEach((p) => URL.revokeObjectURL(p.url)), 1000);
     const under = this.heldFrame.get('more');
     if (kind === 'frame' && under) { this.heldFrame.delete('more'); await this.onFrame('more', under); }
+  }
+
+  /** Ask the PC for a direct line. Everything works without it, only slower, so nothing waits for this. */
+  private reach(): void {
+    if (this.line || this.over || !this.wire.line || this.tries >= LINE_TRIES || this.lineTimer) return;
+    this.tries += 1;
+    const line: DirectLine = this.wire.line(
+      (d) => this.inOrder(() => (d.k === 'pc' ? this.onPc(d as PcDoc) : this.onFrame(d.k, d))),
+      (open) => {
+        if (this.line !== line) return;
+        clearTimeout(this.lineTimer);
+        this.lineTimer = undefined;
+        if (open) this.tries = 0;
+        else {                                                    // a lost line, as when the phone changes network, is made again
+          this.line = null;
+          if (this.over) return;
+          this.lineTimer = setTimeout(() => { this.lineTimer = undefined; this.reach(); }, 1500 * this.tries + 500);
+        }
+        this.set({ direct: open });
+        this.write();
+      });
+    this.line = line;
+    this.lineTimer = setTimeout(() => line.end(), LINE_WAIT);
+    line.offer().then((sdp) => {
+      if (this.over || this.line !== line) return;
+      this.lineId = `${this.sid}${this.tries}`;
+      this.send({ t: 'rtc', id: this.lineId, sdp });
+    }).catch(() => line.end());
   }
 
   send(ev: WebEvent): void {
@@ -281,6 +333,13 @@ export class WebSession {
     if (this.writing && !closed) { this.dirty = true; return; }
     this.writing = true;
     const doc: ClientDoc = { sid: this.sid, pub: this.pub, opened: this.opened, ...this.size, beat: Date.now(), tall: 1, ...(this.mouse ? { mouse: 1 as const } : {}), q: this.q, ...(closed ? { closed, q: [] } : {}) };
+    const direct = this.line?.put(doc) ?? false;
+    // The stored copy still says he is here, and is emptied of what the PC already has.
+    if (direct && !closed && !(this.stored.q > 0 && doc.q.length === 0) && doc.beat - this.stored.at < BEAT_MS - 1000) {
+      this.writing = false;
+      return;
+    }
+    this.stored = { at: doc.beat, q: doc.q.length };
     void this.wire.put(doc).catch(() => {}).then(() => {
       this.writing = false;
       if (this.dirty) { this.dirty = false; this.write(); }
@@ -304,6 +363,9 @@ export class WebSession {
     this.state.pics.forEach((p) => URL.revokeObjectURL(p.url));
     this.key = null;
     this.keys = null;
+    clearTimeout(this.lineTimer);
+    this.line?.end();
+    this.line = null;
   }
 }
 
@@ -326,6 +388,14 @@ export function fit(v: View, b: Box): View {
 export function pan(v: View, dx: number, dy: number, b: Box): { view: View; rest: number } {
   const view = fit({ z: v.z, x: v.x + dx, y: v.y + dy }, b);
   return { view, rest: (v.y + dy - view.y) / (scale(b) * v.z) };
+}
+
+/** Which way the part of the page under a point moves by itself (1 sideways, 2 up and down, 3 both, 0 not). The innermost one counts. */
+export function ownAt(own: WebMeta['own'], x: number, y: number): number {
+  let how = 0;
+  let size = Infinity;
+  for (const [l, t, w, h, k] of own ?? []) if (x >= l && x <= l + w && y >= t && y <= t + h && w * h <= size) { how = k; size = w * h; }
+  return how;
 }
 
 /** Zoom to `z` keeping the point under the fingers where it is. */
@@ -358,7 +428,7 @@ export function overField(v: View, f: WebField, moved: number, b: Box): { left: 
   const width = clamp((f.w ?? b.pageW) * s, Math.min(150, b.stageW - 16), b.stageW - 16);
   const height = clamp(f.h * s, 44, 160);
   return {
-    left: clamp((f.x ?? 0) * s - v.x, 8, b.stageW - 8 - width),
+    left: clamp((f.x ?? 0) * s - v.x, 0, b.stageW - width),
     top: (f.top ?? f.y) * s - v.y - moved * s + (f.h * s - height) / 2, width, height,
   };
 }
@@ -392,6 +462,8 @@ export class Scroller {
   private get far(): boolean { return Math.abs(this.shown - this.in(this.base)) > 1; }
   /** Still running by itself, as opposed to waiting at the edge of what the phone holds. */
   get gliding(): boolean { return !this.down && this.far && Math.abs(this.speed) > 0.05; }
+  /** Pulled past the top far enough to mean a reload. */
+  get pulled(): boolean { return this.down && this.max > 0 && this.shown <= 0 && this.pull < -64; }
   get settled(): boolean { return !this.down && !this.far && this.pull === 0; }
 
   /** A new session: nothing sent to it yet. */

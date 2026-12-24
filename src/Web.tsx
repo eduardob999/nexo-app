@@ -10,8 +10,11 @@ import { usePersisted } from './persist';
 import { WebStart } from './WebStart';
 import { SendFile, TakeFile } from './WebFiles';
 import { keyMove, Typed } from './webkeys';
+import { KeepLogin, Suggest, Under, type Typed as TypedLogin } from './WebExtras';
+import { canKeep, pick } from './webkept';
 import { ConfirmButton } from './ConfirmButton';
-import { fit, FULL, hostOf, overField, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
+import { fit, FULL, hostOf, ownAt, overField, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
+import { Line } from './webdirect';
 import './web.css';
 
 const Icon = ({ d, size = 22 }: { d: string; size?: number }) => (
@@ -55,11 +58,15 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
     navigator.clipboard.writeText(copied.text).then(() => setToCopy(''), () => setToCopy(copied.text)).finally(() => sendRef.current({ t: 'copied' }));
   }, [copied?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const over = !mouse && field?.kind === 'text' && live && !(field.multiline && field.filled) && !meta?.dialog;
+  const login = useRef<TypedLogin | null>(null);        // what he typed to sign in, until the page lets him in and he says whether to keep it
+  const lastUser = useRef('');
+  const [cleared, setCleared] = useState(0);
+  const typedSecret = (f: WebField, password: string) => { if (f.login && password) login.current = { site: f.login.site, user: f.login.user || lastUser.current, password, at: Date.now() }; };
   const answer = (ok: boolean) => { if (ask) { setAnswered(ask.id); send({ t: 'answer', id: ask.id, ok }); } };
   return (
-    <main className="web" data-chat={chatOpen || undefined}>
-      <AddressBar url={tab?.url ?? ''} count={meta?.tabs.length ?? 0} send={send} live={live} tabsOpen={tabsOpen} onTabs={() => setTabsOpen(!tabsOpen)} chatOpen={chatOpen} onChat={() => onChat(!chatOpen)} />
-      <div className={`web-progress ${phase === 'connecting' || meta?.starting || state.busy ? 'on' : ''}`} aria-hidden="true" />
+    <main className="web" data-line={state.direct ? 1 : undefined} data-chat={chatOpen || undefined}>
+      <AddressBar back={!meta?.line || !!meta.back} places={meta?.places} url={tab?.url ?? ''} count={meta?.tabs.length ?? 0} send={send} live={live} tabsOpen={tabsOpen} onTabs={() => setTabsOpen(!tabsOpen)} chatOpen={chatOpen} onChat={() => onChat(!chatOpen)} />
+      <div className={`web-progress ${phase === 'connecting' || meta?.starting || meta?.loading || (state.busy && !state.direct) ? 'on' : ''}`} aria-hidden="true" />
       {ask ? (
         <section className="web-ask" role="alertdialog" aria-label="Nexo needs you">
           <p><strong>{ask.kind === 'allow' ? 'Allow this?' : ask.going ? 'You look signed in.' : 'Nexo needs you'}</strong> {ask.going ? 'Nexo goes on in a moment.' : ask.text}</p>
@@ -71,9 +78,10 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
           </div>
         </section>
       ) : null}
+      {meta?.entered && live ? <KeepLogin key={meta.entered.id} entered={meta.entered} typed={login} send={send} /> : null}
       {meta?.notice ? <p className="web-notice" role="status">{meta.notice}</p> : null}
       <div className="web-mid">
-      <Stage state={state} send={send} onSize={onSize} blank={live && !tab?.url} holdSize={chatOpen} typing={over ? `${tab?.id}|${tab?.url}|${field?.id ?? field?.label}` : null} flush={flush} mouse={mouse && live} />
+      <Stage state={state} send={send} onSize={onSize} blank={live && !tab?.url} holdSize={chatOpen} typing={over ? `${tab?.id}|${tab?.url}|${field?.id ?? field?.label}|${cleared}` : null} onSecret={typedSecret} onWord={(w) => { lastUser.current = w; }} direct={!!state.direct} flush={flush} mouse={mouse && live} />
       {live && meta?.start ? <WebStart start={meta.start} send={send} /> : null}
       </div>
       {toCopy ? <p className="web-notice web-row"><span>The text is ready.</span><button type="button" className="chip-btn small web-end" onClick={() => { void navigator.clipboard.writeText(toCopy).then(() => setToCopy('')); }}>Copy it</button></p> : null}
@@ -87,39 +95,44 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
       {meta?.dialog ? <PageBox key={meta.dialog.text} dialog={meta.dialog} send={send} />
         : meta?.wants ? <SendFile key={meta.wants.id} wants={meta.wants} onSend={(files) => onFiles(meta.wants!.id, files)} onCancel={() => send({ t: 'nofile' })} />
         : meta?.file ? <TakeFile key={meta.file.id} file={meta.file} onTake={() => onTake(meta.file!.id)} onDrop={() => send({ t: 'gotfile', id: meta.file!.id })} />
+        : meta?.under ? <Under key={meta.under.id} under={meta.under} send={send} />
         : field?.kind === 'select' ? <Options field={field} send={send} />
-          : over && field ? <FieldBar field={field} send={send} flush={flush} />
+          : over && field ? <FieldBar field={field} send={(ev) => { if (ev.t === 'login') login.current = null; send(ev); }} flush={flush} onClear={() => setCleared((n) => n + 1)} />
           : field?.kind === 'text' && live && !mouse ? <TypeBar key={`${tab?.id}|${tab?.url}|${field.label}|${Math.round(field.y)}`} field={field} send={send} /> : null}
       {chatOpen ? <ChatPanel msgs={msgs} onSay={onSay} /> : null}
     </main>
   );
 }
 
-function AddressBar({ url, count, send, live, tabsOpen, onTabs, chatOpen, onChat }: { url: string; count: number; send: ViewProps['send']; live: boolean; tabsOpen: boolean; onTabs: () => void; chatOpen: boolean; onChat: () => void }) {
+function AddressBar({ back, places, url, count, send, live, tabsOpen, onTabs, chatOpen, onChat }: { back: boolean; places: WebMeta['places']; url: string; count: number; send: ViewProps['send']; live: boolean; tabsOpen: boolean; onTabs: () => void; chatOpen: boolean; onChat: () => void }) {
   const [text, setText] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
+  const fresh = useRef(false);      // the first press marks the whole address, the next ones place the cursor
   const go = (e: FormEvent) => {
     e.preventDefault();
     const t = (text ?? '').trim();
     if (t && t !== url) send({ t: 'open', url: t });
     ref.current?.blur();
   };
+  const pickOne = (u: string) => { send({ t: 'open', url: u }); ref.current?.blur(); };
   return (
     <form className="web-bar" onSubmit={go}>
-      <button type="button" className="icon-btn" aria-label="Back" disabled={!live} onClick={() => send({ t: 'back' })}><Icon d="m15 5-7 7 7 7" /></button>
+      <button type="button" className="icon-btn" aria-label="Back" disabled={!live || !back} onClick={() => send({ t: 'back' })}><Icon d="m15 5-7 7 7 7" /></button>
       <button type="button" className="icon-btn" aria-label="Reload" disabled={!live} onClick={() => send({ t: 'reload' })}><Icon d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6" size={20} /></button>
       <label className="sr" htmlFor="web-url">Address or search</label>
       <input id="web-url" ref={ref} className="reply-input web-url" inputMode="url" enterKeyHint="go" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={!live}
-        placeholder="Address or search" value={text ?? hostOf(url)} onFocus={(e) => { setText(url); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onBlur={() => setText(null)} onChange={(e) => setText(e.target.value)} />
+        placeholder="Address or search" value={text ?? hostOf(url)} onFocus={() => { setText(url); send({ t: 'places', on: true }); fresh.current = true; }}
+        onClick={(e) => { if (fresh.current) e.currentTarget.select(); fresh.current = false; }} onBlur={() => { setText(null); send({ t: 'places', on: false }); }} onChange={(e) => setText(e.target.value)} />
       <button type="button" className="icon-btn" aria-label={`Tabs, ${count} open`} aria-expanded={tabsOpen} disabled={!live} onClick={onTabs}><span className="web-count">{count}</span></button>
       <button type="button" className="icon-btn" aria-label={chatOpen ? 'Close the chat' : 'Chat with Nexo'} aria-pressed={chatOpen} onClick={onChat}><Icon d="M4 5h16v11H9l-5 4z" /></button>
+      {text !== null && places ? <Suggest places={places} text={text === url ? '' : text} onPick={pickOne} /> : null}
     </form>
   );
 }
 
 type End = '' | 'enter' | 'next';
 
-function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: { mouse: boolean; typing: string | null; flush: { current: (end: End) => void }; state: WebState; send: ViewProps['send']; onSize: ViewProps['onSize']; blank: boolean; holdSize: boolean }) {
+function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize, typing, flush, mouse }: { direct: boolean; onSecret: (f: WebField, text: string) => void; onWord: (text: string) => void; mouse: boolean; typing: string | null; flush: { current: (end: End) => void }; state: WebState; send: ViewProps['send']; onSize: ViewProps['onSize']; blank: boolean; holdSize: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>(FULL);
@@ -131,6 +144,11 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: {
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef({ moved: false, caught: false, at: 0, speed: 0, pinch: 0, x: 0, y: 0 });
   const wheel = useRef(0);
+  // A finger on a part of the page that moves by itself (a list, a map, a slider) goes to the page as it moves.
+  const own = useRef({ how: 0, on: false, at: 0, x: 0, y: 0, x0: 0, y0: 0, t: 0 });
+  const press1 = useRef(0);
+  useEffect(() => () => { window.clearTimeout(press1.current); window.clearTimeout(own.current.t); }, []);
+  const [pulled, setPulled] = useState(false);
   const { meta, at: place, pics } = state;
   const box: Box = { stageW: size.w || 1, stageH: size.h || 1, pageW: meta?.w ?? (size.w || 1), pageH: meta?.h ?? (size.h || 1) };
 
@@ -175,6 +193,8 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: {
   useLayoutEffect(() => { scroller.current.more(pics); run(); }, [pics]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Tell the PC how far the page went. */
   const settle = (speed: number, p: { x: number; y: number }) => {
+    if (scroller.current.pulled && !view.y) send({ t: 'reload' });
+    setPulled(false);
     const go = scroller.current.release(speed, performance.now());
     const from = toPage(view, Math.min(Math.max(p.x, 1), box.stageW - 1), Math.min(Math.max(p.y, 1), box.stageH - 1), box);
     if (go && from) send({ t: 'scroll', ...from, ...go });
@@ -245,6 +265,24 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: {
     const caught = scroller.current.gliding || drag.current.caught && fingers.current.size > 1;
     if (fingers.current.size === 1) scroller.current.hold();
     drag.current = { moved: fingers.current.size > 1, caught, at: e.timeStamp, speed: 0, pinch: apart()?.d ?? 0, ...p };
+    window.clearTimeout(press1.current);
+    const on = toPage(view, p.x, p.y, box);
+    const one = fingers.current.size === 1 && !caught && on;
+    if (own.current.on) finger('cancel', own.current);
+    own.current = { ...own.current, how: one && direct && view.z === 1 ? ownAt(meta?.own, on.x, on.y) : 0, on: false, x: on?.x ?? 0, y: on?.y ?? 0, x0: on?.x ?? 0, y0: on?.y ?? 0 };
+    if (one) press1.current = window.setTimeout(() => { drag.current.moved = drag.current.caught = true; navigator.vibrate?.(12); send({ t: 'hold', ...on }); }, 520);
+  };
+  const finger = (what: 'start' | 'move' | 'end' | 'cancel', at: { x: number; y: number }) => {
+    own.current.on = what === 'start' || what === 'move';
+    own.current.at = performance.now();
+    send({ t: 'touch', p: what, x: at.x, y: at.y });
+  };
+  /** The page hears of the finger at most 40 times a second, and always of the last place. */
+  const trail = () => {
+    const o = own.current;
+    window.clearTimeout(o.t);
+    const wait = 25 - (performance.now() - o.at);
+    if (wait <= 0) finger('move', o); else o.t = window.setTimeout(() => { if (own.current.on) finger('move', own.current); }, wait);
   };
   const move = (e: PointerEvent) => {
     if (mouse && e.pointerType === 'mouse') { if (e.buttons === 0) hover(e); return; }
@@ -260,13 +298,23 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: {
       return;
     }
     if (!d.moved && Math.hypot(now.x - d.x, now.y - d.y) < 10) { fingers.current.set(e.pointerId, was); return; }
+    window.clearTimeout(press1.current);
+    const o = own.current;
+    if (!d.moved && o.how & (Math.abs(now.x - d.x) > Math.abs(now.y - d.y) ? 1 : 2)) { finger('start', { x: o.x0, y: o.y0 }); }
     d.moved = true;
+    if (o.on) {
+      const s = box.stageW / box.pageW;
+      Object.assign(o, { x: Math.round(o.x0 + (now.x - d.x) / s), y: Math.round(o.y0 + (now.y - d.y) / s) });
+      trail();
+      return;
+    }
     const dy = was.y - now.y;
     d.speed = 0.7 * d.speed + 0.3 * (dy / Math.max(1, e.timeStamp - d.at));
     d.at = e.timeStamp;
     const r = pan(view, was.x - now.x, dy, box);
     setView(r.view);
     scroller.current.move(r.rest);
+    setPulled(scroller.current.pulled && !r.view.y);
     draw();
   };
   const up = (e: PointerEvent) => {
@@ -280,6 +328,14 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: {
       return;
     }
     if (!fingers.current.delete(e.pointerId) || fingers.current.size > 0) return;
+    window.clearTimeout(press1.current);
+    if (own.current.on) {
+      window.clearTimeout(own.current.t);
+      finger('move', own.current);
+      finger('end', own.current);
+      settle(0, drag.current);
+      return;
+    }
     const d = drag.current;
     const p = spot(e);
     const on = toPage(view, p.x, p.y, box);
@@ -289,7 +345,7 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: {
       send({ t: 'tap', ...on });
     }
   };
-  const cancel = (e: PointerEvent) => { if (fingers.current.delete(e.pointerId) && fingers.current.size === 0) settle(0, drag.current); };
+  const cancel = (e: PointerEvent) => { window.clearTimeout(press1.current); if (own.current.on) finger('cancel', own.current); if (fingers.current.delete(e.pointerId) && fingers.current.size === 0) settle(0, drag.current); };
   const px = (box.stageW / box.pageW) * view.z;
 
   return (
@@ -325,7 +381,8 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: {
             m.send.forEach((ev) => typed.current.press(ev));
           }} />
       ) : null}
-      {typing && field ? <FieldBox id={typing} field={field} send={send} flush={flush} style={overField(view, place?.page ? field : { ...field, top: field.y }, place?.page ? spotY.shown + spotY.pull : 0, box)} /> : null}
+      {pulled ? <p className="web-pull" role="status">Release to reload</p> : null}
+      {typing && field ? <FieldBox id={typing} direct={direct} onSecret={onSecret} onWord={onWord} field={field} send={send} flush={flush} style={overField(view, place?.page ? field : { ...field, top: field.y }, place?.page ? spotY.shown + spotY.pull : 0, box)} /> : null}
       {dot ? <i key={dot.k} className="web-dot" style={{ left: dot.x, top: dot.y }} /> : null}
     </div>
   );
@@ -335,7 +392,7 @@ function Stage({ state, send, onSize, blank, holdSize, typing, flush, mouse }: {
  * The box he types in, laid over the field in the picture. The words are his phone's until he goes on (Enter, the next field, a tap
  * elsewhere), so they show at once; then they replace what the field held. Nothing is kept, and a hidden field is hidden here too.
  */
-function FieldBox({ id, field, send, flush, style }: { id: string; field: WebField; send: ViewProps['send']; flush: { current: (end: End) => void }; style: { left: number; top: number; width: number; height: number } }) {
+function FieldBox({ id, direct, onSecret, onWord, field, send, flush, style }: { id: string; direct: boolean; onSecret: (f: WebField, text: string) => void; onWord: (text: string) => void; field: WebField; send: ViewProps['send']; flush: { current: (end: End) => void }; style: { left: number; top: number; width: number; height: number } }) {
   const [text, setText] = useState('');
   const [was, setWas] = useState(id);
   const sent = useRef('');
@@ -343,18 +400,33 @@ function FieldBox({ id, field, send, flush, style }: { id: string; field: WebFie
   if (was !== id) { setWas(id); setText(''); }
   useEffect(() => { sent.current = ''; ref.current?.focus({ preventScroll: true }); }, [id]);
   flush.current = (end) => {
-    if (text && text !== sent.current) { sent.current = text; send({ t: 'type', text, replace: true, ...(end ? { [end]: true } : {}) }); }
+    if (text && text !== sent.current) {
+      // Only what is new, so a page that suggests while he types sees him typing and not a field that is filled again and again.
+      const grows = sent.current !== '' && text.startsWith(sent.current);
+      send({ t: 'type', text: grows ? text.slice(sent.current.length) : text, ...(grows ? {} : { replace: true }), ...(end ? { [end]: true } : {}) });
+      sent.current = text;
+      if (field.secret) onSecret(field, text); else onWord(text);
+    }
     else if (end === 'next') send({ t: 'next' });
     else if (end) send({ t: 'key', k: 'Enter' });
   };
+  // Over the direct line the page sees the letters as he types them, so its suggestions come. A hidden field waits until he is done.
+  const live = direct && !field.secret && !field.multiline;
+  const composing = useRef(false);
+  useEffect(() => {
+    if (!live || !text || composing.current) return undefined;
+    const t = window.setTimeout(() => flush.current(''), 90);
+    return () => window.clearTimeout(t);
+  }, [text, live]); // eslint-disable-line react-hooks/exhaustive-deps
   const change = (v: string) => {
     if (!v && sent.current) { sent.current = ''; send({ t: 'type', text: '', replace: true }); }
     setText(v);
   };
   const common = {
     id: 'web-field', ref, className: 'web-field', style, value: text, 'aria-label': field.label || 'Field on the page', autoCorrect: 'off', autoCapitalize: 'off', spellCheck: false,
-    // A code sent to the phone can be offered by the keyboard. Nothing else is suggested or saved.
-    autoComplete: field.mode === 'numeric' ? 'one-time-code' : 'off', placeholder: field.filled ? 'Filled. Type to replace' : '',
+    onCompositionStart: () => { composing.current = true; }, onCompositionEnd: () => { composing.current = false; if (live) window.setTimeout(() => flush.current(''), 0); },
+    // The keyboard may offer a code sent to the phone, and his own name, mail or address where the page asks for them.
+    autoComplete: field.auto ?? (field.mode === 'numeric' ? 'one-time-code' : 'off'), placeholder: field.filled ? 'Filled. Type to replace' : '',
     onChange: (e: { target: { value: string } }) => change(e.target.value), onBlur: () => { if (text) flush.current(''); },
     onPointerDown: (e: PointerEvent) => e.stopPropagation(), onPointerUp: (e: PointerEvent) => e.stopPropagation(),
   };
@@ -366,16 +438,23 @@ function FieldBox({ id, field, send, flush, style }: { id: string; field: WebFie
 }
 
 /** Under the page while a field is open: what the keyboard's own keys may not offer. */
-function FieldBar({ field, send, flush }: { field: WebField; send: ViewProps['send']; flush: { current: (end: End) => void } }) {
+function FieldBar({ field, send, flush, onClear }: { onClear: () => void; field: WebField; send: ViewProps['send']; flush: { current: (end: End) => void } }) {
   const stay = (e: PointerEvent) => e.preventDefault();           // the keyboard stays up
   const [show, setShow] = useState(false);
   const look = (on: boolean) => { setShow(on); document.getElementById('web-field')?.setAttribute('type', on ? 'text' : 'password'); };
-  useEffect(() => { setShow(false); }, [field.id]);
+  useEffect(() => { setShow(false); setWhy(''); }, [field.id]);
+  const [why, setWhy] = useState('');
+  const site = field.login?.site;
+  const saved = () => {
+    if (!site) return;
+    void pick(site).then((k) => { if (typeof k === 'string') setWhy(k); else send({ t: 'login', site, ...k }); }, () => setWhy('No saved password was chosen.'));
+  };
   return (
     <div className="web-type web-row" role="group" aria-label="This field">
-      <span className="web-fname">{field.label || 'Field on the page'}</span>
+      <span className="web-fname">{why || field.label || 'Field on the page'}</span>
+      {site && canKeep() ? <button type="button" className="chip-btn small" onClick={saved}>Saved</button> : null}
       {field.secret ? <button type="button" className="chip-btn small" aria-pressed={show} onPointerDown={stay} onClick={() => look(!show)}>{show ? 'Hide' : 'Show'}</button> : null}
-      {field.filled ? <button type="button" className="chip-btn small" onPointerDown={stay} onClick={() => send({ t: 'type', text: '', replace: true })}>Clear</button> : null}
+      {field.filled ? <button type="button" className="chip-btn small" onPointerDown={stay} onClick={() => { send({ t: 'type', text: '', replace: true }); onClear(); }}>Clear</button> : null}
       <button type="button" className="chip-btn small primary" onPointerDown={stay} onClick={() => flush.current(field.next ? 'next' : 'enter')}>{field.next ? 'Next' : 'Enter'}</button>
       <button type="button" className="icon-btn" aria-label="Leave this field" onPointerDown={stay} onClick={() => { flush.current(''); send({ t: 'blur' }); }}><Icon d="M6 6l12 12M18 6 6 18" size={18} /></button>
     </div>
@@ -510,13 +589,14 @@ function ChatPanel({ msgs, onSay }: { msgs: ChatMsg[]; onSay: (t: string) => voi
   );
 }
 
-const START: WebState = { phase: 'connecting', meta: null, at: null, pics: [], busy: false };
+const START: WebState = { direct: false, phase: 'connecting', meta: null, at: null, pics: [], busy: false };
 
 function wireFor(uid: string): Wire {
   const at = (name: string) => doc(db, 'users', uid, 'browser', name);
   const plain = <T,>(d: Record<string, unknown> | undefined): T | null => (d ? { ...d, d: (d.d as Bytes).toUint8Array() } as T : null);
   const warn = (e: Error) => console.warn('[web]', e.message);
   return {
+    ...(typeof RTCPeerConnection === 'undefined' ? {} : { line: (on, change) => new Line(on, change) }),
     put: (d) => setDoc(at('client'), { ...d, q: d.q.map((i) => ({ n: i.n, d: Bytes.fromUint8Array(i.d) })) }),
     watchPc: (on) => onSnapshot(at('pc'), (s) => { if (s.exists() || !s.metadata.fromCache) on(plain(s.data())); }, warn),
     putPart: (name, d) => setDoc(at(name), { ...d, d: Bytes.fromUint8Array(d.d) }),
@@ -556,6 +636,22 @@ export function WebTab({ uid }: { uid: string }) {
     void s.start();
     return () => { session.current = null; s.stop(); };
   }, [uid, round, shown, mouse]);
+
+  // The phone's back gesture goes back on the page while there is a page before it, and leaves the tab after that.
+  const canBack = useRef(false);
+  canBack.current = !!state.meta?.back;
+  const live = state.phase === 'live';
+  useEffect(() => {
+    if (!live || mouse) return undefined;
+    const here = window.location.hash;
+    window.history.pushState({ web: 1 }, '', here);
+    const on = () => {
+      if (window.location.hash !== here) return;
+      if (canBack.current) { session.current?.send({ t: 'back' }); window.history.pushState({ web: 1 }, '', here); } else window.history.back();
+    };
+    window.addEventListener('popstate', on);
+    return () => window.removeEventListener('popstate', on);
+  }, [live, mouse]);
 
   // a link tapped elsewhere in the app opens in a new page as soon as the browser is live
   useEffect(() => {

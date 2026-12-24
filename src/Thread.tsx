@@ -31,6 +31,8 @@ interface Props {
   onBack: () => void;
   /** A module's own piece for this card (Fude on an assignment), placed under the title. */
   widget?: ReactNode;
+  /** What waits for him in the Web tab, over the reply box so it is in sight beside the newest message. */
+  waiting?: ReactNode;
   onReply: (text: string) => void;
   onPriority?: () => void;
   /** Easy-to-miss flag: true, false, or null for Auto. */
@@ -85,7 +87,7 @@ const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: 'near
 
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
-export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
+export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, waiting, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
   const [attaching, setAttaching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -368,6 +370,7 @@ export function Thread({ card, entries, pics = [], drafts, now, onBack, widget, 
           ))}
         </div>}
         </div>
+        {waiting}
         <form className="reply-form compact" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="sr" htmlFor="reply">Reply to this card</label>
           <div className="reply-field">

@@ -1,3 +1,4 @@
+import { WebAskStrip } from '../WebAsk';
 import { VoicePreview } from './VoicePreview';
 import { OutboxLine } from '../OutboxLine';
 import { WebPreview } from './WebPreview';
@@ -44,6 +45,7 @@ import { Desk } from '../desk/Desk';
 import { ToastHost } from '../Toast';
 import { flash } from '../toast';
 import { useEffect, useState } from 'react';
+import { WebLive } from './WebLive';
 import type { Card, CardCall, Draft, Entry, NexoStatus, TrainOption, TripStep } from '../types';
 import type { EditRequest } from '../modules/fude/edits';
 import type { TodayInfo } from '../strip';
@@ -476,7 +478,10 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'window') {
     return <Thread card={{ ...card, due: '2026-11-05T17:00:00+09:00', dueEnd: '18:00' }} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} />;
   }
+  if (which === 'web-live') return <><WebLive /><TabBar current="web" draftCount={0} /></>;
   if (which.startsWith('web')) return <><WebPreview which={which} /><TabBar current="web" draftCount={2} /></>;
+  if (which === 'card-allow') return <Thread card={card} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} waiting={<WebAskStrip kind="allow" text={'Nexo wants to press "Pay now" on shop.example. The ticket for the 5 Nov talk.'} />} />;
+  if (which === 'chat-signin') return <Chat msgs={[]} onBack={() => {}} onSend={() => {}} waiting={<WebAskStrip text="Sign in to KULMS." />} />;
   if (which === 'chat' || which === 'chat-empty') {
     const at = (min: number) => new Date(new Date('2026-11-05T09:00:00+09:00').getTime() + min * 60_000).toISOString();
     const msgs: ChatMsg[] = which === 'chat-empty' ? [] : [

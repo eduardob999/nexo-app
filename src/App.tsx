@@ -146,7 +146,7 @@ function ThreadView({ uid, card, drafts, onDone, onMove, onVoice, onBack = goBac
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
   return (
     <CardScreen card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
-      widget={<><WebAsk uid={uid} cardId={card.id} />{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
+      waiting={<WebAsk uid={uid} cardId={card.id} />} widget={<>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
       onBack={onBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
@@ -510,7 +510,7 @@ function OwnerApp() {
   if (route.name === 'web') return frame(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);
 
   if (route.name === 'chat') {
-    return frame(<MoveScreen key="chat"><Suspense fallback={<Loading />}><Chat msgs={chat} onBack={goBack} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense></MoveScreen>);
+    return frame(<MoveScreen key="chat"><Suspense fallback={<Loading />}><Chat msgs={chat} waiting={<WebAsk uid={user.uid} cardId="" />} onBack={goBack} onSend={(t, f) => { void sendChat(user.uid, t, f).catch(() => flash('Message not sent', 'warn')); }} /></Suspense></MoveScreen>);
   }
 
   if (route.name === 'card' && !wide) return shell(<><MoveScreen key={`card:${route.id}`}>{cardScreen}</MoveScreen>{card ? confirmBox : null}</>);

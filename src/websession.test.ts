@@ -312,6 +312,6 @@ describe('the box over a field', () => {
     expect(overField(FULL, f, 800, b)).toEqual({ left: 16, top: 100, width: 200, height: 44 });
   });
   it('is wide and tall enough to use over a small one, and stays inside', () => {
-    expect(overField(FULL, { ...f, x: 370, w: 12, h: 14 }, 800, b)).toEqual({ left: 232, top: 85, width: 150, height: 44 });
+    expect(overField(FULL, { ...f, x: 370, w: 12, h: 14 }, 800, b)).toEqual({ left: 240, top: 85, width: 150, height: 44 });
   });
 });

@@ -1,5 +1,5 @@
 import { onEnterSend } from './enterkey';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CHAT_SUGGESTIONS, chatNote, chatState, filesFit, outgoing, type ChatFile, type ChatMsg } from './chatlogic';
 import { makeThumb } from './drive';
 import { Linkified } from './Linkified';
@@ -7,6 +7,8 @@ import { usePersisted } from './persist';
 import { stamp } from './Thread';
 
 interface Props {
+  /** What waits for him in the Web tab, shown over the message box. */
+  waiting?: ReactNode;
   msgs: ChatMsg[];
   onBack: () => void;
   onSend: (text: string, files: ChatFile[]) => void;
@@ -27,7 +29,7 @@ async function toChatFile(f: File): Promise<ChatFile> {
     : { name: f.name, type: f.type || 'application/octet-stream', data: await dataUrl(f) };
 }
 
-export function Chat({ msgs, onBack, onSend }: Props) {
+export function Chat({ msgs, waiting, onBack, onSend }: Props) {
   const [text, setText] = usePersisted('chat-draft');
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -130,6 +132,7 @@ export function Chat({ msgs, onBack, onSend }: Props) {
           </div>
         ) : null}
         {fileError ? <p className="chat-error" role="alert">{fileError}</p> : null}
+        {waiting}
         <form className="reply-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="icon-btn chat-attach" aria-label="Attach photos or files">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.700 4.700l-8.500 8.500a1.700 1.700 0 0 1-2.400-2.400L15.500 7" /></svg>
