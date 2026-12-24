@@ -11,6 +11,7 @@ import { HowLongSheet, KindSheet, LogSheet, RateSheet } from './Sheets';
 import { customTask, eventFromTimer, isOpenTimer, OPEN_TASK, type Kind } from './quicklog';
 import { DismissSheet, RescheduleSheet } from './MoveSheets';
 import { FoodAsk } from './FoodAsk';
+import { counted } from './food';
 import { FoodStrip } from './FoodStrip';
 import { HomeStrip } from './HomeStrip';
 import { capMinutes, isStartEcho, logIdOf } from './sharedtimer';
@@ -240,6 +241,9 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
       )}
     </>
   );
+  const food = <FoodStrip data={data} lang={lang} {...(onFood ? { onOpen: onFood } : {})} />;
+  // Until a portion has been counted the strip has nothing to warn about, so his chores come before it.
+  const foodLater = !guest && !counted(data.food ?? []);
   return (
     <>
       {open && running ? (
@@ -263,10 +267,11 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
       <FoodAsk data={data} actions={actions} lang={lang} />
       {/* The guest app opens on her own chores (2026-12-24): they were three screens down, under food, requests and Do it now. */}
       {guest ? <>{chores}{waiting}</> : waiting}
-      <FoodStrip data={data} lang={lang} {...(onFood ? { onOpen: onFood } : {})} />
+      {foodLater ? null : food}
       <AskButton data={data} lang={lang} actions={actions} asks={asks} />
       {guest && owner ? <DoItNow data={data} lang={lang} owner={owner.name} asks={actionAsks} pending={pendingIds} send={sendAct} undo={undoAct} {...(previewLists ? { previewLists } : {})} /> : null}
       {guest ? null : chores}
+      {foodLater ? food : null}
       <h2 className="group-title">{t(lang, 'home')}</h2>
       <HomeStrip data={data} actions={actions} lang={lang} />
       {theirs.length ? (

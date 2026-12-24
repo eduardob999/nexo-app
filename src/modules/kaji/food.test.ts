@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cooks, coverage, DEFAULT_RESERVE, dishesOf, foodQuestion, gapsNow, offerDishes, reserveOf, STARTING_DISHES, totals, type CoverageInput, type FoodDoc } from './food';
+import { cooks, counted, coverage, DEFAULT_RESERVE, dishesOf, foodQuestion, gapsNow, offerDishes, reserveOf, STARTING_DISHES, totals, type CoverageInput, type FoodDoc } from './food';
 import { DEFAULT_SETTINGS, type LogEvent, type PlannedItem } from './model';
 import { atHm, dayStart, DAY } from './time';
 
@@ -17,6 +17,11 @@ describe('dishes', () => {
   it('starts with their list at zero', () => {
     expect(dishesOf([])).toHaveLength(STARTING_DISHES.length);
     expect(totals(dishesOf([]))).toEqual({ fridge: 0, freezer: 0, shelf: 0 });
+  });
+  it('knows nothing until a portion is counted, and zero left is a count', () => {
+    expect(counted([])).toBe(false);
+    expect(counted([{ id: 'food-config', kind: 'kaji-food', reserve: 6 }, { id: 'food-x1', kind: 'kaji-food', dishId: 'x1', removed: true }])).toBe(false);
+    expect(counted(stock(0, 0))).toBe(true);
   });
   it('lays stored counts over the list, adds and removes dishes, and never counts below zero', () => {
     const list = dishesOf([

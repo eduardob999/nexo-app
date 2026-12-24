@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { KINDS, problem, whenFrom } from './asks';
+import { KINDS, problem, settled, whenFrom } from './asks';
 
 describe('requests', () => {
+  it('folds an answer away a day after it came, and never one that is still open', () => {
+    const D = 86_400_000;
+    expect(settled({ state: 'done', at: 0, answeredAt: D }, 1.5 * D)).toBe(false);
+    expect(settled({ state: 'done', at: 0, answeredAt: D }, 2.5 * D)).toBe(true);
+    expect(settled({ state: 'sent', at: 0 }, 9 * D)).toBe(false);
+  });
   it('needs a day for a reminder and a plan, and not for a question', () => {
     expect(problem('remind', 'the dentist', null)).toBe('when');
     expect(problem('plan', 'dinner at the station', null)).toBe('when');

@@ -75,6 +75,9 @@ export function dishesOf(docs: FoodDoc[]): Dish[] {
   return [...STARTING_DISHES.filter((x) => !stored.get(x.id)?.removed).map((x) => merge(x, stored.get(x.id))), ...added];
 }
 
+/** Whether anyone has ever counted portions. Until then nothing is known, which is not the same as nothing being ready. */
+export const counted = (docs: FoodDoc[]): boolean => docs.some((x) => !!x.dishId && [x.fridge, x.freezer, x.shelf].some((n) => typeof n === 'number'));
+
 export function reserveOf(docs: FoodDoc[]): number {
   const r = docs.find((x) => x.id === 'food-config')?.reserve;
   return typeof r === 'number' && r >= 0 ? Math.floor(r) : DEFAULT_RESERVE;

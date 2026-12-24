@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KINDS, problem, whenFrom, type Ask, type AskKind, type StoredAsk } from './asks';
+import { KINDS, problem, settled, whenFrom, type Ask, type AskKind, type StoredAsk } from './asks';
 import { t } from './i18n';
 import type { Lang } from './model';
 import type { KajiActions, KajiData } from './ui';
@@ -12,18 +12,21 @@ export function AskButton({ data, lang, actions, asks: all }: { data: KajiData; 
   const [open, setOpen] = useState(false);
   const [calling, setCalling] = useState(false);
   if (!owner || owner.uid === data.me) return null;
-  const asks = all.filter((a): a is Ask => a.kind !== 'action');
+  const asks = all.filter((a): a is Ask => a.kind !== 'action').slice(0, 8);
+  const old = asks.filter((a) => settled(a, data.now)), fresh = asks.filter((a) => !old.includes(a));
+  const row = (a: Ask) => (
+    <div key={a.id}>
+      <span className="kaji-askrow mut"><span>{a.kind === 'call' ? '📣' : KINDS.find((k) => k.id === a.kind)?.icon} {a.text.length > 44 ? a.text.slice(0, 44) + '…' : a.text}</span><small>{a.state === 'done' ? t(lang, 'askDone') : a.kind === 'call' ? t(lang, 'callWaiting') : t(lang, 'askNew')}</small></span>
+      {a.answer ? <p className="kaji-answer">{a.answer}</p> : null}
+    </div>
+  );
   return (
     <>
       <div className="panel kaji-ask">
         <button className="copy-main" onClick={() => setCalling(true)}>📣 {t(lang, 'callNexo')}</button>
         <button className="chip-btn" onClick={() => setOpen(true)}>🙋 {t(lang, 'ask').replace('Eduardo', owner.name)}</button>
-        {asks.slice(0, 4).map((a) => (
-          <div key={a.id}>
-            <span className="kaji-askrow mut"><span>{a.kind === 'call' ? '📣' : KINDS.find((k) => k.id === a.kind)?.icon} {a.text.length > 44 ? a.text.slice(0, 44) + '…' : a.text}</span><small>{a.state === 'done' ? t(lang, 'askDone') : a.kind === 'call' ? t(lang, 'callWaiting') : t(lang, 'askNew')}</small></span>
-            {a.answer ? <p className="kaji-answer">{a.answer}</p> : null}
-          </div>
-        ))}
+        {fresh.map(row)}
+        {old.length ? <details className="kaji-askold"><summary>{t(lang, 'askEarlier')} ({old.length})</summary>{old.map(row)}</details> : null}
       </div>
       {calling ? <CallSheet lang={lang} onClose={() => setCalling(false)} onSend={(text) => actions.ask('call', text, null)} /> : null}
       {open ? <AskSheet lang={lang} owner={owner.name} onClose={() => setOpen(false)} onSend={async (kind, text, when) => { await actions.ask(kind, text, when); }} /> : null}

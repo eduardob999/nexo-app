@@ -32,3 +32,6 @@ export function whenFrom(date: string, time: string, tzMin = 540): number | null
   const [hh, mm] = /^\d{1,2}:\d{2}$/.test(time) ? (time.split(':').map(Number) as [number, number]) : [9, 0];
   return Date.UTC(y, m - 1, d, hh, mm) - tzMin * 60_000;
 }
+
+/** Answered more than a day ago: read by now, so it folds away under the ones still open. */
+export const settled = (a: Pick<Ask, 'state' | 'at' | 'answeredAt'>, now: number): boolean => a.state === 'done' && now - (a.answeredAt ?? a.at) > 86_400_000;

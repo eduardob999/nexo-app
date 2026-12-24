@@ -4,8 +4,9 @@ import { kajiFixture } from './fixture';
 import { TodayScreen } from './TodayScreen';
 
 /** The order of the parts of Today, by the text each one starts with. */
-const order = (me: string) => {
-  const { data, actions } = kajiFixture();
+const order = (me: string, uncounted = false) => {
+  const { data: full, actions } = kajiFixture();
+  const data = uncounted ? { ...full, food: [] } : full;
   const html = renderToStaticMarkup(<TodayScreen data={{ ...data, me }} actions={actions} lang="en" onFood={() => {}} askPreview={[]} />);
   const parts = { chores: 'Your chores', food: 'food-strip', ask: 'Call Nexo', doItNow: 'Do it now', home: 'Who is home', theirs: 'Their chores', recent: 'Done recently' };
   const at = Object.entries(parts).map(([k, s]) => [k, html.indexOf(s)] as const);
@@ -18,5 +19,10 @@ describe('the order of Today', () => {
   });
   it('leaves the owner his own order', () => {
     expect(order('a').shown).toEqual(['food', 'chores', 'home', 'theirs', 'recent']);
+  });
+  it('puts his chores before a food strip nobody has counted for, and raises no alarm', () => {
+    const { shown, html } = order('a', true);
+    expect(shown).toEqual(['chores', 'food', 'home', 'theirs', 'recent']);
+    expect(html).not.toContain('food-gap');
   });
 });

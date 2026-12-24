@@ -138,7 +138,8 @@ function recordingFor(uid: string, sleep: SharedNight[], now: number): SleepReco
 
 /** The whole app for a person who belongs to a household and nothing else: no cards, drafts or trips: the house, and since 2026-12-20 her sleep. */
 export function GuestApp({ uid }: { uid: string }) {
-  const openPart = useCallback((part: string) => { void countScreen(uid, part).catch(() => {}); }, [uid]);
+  const [part, setPart] = useState('kaji/today');
+  const openPart = useCallback((opened: string) => { setPart(opened); void countScreen(uid, opened).catch(() => {}); }, [uid]);
   const { hid, data, actions } = useKaji(uid);
   const sleep = useSharedSleep(hid, uid, true);
   const lang = initialLang();
@@ -160,7 +161,7 @@ export function GuestApp({ uid }: { uid: string }) {
   return (
     <>
       <ToastHost />
-      {sky ? <Sky state={sky} dark={dark} mode="subtle" /> : null}
+      {sky ? <Sky state={sky} dark={dark} mode="subtle" quiet={part !== 'kaji/today'} /> : null}
       <GuestView data={data} actions={actions} lang={lang} link={link} onSignOut={() => { void signOutUser(); }} onOpen={openPart} sleep={sleep} recording={recordingFor(uid, sleep, data.now)} />
     </>
   );
