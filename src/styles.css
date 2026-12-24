@@ -1333,7 +1333,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .cmp .flow-checks li { align-items: flex-start; }
 @media (min-width: 900px) {
   .screen.cmp { max-width: 1040px; }
-  .talk { max-width: 760px; margin-inline: auto; }
+  .talk { max-width: 760px; margin-inline: auto; } .cmp-viewbar:has(+ .talk) { max-width: 760px; margin-inline: auto; }
   .talk-bar { max-width: 784px; }
   .cmp-dictate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 }

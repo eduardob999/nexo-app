@@ -2,6 +2,7 @@
  * The last stage. An English report is copied and marked submitted. A Japanese one is finished here too: the translation prompt,
  * the versions he pastes back compared and merged, the count each way a course may count, and a check of what is on the page.
  */
+import { isMine, localChecks, requirementsLine, wordRange, type Compose } from './compose';
 import { useEffect, useState } from 'react';
 import { ConfirmButton } from '../../ConfirmButton';
 import type { ComposeApi } from './Compose';
@@ -12,7 +13,7 @@ import { editorCounterNote, enWords, lengthVerdict } from './lengths';
 import { countRows, pasteCheck } from './talk';
 import { TranslatePanel } from './TranslatePanel';
 
-export function Submit({ doc, api, capi, text }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; text: string }) {
+export function Submit({ doc, api, capi, text, onCheck }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; text: string; onCheck: () => void }) {
   const flow = doc.flow ?? {};
   const toJa = flow.lectureLanguage === 'ja' && !flow.skipTranslation;
   const ja = (doc.translationDraft ?? '').trim();
@@ -31,6 +32,9 @@ export function Submit({ doc, api, capi, text }: { doc: FudeDoc; api: FlowApi; c
     try { await api.submit(doc, { english: text.trim(), ...(toJa && ja ? { japanese: ja } : {}) }); } catch { setErr('Could not save. Check the connection and try again.'); }
     setBusy(false);
   };
+  // What Check still says about the English text, so nothing left open there is found out after handing it in.
+  const notMine = (doc.compose?.slots ?? []).filter((s) => s.kind === 'para' && !isMine(doc.compose as Compose, s)).length;
+  const review = [requirementsLine(doc.assignmentCheck, text), ...localChecks(text, wordRange(doc), notMine).filter((k) => !k.ok)];
   const check = page.trim() && out ? pasteCheck(out, page) : undefined;
   return (
     <div className="fude-tools">
@@ -64,9 +68,15 @@ export function Submit({ doc, api, capi, text }: { doc: FudeDoc; api: FlowApi; c
       ) : null}
       <section className="panel fude-tool" aria-label="Submit">
         <ul className="flow-checks">
+          {done || !text.trim() ? null : review.map((k) => <li key={k.key} className={k.ok ? 'ok' : 'no'}><span aria-hidden="true">{k.ok ? '✓' : '○'}</span>{k.label}</li>)}
           <li className={flow.aiRulesChecked ? 'ok' : 'no'}><span aria-hidden="true">{flow.aiRulesChecked ? '✓' : '○'}</span>Checked the course's generative-AI rules (disclosure, limits)</li>
         </ul>
-        {!flow.aiRulesChecked && !done ? <div className="fude-tool-actions"><button type="button" className="tool-chip" onClick={() => api.save(doc, { aiRulesChecked: true })}>I checked them</button></div> : null}
+        {done ? null : (
+          <div className="fude-tool-actions">
+            {text.trim() && review.some((k) => !k.ok) ? <button type="button" className="tool-chip" onClick={onCheck}>Back to Check</button> : null}
+            {flow.aiRulesChecked ? null : <button type="button" className="tool-chip" onClick={() => api.save(doc, { aiRulesChecked: true })}>I checked the AI rules</button>}
+          </div>
+        )}
         {done ? (<>
           <p className="fude-tool-warn">Submitted {new Date(flow.submittedAt as string).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.
             {archive?.status === 'ready' ? ' Archived on the computer.' : archive?.status === 'error' ? ' The archive could not be written.' : ' Archiving…'}</p>

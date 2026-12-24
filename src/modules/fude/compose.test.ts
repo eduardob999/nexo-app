@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, splitDraft, withComposer, wordRange, type Compose, type Piece, prepareSection } from './compose';
+import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, requirementsLine, splitDraft, withComposer, wordRange, type Compose, type Piece, prepareSection } from './compose';
 
 const FINAL = `${process.env.HOME}/git/report-system/assignments/2026-12-21-kimura-structural-virology/final.md`;
 const seq = () => { let n = 0; return () => `s${++n}`; };
@@ -110,5 +110,18 @@ describe('which screen an assignment opens in', () => {
     expect(composer({ flow: { submittedAt: 'x' }, text: '' })).toBeUndefined();
     expect(composer({ text: '' })).toBeUndefined();
     expect(composer({ flow: {}, text: '', compose: { v: 3, off: true } })?.off).toBe(true);
+  });
+});
+
+describe('the requirements line before handing in', () => {
+  const ready = (...items: string[]) => ({ status: 'ready', text: 'A.', items: items.map((status) => ({ status })) });
+  it('is ticked only for a check of this very text with every part met', () => {
+    expect(requirementsLine(ready('met', 'met'), 'A. ').ok).toBe(true);
+    expect(requirementsLine(ready('met', 'partial', 'missing'), 'A.')).toMatchObject({ ok: false, label: '2 requirements not fully met' });
+    expect(requirementsLine(ready('met'), 'A changed.')).toMatchObject({ ok: false, label: 'The text changed after the requirements check' });
+    expect(requirementsLine(ready(), 'A.').ok).toBe(false);
+    expect(requirementsLine(undefined, 'A.')).toMatchObject({ ok: false, label: 'Requirements not checked' });
+    expect(requirementsLine({ status: 'error' }, 'A.').ok).toBe(false);
+    expect(requirementsLine({ status: 'working' }, 'A.').ok).toBe(false);
   });
 });

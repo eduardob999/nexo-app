@@ -276,3 +276,14 @@ export function localChecks(text: string, range?: { min?: number; max?: number }
     { key: 'repeats', label: rep.length ? 'Wording that repeats' : 'No repeated wording found', ok: !rep.length, detail: rep },
   ];
 }
+
+/** What the assignment check found, as one line for Submit: the last screen before a report is handed in must say when a part was never checked. */
+export function requirementsLine(ac: { status: string; text?: string; items?: { status: string }[] } | undefined, text: string): LocalCheck {
+  const line = (label: string, ok = false): LocalCheck => ({ key: 'requirements', label, ok, detail: [] });
+  if (ac?.status === 'requested' || ac?.status === 'working') return line('Requirements are being checked');
+  if (ac?.status !== 'ready') return line('Requirements not checked');
+  if ((ac.text ?? '').trim() !== text.trim()) return line('The text changed after the requirements check');
+  const open = (ac.items ?? []).filter((i) => i.status !== 'met').length;
+  if (!(ac.items ?? []).length) return line('The check found no requirements to compare with');
+  return open ? line(`${open} requirement${open === 1 ? '' : 's'} not fully met`) : line('Every requirement is met', true);
+}

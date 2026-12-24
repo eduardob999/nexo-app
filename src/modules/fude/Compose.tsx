@@ -75,8 +75,8 @@ export function ComposeView({ doc, api, capi }: { doc: FudeDoc; api: FlowApi; ca
       </nav>
       {stage === 'prepare' ? <Prepare doc={doc} api={api} capi={capi} onStart={() => go('dictate')} /> : null}
       {stage === 'dictate' ? (started ? <Dictate doc={doc} capi={capi} onCheck={() => go('check')} /> : <Empty onGo={() => go('prepare')} />) : null}
-      {stage === 'check' ? <Check doc={doc} api={api} capi={capi} text={text} onDictate={() => go('dictate')} /> : null}
-      {stage === 'submit' ? <Submit doc={doc} api={api} capi={capi} text={text} /> : null}
+      {stage === 'check' ? <Check doc={doc} api={api} capi={capi} text={text} onDictate={() => go('dictate')} onSubmit={() => go('submit')} /> : null}
+      {stage === 'submit' ? <Submit doc={doc} api={api} capi={capi} text={text} onCheck={() => go('check')} /> : null}
       {started ? <div className="fude-review"><Versions doc={doc} api={api.versions} fixed /></div> : null}
       <p className="cmp-foot mut">
         <button type="button" className="link-btn" onClick={() => capi.save(doc, { off: true })}>Open the old ten-step screen</button>
@@ -359,7 +359,7 @@ function PieceCard({ doc, capi, p }: { doc: FudeDoc; capi: ComposeApi; p: Piece 
 }
 
 // ---- Check -------------------------------------------------------------------------------------------------------
-function Check({ doc, api, capi, text, onDictate }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; text: string; onDictate: () => void }) {
+function Check({ doc, api, capi, text, onDictate, onSubmit }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; text: string; onDictate: () => void; onSubmit: () => void }) {
   const c = doc.compose as Compose;
   const notDictated = (c.slots ?? []).filter((s) => s.kind === 'para' && !isMine(c, s)).length;
   const checks = localChecks(text, wordRange(doc), notDictated);
@@ -431,6 +431,7 @@ function Check({ doc, api, capi, text, onDictate }: { doc: FudeDoc; api: FlowApi
         ) : null}
       </section>
       <SourcesBox doc={doc} api={api} text={text} />
+      <button type="button" className="flow-primary cmp-next" disabled={!text.trim()} onClick={onSubmit}>Next, submit</button>
     </div>
   );
 }
