@@ -153,13 +153,12 @@ export function addHistory(hid: string, by: string, what: string, before?: unkno
   return setDoc(doc(sub(hid, 'history'), newId()), clean({ by, what, before: before ?? null, after: after ?? null, at: Date.now() }));
 }
 
+// Both writes are made at once: with no signal the first is only confirmed later, and a second waiting for it would be lost with the app.
 export async function saveTask(hid: string, by: string, task: TaskType, before?: TaskType): Promise<void> {
-  await setDoc(doc(sub(hid, 'tasks'), task.id), clean(task));
-  await addHistory(hid, by, before ? `edit ${task.id}` : `add ${task.id}`, before, task);
+  await Promise.all([setDoc(doc(sub(hid, 'tasks'), task.id), clean(task)), addHistory(hid, by, before ? `edit ${task.id}` : `add ${task.id}`, before, task)]);
 }
 export async function saveSettings(hid: string, by: string, s: Settings, before: Settings): Promise<void> {
-  await setDoc(doc(sub(hid, 'settings'), 'main'), clean(s));
-  await addHistory(hid, by, 'settings', before, s);
+  await Promise.all([setDoc(doc(sub(hid, 'settings'), 'main'), clean(s)), addHistory(hid, by, 'settings', before, s)]);
 }
 export function saveSurvey(hid: string, uid: string, answers: Record<string, number>): Promise<void> {
   return setDoc(doc(sub(hid, 'survey'), uid), { answers, at: Date.now() });

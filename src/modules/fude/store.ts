@@ -115,8 +115,8 @@ export function requestTranscription(uid: string, setId: string, now: Date): Pro
 /** He confirmed (possibly edited) the proposal: the questions become items and the proposal goes away. */
 export async function confirmProposal(uid: string, set: HomeworkSet, questions: Question[], now: Date): Promise<void> {
   if (questions.length === 0) return;
-  await saveItems(uid, set, questions, now);
-  await updateDoc(ref(uid, set.id), { proposed: deleteField(), transcribe: deleteField() });
+  // Together: with no signal the first is confirmed only later, and the proposal would be back when he opens the set again.
+  await Promise.all([saveItems(uid, set, questions, now), updateDoc(ref(uid, set.id), { proposed: deleteField(), transcribe: deleteField() })]);
 }
 
 export function dismissProposal(uid: string, setId: string): Promise<void> {

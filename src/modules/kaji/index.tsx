@@ -227,12 +227,13 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       move: async (item, to, start) => change([{ id: item.id, to: { uid: to, start, end: start + (item.end - item.start) } }]),
       askSwap: async (item, to) => proposeSwap(hid, item, to),
       answerSwap: async (s, accept) => {
-        await answerSwap(hid, s.id, accept ? 'accepted' : 'declined');
+        const told = answerSwap(hid, s.id, accept ? 'accepted' : 'declined');
         // pinned on the item the swap is about, found by id or, when a re-plan changed the id, by chore and time; the planner applies it again on every re-plan
         if (accept) {
           const next = applySwaps(existing.current, [{ ...s, state: 'accepted' }], Date.now());
           change(movesBetween(existing.current, next));
         }
+        await told;
       },
       saveTask: async (task, before) => saveTask(hid, uid, task, before),
       saveSettings: async ({ restDays: _days, ...s }) => saveSettings(hid, uid, s, stored),
