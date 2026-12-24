@@ -15,6 +15,15 @@ const INFO: TodayInfo = {
 };
 
 describe('buildStrip', () => {
+  it('warns only about lines on the way when there is a trip, and keeps the rest in the fold', () => {
+    const t: TodayInfo = { transit: [{ line: 'JR京都線', status: '運転状況', ok: false }, { line: '奈良線', status: '遅延', ok: false }, { line: '京阪本線', status: '運転見合わせ', ok: false }] };
+    const on = (route?: string[]) => buildStrip(t, NOW, { route })?.alerts.map((x) => x.text);
+    expect(on(['京阪宇治線', '京阪本線特急'])).toEqual(['京阪本線: not running']);
+    expect(on(['ＪＲ奈良線'])).toEqual(['奈良線: delays']);
+    expect(on(['Campus shuttle bus'])).toEqual([]);
+    expect(on()).toHaveLength(3);
+    expect(buildStrip(t, NOW, { route: [] })?.trains?.bad).toHaveLength(3);
+  });
   it('returns null when there is nothing to show', () => {
     expect(buildStrip(null, NOW)).toBeNull();
     expect(buildStrip({}, NOW)).toBeNull();
@@ -36,7 +45,7 @@ describe('buildStrip', () => {
   });
   it('names only the lines in trouble and puts the count in the head', () => {
     const s = buildStrip(INFO, NOW);
-    expect(s?.trains).toEqual({ normal: false, bad: [{ line: '本線', status: '遅延' }] });
+    expect(s?.trains).toEqual({ normal: false, bad: [{ line: '本線', status: 'delays' }] });
     expect(s?.head).toContain('1 line disrupted');
   });
   it('says Trains normal when none is in trouble', () => {
@@ -81,7 +90,7 @@ describe('strip alerts and gear', () => {
   it('lists warnings worst first, with disrupted lines and a count in the header', () => {
     const s = buildStrip(WX, NOW);
     expect(s?.alerts[0]).toEqual({ level: 'high', text: '暴風警報' });
-    expect(s?.alerts.map((a) => a.text)).toContain('本線: 遅延');
+    expect(s?.alerts.map((a) => a.text)).toContain('本線: delays');
     expect(s?.head[0]).toBe('4 alerts'); // two JMA, one line, rain at 10h
   });
   it('warns that rain is about to start', () => {

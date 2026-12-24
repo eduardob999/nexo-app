@@ -102,6 +102,8 @@ describe('session', () => {
     expect(state()?.pics ?? []).toEqual([]);
     pc.n = 1;
     await pc.answer(0, { tabs: [] });
+    // On a busy PC opening the seals takes longer than one tick.
+    await vi.waitFor(() => expect(state()?.pics).toHaveLength(1), { timeout: 3000 });
     const first = state().pics;
     expect(first).toMatchObject([{ url: expect.stringMatching(/^blob:/), y: 0, h: 600 }]);
     expect(state().at).toMatchObject({ y: 0, h: 600, full: 600 });

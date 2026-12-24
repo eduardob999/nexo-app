@@ -48,6 +48,9 @@ export function effective(side: PlanSide | null | undefined, selected?: string):
   return { option, startLabel: startLabel(steps[0]), start: startOf(option), ...(board ? { board } : {}), arrive: option.arrive, steps };
 }
 
+/** The lines he rides on one way, by the itinerary chosen. */
+export const linesOf = (side: PlanSide | null | undefined): string[] => (effective(side)?.steps ?? []).flatMap((s) => (s.kind === 'train' && s.line ? [s.line] : []));
+
 /** How long before it departs to be at the stop, when the way to it is not in the plan. */
 export const AT_STOP_MIN = 5;
 export interface FirstRide { word: 'Bus' | 'Train'; at: string; by: string; stop?: string }

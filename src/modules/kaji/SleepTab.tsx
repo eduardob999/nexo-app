@@ -137,8 +137,9 @@ export function SleepTab({ data, shared, recording }: { data: KajiData; shared: 
                     {c ? (
                       <>
                         <small>{c.bed}–{c.wake ?? '?'}{c.hours !== null ? ` · ${fmtHours(c.hours)}` : ''}</small>
+                        {c.wake && c.hours === null ? <small className="mut">times look wrong</small> : null}
                         {c.rating || c.note ? <small className="kaji-sleep-note">{c.rating ? <Face v={c.rating} size={16} /> : null} {c.note}</small> : null}
-                        <i className="kaji-sleep-track"><i style={{ left: `${pos(c.bed) * 100}%`, width: `${Math.max(2, ((c.wake ? pos(c.wake) : pos(c.bed) + 0.04) - pos(c.bed)) * 100)}%`, background: memberColor(i) }} /></i>
+                        {c.wake && c.hours === null ? null : <i className="kaji-sleep-track"><i style={{ left: `${pos(c.bed) * 100}%`, width: `${Math.min(100 - pos(c.bed) * 100, Math.max(2, ((c.wake ? pos(c.wake) : pos(c.bed) + 0.04) - pos(c.bed)) * 100))}%`, background: memberColor(i) }} /></i>}
                       </>
                     ) : <small className="mut">–</small>}
                   </span>

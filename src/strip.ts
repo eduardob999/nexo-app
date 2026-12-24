@@ -90,7 +90,16 @@ export function dayRow(x: DayWeather, label: string, fromHour = 0): DayRow {
   };
 }
 
-export function buildStrip(t: TodayInfo | null | undefined, now: Date, ctx: GearCtx = {}): Strip | null {
+/** What the operators' notices mean. Anything else is shown as it came. */
+const STATUS: Record<string, string> = {
+  遅延: 'delays', 運転見合わせ: 'not running', 運休: 'some trains cancelled', ダイヤ乱れ: 'irregular times', 運転再開: 'running again, may be late', 運転状況: 'changed service', 運転計画: 'planned changes',
+};
+const plain = (l: string) => l.normalize('NFKC').replace(/\s/g, '');
+/** Whether a line on his route is the one in the notice. Trips add the service to the name ("京阪本線特急") and write JR in full width. */
+const onRoute = (line: string, route: readonly string[]) => route.some((x) => plain(x).includes(plain(line)));
+
+/** `route` is the lines of today's trips as chosen, undefined on a day with no trip. A notice for a line he does not ride stays in the fold. */
+export function buildStrip(t: TodayInfo | null | undefined, now: Date, ctx: GearCtx & { route?: readonly string[] | undefined } = {}): Strip | null {
   if (!t || typeof t !== 'object') return null;
   const td = jstDay(now);
   const tom = new Date(Date.parse(`${td}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
@@ -114,10 +123,10 @@ export function buildStrip(t: TodayInfo | null | undefined, now: Date, ctx: Gear
   }
 
   if (t.transit && t.transit.length) {
-    const bad = t.transit.filter((x) => x && x.ok === false).map((x) => ({ line: x.line, status: x.status ?? 'disrupted' }));
+    const bad = t.transit.filter((x) => x && x.ok === false).map((x) => ({ line: x.line, status: STATUS[x.status ?? ''] ?? x.status ?? 'disrupted' }));
     s.trains = { normal: bad.length === 0, bad };
     if (bad.length) head.push(`${bad.length} ${bad.length > 1 ? 'lines' : 'line'} disrupted`);
-    for (const b of bad) s.alerts.push({ level: 'mid', text: `${b.line}: ${b.status}` });
+    for (const b of bad) if (!ctx.route || onRoute(b.line, ctx.route)) s.alerts.push({ level: 'mid', text: `${b.line}: ${b.status}` });
   }
 
   for (const a of t.alerts ?? []) {

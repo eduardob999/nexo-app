@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { linesOf } from './tripOptions';
 import { buildStrip, jstDay, type Free, type TodayInfo } from './strip';
 import type { Card } from './types';
 import { useFold } from './useFold';
@@ -55,7 +56,9 @@ function Glance({ s }: { s: NonNullable<ReturnType<typeof buildStrip>> }) {
 export function TodayStrip({ info, now, cards = [], children }: { info: TodayInfo | null | undefined; now: Date; cards?: Card[]; children?: ReactNode }) {
   const td = jstDay(now);
   const bike = cards.some((c) => c.status !== 'done' && !!c.due && c.due.slice(0, 10) === td && BIKE.test(`${c.title ?? ''} ${c.place ?? ''}`));
-  const s = buildStrip(info, now, { bike });
+  const trips = cards.filter((c) => c.status !== 'done' && !!c.due && c.due.slice(0, 10) === td && !!c.plan);
+  const lines = trips.flatMap((c) => [...linesOf(c.plan?.out), ...linesOf(c.plan?.back)]);
+  const s = buildStrip(info, now, { bike, route: lines.length ? lines : undefined });
   const fold = useFold('strip');
   if (!s) return null;
   const later = s.weather?.days.filter((d) => d.label !== 'Today') ?? [];
