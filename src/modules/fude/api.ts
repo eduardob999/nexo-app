@@ -8,6 +8,7 @@ import { newDoc, type FudeDoc } from './documents';
 import { buildContext, kindForCard } from './link';
 import { newSet } from './model';
 import { createDocument, createSet, savePhoto } from './store';
+import { flash } from '../../toast';
 import type { CardFile } from '../../types';
 
 /** A card as Fude sees it. The host fills `entries` and `files` (with `thumb`) so the document starts with everything Nexo knows. */
@@ -26,10 +27,17 @@ export interface DraftLike { id: string; text?: string | undefined; subject?: st
 const go = (id: string) => { window.location.hash = `#/homework/${id}`; return id; };
 
 /** "Work on it": reuse what was already started from this card, else create the right kind. */
-export async function openForCard(uid: string, card: CardLike): Promise<string> {
+export async function openForCard(uid: string, card: CardLike, startNew = false): Promise<string> {
+  let unsure = false;
   for (const name of ['homework', 'documents']) {
     const hit = await getDocs(query(collection(db, 'users', uid, name), where('cardId', '==', card.id)));
     if (!hit.empty) return go(hit.docs[0]?.id ?? '');
+    unsure ||= hit.metadata.fromCache;
+  }
+  // With no connection only this device's copy was searched, and Nexo starts most reports itself. He decides, so no second one appears.
+  if (unsure && !startNew) {
+    flash('No connection. This may be started already.', 'warn', { label: 'Start new', run: () => { void openForCard(uid, card, true); } });
+    return '';
   }
   const now = new Date();
   const k = kindForCard(card.title ?? '', card.last?.text ?? card.entries?.[card.entries.length - 1]?.text ?? '');

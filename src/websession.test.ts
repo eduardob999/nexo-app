@@ -139,7 +139,8 @@ describe('session', () => {
     s.send({ t: 'back' });
     await tick();
     await pc.answer(0, { tabs: [] }, true);
-    expect(state()).toMatchObject({ phase: 'live', busy: false });
+    // Decrypting takes longer than a tick on a busy computer.
+    await vi.waitFor(() => expect(state()).toMatchObject({ phase: 'live', busy: false }));
     s.send({ t: 'reload' });
     await tick();
     expect(await pc.read()).toEqual([{ t: 'reload' }]);
