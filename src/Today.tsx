@@ -20,7 +20,6 @@ import { bringList, currentTrip, isTrip } from './trips';
 import { effective } from './tripOptions';
 import { cardContacts } from './contacts';
 import { ContactChips } from './ContactChips';
-import { SunArc } from './sky/SunArc';
 import { assignmentHeat } from './assignment';
 import { WakeSuggestion } from './WakeSuggestion';
 import { suggestedReplies } from './suggest';
@@ -34,6 +33,7 @@ import { bandOf, countdownText, dueText, meetingLink, minutesToStart, onTodayBoa
 
 // The map code loads after the first paint: neither draws anything until it is asked for or has something to say.
 const late = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(() => load().then((C) => ({ default: C }), () => ({ default: (() => null) as ComponentType<P> })));
+const DayAhead = late(() => import('./DayAhead').then((m) => m.DayAhead));
 const TripWalk = late(() => import('./TripWalk').then((m) => m.TripWalk));
 const Around = late(() => import('./Around').then((m) => m.Around));
 
@@ -481,21 +481,9 @@ export function Today({ onFude, cards, now, fromCache, onTripSelect, onBring, on
         </div>
       ) : null}
       {hidden > 0 ? <a className="more-link" href="#/upcoming">{hidden} more in Upcoming</a> : null}
-      {you ? <SunArc now={now.getTime()} next={nextTimed(cards, now.getTime())} /> : null}
+      {you ? <Suspense fallback={null}><DayAhead cards={cards} info={info} now={now} /></Suspense> : null}
       {/* Card nmw9woh8bpsx: closest combini, station, toilet, pharmacy, and ideas for a walk. Nothing runs until pressed. */}
       {you ? <Suspense fallback={<div className="around" />}><Around cards={cards} info={info} now={now} /></Suspense> : null}
     </main>
   );
-}
-
-/** The next timed thing of his today, for the dot on the sun arc. */
-function nextTimed(cards: Card[], now: number): { at: number; label: string } | undefined {
-  let best: { at: number; label: string } | undefined;
-  for (const c of cards) {
-    if (c.status === 'done' || c.for !== 'you' || !c.due || c.due.length <= 10 || (c.type ?? '') === 'TRIP') continue;
-    const at = Date.parse(c.due);
-    if (Number.isNaN(at) || at <= now) continue;
-    if (!best || at < best.at) best = { at, label: c.title ?? c.id };
-  }
-  return best;
 }
