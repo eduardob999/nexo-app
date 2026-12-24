@@ -5,7 +5,7 @@ import { flash } from './toast';
 /**
  * Files that have not reached their card yet. They are kept on the phone, so this is a reassurance and a retry
  * button, not an error: nothing is lost while it shows. It is the only place a Google window is opened for
- * them, from the tap on "Finish now", because that is the one moment the phone allows it.
+ * them (and only when his PC cannot save them), from the tap on "Finish now", because that is the one moment the phone allows it.
  */
 let lead: symbol | null = null;
 
@@ -23,7 +23,7 @@ export function PendingUploads() {
   useEffect(() => (isLead ? watchPending(setS) : undefined), [isLead]);
   useEffect(() => (isLead ? startPendingWatch() : undefined), [isLead]);
   if (!isLead) return null;
-  return <PendingBar s={s} onFinish={() => { void sendPending(true).then((r) => { if (r.waiting === 0) flash('Sent'); }); }} />;
+  return <PendingBar s={s} onFinish={() => { void sendPending(true, s.pc === true).then((r) => { if (r.waiting === 0) flash('Sent'); }); }} />;
 }
 
 export function PendingBar({ s, onFinish }: { s: PendingState; onFinish: () => void }) {

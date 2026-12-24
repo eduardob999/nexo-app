@@ -10,6 +10,7 @@
  * Pure logic with injected store and steps, so it can be tested without a browser.
  */
 import type { Uploaded } from './drive';
+import { PcFailed, PcWaiting } from './pcupload';
 
 export interface QueueItem {
   id: string;
@@ -31,6 +32,8 @@ export interface QueueItem {
   error?: string;
   /** Kept once the Drive upload has worked, so a retry after a failed card write does not upload it twice. */
   uploaded?: Uploaded;
+  /** His PC was asked to save it (pcupload.ts). */
+  pc?: boolean;
 }
 
 export interface QueueStore {
@@ -45,13 +48,13 @@ export class NeedsTap extends Error {
 }
 
 export interface Steps {
-  upload(file: File): Promise<Uploaded>;
+  upload(file: File, item: QueueItem): Promise<Uploaded>;
   thumb(file: File, item: QueueItem): Promise<string | undefined>;
   attach(item: QueueItem, up: Uploaded, thumb: string | undefined): Promise<void>;
   announce?(item: QueueItem, up: Uploaded): Promise<void>;
 }
 
-export interface DrainResult { done: number; waiting: number; needsTap: boolean; error?: string }
+export interface DrainResult { done: number; waiting: number; needsTap: boolean; error?: string; pc?: boolean }
 
 export function plainError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : 'upload failed';
@@ -63,10 +66,11 @@ export async function drain(store: QueueStore, steps: Steps, only?: (i: QueueIte
   let done = 0;
   let needsTap = false;
   let error: string | undefined;
+  let pc = false;
   for (const item of items) {
     try {
       const file = new File([item.file], item.name, { type: item.type });
-      const up = item.uploaded ?? await steps.upload(file);
+      const up = item.uploaded ?? await steps.upload(file, item);
       if (!item.uploaded) { item.uploaded = up; await store.put(item); }
       await steps.attach(item, up, await steps.thumb(file, item));
       if (item.announce && steps.announce) await steps.announce(item, up).catch(() => undefined);
@@ -77,11 +81,13 @@ export async function drain(store: QueueStore, steps: Steps, only?: (i: QueueIte
       item.error = plainError(e);
       await store.put(item);
       error = item.error;
+      pc = e instanceof PcWaiting || e instanceof PcFailed;
+      if (e instanceof PcWaiting) break;                         // nor would the PC answer for the next one
       if (e instanceof NeedsTap) { needsTap = true; break; }   // every later file would ask for the same tap
     }
   }
   const waiting = (await store.all()).length;
-  return { done, waiting, needsTap, ...(error ? { error } : {}) };
+  return { done, waiting, needsTap, ...(error ? { error } : {}), ...(pc ? { pc } : {}) };
 }
 
 /** The writers a queued file can end in. Each is the same call the screen used to make inline. */

@@ -3,6 +3,7 @@ import { VoicePreview } from './VoicePreview';
 import { OutboxLine } from '../OutboxLine';
 import { WebPreview } from './WebPreview';
 import { PendingBar } from '../PendingUploads';
+import { PcWaiting } from '../pcupload';
 import { AddSheet } from '../AddSheet';
 import { SheetPreview } from '../ui/SheetPreview';
 import { ShareSheet } from '../ShareSheet';
@@ -252,7 +253,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     { date: '2026-11-08', kind: 'full', wellbeing: null, performance: null },
   ];
   if (which.startsWith('pending')) {
-    const s = { count: 2, busy: false, error: which.includes('err') ? 'The Google window was closed before it finished. Your files are saved, tap Finish now to try again.' : '', needsTap: !which.includes('err') };
+    const s = { count: 2, busy: false, error: which.includes('pc') ? new PcWaiting().message : which.includes('err') ? 'The Google window was closed before it finished. Your files are saved, tap Finish now to try again.' : '', needsTap: !which.includes('err') };
     return <><PendingBar s={s} onFinish={() => {}} /><main className="screen"><p className="notice">Today</p></main></>;
   }
   if (which.startsWith('sky-')) {

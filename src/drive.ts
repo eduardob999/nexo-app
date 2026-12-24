@@ -1,6 +1,8 @@
-import { GoogleAuthProvider, reauthenticateWithPopup } from 'firebase/auth';
-import { auth } from './firebase';
-import { NeedsTap } from './uploadqueue';
+import { GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup } from 'firebase/auth';
+import { Bytes, doc, getDocFromServer, onSnapshot, setDoc } from 'firebase/firestore';
+import { auth, db } from './firebase';
+import { takeBack, viaPc, type PcWire, type UploadDoc } from './pcupload';
+import { NeedsTap, type QueueItem } from './uploadqueue';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const FOLDER_NAME = 'Nexo attachments';
@@ -27,12 +29,53 @@ function setLinked(on: boolean): void {
   try { if (on) localStorage.setItem(LINK_KEY, '1'); else localStorage.removeItem(LINK_KEY); } catch { /* private window */ }
 }
 
+const PC_KEY = 'nexo.drive.pc';
+
+/** Whether his PC can save files to Drive for the person signed in here. Remembered, so it is known before the first answer of a session. */
+function pcReady(): boolean {
+  try { const u = auth.currentUser?.uid; return u !== undefined && localStorage.getItem(PC_KEY) === u; } catch { return false; }
+}
+
+/** Follow what the PC says about itself (PM/relaunch/drive_up.py). Only his account has that document; anyone else uploads as before. */
+export function watchPc(): () => void {
+  let stop: (() => void) | null = null;
+  const off = onAuthStateChanged(auth, (user) => {
+    stop?.();
+    stop = user ? onSnapshot(doc(db, 'users', user.uid, 'meta', 'uploads'), (s) => {
+      if (!s.exists() && s.metadata.fromCache) return;
+      try { if (s.data()?.ready === true) localStorage.setItem(PC_KEY, user.uid); else localStorage.removeItem(PC_KEY); } catch { /* private window */ }
+    }, () => undefined) : null;
+  });
+  return () => { off(); stop?.(); };
+}
+
+/** Firestore keeps a write for ever while there is no signal. The queue has to be told, so it can try again later. */
+function soon<T>(p: Promise<T>, ms = 60_000): Promise<T> {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('No connection')), ms);
+    p.then((v) => { clearTimeout(t); res(v); }, (e: unknown) => { clearTimeout(t); rej(e instanceof Error ? e : new Error(String(e))); });
+  });
+}
+
+function pcWire(uid: string): PcWire {
+  const at = (id: string) => doc(db, 'users', uid, 'uploads', id);
+  return {
+    read: async (id) => {
+      const s = await soon(getDocFromServer(at(id)), 15_000).catch((e: unknown) => { throw (e as { code?: string }).code === 'unavailable' ? new Error('No connection') : e; });
+      return s.exists() ? s.data() as UploadDoc : null;
+    },
+    putPart: (name, d, when) => soon(setDoc(doc(db, 'users', uid, 'uploadparts', name), { d: Bytes.fromUint8Array(d), at: when })),
+    write: (id, d) => soon(setDoc(at(id), d, { merge: d.state === 'cancelled' })),
+    watch: (id, cb) => onSnapshot(at(id), (s) => cb(s.exists() ? s.data() as UploadDoc : null), () => undefined),
+  };
+}
+
 /**
  * True once Drive has been connected on this device, even when the hour-long token has lapsed, so the attach
  * buttons stay on screen and a new token is fetched when it is needed. It turns false again only when a
  * refresh fails, which is when the Connect button has to come back.
  */
-export function driveReady(): boolean { return readToken() !== null || isLinked(); }
+export function driveReady(): boolean { return pcReady() || readToken() !== null || isLinked(); }
 
 /**
  * What Google's sign-in popup says when it fails, in words that mean something. The raw text is
@@ -76,7 +119,7 @@ export async function connectDrive(): Promise<void> { await refreshToken(); }
 
 /** Start getting a new token now, from inside a tap, so the upload that follows finds it ready. Never throws. */
 export function warmDrive(): void {
-  if (isLinked() && readToken() === null) refreshToken().catch(() => setLinked(false));
+  if (!pcReady() && isLinked() && readToken() === null) refreshToken().catch(() => setLinked(false));
 }
 
 /** A usable token: the stored one, or a fresh one when Drive was connected before. */
@@ -128,8 +171,26 @@ export async function makeThumb(file: File, max = 1024): Promise<string | undefi
 
 export interface Uploaded { id: string; name: string; type: string; size: number; driveId: string; viewUrl: string }
 
+/**
+ * How a queued file gets to Drive: through his PC when it can, which opens no window. `direct` is the tap on "Finish now"
+ * after the PC did not manage it. Marks the item when the PC was asked, so that it is asked to leave the file before the app sends it.
+ */
+export async function sendToDrive(item: QueueItem, file: File, interactive: boolean, direct: boolean): Promise<Uploaded> {
+  if (pcReady() && !direct) {
+    item.pc = true;
+    return viaPc(pcWire(item.uid), item.id, file, interactive ? 25_000 + file.size / 500 : 5_000, interactive);
+  }
+  if (item.pc) {
+    await driveToken(interactive);   // first, while the tap still counts: the browser opens Google's window only then
+    const had = await takeBack(pcWire(item.uid), item.id);
+    item.pc = false;
+    if (had) return had;
+  }
+  return uploadToDrive(file, interactive);
+}
+
 /** Upload one file into the Nexo folder of his Drive. Throws if the token is missing or Drive refuses. */
-export async function uploadToDrive(file: File, interactive = true): Promise<Uploaded> {
+async function uploadToDrive(file: File, interactive: boolean): Promise<Uploaded> {
   const token = await driveToken(interactive);
   const folder = await folderId(token);
   const boundary = `nexo${Math.random().toString(36).slice(2)}`;

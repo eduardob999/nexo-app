@@ -1,5 +1,5 @@
 import { addEntry, attachFile, attachToDraft } from './cards';
-import { makeThumb, uploadToDrive } from './drive';
+import { makeThumb, sendToDrive, watchPc } from './drive';
 import type { Card, Draft } from './types';
 import { attachWith, drain, idbStore, thumbWith, toItems, type DrainResult, type QueueStore, type Steps } from './uploadqueue';
 
@@ -11,7 +11,7 @@ let store: QueueStore | null = null;
 const queue = (): QueueStore => (store ??= idbStore());
 
 const listeners = new Set<(s: PendingState) => void>();
-export interface PendingState { count: number; busy: boolean; error: string; needsTap: boolean }
+export interface PendingState { count: number; busy: boolean; error: string; needsTap: boolean; pc?: boolean }
 let state: PendingState = { count: 0, busy: false, error: '', needsTap: false };
 
 function set(next: Partial<PendingState>): void {
@@ -28,9 +28,9 @@ async function refreshCount(): Promise<void> {
   try { set({ count: (await queue().all()).length }); } catch { /* storage blocked: nothing can be queued either */ }
 }
 
-function stepsFor(interactive: boolean): Steps {
+function stepsFor(interactive: boolean, direct: boolean): Steps {
   return {
-    upload: (f) => uploadToDrive(f, interactive),
+    upload: (f, item) => sendToDrive(item, f, interactive, direct),
     thumb: thumbWith(makeThumb),
     // Guest receipts and Fude photos load their writers on demand, so the queue adds nothing to the first screen.
     attach: attachWith({
@@ -51,14 +51,15 @@ let running: Promise<DrainResult> | null = null;
 /**
  * Send what is waiting. `interactive` is true only from inside a tap, because only then may Google's
  * sign-in window open; every automatic call is quiet and simply leaves the files queued.
+ * `direct` sends them from this device, for when his PC did not manage it.
  */
-export function sendPending(interactive = false): Promise<DrainResult> {
+export function sendPending(interactive = false, direct = false): Promise<DrainResult> {
   if (running) return running;
   set({ busy: true });
   running = (async () => {
     try {
-      const r = await drain(queue(), stepsFor(interactive));
-      set({ count: r.waiting, busy: false, needsTap: r.needsTap, error: r.waiting > 0 ? (r.error ?? '') : '' });
+      const r = await drain(queue(), stepsFor(interactive, direct));
+      set({ count: r.waiting, busy: false, needsTap: r.needsTap, pc: r.pc === true, error: r.waiting > 0 ? (r.error ?? '') : '' });
       return r;
     } catch (e) {
       set({ busy: false, error: e instanceof Error ? e.message : 'Could not send' });
@@ -106,6 +107,7 @@ export function startPendingWatch(): () => void {
   window.addEventListener('online', quiet);
   window.addEventListener('nexo:resume', quiet);
   document.addEventListener('visibilitychange', onVisible);
+  const stopPc = watchPc();
   const timer = window.setInterval(() => { if (state.count > 0) quiet(); }, 60_000);
   quiet();
   return () => {
@@ -113,5 +115,6 @@ export function startPendingWatch(): () => void {
     window.removeEventListener('nexo:resume', quiet);
     document.removeEventListener('visibilitychange', onVisible);
     window.clearInterval(timer);
+    stopPc();
   };
 }
