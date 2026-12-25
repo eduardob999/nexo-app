@@ -1,3 +1,4 @@
+import { oneLine } from './linkify';
 import { RowReply, RowSaid } from './RowReply';
 import { waitOf, waitSummary } from './callfor';
 import { CardsComing, notRead } from './CardsComing';
@@ -298,7 +299,7 @@ function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard
           {hol ? <span className="row-hol">{hol}</span> : null}
           <PrepDetail card={clipped ? { ...card, bring: [], items: [] } : card} />
           {card.last && !card.ask && !open && !lead && (card.entryCount ?? 0) >= 2 ? (
-            <span className="row-last"><b>{card.last.by === 'eduardo' ? 'You' : 'Nexo'}</b> {card.last.text}</span>
+            <span className="row-last"><b>{card.last.by === 'eduardo' ? 'You' : 'Nexo'}</b> {oneLine(card.last.text)}</span>
           ) : null}
         </button>
         {/* Outside the button, so its links open and its text can be selected. */}

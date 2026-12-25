@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { noteRecent, recents } from '../recent';
+import { oneLine } from '../linkify';
 import { sortQueue, onTodayBoard } from '../urgency';
 import type { Card, Draft } from '../types';
 import { loadHistory } from './history';
@@ -111,7 +112,7 @@ export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, histo
   const row = (i: Item) => {
     n += 1;
     const k = n;
-    const more = typed && i.text ? snippet(i.text, `${i.title} ${i.sub}`, ts) : '';
+    const more = typed && i.text ? snippet(oneLine(i.text), `${i.title} ${i.sub}`, ts) : '';
     return (
       <button key={i.key} type="button" role="option" id={`find-${k}`} data-n={k} aria-selected={k === active} className={`find-row g-${i.group}`} tabIndex={-1}
         onClick={() => open(i)} onPointerMove={(e) => { if (e.pointerType === 'mouse' && k !== active) setAt(k); }}>

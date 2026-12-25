@@ -23,3 +23,13 @@ export function linkify(text: string): Segment[] {
   if (at < text.length) out.push({ kind: 'text', text: text.slice(at) });
   return out;
 }
+
+/** One line of a message for a list, where nothing can be tapped: a link is its label, a bare address its site, and the marks for bold are gone. */
+export function oneLine(text: string): string {
+  // The list's copy is cut at 240 characters, sometimes inside a link.
+  return linkify(text.replace(/\[([^\]\n]{1,200})\]\((?:https?:[^\s)]*)?$/, '$1')).map((s) => {
+    if (s.kind === 'text') return s.text.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1');
+    if (s.text !== s.href) return s.text;
+    try { return new URL(s.href).hostname.replace(/^www\./, ''); } catch { return s.text; }
+  }).join('').replace(/\s+/g, ' ').trim();
+}

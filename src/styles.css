@@ -510,7 +510,7 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .al-meta .al-field:not(.al-amt):not(.al-tag) { border: 1px solid var(--edge); border-radius: 999px; padding: 0 10px; background: var(--surface); font-size: 13px; } .al-field[aria-pressed='false'] { color: var(--muted); }
 .al-label { font-weight: 600; font-size: 16px; } .al-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--muted); } .al-amt { font: 600 15px var(--mono); color: var(--ink); } .al-tag { color: var(--accent); }
 .al-edit { font: 16px var(--sans); padding: 6px 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--bg); color: var(--ink); min-width: 0; width: 100%; }
-.al-add { display: grid; gap: 8px; margin-top: 14px; } .al-add .search-input { margin-top: 0; } .al-past { margin: 8px 0 0; }
+.al-add { display: grid; gap: 8px; margin-top: 14px; } .al-add .search-input { margin-top: 0; } .al-add .seg { display: grid; grid-template-columns: repeat(3, 1fr); } .al-add .seg button { padding: 0 6px; height: 44px; } .al-past { margin: 8px 0 0; }
 
 .mk-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .qchip.mk { height: auto; min-height: 44px; display: grid; gap: 0; text-align: left; padding: 6px 14px; } .qchip.mk small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .mchart { margin-top: 10px; } .mbar { display: grid; grid-template-columns: 7em 1fr auto; gap: 8px; align-items: center; font-size: 14px; padding: 3px 0; } .ml { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mt { height: 8px; background: var(--chip); border-radius: 4px; overflow: hidden; } .mt i { display: block; height: 100%; background: var(--accent); } .mv { font: 600 13px var(--mono); }
