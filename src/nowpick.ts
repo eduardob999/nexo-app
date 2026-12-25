@@ -1,4 +1,4 @@
-import { bookedOf, daysBetween, dayText, hm, itemOf, nowIn, placeOf, type Item } from './agenda';
+import { bookedOf, daysBetween, dayText, hm, itemOf, nowIn, placeOf, sitsThrough, type Item } from './agenda';
 import { assignmentHeat, type AssignmentHeat } from './assignment';
 import { onMap } from './cardmeta';
 import { isTrip } from './trips';
@@ -34,6 +34,8 @@ const PACK_UP_MIN = 30;
 const BACK_MIN = 45;
 /** Something with no end is happening for this long after it starts. The Today list uses the same quarter of an hour. */
 const NO_END_MIN = 15;
+/** And a class, a meeting or an appointment with no end for this long. */
+const SITTING_MIN = 60;
 /** A window longer than this is opening hours, not something he sits through, unless it is a class, a meeting or a call. */
 const LONG_MIN = 240;
 /** Time set aside for a report is kept without its end. No session is longer than this. */
@@ -122,7 +124,7 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   // A session for a report leaves the report's own deadline in charge of the panel.
   const held = items.filter((i) => i.kind === 'event' && !(i.booked && tag(i.card) === 'ASSIGNMENT') && !i.card.ready && isEasyToMiss(i.card)).map((i) => {
     const long = i.to !== null && i.to - i.at > LONG_MIN && !['CLASS', 'MEETING', 'CALL'].includes(tag(i.card));
-    return { ...i, ends: i.to !== null && !long, to: i.to === null || long ? i.at + NO_END_MIN : i.to };
+    return { ...i, ends: i.to !== null && !long, to: long ? i.at + NO_END_MIN : i.to ?? i.at + (sitsThrough(i.card) ? SITTING_MIN : NO_END_MIN) };
   });
   // The latest to begin. Of two at the same hour, the one he has to be at a place for: a payment can wait for an appointment.
   const on = held.filter((i) => i.at <= t && t < i.to).sort((a, b) => a.at - b.at || Number(!!placeOf(a.card)) - Number(!!placeOf(b.card))).pop();

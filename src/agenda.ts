@@ -70,6 +70,15 @@ const MOVED_MIN = 15;
 const leaves = (s: PlanSide | null | undefined): number[] =>
   [s?.leave, ...(Array.isArray(s?.options) ? s.options.flatMap((o) => [o?.start, o?.leave]) : [])].map(minutes).filter((m): m is number => m !== null);
 
+/** The end among a card's facts, "13:15 to 14:45", when it starts at the card's own hour. */
+function factEnd(card: Card, start: number): number | null {
+  for (const f of Array.isArray(card.keyFacts) ? card.keyFacts : []) {
+    const m = /(\d{1,2}:\d\d)\s*(?:to|-|–|~|〜)\s*(\d{1,2}:\d\d)/.exec(String(f?.value ?? ''));
+    if (m && minutes(m[1]) === start) return minutes(m[2]);
+  }
+  return null;
+}
+
 export function itemOf(card: Card): Item | null {
   const w = when(card.due);
   if (!w) return null;
@@ -92,7 +101,7 @@ export function itemOf(card: Card): Item | null {
     return { ...base, kind: 'trip', start, trip: { ...(arrive !== null ? { arrive } : {}), ...(backLeave !== null ? { backLeave } : {}), ...(backArrive !== null ? { backArrive } : {}) } };
   }
   if (w.min === null || base.until) return { ...base, kind: tag === 'HOLIDAY' || tag === 'INFO' ? 'notice' : 'any', start: null };
-  return { ...base, kind: 'event', end: after(w.min, minutes(windowEnd(card.dueEnd))) };
+  return { ...base, kind: 'event', end: after(w.min, minutes(windowEnd(card.dueEnd)) ?? factEnd(card, w.min)) };
 }
 
 /**
@@ -116,6 +125,10 @@ export const placeOf = (c: Card): string => {
   const p = (c.place ?? '').trim();
   return /^(anywhere|online)\b/i.test(p) || /^https?:/i.test(p) ? '' : p.toLowerCase();
 };
+const SITTING = /\b(class|lesson|lecture|seminar|meeting|appointment|haircut|dentist|check-?up|clase|cita)\b|授業|講義|ゼミ|面談|レッスン|歯科/i;
+const ABOUT_IT = /^(send|write|prepare|book|call|pay|confirm|reply|ask|check|submit|register|cancel|print|read|enviar|escribir|preparar|reservar|llamar|pagar)\b/i;
+/** He is in it for a while, whatever its tag: "Japanese lesson, Fri 10:30", and not "Prepare the lab meeting". */
+export const sitsThrough = (c: Card): boolean => APPOINTMENT.has(tagOf(c)) || (SITTING.test(c.title ?? '') && !ABOUT_IT.test((c.title ?? '').trim()));
 /** Two places are taken as the same when one names the other or both start with the same words before a comma, so a room is not another place. */
 function elsewhere(a: Card, b: Card): boolean {
   const x = placeOf(a); const y = placeOf(b);

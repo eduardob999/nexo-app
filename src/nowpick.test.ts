@@ -41,10 +41,18 @@ describe('nowAt', () => {
     expect(pick('15:26', lecture, talk)[1]).toBe('talk');
   });
   it('something with no end is on for a quarter of an hour', () => {
-    const talk = c('talk', { type: 'MEETING', due: on('15:00') });
-    expect(pick('15:05', talk)[3]).toBe('started 5 min ago');
-    expect(pick('15:00', talk)[3]).toBe('starting now');
-    expect(pick('15:15', talk, shop)[1]).toBe('shop');
+    const parcel = c('parcel', { due: on('15:00'), incoming: true });
+    expect(pick('15:05', parcel)[3]).toBe('started 5 min ago');
+    expect(pick('15:00', parcel)[3]).toBe('starting now');
+    expect(pick('15:15', parcel, shop)[1]).toBe('shop');
+  });
+  it('a class or a meeting with no end is on for an hour, and one whose facts give the end is on until then', () => {
+    const lesson = c('lesson', { title: 'Piano lesson, Thu 15:00', due: on('15:00'), incoming: true });
+    expect(pick('15:40', lesson, report)[3]).toBe('started 40 min ago');
+    expect(pick('16:00', lesson, report)[1]).toBe('report');
+    const known = { ...lesson, keyFacts: [{ label: 'Time', value: '15:00 to 16:30' }] };
+    expect(pick('16:10', known, report)[3]).toBe('until 16:30');
+    expect(pick('15:40', { ...lesson, title: 'Prepare the piano lesson' }, report)[1]).toBe('report');
   });
   it('does not treat opening hours as something he is in', () => {
     const office = c('office', { cal: 'yes', due: on('09:00'), dueEnd: '17:00' });
