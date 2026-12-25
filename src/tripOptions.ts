@@ -186,8 +186,14 @@ export interface RouteColumn { key: string; color: string; rows: OptionRow[]; fa
  */
 export function routeColumns(rows: OptionRow[]): RouteColumn[] {
   const cols = new Map<string, RouteColumn>();
+  const main = rows.find((r) => r.kind === 'pick');
+  const ends = (o: TrainOption | undefined) => { const t = (o?.steps ?? []).filter((s) => s.kind === 'train'); return [t[0]?.from ?? '', t[t.length - 1]?.to ?? '']; };
+  const [from, to] = ends(main);
   for (const r of rows) {
-    const key = routeKey(r);
+    // The same company to or from another station, nearer to the place, is another way to go: "Keihan, Kita".
+    const [a, b] = ends(r), base = routeKey(r);
+    const other = main && base === routeKey(main) ? (b && b !== to ? b : a && a !== from ? a : '') : '';
+    const key = other ? `${base}, ${other.replace(/[(（].*$/, '')}` : base;
     let c = cols.get(key);
     if (!c) {
       const firstTrain = (r.steps ?? []).find((s) => s.kind === 'train');

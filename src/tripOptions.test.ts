@@ -80,6 +80,11 @@ describe('other ways to go', () => {
     expect(at([train], '10:20')).toEqual([['Arrive', '10:20', 'Kita']]);
     expect(at([train, { kind: 'walk', start: '10:20', end: '10:35', min: 15, from: 'Kita', to: 'Hall', txt: 'Walk to Hall' }], '10:35')).toEqual([['Get off', '10:20', 'Kita'], ['Walk', '10:20', 'Walk to Hall'], ['Arrive', '10:35', 'Hall']]);
   });
+  it('files the same company to a nearer station on its own', () => {
+    const to = (x: string) => ({ steps: [{ kind: 'train' as const, line: '京阪本線', from: 'Aoi', to: x }] });
+    const cols = routeColumns(optionRows([o('10:40', { ...to('Kita(Aoi line)'), arrive: '11:00' }), o('10:40', { ...to('Minami'), pick: true }), o('10:50', to('Minami'))]));
+    expect(cols.map((c) => [c.key, c.rows.length])).toEqual([['Keihan', 2], ['Keihan, Kita', 1]]);
+  });
   it('keeps the planned route first and says who is paid', () => {
     const ride = (line: string) => ({ steps: [{ kind: 'train' as const, line }] });
     const cols = routeColumns(optionRows([o('10:40', ride('ＪＲ奈良線')), o('10:50', { ...ride('京阪本線'), pick: true })]));
