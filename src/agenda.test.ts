@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, buildAgenda, daysBetween, freeText, gapDates, itemOf, probe, weekOf, when, type DaySection, type GapSection } from './agenda';
+import { addDays, bookedOf, buildAgenda, daysBetween, freeText, gapDates, itemOf, probe, weekOf, when, type DaySection, type GapSection } from './agenda';
 import { agendaCards } from './preview/agendaFixture';
 import type { Card } from './types';
 
@@ -159,4 +159,19 @@ it('the reading line slides down over the last third of a screen and never other
   expect(probe(0, 200, 600)).toBe(0);
   expect(probe(200, 200, 600)).toBe(600);
   expect(probe(0, 0, 600)).toBe(0);
+});
+
+describe('time booked for a card due another day', () => {
+  const essay = c('Essay', jst('2026-12-28', '12:00'), { type: 'ASSIGNMENT', calEvent: [{ eventId: 'a', start: jst('2026-12-26', '10:00') }, { eventId: 'b', start: jst('2026-12-28', '12:00') }, { eventId: 'x', start: jst('2026-12-20', '10:00') }] as never });
+  it('shows on its own day, and the deadline stays on its day', () => {
+    const got = days(buildAgenda([essay], NOW)).map((d) => [d.day, d.timed.map((i) => [i.start, !!i.booked, i.kind])]);
+    expect(got).toEqual([['2026-12-24', []], ['2026-12-26', [[600, true, 'event']]], ['2026-12-28', [[720, false, 'due']]]]);
+    expect(buildAgenda([essay], NOW).overdue).toEqual([]);
+  });
+  it('leaves out news, trips and an event without an hour', () => {
+    const ev = [{ eventId: 'a', start: jst('2026-12-26', '10:00') }] as never;
+    expect(bookedOf(c('News', '2026-12-28', { type: 'INFO', calEvent: ev }))).toEqual([]);
+    expect(bookedOf(c('Go', jst('2026-12-28', '09:00'), { type: 'TRIP', calEvent: ev }))).toEqual([]);
+    expect(bookedOf(c('Pay', '2026-12-28', { calEvent: [{ eventId: 'a', start: jst('2026-12-26', '00:00') }, { eventId: 'b', start: '2026-12-27' }] as never }))).toEqual([]);
+  });
 });

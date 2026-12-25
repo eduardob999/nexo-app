@@ -1,3 +1,4 @@
+import { dayText } from './agenda';
 import type { ReactNode } from 'react';
 import { linesOf } from './tripOptions';
 import { buildStrip, jstDay, type Free, type TodayInfo } from './strip';
@@ -37,7 +38,7 @@ function Banner({ x }: { x: Free }) {
   return (
     <p className={`holiday ${conf ? 'conf' : ''}`}>
       {conf ? <>University break: <b>{x.name}</b>. No classes. Lab: confirm.</> : <>Holiday today: <b>{x.name}</b>. No lab.</>}
-      {x.end && x.end !== x.start ? ` Until ${x.end.slice(5)}.` : ''}
+      {x.end && x.end !== x.start ? ` Until ${dayText(x.end, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}.` : ''}
     </p>
   );
 }

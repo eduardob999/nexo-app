@@ -145,7 +145,7 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
       <span className="kicker">TONIGHT</span>
       <p className="wake-q">Bed by <b className="mono">{hhmm(plan.bedAt)}</b>, up at <b className="mono">{clock(plan.wakeAt.getHours() * 60 + plan.wakeAt.getMinutes())}</b>.
         <span className="mut">
-          {plan.first ? `First: ${clock(plan.first.at)} ${plan.first.title}${plan.first.place ? `, ${plan.first.place}` : ''}. ${s.lead} min ${WHY[plan.basis]}.` : 'Nothing timed tomorrow, so your usual time.'}
+          {plan.first ? `First: ${clock(plan.first.at)} ${plan.first.title}${plan.first.place ? `, ${plan.first.place}` : ''}. ${s.lead} min ${WHY[plan.basis]}.` : 'Nothing you have to be up for tomorrow, so your usual time.'}
         </span>
         <span className="mut">{plan.reason}</span>
       </p>

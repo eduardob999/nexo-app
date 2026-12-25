@@ -1,3 +1,4 @@
+import { eventStarts } from './alarm';
 import { isHis } from './nexo';
 import { effective } from './tripOptions';
 import { isTrip } from './trips';
@@ -55,6 +56,8 @@ export interface Item {
   /** The leave time in the plan when the card has since moved to another hour: the plan is for that one, not for `start`. */
   planned?: number;
   trip?: { arrive?: number; backLeave?: number; backArrive?: number };
+  /** Time set aside on the calendar for a card that is due on another day: a session for a report, the evening a card is about. */
+  booked?: true;
   /** One line when it collides with something else that day, from what the cards say. */
   clash?: string;
 }
@@ -92,6 +95,22 @@ export function itemOf(card: Card): Item | null {
   return { ...base, kind: 'event', end: after(w.min, minutes(windowEnd(card.dueEnd))) };
 }
 
+/**
+ * The times on his calendar that a card holds besides its own. A card due on the 28th with a session on the 26th was only ever
+ * shown on the 28th. News, holidays and trips are left out, and so is midnight, which is how an event without an hour is kept.
+ */
+export function bookedOf(card: Card): Item[] {
+  if (isTrip(card) || ['INFO', 'HOLIDAY'].includes(tagOf(card))) return [];
+  const own = when(card.due)?.day;
+  if (!own) return [];
+  const out = new Map<string, Item>();
+  for (const s of eventStarts(card)) {
+    const w = when(s);
+    if (w && w.min && w.day !== own) out.set(`${w.day} ${w.min}`, { card, kind: 'event', day: w.day, start: w.min, end: null, booked: true });
+  }
+  return [...out.values()];
+}
+
 /** A place he has to be at. "Anywhere", "Online" and "Online (Zoom)" are not. */
 export const placeOf = (c: Card): string => {
   const p = (c.place ?? '').trim();
@@ -112,7 +131,7 @@ const TIGHT_MIN = 30;
 
 /** What an item collides with, given the ones before it that day. Only stated times and places count. */
 function clashOf(b: Item, before: Item[]): string | undefined {
-  if (b.start === null || (b.kind !== 'trip' && b.kind !== 'event')) return undefined;
+  if (b.booked || b.start === null || (b.kind !== 'trip' && b.kind !== 'event')) return undefined;
   const fixed = b.kind === 'trip' || holds(b);
   if (!fixed && !placeOf(b.card)) return undefined;
   let tight: string | undefined;
@@ -168,17 +187,24 @@ export function buildAgenda(cards: Card[], now: Date, pick?: string | null): Age
   const marks: Agenda['marks'] = new Map();
   const byDay = new Map<string, Item[]>();
   const long: Item[] = [];
+  const put = (day: string, i: Item) => { byDay.set(day, [...(byDay.get(day) ?? []), i]); };
   for (const card of cards) {
     if (card.status === 'done' || card.deleted || !(isHis(card) || isTrip(card))) continue;
     const i = itemOf(card);
     if (!i) { undated.push(card); continue; }
+    for (const b of bookedOf(card)) {
+      if (b.day < today) continue;
+      const n = marks.get(b.day) ?? { n: 0, due: false };
+      marks.set(b.day, { ...n, n: n.n + 1 });
+      put(b.day, b);
+    }
     const m = marks.get(i.day) ?? { n: 0, due: false };
     marks.set(i.day, { n: m.n + 1, due: m.due || i.kind === 'due' });
     if (i.until) long.push(i);
     // A break under way belongs to today, not to the past.
     const day = i.day < today && i.until && i.until >= today ? today : i.day;
     if (day < today) { (['INFO', 'HOLIDAY'].includes(tagOf(card)) ? passed : overdue).push(i); continue; }
-    byDay.set(day, [...(byDay.get(day) ?? []), i]);
+    put(day, i);
   }
   const past = (a: Item, b: Item) => (a.day < b.day ? -1 : a.day > b.day ? 1 : order(a, b));
   overdue.sort(past);

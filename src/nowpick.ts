@@ -1,4 +1,4 @@
-import { daysBetween, dayText, hm, itemOf, nowIn, placeOf, type Item } from './agenda';
+import { bookedOf, daysBetween, dayText, hm, itemOf, nowIn, placeOf, type Item } from './agenda';
 import { assignmentHeat, type AssignmentHeat } from './assignment';
 import { isTrip } from './trips';
 import { firstRide } from './tripOptions';
@@ -91,9 +91,11 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   const { day: today, min: t } = nowIn(now);
   const items = board.flatMap((c): (Item & { at: number; to: number | null })[] => {
     const i = itemOf(c);
-    if (!i || i.start === null || isNews(c)) return [];
-    const d = daysBetween(today, i.day) * DAY;
-    return [{ ...i, at: d + i.start, to: i.end === null ? null : d + i.end }];
+    if (!i || isNews(c)) return [];
+    return [i, ...bookedOf(c)].flatMap((x) => {
+      const d = daysBetween(today, x.day) * DAY;
+      return x.start === null ? [] : [{ ...x, at: d + x.start, to: x.end === null ? null : d + x.end }];
+    });
   }).sort((a, b) => a.at - b.at);
 
   const at = (m: number): string => {
@@ -112,7 +114,8 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
     .sort((a, b) => a.p.mins - b.p.mins);
   const go = trips[0];
 
-  const held = items.filter((i) => i.kind === 'event' && !i.card.ready && isEasyToMiss(i.card)).map((i) => {
+  // A session for a report leaves the report's own deadline in charge of the panel.
+  const held = items.filter((i) => i.kind === 'event' && !(i.booked && tag(i.card) === 'ASSIGNMENT') && !i.card.ready && isEasyToMiss(i.card)).map((i) => {
     const long = i.to !== null && i.to - i.at > LONG_MIN && !['CLASS', 'MEETING', 'CALL'].includes(tag(i.card));
     return { ...i, ends: i.to !== null && !long, to: i.to === null || long ? i.at + NO_END_MIN : i.to };
   });
@@ -150,7 +153,7 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   if (late) return pick('overdue', late, 'Urgent and overdue', '');
 
   const n = items.find((i) => i.at > t && i.at < DAY);
-  if (n) return pick('next', n.card, n.kind === 'trip' ? 'Trip today' : 'Next', n.kind === 'trip' ? `${(() => { const ride = firstRide(n.card.plan?.out); return ride ? `${ride.word} departs` : 'Leave'; })()} in ${span(n.at - t)}` : n.at - t < 30 ? `in ${span(n.at - t)}` : `${span(n.at - t)} free`, n.at);
+  if (n) return pick('next', n.card, n.kind === 'trip' ? 'Trip today' : n.booked && tag(n.card) === 'ASSIGNMENT' ? `Work on it at ${hm(n.at)}` : 'Next', n.kind === 'trip' ? `${(() => { const ride = firstRide(n.card.plan?.out); return ride ? `${ride.word} departs` : 'Leave'; })()} in ${span(n.at - t)}` : n.at - t < 30 ? `in ${span(n.at - t)}` : `${span(n.at - t)} free`, n.at);
   const todo = queue.find((c) => !isNews(c) && !isTrip(c) && ['qa', 'urgent', 'overdue', 'today'].includes(bandOf(c, now)));
   if (todo) return pick('todo', todo, 'First on the list', 'no set times left');
   return pick('clear', undefined, 'Now', '');

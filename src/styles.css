@@ -1541,3 +1541,6 @@ a.icon-btn { color: inherit; text-decoration: none; }
 /* A trip from an earlier day, still open. */
 .trip-alarm.ta-over { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 10px 14px; } .ta-over .chip-btn { color: var(--ink); min-height: 44px; }
 .trip-alarm.ta-over .ta-title { font-size: 16px; } .ta-over .ta-title a { margin-block: 0 -4px; }
+
+/* Time set aside for a card that is due another day: a mark, not a button. */
+.ag-booked .ring { width: 12px; height: 12px; margin: 8px; background: none; border-style: dashed; }

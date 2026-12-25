@@ -158,3 +158,17 @@ describe('two things at the same hour', () => {
     }
   });
 });
+
+describe('time booked for a card due another day', () => {
+  const ev = [{ eventId: 'a', start: on('10:00') }] as never;
+  it('is what comes next, and a task is shown when its hour comes', () => {
+    const dinner = c('dinner', { due: on('20:00', '2026-11-04'), calEvent: ev });
+    expect(pick('09:30', dinner)[1]).toBe('dinner');
+    expect(pick('09:30', dinner)[2]).toBe('Starts soon');
+  });
+  it('does not take the panel from the deadline it is for', () => {
+    const essay = c('essay', { type: 'ASSIGNMENT', due: on('12:00', '2026-11-07'), calEvent: ev });
+    expect(pick('09:30', essay).slice(0, 3)).toEqual(['next', 'essay', 'Work on it at 10:00']);
+    expect(pick('08:00', report, essay)[4]).toBe('essay');
+  });
+});

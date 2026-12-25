@@ -71,6 +71,17 @@ const Row = memo(function Row({ item, now, lead = true, dated = false, draft, on
   const tags = cardTags(card).filter((t) => t !== 'TASK' && !(t === 'TRIP' && trip));   // "leave" in front of the time says it already
   const way = trip ? [trip.arrive !== undefined ? `arrive ${hm(trip.arrive)}` : '', trip.backLeave !== undefined ? `back ${hm(trip.backLeave)}${trip.backArrive !== undefined ? ` to ${hm(trip.backArrive)}` : ''}` : ''].filter(Boolean).join(', ') : '';
   const old = item.planned !== undefined ? `plan was to leave ${hm(item.planned)}` : '';
+  // Finishing a session does not finish the report, so a booked time has nothing to tick or swipe.
+  if (item.booked) return (
+    <li className="row ag-row ag-booked">
+      <When item={item} lead={lead} dated={dated} />
+      <span className="ring" aria-hidden="true" />
+      <a className="row-main link" href={`#/card/${card.id}`}>
+        <span className="row-title">{title}</span>
+        <span className="ag-meta"><span>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? 'Time to work on it' : 'On your calendar'}</span></span>
+      </a>
+    </li>
+  );
   return (
     <li {...swipe} data-card={card.id} className={`row swipes ag-row band-${bandOf(card, now)}${ringClass(card)}${heat ? ` ag-due heat-${heat.level}` : ''}`}>
       <SwipeHints />
@@ -110,7 +121,7 @@ function Rows({ items, dated, nowAt, now, withDraft, onDone, onLater }: ListProp
     <ul className="rows panel-flat ag-rows">
       {items.map((i, k) => [
         k === line && k > 0 && nowAt !== undefined ? <li key="now" className="ag-now"><span>Now {hm(nowAt)}</span></li> : null,
-        <Row key={i.card.id} item={i} now={now} dated={!!dated} lead={k === 0 || items[k - 1]?.kind !== i.kind} draft={withDraft.has(i.card.id)} onDone={onDone} onLater={onLater} />,
+        <Row key={i.booked ? `${i.card.id}-${i.start}` : i.card.id} item={i} now={now} dated={!!dated} lead={k === 0 || items[k - 1]?.kind !== i.kind} draft={withDraft.has(i.card.id)} onDone={onDone} onLater={onLater} />,
       ])}
     </ul>
   );
