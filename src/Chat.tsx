@@ -4,7 +4,7 @@ import { CHAT_SUGGESTIONS, chatNote, chatState, filesFit, outgoing, type ChatFil
 import { makeThumb } from './drive';
 import { Linkified } from './Linkified';
 import { usePersisted } from './persist';
-import { stamp } from './Thread';
+import { stamp } from './stamp';
 
 interface Props {
   /** What waits for him in the Web tab, shown over the message box. */
