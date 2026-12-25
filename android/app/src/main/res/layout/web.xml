@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/page">
+<LinearLayout android:id="@+id/screen" android:focusableInTouchMode="true" android:descendantFocusability="beforeDescendants" android:defaultFocusHighlightEnabled="false" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:paddingVertical="4dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:gravity="center_vertical" android:background="@drawable/pill">
+            <TextView android:id="@+id/unsafe" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="16dp" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:textColor="@color/soft" android:text="@string/web_unsafe" android:visibility="gone"/>
+            <EditText android:id="@+id/address" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:paddingHorizontal="16dp" android:background="@null" android:gravity="center_vertical" android:hint="@string/web_hint" android:imeOptions="actionGo|flagNoExtractUi|flagNoPersonalizedLearning" android:inputType="textUri" android:maxLines="1" android:selectAllOnFocus="true" android:textColor="@color/ink" android:textColorHint="@color/soft" android:textSize="16sp" android:importantForAutofill="no"/>
+            <ImageView android:id="@+id/reload" android:layout_width="48dp" android:layout_height="48dp" android:scaleType="center" android:src="@drawable/web_reload" android:contentDescription="@string/web_reload" android:background="?android:attr/selectableItemBackgroundBorderless"/>
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <FrameLayout android:id="@+id/page" android:focusableInTouchMode="true" android:defaultFocusHighlightEnabled="false" android:descendantFocusability="afterDescendants" android:layout_width="match_parent" android:layout_height="match_parent"/>
+        <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="32dp" android:textSize="16sp" android:textColor="@color/soft" android:text="@string/web_empty" android:visibility="gone"/>
+        <LinearLayout android:id="@+id/failed" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="32dp" android:background="@color/page" android:clickable="true" android:visibility="gone">
+            <TextView android:id="@+id/failedText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:textSize="16sp" android:textColor="@color/ink"/>
+            <TextView android:id="@+id/again" style="@style/Pill.Main" android:layout_width="wrap_content" android:layout_marginTop="20dp" android:paddingHorizontal="28dp" android:text="@string/web_again"/>
+        </LinearLayout>
+        <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp" android:max="100" android:progressDrawable="@drawable/web_line" android:visibility="gone"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:padding="8dp" android:clipToPadding="false">
+            <LinearLayout android:id="@+id/note" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:minHeight="52dp" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="4dp" android:elevation="6dp" android:background="@drawable/web_note" android:visibility="gone">
+                <TextView android:id="@+id/noteText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingVertical="8dp" android:textSize="15sp" android:textColor="@color/page" android:accessibilityLiveRegion="polite"/>
+                <TextView android:id="@+id/noteDo" android:layout_width="wrap_content" android:layout_height="48dp" android:gravity="center" android:paddingHorizontal="14dp" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:textColor="@color/web_act" android:background="?android:attr/selectableItemBackgroundBorderless"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/nexo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:minHeight="52dp" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="4dp" android:elevation="6dp" android:background="@drawable/web_note" android:visibility="gone">
+                <TextView android:id="@+id/nexoText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingVertical="8dp" android:textSize="15sp" android:textColor="@color/page" android:accessibilityLiveRegion="polite"/>
+                <TextView android:id="@+id/nexoDo" android:layout_width="wrap_content" android:layout_height="48dp" android:gravity="center" android:paddingHorizontal="14dp" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:textColor="@color/web_act" android:background="?android:attr/selectableItemBackgroundBorderless"/>
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+    <LinearLayout android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="48dp" android:background="@color/page">
+        <ImageView android:id="@+id/back" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:scaleType="center" android:src="@drawable/web_back" android:contentDescription="@string/web_back" android:background="?android:attr/selectableItemBackgroundBorderless"/>
+        <ImageView android:id="@+id/forward" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:scaleType="center" android:src="@drawable/web_forward" android:contentDescription="@string/web_forward" android:background="?android:attr/selectableItemBackgroundBorderless"/>
+        <FrameLayout android:id="@+id/tabs" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:contentDescription="@string/web_tabs" android:background="?android:attr/selectableItemBackgroundBorderless"><TextView android:id="@+id/count" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="center" android:gravity="center" android:textSize="12sp" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:textColor="@color/ink" android:background="@drawable/web_count" android:importantForAccessibility="no"/></FrameLayout>
+        <ImageView android:id="@+id/more" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:scaleType="center" android:src="@drawable/web_more" android:contentDescription="@string/web_more" android:background="?android:attr/selectableItemBackgroundBorderless"/>
+    </LinearLayout>
+</LinearLayout>
+<FrameLayout android:id="@+id/sheet" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/shade" android:clickable="true" android:visibility="gone">
+    <LinearLayout android:id="@+id/sheetBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:layout_marginTop="64dp" android:orientation="vertical" android:clickable="true" android:background="@drawable/sheet">
+        <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"><LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="12dp"/></ScrollView>
+        <TextView android:id="@+id/newTab" style="@style/Pill.Main" android:layout_width="match_parent" android:layout_margin="16dp" android:text="@string/web_new"/>
+    </LinearLayout>
+</FrameLayout>
+</FrameLayout>

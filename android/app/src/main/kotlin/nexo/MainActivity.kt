@@ -36,6 +36,7 @@ class MainActivity : Activity() {
             if (asked) startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
             asked = true
         }
+        step(R.id.web, R.string.step_web) { startActivity(Intent(this, WebActivity::class.java)) }
         step(R.id.side, R.string.step_side) { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
         step(R.id.addTimer, R.string.step_timer) { pin(TimerWidget::class.java) }
         step(R.id.addNext, R.string.step_next) { pin(NextWidget::class.java) }
@@ -65,6 +66,7 @@ class MainActivity : Activity() {
         state(R.id.addNext, has(NextWidget::class.java), R.string.add)
         state(R.id.addButtons, has(ButtonsWidget::class.java), R.string.add)
         findViewById<View>(R.id.alarm).findViewById<TextView>(R.id.state).run { setText(R.string.try_it); setTextColor(getColor(R.color.accent)) }
+        findViewById<View>(R.id.web).findViewById<TextView>(R.id.state).run { setText(R.string.open); setTextColor(getColor(R.color.accent)) }
         findViewById<TextView>(R.id.error).run { text = error; visibility = if (error == null) View.GONE else View.VISIBLE }
         findViewById<View>(R.id.out).visibility = if (Store.uid == null) View.GONE else View.VISIBLE
     }
