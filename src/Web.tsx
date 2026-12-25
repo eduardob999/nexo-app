@@ -12,6 +12,7 @@ import { SendFile, TakeFile } from './WebFiles';
 import { keyMove, Typed } from './webkeys';
 import { KeepLogin, Suggest, Under, type Typed as TypedLogin } from './WebExtras';
 import { canKeep, pick } from './webkept';
+import { onAndroid, phoneBrowser } from './phoneweb';
 import { ConfirmButton } from './ConfirmButton';
 import { fit, FULL, hostOf, ownAt, overField, ringAt, pan, Scroller, showField, thin, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
 import { Line } from './webdirect';
@@ -555,6 +556,7 @@ function Tabs({ meta, send, onClose }: { meta: WebMeta; send: ViewProps['send'];
         <button type="button" className="chip-btn" onClick={() => act({ t: 'desktop', on: !meta.desktop })}>{meta.desktop ? 'Phone page' : 'Computer page'}</button>
         {meta.start ? null : <button type="button" className="chip-btn" onClick={() => act(meta.pinned ? { t: 'unpin' } : { t: 'pin' })}>{meta.pinned ? 'Remove from start page' : 'Add to start page'}</button>}
       </div>
+      {onAndroid() ? <a className="chip-btn web-phone" href={phoneBrowser(meta.tabs.find((t) => t.id === meta.tab)?.url)} onClick={onClose}>Open in the phone browser</a> : null}
       <Signed sites={meta.sites} send={send} />
     </section>
   );
