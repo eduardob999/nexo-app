@@ -311,6 +311,8 @@ export function planSleep({ recs, cards, now, prefs }: PlanInput): SleepPlan {
   const ref = parseKey(forNight);
   ref.setHours(12);
   const s = suggestWake(cards.filter(pullsWake), ref, effective);
+  // A trip at 15:00 is first, and still leaves the morning as it is: only a wake-up before his usual one makes tomorrow early.
+  const early = s.basis !== 'usual' && s.minutes < effective.usual;
   const wakeMin = Math.floor(s.minutes / 5) * 5;
   const wakeAt = new Date(wakeDay.getFullYear(), wakeDay.getMonth(), wakeDay.getDate(), 0, wakeMin);
   // Bedtime: what he really does less one small step, earlier only when tomorrow starts early and then by an hour at most. Without
@@ -322,7 +324,7 @@ export function planSleep({ recs, cards, now, prefs }: PlanInput): SleepPlan {
     const stepped = new Date(usualBed.getTime() - STEP_MIN * 60_000);
     const floor = new Date(usualBed.getTime() - MAX_EARLIER_BED_MIN * 60_000);
     // an ordinary morning: one step from what he does; an early start: earlier to fit the need, an hour at most
-    return s.basis === 'usual' ? stepped : new Date(Math.min(stepped.getTime(), Math.max(fromNeed.getTime(), floor.getTime())));
+    return !early ? stepped : new Date(Math.min(stepped.getTime(), Math.max(fromNeed.getTime(), floor.getTime())));
   })();
   bedAt.setMinutes(Math.floor(bedAt.getMinutes() / 5) * 5, 0, 0);
   // His limit: in bed by 23:00 at the latest, however late the morning starts.
@@ -335,12 +337,12 @@ export function planSleep({ recs, cards, now, prefs }: PlanInput): SleepPlan {
 
   const confidence: Confidence = need.n < 3 ? 'low' : need.n < 8 ? 'medium' : 'high';
   let reason = usual !== null && realBed !== null
-    ? `You usually lie down at ${clockOf(realBed + 720)} and get up at ${clockOf(usual)}. ${s.basis === 'usual' ? `Tonight aims ${STEP_MIN} min earlier than that${realBed + 720 > 23 * 60 + STEP_MIN ? ', one step toward 23:00' : ''}.` : 'Tomorrow starts early, so bed is earlier than usual, by an hour at most.'}`
+    ? `You usually lie down at ${clockOf(realBed + 720)} and get up at ${clockOf(usual)}. ${!early ? `Tonight aims ${STEP_MIN} min earlier than that${realBed + 720 > 23 * 60 + STEP_MIN ? ', one step toward 23:00' : ''}.` : 'Tomorrow starts early, so bed is earlier than usual, by an hour at most.'}`
     : need.n >= 3
       ? `Based on ${need.n} nights, you feel best at about ${fmtHours(need.hours)}.`
       : `Starting from ${fmtHours(need.hours)} until a few more nights are recorded.`;
   // catch-up time only shapes a bedtime worked back from the need, so it is only mentioned then
-  if (payback > 0 && (realBed === null || s.basis !== 'usual')) reason += ` Adding ${payback} min to catch up.`;
+  if (payback > 0 && (realBed === null || early)) reason += ` Adding ${payback} min to catch up.`;
 
   return {
     forNight, wakeAt, bedAt, windDownAt,

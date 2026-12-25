@@ -145,6 +145,18 @@ describe('planSleep', () => {
     expect(p.confidence).toBe('low');
     expect(p.reason).toContain('Starting from 7 h 30');
   });
+  it('an afternoon trip does not move bedtime, a morning one does', () => {
+    const evening = new Date(2026, 10, 5, 20, 0);
+    const recs = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04'].map((n) => rec(n, 8));
+    const trip = (t: string) => ({ id: 't', status: 'open', for: 'you', type: 'TRIP', title: 'Trip', place: 'Aoi House, Minato', due: `2026-11-06T${t}:00+09:00` }) as Card;
+    const go = (cards: Card[]) => planSleep({ recs, cards, now: evening, prefs: DEFAULT_PREFS });
+    const free = go([]);
+    expect(go([trip('15:00')]).bedAt).toEqual(free.bedAt);
+    expect(go([trip('15:00')]).reason).not.toMatch(/starts early/);
+    expect(go([trip('05:30')]).bedAt.getTime()).toBeLessThan(free.bedAt.getTime());
+    expect(go([trip('05:30')]).reason).toMatch(/starts early/);
+  });
+
   it('wakes for the first timed event with the learned lead', () => {
     const p = planSleep({ recs: [], cards: [card({ due: '2026-11-06T09:00', place: 'North campus' })], now, prefs: DEFAULT_PREFS });
     expect(p.wakeAt).toEqual(L(2026, 11, 6, 7, 30));
