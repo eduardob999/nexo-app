@@ -66,8 +66,9 @@ function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): Co
     } catch (e) {
       let tried = true;
       try { tried = sessionStorage.getItem('nexo:chunk-reload') === '1'; sessionStorage.setItem('nexo:chunk-reload', '1'); } catch { /* ignore */ }
-      if (!tried && navigator.onLine) window.location.reload();
-      throw e;
+      if (tried || !navigator.onLine) throw e;
+      window.location.reload();
+      return new Promise<never>(() => {});   // the page is on its way out, so no crash screen in between
     }
   });
 }
