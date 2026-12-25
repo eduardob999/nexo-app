@@ -10,7 +10,7 @@ describe('what is said and never typed', () => {
     expect(read('Quarter to nine tomorrow, take the shuttle.')).toEqual(['Take the shuttle', '2026-12-26', '08:45', null]);
     expect(read('Recuérdame mañana a las cinco y media comprar leche.')).toEqual(['Comprar leche', '2026-12-26', '17:30', null]);
     expect(read('Next Friday from three to five, meeting with the office.')).toEqual(['Meeting with the office', '2027-01-01', '15:00', '17:00']);
-    expect(read('Dinner tomorrow evening at eight with Carla.')).toEqual(['Dinner with Carla', '2026-12-26', '20:00', null]);
+    expect(read('Dinner tomorrow evening at eight with Marta.')).toEqual(['Dinner with Marta', '2026-12-26', '20:00', null]);
   });
   it('reads a time from now', () => {
     expect(read('Remind me in two hours to take the bread out.')).toEqual(['Take the bread out', '2026-12-25', '07:45', null]);
