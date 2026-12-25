@@ -23,8 +23,12 @@ export interface Progress {
   /** Day to answers and lessons finished that day. */
   days: Record<string, { n: number; l: number }>;
   last: number | null;
+  /** The diagnosis, by lesson id: 1 he knew it and it is not taught, 0 a gap. */
+  diag: Record<string, number>;
+  /** He put the diagnosis off. It stays one tap away. */
+  skip: boolean;
 }
-export const EMPTY: Progress = { v: 1, done: {}, at: {}, recall: {}, days: {}, last: null };
+export const EMPTY: Progress = { v: 1, done: {}, at: {}, recall: {}, days: {}, last: null, diag: {}, skip: false };
 
 /** Days until a question comes back, by how many times in a row it was known. */
 export const GAPS = [1, 3, 7, 16, 35, 80] as const;
@@ -61,10 +65,10 @@ const isDay = (x: unknown): x is { n: number; l: number } => { const m = rec(x);
 
 export function toProgress(raw: unknown): Progress {
   const o = rec(raw);
-  return { v: 1, done: pick(o.done, num), at: pick(o.at, num), recall: pick(o.recall, isMark), days: pick(o.days, isDay), last: num(o.last) ? o.last : null };
+  return { v: 1, done: pick(o.done, num), at: pick(o.at, num), recall: pick(o.recall, isMark), days: pick(o.days, isDay), last: num(o.last) ? o.last : null, diag: pick(o.diag, num), skip: o.skip === true };
 }
 
-export interface Changes { done: Record<string, number>; at: Record<string, number>; recall: Record<string, Mark>; days: Record<string, { n: number; l: number }>; last: number | null }
+export interface Changes { done: Record<string, number>; at: Record<string, number>; recall: Record<string, Mark>; days: Record<string, { n: number; l: number }>; last: number | null; diag: Record<string, number>; skip?: boolean }
 const changed = <T,>(a: Record<string, T>, b: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(b).filter(([k, v]) => a[k] !== v));
 
 /**
@@ -73,10 +77,44 @@ const changed = <T,>(a: Record<string, T>, b: Record<string, T>): Record<string,
  */
 export function changes(from: Progress, to: Progress): Changes {
   const days = Object.entries(changed(from.days, to.days)).map(([k, d]) => [k, { n: d.n - (from.days[k]?.n ?? 0), l: d.l - (from.days[k]?.l ?? 0) }] as const);
-  return { done: changed(from.done, to.done), at: changed(from.at, to.at), recall: changed(from.recall, to.recall), days: Object.fromEntries(days), last: to.last };
+  return { done: changed(from.done, to.done), at: changed(from.at, to.at), recall: changed(from.recall, to.recall), days: Object.fromEntries(days), last: to.last, diag: changed(from.diag, to.diag), ...(from.skip === to.skip ? {} : { skip: to.skip }) };
 }
 
-export const nextLesson = (ls: readonly CourseLesson[], p: Progress): CourseLesson | undefined => ls.find((l) => !p.done[l.id]);
+/** Not read, and he did not show he knows it. */
+export const nextLesson = (ls: readonly CourseLesson[], p: Progress): CourseLesson | undefined => ls.find((l) => !p.done[l.id] && !isKnown(p, l.id));
+export const isKnown = (p: Progress, lesson: string): boolean => p.diag[lesson] === 1;
+
+/** The one question that stands for a lesson in the diagnosis. */
+export function probe(l: CourseLesson): Recall | undefined {
+  if (l.recall[0]) return l.recall[0];
+  const i = l.steps.findIndex((s) => s.kind === 'ask');
+  const s = l.steps[i];
+  return s?.kind === 'ask' ? { id: `${l.id}-s${i}`, q: s.q, a: s.a } : undefined;
+}
+
+export interface Diagnosis { total: number; answered: number; known: number; /** The next lesson to ask about, in course order. */ next: CourseLesson | undefined }
+/** Every lesson he has not already read, resumed where it stopped. */
+export function diagnosis(ls: readonly CourseLesson[], p: Progress): Diagnosis {
+  const all = ls.filter((l) => probe(l) && (p.diag[l.id] != null || !p.done[l.id]));
+  const left = all.filter((l) => p.diag[l.id] == null);
+  return { total: all.length, answered: all.length - left.length, known: all.filter((l) => isKnown(p, l.id)).length, next: left[0] };
+}
+
+/** It opens the course until it is finished or he skips it. */
+export const offersDiagnosis = (ls: readonly CourseLesson[], p: Progress): boolean => !p.skip && !!diagnosis(ls, p).next;
+
+export const skipDiagnosis = (p: Progress): Progress => ({ ...p, skip: true });
+
+/**
+ * One answer of the diagnosis. Known: the lesson is not taught, and its questions still come back now and then, the ones not
+ * asked here sooner, so a lucky answer is caught. Not known: it stays a lesson to study.
+ */
+export function diagnose(p: Progress, l: CourseLesson, knew: boolean, now: number): Progress {
+  const recall = { ...p.recall };
+  const asked = probe(l)?.id;
+  if (knew) for (const r of l.recall) { const b = r.id === asked ? 2 : 1; recall[r.id] ??= { b, d: inDays(now, GAPS[b]), n: r.id === asked ? 1 : 0, m: 0 }; }
+  return { ...p, diag: { ...p.diag, [l.id]: knew ? 1 : 0 }, recall, ...counted(p, now, 1, 0) };
+}
 
 /** Where a lesson opens: the step he left, unless it was finished or the lesson got shorter. */
 export const stepAt = (l: CourseLesson, p: Progress): number => { const i = p.at[l.id] ?? 0; return i > 0 && i < l.steps.length ? Math.floor(i) : 0; };
@@ -96,18 +134,19 @@ export function finish(p: Progress, l: CourseLesson, now: number): Progress {
   return { ...p, done: { ...p.done, [l.id]: p.done[l.id] ?? now }, at: { ...p.at, [l.id]: 0 }, recall, ...counted(p, now, 0, 1) };
 }
 
-/** Known moves it one gap further; not known starts it over tomorrow. */
-export function answer(p: Progress, id: string, knew: boolean, now: number): Progress {
+/** Known moves it one gap further; not known starts it over tomorrow, and a lesson passed in the diagnosis is taught after all. */
+export function answer(p: Progress, id: string, knew: boolean, now: number, lesson?: string): Progress {
   const m = p.recall[id] ?? { b: 0, d: '', n: 0, m: 0 };
   const b = knew ? Math.min(m.b + 1, GAPS.length - 1) : 0;
-  return { ...p, recall: { ...p.recall, [id]: { b, d: inDays(now, GAPS[b] as number), n: m.n + 1, m: m.m + (knew ? 0 : 1) } }, ...counted(p, now, 1, 0) };
+  const diag = !knew && lesson && isKnown(p, lesson) ? { ...p.diag, [lesson]: 0 } : p.diag;
+  return { ...p, diag, recall: { ...p.recall, [id]: { b, d: inDays(now, GAPS[b] as number), n: m.n + 1, m: m.m + (knew ? 0 : 1) } }, ...counted(p, now, 1, 0) };
 }
 
-export interface Due extends Recall { lesson: string }
+export interface Due extends Recall { lesson: string; of: string }
 /** Questions due by today, the longest overdue first. One whose lesson changed or went away is not asked. */
 export function dueNow(ls: readonly CourseLesson[], p: Progress, now: number): Due[] {
   const today = tokyoDay(now);
-  return ls.flatMap((l) => l.recall.flatMap((r): (Due & { d: string })[] => { const m = p.recall[r.id]; return m && m.d <= today ? [{ ...r, lesson: l.title, d: m.d }] : []; }))
+  return ls.flatMap((l) => l.recall.flatMap((r): (Due & { d: string })[] => { const m = p.recall[r.id]; return m && m.d <= today ? [{ ...r, lesson: l.title, of: l.id, d: m.d }] : []; }))
     .sort((a, b) => a.d.localeCompare(b.d)).map(({ d: _d, ...r }) => r);
 }
 
@@ -136,10 +175,11 @@ export function courseSummary(ls: readonly CourseLesson[], p: Progress, now: num
   const soon = [1, 2].map((i) => ({ day: inDays(now, i), i })).map(({ day }) => ({ at: Date.parse(`${day}T00:00:00+09:00`), n: marks.filter((d) => d === day).length })).filter((b) => b.n);
   const today = p.days[tokyoDay(now)];
   const acted = !!today && today.l + today.n > 0;
+  const check = offersDiagnosis(ls, p) ? diagnosis(ls, p) : null;
   return {
     v: 1, app: 'course', updatedAt: now, appVersion: 'nexo', dueNow: due, dueSchedule: soon, newToday: next && !today?.l ? 1 : 0, doneToday: today?.n ?? 0,
     streakDays: streak(p, now), lastAnswerAt: p.last,
-    headline: (next ? `Lesson ${ls.indexOf(next) + 1} of ${ls.length} · ${next.minutes} min` : 'All lessons done').slice(0, 80),
+    headline: (check ? `Diagnosis · ${check.answered} of ${check.total}` : next ? `Lesson ${ls.indexOf(next) + 1} of ${ls.length} · ${next.minutes} min` : 'All lessons done').slice(0, 80),
     primary: { label: 'Open', href: COURSE_HREF }, links: [],
     todayTarget: next || due || acted ? 1 : 0, todayDone: today && (today.l > 0 || (today.n > 0 && due === 0)) ? 1 : 0,
   };

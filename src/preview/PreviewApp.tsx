@@ -55,6 +55,8 @@ import type { TodayInfo } from '../strip';
 import { StudyPage } from '../eco/StudyPage';
 import { CourseView } from '../modules/course/View';
 import { COURSE_FIXTURE, courseProgressFixture } from '../modules/course/fixture';
+import { PaperAnswer, type PaperIO } from '../modules/course/Paper';
+import type { Paper } from '../modules/course/View';
 import { studyPageFixture } from './studyFixture';
 import { setEcoSource, type EcoDocs } from '../eco/useEco';
 import { ECO_ORIGIN, type EcoSummary } from '../eco/contract';
@@ -221,11 +223,21 @@ function ClipListPreview() {
     onBring={(c, n, got) => { log([c.id, n, got]); setCs((all) => all.map((x) => (x.id === c.id ? { ...x, bring: (x.bring ?? []).map((b, i) => (i === n ? { ...b, got } : b)) } : x))); }} /><TabBar current="today" draftCount={0} /></>);
 }
 
+/** A photo of an answer that is never sent anywhere: `paper-ready`, `paper-error` and `paper-requested` show what came back. */
+function coursePaper(state: string): Paper {
+  const thumb = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#f6f3ea"/><text x="20" y="90" font-size="20" font-family="cursive" fill="#223">yeast eats sugar, gives CO2</text></svg>')}`;
+  const check = state === 'ready' ? { status: 'ready' as const, verdict: 'partial' as const, read: 'yeast eats sugar, gives CO2', note: 'It does not say that warmth speeds the yeast up.' }
+    : state === 'error' ? { status: 'error' as const, message: 'The checker could not run just now.' } : { status: 'requested' as const };
+  const io: PaperIO = { watch: (_q, _s, on) => { on(state ? { id: 'x', at: Date.now(), thumb, check } : null); return () => {}; }, send: async () => false };
+  return (q, o) => <PaperAnswer key={q.id} io={io} q={q} reveal={o.reveal} verdict={o.verdict} since={o.since} />;
+}
+
 /** The course on an invented topic. Its links leave the preview, so `course-review` and `course-<step>` open each screen. */
 function CoursePreview({ mode }: { mode: string }) {
   const [p, setP] = useState(() => courseProgressFixture(mode));
-  const openId = mode === 'review' ? 'review' : ['read', 'ask', 'choice'].includes(mode) ? 'l03' : undefined;
-  return <><CourseView lessons={mode === 'loading' ? null : COURSE_FIXTURE} progress={p} openId={openId} onChange={(f) => setP(f)} />{openId ? null : <TabBar current="browse" draftCount={0} />}</>;
+  const openId = mode === 'review' ? 'review' : mode === 'diag' || mode === 'diag-end' || mode.startsWith('paper') ? 'diagnosis' : ['read', 'ask', 'choice'].includes(mode) ? 'l03' : undefined;
+  const paper = coursePaper(mode.startsWith('paper-') ? mode.slice(6) : '');
+  return <><CourseView lessons={mode === 'loading' ? null : COURSE_FIXTURE} progress={p} openId={openId} paper={paper} onChange={(f) => setP(f)} />{openId ? null : <TabBar current="browse" draftCount={0} />}</>;
 }
 
 export function PreviewApp({ route }: { route?: string } = {}) {

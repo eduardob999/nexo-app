@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FindButton } from '../../find/FindButton';
-import { answer, blocks, dueNow, EMPTY, finish, inline, moveTo, nextDue, nextLesson, stepAt, streak, type CourseLesson, type Due, type Inline, type Progress, type Step } from './model';
+import { answer, blocks, diagnose, diagnosis, dueNow, EMPTY, finish, inline, isKnown, moveTo, nextDue, nextLesson, offersDiagnosis, probe, skipDiagnosis, stepAt, streak, type CourseLesson, type Due, type Inline, type Progress, type Step } from './model';
 import './course.css';
 
 interface Props {
@@ -11,7 +11,13 @@ interface Props {
   /** 'review', a lesson id, or nothing for the list. */
   openId?: string | undefined;
   onChange: (f: (p: Progress) => Progress) => void;
+  /** Answering on paper: what sits under a question. Absent where there is nowhere to keep a photo. */
+  paper?: Paper | undefined;
 }
+
+/** `reveal` is called when there is a photo, so the model answer shows beside it; `verdict` when it has been checked. */
+export type Paper = (q: { id: string; q: string; a: string }, o: { shown: boolean; reveal: () => void; verdict: (v: Verdict | null) => void; since?: number | undefined }) => ReactNode;
+export type Verdict = 'right' | 'partial' | 'wrong' | 'unreadable';
 
 const HOME = '#/course';
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -28,24 +34,37 @@ function Prose({ md }: { md: string }) {
   return <div className="cr-prose">{blocks(md).map((b, i) => (b.t === 'p' ? <p key={i}><Runs c={b.c} /></p> : <ul key={i}>{b.items.map((x, k) => <li key={k}><Runs c={x} /></li>)}</ul>))}</div>;
 }
 
-export function CourseView({ lessons, progress = EMPTY, failed = false, openId, onChange }: Props) {
+export function CourseView({ lessons, progress = EMPTY, failed = false, openId, onChange, paper }: Props) {
   const lesson = lessons?.find((l) => l.id === openId);
-  if (lessons && lesson) return <Lesson key={lesson.id} lesson={lesson} all={lessons} progress={progress} onChange={onChange} />;
-  if (lessons && openId === 'review') return <Review lessons={lessons} progress={progress} onChange={onChange} />;
+  if (lessons && lesson) return <Lesson key={lesson.id} lesson={lesson} all={lessons} progress={progress} onChange={onChange} paper={paper} />;
+  if (lessons && openId === 'review') return <Review lessons={lessons} progress={progress} onChange={onChange} paper={paper} />;
+  if (lessons && openId === 'diagnosis') return <Diagnose lessons={lessons} progress={progress} onChange={onChange} paper={paper} />;
   return (
     <main className="screen course-page">
       <header className="top"><div><a className="cr-up kicker" href="#/study">STUDY</a><h1>Course</h1></div><FindButton /></header>
-      {lessons ? <Home lessons={lessons} progress={progress} /> : <p className="notice" role="status">{failed ? 'The lessons could not be loaded. Open this once with a connection.' : 'Loading'}</p>}
+      {lessons ? <Home lessons={lessons} progress={progress} onChange={onChange} /> : <p className="notice" role="status">{failed ? 'The lessons could not be loaded. Open this once with a connection.' : 'Loading'}</p>}
     </main>
   );
 }
 
-function Home({ lessons, progress }: { lessons: CourseLesson[]; progress: Progress }) {
+function Home({ lessons, progress, onChange }: { lessons: CourseLesson[]; progress: Progress; onChange: Props['onChange'] }) {
   const now = Date.now();
   if (!lessons.length) return <p className="notice">No lessons yet.</p>;
+  const check = diagnosis(lessons, progress);
+  const first = offersDiagnosis(lessons, progress);
+  if (first && !check.answered) {
+    return (
+      <section className="cr-intro">
+        <h2>First, what you already know</h2>
+        <p>{count(check.total, 'question')}, one for each lesson. What you know is not taught again. Stop whenever you like and it continues from there.</p>
+        <a className="cr-main" href={`${HOME}/diagnosis`}>Start the diagnosis</a>
+        <button type="button" className="cr-back" onClick={() => onChange(skipDiagnosis)}>Skip it</button>
+      </section>
+    );
+  }
   const next = nextLesson(lessons, progress);
   const due = dueNow(lessons, progress, now).length;
-  const done = lessons.filter((l) => progress.done[l.id]).length;
+  const done = lessons.filter((l) => progress.done[l.id] || isKnown(progress, l.id)).length;
   const days = streak(progress, now);
   const back = due ? null : nextDue(lessons, progress);
   const at = next ? stepAt(next, progress) : 0;
@@ -54,11 +73,17 @@ function Home({ lessons, progress }: { lessons: CourseLesson[]; progress: Progre
     <>
       <div className="cr-bar" role="img" aria-label={`${done} of ${count(lessons.length, 'lesson')} done`}><i style={{ inlineSize: `${(done / lessons.length) * 100}%` }} /></div>
       <p className="cr-facts num">{done} of {count(lessons.length, 'lesson')}{days > 1 ? ` · ${days} days in a row` : ''}{back ? ` · questions back ${dayName(back)}` : ''}</p>
+      {first ? (
+        <>
+          <a className="cr-card" href={`${HOME}/diagnosis`}><span><small className="num">{check.answered} of {check.total} answered</small><b>Diagnosis</b></span><span className="cr-go">Continue</span></a>
+          <button type="button" className="cr-link" onClick={() => onChange(skipDiagnosis)}>Skip the rest of the diagnosis</button>
+        </>
+      ) : null}
       {due ? (
-        <a className="cr-card" href={`${HOME}/review`}><span><small>Recall</small><b>{count(due, 'question')} due</b></span><span className="cr-go">Review</span></a>
+        <a className={`cr-card${first ? ' quiet' : ''}`} href={`${HOME}/review`}><span><small>Recall</small><b>{count(due, 'question')} due</b></span><span className="cr-go">Review</span></a>
       ) : null}
       {next ? (
-        <a className={`cr-card${due ? ' quiet' : ''}`} href={`${HOME}/${next.id}`}>
+        <a className={`cr-card${due || first ? ' quiet' : ''}`} href={`${HOME}/${next.id}`}>
           <span><small className="num">{at ? `Step ${at + 1} of ${next.steps.length}` : `Lesson ${lessons.indexOf(next) + 1} · ${next.minutes} min`}</small><b>{next.title}</b></span>
           <span className="cr-go">{at ? 'Continue' : 'Start'}</span>
         </a>
@@ -69,15 +94,16 @@ function Home({ lessons, progress }: { lessons: CourseLesson[]; progress: Progre
           <ol className="cr-list">
             {lessons.map((l, i) => (l.unit !== u ? null : (
               <li key={l.id}>
-                <a href={`${HOME}/${l.id}`} data-done={progress.done[l.id] ? '' : undefined} aria-current={l === next ? 'step' : undefined}>
-                  <span className="cr-n num">{progress.done[l.id] ? <><Icon d={TICK} size={16} /><span className="sr">Done</span></> : i + 1}</span>
-                  <b>{l.title}</b><small className="num">{l.minutes} min</small>
+                <a href={`${HOME}/${l.id}`} data-done={progress.done[l.id] || isKnown(progress, l.id) ? '' : undefined} aria-current={l === next ? 'step' : undefined}>
+                  <span className="cr-n num">{progress.done[l.id] || isKnown(progress, l.id) ? <><Icon d={TICK} size={16} /><span className="sr">Done</span></> : i + 1}</span>
+                  <b>{l.title}</b><small className="num">{!progress.done[l.id] && isKnown(progress, l.id) ? 'Known' : `${l.minutes} min`}</small>
                 </a>
               </li>
             )))}
           </ol>
         </section>
       ))}
+      {progress.skip && check.next ? <a className="cr-link" href={`${HOME}/diagnosis`}>Take the diagnosis, {count(check.total - check.answered, 'question')}</a> : null}
     </>
   );
 }
@@ -104,7 +130,7 @@ function Player({ label, at, of, foot, children }: { label: string; at: number; 
   );
 }
 
-function Lesson({ lesson, all, progress, onChange }: { lesson: CourseLesson; all: CourseLesson[]; progress: Progress; onChange: Props['onChange'] }) {
+function Lesson({ lesson, all, progress, onChange, paper }: { lesson: CourseLesson; all: CourseLesson[]; progress: Progress; onChange: Props['onChange']; paper: Paper | undefined }) {
   const [i, setI] = useState(() => stepAt(lesson, progress));
   const [shown, setShown] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -123,6 +149,7 @@ function Lesson({ lesson, all, progress, onChange }: { lesson: CourseLesson; all
     </>}>
       <p className="cr-kicker">{lesson.title}</p>
       <StepBody step={step} shown={shown} chosen={chosen} onChoose={setChosen} />
+      {step.kind === 'ask' ? <div key={i}>{paper?.({ id: `${lesson.id}-s${i}`, q: step.q, a: step.a }, { shown, reveal: () => setShown(true), verdict: () => {} })}</div> : null}
     </Player>
   );
 }
@@ -133,7 +160,7 @@ function StepBody({ step, shown, chosen, onChoose }: { step: Step; shown: boolea
     return (
       <>
         <h1 className="cr-q"><Line s={step.q} /></h1>
-        {shown ? <Answer a={step.a} why={step.why} /> : <p className="cr-hint">Say it aloud first.</p>}
+        {shown ? <Answer a={step.a} why={step.why} /> : <p className="cr-hint">Say it aloud or write it first.</p>}
       </>
     );
   }
@@ -179,13 +206,15 @@ function Done({ lesson, all, progress }: { lesson: CourseLesson; all: CourseLess
 
 /** What was due when he opened it. One not known comes round again at the end, until it is known; only the first answer
  * counts. One answered on another device meanwhile is passed over. */
-function Review({ lessons, progress, onChange }: { lessons: CourseLesson[]; progress: Progress; onChange: Props['onChange'] }) {
+function Review({ lessons, progress, onChange, paper }: { lessons: CourseLesson[]; progress: Progress; onChange: Props['onChange']; paper: Paper | undefined }) {
   const start = useMemo(() => dueNow(lessons, progress, Date.now()), []);   // eslint-disable-line react-hooks/exhaustive-deps
   const [queue, setQueue] = useState<(Due & { again?: boolean })[]>(start);
   const [from, setI] = useState(0);
   const [shown, setShown] = useState(false);
   const [knew, setKnew] = useState(0);
   const [asked, setAsked] = useState(0);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const opened = useRef(Date.now());
   const due = new Set(dueNow(lessons, progress, Date.now()).map((d) => d.id));
   let i = from;
   while (queue[i] && !queue[i]?.again && !due.has(queue[i]?.id ?? '')) i++;
@@ -204,17 +233,66 @@ function Review({ lessons, progress, onChange }: { lessons: CourseLesson[]; prog
     );
   }
   const say = (ok: boolean) => {
-    if (!q.again) { onChange((p) => answer(p, q.id, ok, Date.now())); setAsked(asked + 1); if (ok) setKnew(knew + 1); }
+    if (!q.again) { onChange((p) => answer(p, q.id, ok, Date.now(), q.of)); setAsked(asked + 1); if (ok) setKnew(knew + 1); }
     if (!ok) setQueue([...queue, { ...q, again: true }]);
-    setShown(false); setI(i + 1);
+    setShown(false); setVerdict(null); setI(i + 1);
   };
   return (
     <Player label="Review" at={i} of={queue.length} foot={shown
-      ? <><button type="button" className="cr-back" onClick={() => say(false)}>Not yet</button><button type="button" className="cr-main" onClick={() => say(true)}>Knew it</button></>
+      ? <SelfMark verdict={verdict} onSay={say} />
       : <button type="button" className="cr-main" onClick={() => setShown(true)}>Show answer</button>}>
       <p className="cr-kicker">{q.again ? 'Once more' : q.lesson}</p>
       <h1 className="cr-q"><Line s={q.q} /></h1>
-      {shown ? <Answer a={q.a} /> : <p className="cr-hint">Say it aloud first.</p>}
+      {shown ? <Answer a={q.a} /> : <p className="cr-hint">Say it aloud or write it first.</p>}
+      <div key={i}>{paper?.(q, { shown, reveal: () => setShown(true), verdict: setVerdict, since: q.again ? opened.current : undefined })}</div>
+    </Player>
+  );
+}
+
+/** His own mark. The check of a photo only says which button stands out. */
+function SelfMark({ verdict, onSay }: { verdict: Verdict | null; onSay: (ok: boolean) => void }) {
+  const no = verdict === 'partial' || verdict === 'wrong';
+  return (
+    <>
+      <button type="button" className={no ? 'cr-main' : 'cr-back'} onClick={() => onSay(false)}>Not yet</button>
+      <button type="button" className={no ? 'cr-back' : 'cr-main'} onClick={() => onSay(true)}>Knew it</button>
+    </>
+  );
+}
+
+/** One question a lesson, each answer saved as it is given, so closing it loses nothing. */
+function Diagnose({ lessons, progress, onChange, paper }: { lessons: CourseLesson[]; progress: Progress; onChange: Props['onChange']; paper: Paper | undefined }) {
+  const [shown, setShown] = useState(false);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const d = diagnosis(lessons, progress);
+  const lesson = d.next;
+  const q = lesson && probe(lesson);
+  if (!lesson || !q) {
+    const gaps = lessons.filter((l) => !progress.done[l.id] && !isKnown(progress, l.id)).length;
+    const next = nextLesson(lessons, progress);
+    return (
+      <main className="screen cr-player cr-done">
+        <div className="cr-step">
+          <span className="cr-seal"><Icon d={TICK} size={34} /></span>
+          <h1>You knew {d.known} of {d.total}</h1>
+          <p className="cr-hint">{gaps ? `${count(gaps, 'lesson')} to study.` : 'Nothing left to teach. The questions come back now and then.'}</p>
+        </div>
+        <footer className="cr-foot">
+          <a className="cr-back" href={HOME}>Course</a>
+          {next ? <a className="cr-main" href={`${HOME}/${next.id}`}>Start the first gap</a> : null}
+        </footer>
+      </main>
+    );
+  }
+  const say = (ok: boolean) => { setShown(false); setVerdict(null); onChange((p) => diagnose(p, lesson, ok, Date.now())); };
+  return (
+    <Player label="Diagnosis" at={d.answered} of={d.total} foot={shown
+      ? <SelfMark verdict={verdict} onSay={say} />
+      : <><button type="button" className="cr-back" onClick={() => say(false)}>I don't know</button><button type="button" className="cr-main" onClick={() => setShown(true)}>Show answer</button></>}>
+      <p className="cr-kicker">{lesson.unit}</p>
+      <h1 className="cr-q"><Line s={q.q} /></h1>
+      {shown ? <Answer a={q.a} /> : <p className="cr-hint">Say it aloud or write it first.</p>}
+      <div key={lesson.id}>{paper?.(q, { shown, reveal: () => setShown(true), verdict: setVerdict })}</div>
     </Player>
   );
 }

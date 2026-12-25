@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isEcoSummary, dueAt } from '../../eco/contract';
 import { COURSE_FIXTURE as L } from './fixture';
-import { answer, blocks, courseSummary, dueNow, EMPTY, finish, GAPS, inline, changes, moveTo, nextDue, nextLesson, stepAt, streak, toLessons, toProgress } from './model';
+import { diagnose, diagnosis, offersDiagnosis, skipDiagnosis, answer, blocks, courseSummary, dueNow, EMPTY, finish, GAPS, inline, changes, moveTo, nextDue, nextLesson, stepAt, streak, toLessons, toProgress } from './model';
 
 const T = Date.parse('2026-12-24T23:30:00+09:00');
 const DAY = 86_400_000;
@@ -43,7 +43,7 @@ describe('the course', () => {
     const base = finish(EMPTY, L[0]!, T);
     const a = answer(base, 'l01r1', true, T + DAY);
     const b = finish(base, L[1]!, T + DAY);
-    expect(changes(base, a)).toEqual({ done: {}, at: {}, recall: { l01r1: a.recall.l01r1 }, days: { '2026-12-25': { n: 1, l: 0 } }, last: T + DAY });
+    expect(changes(base, a)).toEqual({ done: {}, at: {}, recall: { l01r1: a.recall.l01r1 }, days: { '2026-12-25': { n: 1, l: 0 } }, last: T + DAY, diag: {} });
     const second = changes(base, b);
     expect(Object.keys(second.done)).toEqual(['l02']);
     expect(second.recall.l01r1).toBeUndefined();
@@ -58,7 +58,7 @@ describe('the course', () => {
     expect(streak(p, T + 2 * DAY)).toBe(0);
   });
   it('writes a summary the rest of Nexo accepts', () => {
-    const s = courseSummary(L, EMPTY, T);
+    const s = courseSummary(L, skipDiagnosis(EMPTY), T);
     expect(isEcoSummary(s)).toBe(true);
     expect(s).toMatchObject({ app: 'course', headline: 'Lesson 1 of 5 · 5 min', todayTarget: 1, todayDone: 0, dueNow: 0, newToday: 1 });
     const after = courseSummary(L, finish(EMPTY, L[0]!, T), T);
@@ -84,5 +84,37 @@ describe('the course', () => {
     expect(blocks('One\ntwo\n\nThen\n- a\n  more\n- b')).toEqual([
       { t: 'p', c: [{ t: 'text', s: 'One two' }] }, { t: 'p', c: [{ t: 'text', s: 'Then' }] }, { t: 'ul', items: [[{ t: 'text', s: 'a more' }], [{ t: 'text', s: 'b' }]] },
     ]);
+  });
+});
+
+describe('the diagnosis', () => {
+  it('opens the course, asks each lesson once, and resumes where it stopped', () => {
+    expect(offersDiagnosis(L, EMPTY)).toBe(true);
+    expect(diagnosis(L, EMPTY)).toMatchObject({ total: 5, answered: 0, known: 0 });
+    const p = toProgress(JSON.parse(JSON.stringify(diagnose(EMPTY, L[0]!, true, T))));
+    expect(diagnosis(L, p)).toMatchObject({ total: 5, answered: 1, known: 1 });
+    expect(diagnosis(L, p).next?.id).toBe('l02');
+    expect(courseSummary(L, p, T).headline).toBe('Diagnosis \u00b7 1 of 5');
+  });
+  it('does not teach what he knows, and teaches it after all when a later question is missed', () => {
+    let p = diagnose(diagnose(EMPTY, L[0]!, true, T), L[1]!, false, T);
+    expect(nextLesson(L, p)?.id).toBe('l02');
+    expect(Object.keys(p.recall)).toEqual(['l01r1', 'l01r2']);
+    expect(p.recall.l01r2!.d < p.recall.l01r1!.d).toBe(true);        // the one not asked comes back sooner
+    p = answer(p, 'l01r2', false, T + 4 * DAY, 'l01');
+    expect(nextLesson(L, p)?.id).toBe('l01');
+    expect(changes(diagnose(EMPTY, L[0]!, true, T), p).diag).toMatchObject({ l01: 0 });
+  });
+  it('can be skipped, and the skip is saved', () => {
+    const p = skipDiagnosis(EMPTY);
+    expect(offersDiagnosis(L, p)).toBe(false);
+    expect(changes(EMPTY, p).skip).toBe(true);
+    expect(toProgress({ skip: true }).skip).toBe(true);
+    expect('skip' in changes(p, p)).toBe(false);
+  });
+  it('leaves what he already read out of it, and keeps that progress', () => {
+    const p = finish(EMPTY, L[0]!, T);
+    expect(diagnosis(L, p)).toMatchObject({ total: 4, answered: 0 });
+    expect(diagnose(p, L[1]!, true, T).recall.l01r1).toEqual(p.recall.l01r1);
   });
 });

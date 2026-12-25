@@ -38,6 +38,7 @@ function stepsFor(interactive: boolean, direct: boolean): Steps {
       guestReceipt: async (uid, id, up, thumb) => { const { guestMarket } = await import('./moneystore'); await guestMarket.attach(uid, id, up, thumb); },
       homework: async (uid, setId, up, thumb) => { const { savePhoto } = await import('./modules/fude/store'); await savePhoto(uid, setId, up, thumb, new Date()); },
       draft: (uid, draftId, up) => attachToDraft(uid, { id: draftId } as Draft, up),
+      courseAnswer: async (uid, answer, up, thumb) => { const { saveAnswer } = await import('./modules/course/answers'); await saveAnswer(uid, answer, up, thumb); },
     }),
     announce: async (item, up) => {
       if (!item.announce) return;

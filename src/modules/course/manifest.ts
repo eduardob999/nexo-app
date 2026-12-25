@@ -6,5 +6,5 @@ export const courseManifest: ModuleManifest = {
   name: 'Course',
   hint: 'Short lessons, then recall',
   route: 'course',
-  collections: ['users/{uid}/course', 'users/{uid}/courseProgress'],
+  collections: ['users/{uid}/course', 'users/{uid}/courseProgress', 'users/{uid}/courseAnswers'],
 };

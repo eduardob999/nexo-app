@@ -12,6 +12,9 @@
 import type { Uploaded } from './drive';
 import { PcFailed, PcWaiting } from './pcupload';
 
+/** A course answer written on paper: the question and its model answer go with the photo, to be checked. */
+export interface CourseAnswer { id: string; qid: string; q: string; a: string; at: number }
+
 export interface QueueItem {
   id: string;
   uid: string;
@@ -19,7 +22,7 @@ export interface QueueItem {
    * Where the file goes. `receiptId` with `guest` is a receipt under a household member's own uid (her Money);
    * `homeworkSet` is a Fude photo, thumbnailed at `thumbMax` px (default 1600, smaller when the thumb is too big).
    */
-  target: { cardId?: string; receiptId?: string; guest?: boolean; homeworkSet?: string; thumbMax?: number };
+  target: { cardId?: string; receiptId?: string; guest?: boolean; homeworkSet?: string; thumbMax?: number; courseAnswer?: CourseAnswer };
   draftId?: string;
   /** When set, a reply is added to this card once the file has arrived, because the upload alone tells Nexo nothing. */
   announce?: { id: string; for?: string; status?: string; type?: string };
@@ -96,13 +99,15 @@ export interface Writers {
   guestReceipt(uid: string, receiptId: string, up: Uploaded, thumb: string | undefined): Promise<void>;
   homework(uid: string, setId: string, up: Uploaded, thumb: string | undefined): Promise<void>;
   draft(uid: string, draftId: string, up: Uploaded): Promise<void>;
+  courseAnswer(uid: string, answer: CourseAnswer, up: Uploaded, thumb: string | undefined): Promise<void>;
 }
 
 /** Routes a file to its writer by target. Pure, so each target is tested with injected writers. */
 export function attachWith(w: Writers): Steps['attach'] {
   return async (item, up, thumb) => {
     const t = item.target;
-    if (t.homeworkSet) await w.homework(item.uid, t.homeworkSet, up, thumb);
+    if (t.courseAnswer) await w.courseAnswer(item.uid, t.courseAnswer, up, thumb);
+    else if (t.homeworkSet) await w.homework(item.uid, t.homeworkSet, up, thumb);
     else if (t.receiptId && t.guest) await w.guestReceipt(item.uid, t.receiptId, up, thumb);
     else if (t.cardId || t.receiptId) await w.card(item.uid, { ...(t.cardId ? { cardId: t.cardId } : {}), ...(t.receiptId ? { receiptId: t.receiptId } : {}) }, up, thumb);
     if (item.draftId) await w.draft(item.uid, item.draftId, up);
@@ -113,7 +118,7 @@ export function attachWith(w: Writers): Steps['attach'] {
 export const FUDE_THUMB_LIMIT = 900_000;
 export function thumbWith(make: (f: File, max?: number) => Promise<string | undefined>): Steps['thumb'] {
   return async (file, item) => {
-    if (!item.target.homeworkSet) return make(file);
+    if (!item.target.homeworkSet && !item.target.courseAnswer) return make(file);
     const max = item.target.thumbMax ?? 1600;
     const t = await make(file, max);
     return t && t.length > FUDE_THUMB_LIMIT ? make(file, Math.min(1200, Math.round(max * 0.75))) : t;

@@ -34,7 +34,7 @@ export function save(uid: string, lessons: readonly CourseLesson[], from: Progre
   const c = changes(from, p);
   const days = Object.fromEntries(Object.entries(c.days).map(([k, d]) => [k, { n: increment(d.n), l: increment(d.l) }]));
   // A merge writes an empty map as it is, which would empty the saved one.
-  const maps = Object.fromEntries(Object.entries({ done: c.done, at: c.at, recall: c.recall, days }).filter(([, m]) => Object.keys(m).length));
-  void setDoc(stateDoc(uid), { v: 1, ...maps, last: c.last, updatedAt: Date.now() }, { merge: true }).catch((e: unknown) => console.warn('[course]', e));
+  const maps = Object.fromEntries(Object.entries({ done: c.done, at: c.at, recall: c.recall, days, diag: c.diag }).filter(([, m]) => Object.keys(m).length));
+  void setDoc(stateDoc(uid), { v: 1, ...maps, ...(c.skip === undefined ? {} : { skip: c.skip }), last: c.last, updatedAt: Date.now() }, { merge: true }).catch((e: unknown) => console.warn('[course]', e));
   void setDoc(doc(db, 'users', uid, 'eco', 'course'), courseSummary(lessons, p, Date.now())).catch((e: unknown) => console.warn('[course]', e));
 }

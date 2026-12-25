@@ -1,5 +1,5 @@
 import { tokyoDay } from '../../eco/contract';
-import { finish, moveTo, EMPTY, type CourseLesson, type Progress } from './model';
+import { diagnose, finish, moveTo, EMPTY, type CourseLesson, type Progress } from './model';
 
 /** An invented course for the preview and the tests. His lessons are private and never written in this repo. */
 export const COURSE_FIXTURE: CourseLesson[] = [
@@ -20,7 +20,9 @@ export const COURSE_FIXTURE: CourseLesson[] = [
 }));
 
 export function courseProgressFixture(mode: string, now = Date.now()): Progress {
-  if (mode === 'new') return EMPTY;
+  if (mode === 'new' || mode === 'diag' || mode === 'diag-end' || mode.startsWith('paper')) return EMPTY;
+  if (mode === 'diag-part') return diagnose(diagnose(EMPTY, COURSE_FIXTURE[0]!, true, now), COURSE_FIXTURE[1]!, false, now);
+  if (mode === 'diag-done') return COURSE_FIXTURE.reduce((q, l, i) => diagnose(q, l, i % 2 === 0, now - 8 * 86_400_000), EMPTY);
   const ago = (d: number) => now - d * 86_400_000;
   let p = finish(finish(EMPTY, COURSE_FIXTURE[0]!, ago(2)), COURSE_FIXTURE[1]!, ago(1));
   if (mode === 'home') p = moveTo(p, 'l03', 1);

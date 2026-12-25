@@ -94,6 +94,7 @@ function writers(failing: Set<string>) {
     guestReceipt: (uid, id, u, th) => go('guestReceipt', `guest ${uid} ${id} ${u.name} ${th ?? '-'}`),
     homework: (uid, set, u, th) => go('homework', `homework ${uid} ${set} ${u.name} ${th ?? '-'}`),
     draft: (uid, id, u) => go('draft', `draft ${uid} ${id} ${u.name}`),
+    courseAnswer: (uid, a, u, th) => go('courseAnswer', `answer ${uid} ${a.qid} ${u.name} ${th ?? '-'}`),
   };
   return { w, log };
 }
@@ -161,5 +162,20 @@ describe('routing and thumbs', () => {
     sizes.length = 0;
     await t(file('r.jpg'), item({ receiptId: 'r', guest: true }));
     expect(sizes).toEqual([undefined]);
+  });
+});
+
+describe('a course answer on paper', () => {
+  it('stays on the phone until its record is written, then goes to the course', async () => {
+    const store = memoryStore();
+    const [item] = toItems('u1', [file('a.jpg')], { target: { courseAnswer: { id: 'x-q', qid: 'q', q: 'why', a: 'because', at: 1 } } });
+    await store.put(item!);
+    const failing = new Set(['courseAnswer']);
+    const { w, log } = writers(failing);
+    const s: Steps = { upload: async () => up('a.jpg'), thumb: async () => 'T', attach: attachWith(w) };
+    expect((await drain(store, s)).waiting).toBe(1);
+    failing.clear();
+    expect((await drain(store, s)).waiting).toBe(0);
+    expect(log).toEqual(['answer u1 q a.jpg T']);
   });
 });

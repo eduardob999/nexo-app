@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PendingUploads } from '../../PendingUploads';
 import type { ModuleProps } from '../types';
 import { EMPTY, type CourseLesson, type Progress } from './model';
+import { PaperAnswer } from './Paper';
+import { paperIO } from './paperStore';
 import { load, save } from './store';
-import { CourseView } from './View';
+import { CourseView, type Paper } from './View';
 
 type Change = (p: Progress) => Progress;
 /** Back on the page after this long, it asks again what he did on another device. */
@@ -50,5 +53,10 @@ export function CourseModule({ uid, openId }: ModuleProps) {
     timer.current = window.setTimeout(flush, 1500);
   }, [put, flush]);
 
-  return <CourseView lessons={x?.lessons ?? null} progress={x?.progress} failed={failed} openId={openId} onChange={change} />;
+  const paper = useMemo((): Paper => {
+    const io = paperIO(uid);
+    return (q, o) => <PaperAnswer key={q.id} io={io} q={q} reveal={o.reveal} verdict={o.verdict} since={o.since} />;
+  }, [uid]);
+
+  return <><CourseView lessons={x?.lessons ?? null} progress={x?.progress} failed={failed} openId={openId} onChange={change} paper={paper} /><PendingUploads /></>;
 }

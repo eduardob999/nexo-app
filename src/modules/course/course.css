@@ -68,3 +68,20 @@
 .cr-src li + li { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .cr-step { animation: none; } .cr-bar i { transition: none; } }
 @media (forced-colors: active) { .cr-bar, .cr-options button { border: 1px solid; } .cr-bar i { forced-color-adjust: none; } }
+
+.cr-intro { display: grid; gap: 12px; margin-top: 18px; padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--edge); }
+.cr-intro h2 { margin: 0; font-size: 22px; line-height: 1.25; }
+.cr-intro p { margin: 0 0 4px; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.cr-intro .cr-main { flex: none; }
+.cr-intro .cr-back { cursor: pointer; }
+.cr-link { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: 8px; border: 0; background: none; color: var(--muted); font-size: 15px; text-decoration: underline; }
+.cr-paper { margin-top: 18px; display: grid; gap: 10px; }
+.cr-paper img { display: block; max-width: 100%; max-height: 40vh; margin-inline: auto; border-radius: 12px; border: 1px solid var(--edge); }
+.cr-paper p { margin: 0; }
+.cr-paper .cr-src { margin-top: 0; }
+.cr-verdict { font-size: 17px; line-height: 1.45; }
+.cr-verdict[data-v='right'] b { color: var(--later); }
+.cr-verdict[data-v='wrong'] b, .cr-verdict[data-v='partial'] b { color: var(--now); }
+.cr-shoot { position: relative; display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1.5px dashed var(--edge); border-radius: 16px; font-weight: 600; font-size: 16px; color: var(--c); cursor: pointer; }
+.cr-shoot input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.cr-shoot:focus-within { outline: 2px solid var(--c); outline-offset: 2px; }
