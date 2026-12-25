@@ -291,7 +291,7 @@ function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard
             {card.ready ? <span className="tagchip tag-progress">In progress</span> : null}
             {mins !== null && !lead ? <span className="countdown">{countdownText(mins)}</span> : null}
             {heat && !lead ? <span className={`heat-chip heat-${heat.level}${approaching ? ' big' : ''}`}>{heat.label}</span> : null}
-            <CalendarIcon />{dueText(card, now)}
+            <span className="row-due"><CalendarIcon />{dueText(card, now)}</span>
             {card.for === 'nexo' ? <span className="draft-flag">{wait ? (wait.late ? 'Not answered yet' : `Usually answered by ${wait.at}`) : 'With Nexo'}</span> : null}
             {hasDraft ? <span className="draft-flag"><MailIcon />Draft</span> : null}
           </span>

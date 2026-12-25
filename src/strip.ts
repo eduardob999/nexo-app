@@ -70,7 +70,8 @@ export function freeToday(t: TodayInfo, td: string): Free | null {
   return hit[0] ?? null;
 }
 
-const degrees = (a?: number, b?: number) => (a == null || b == null ? '' : a === b ? `${a}°` : `${a}–${b}°`);
+/** "4–6°", and "-3 to 3°" below zero, where a dash next to a minus is hard to read. */
+export const degrees = (a?: number, b?: number): string => (a == null || b == null ? '' : a === b ? `${a}°` : a < 0 || b < 0 ? `${a} to ${b}°` : `${a}–${b}°`);
 
 /**
  * "Can you include days on thermic sensation and raining hours in my weather?" (nmxyqgs6eytn). Rain hours are those with a

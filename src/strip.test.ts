@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildStrip, freeToday, type TodayInfo } from './strip';
+import { buildStrip, degrees, freeToday, type TodayInfo } from './strip';
 
 const NOW = new Date('2026-11-04T08:00:00+09:00');
 const INFO: TodayInfo = {
@@ -41,7 +41,7 @@ describe('buildStrip', () => {
     const wx = (date: string, pop: number[]) => ({ date, min: 1, max: 9, h: { feels, pop } });
     const d = buildStrip({ weather: { days: [wx('2026-11-03', at({})), wx('2026-11-04', at({ 6: 90, 14: 60, 15: 70 })), wx('2026-11-05', at({ 9: 40 })), wx('2026-11-06', at({}))] } }, NOW)?.weather?.days ?? [];
     expect(d.map((x) => [x.label, x.feels, x.rain, x.chance])).toEqual([
-      ['Today', '-3–20°', '14–16h', '70%'], ['Thu 5', '-3–20°', 'maybe 09–10h', '40%'], ['Fri 6', '-3–20°', 'none', '']]);
+      ['Today', '-3 to 20°', '14–16h', '70%'], ['Thu 5', '-3 to 20°', 'maybe 09–10h', '40%'], ['Fri 6', '-3 to 20°', 'none', '']]);
   });
   it('names only the lines in trouble and puts the count in the head', () => {
     const s = buildStrip(INFO, NOW);
@@ -104,5 +104,11 @@ describe('strip alerts and gear', () => {
   });
   it('shows alerts even with no other row', () => {
     expect(buildStrip({ alerts: [{ level: 'warning', text: 'x' }] }, NOW)?.alerts).toHaveLength(1);
+  });
+});
+
+describe('degrees', () => {
+  it('writes a range below zero in words, and any other with a dash', () => {
+    expect([degrees(4, 6), degrees(-3, 3), degrees(-5, -2), degrees(0, 0), degrees(1)]).toEqual(['4–6°', '-3 to 3°', '-5 to -2°', '0°', '']);
   });
 });
