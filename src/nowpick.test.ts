@@ -169,6 +169,9 @@ describe('time booked for a card due another day', () => {
   it('does not take the panel from the deadline it is for', () => {
     const essay = c('essay', { type: 'ASSIGNMENT', due: on('12:00', '2026-11-07'), calEvent: ev });
     expect(pick('09:30', essay).slice(0, 3)).toEqual(['next', 'essay', 'Work on it at 10:00']);
+    expect(pick('10:00', essay).slice(0, 4)).toEqual(['assignment', 'essay', 'Time to work on it', 'since 10:00']);
+    expect(pick('11:59', essay)[1]).toBe('essay');
+    expect(pick('12:00', essay)[2]).not.toBe('Time to work on it');
     expect(pick('08:00', report, essay)[4]).toBe('essay');
   });
 });

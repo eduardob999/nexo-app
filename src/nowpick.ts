@@ -35,6 +35,8 @@ const BACK_MIN = 45;
 const NO_END_MIN = 15;
 /** A window longer than this is opening hours, not something he sits through, unless it is a class, a meeting or a call. */
 const LONG_MIN = 240;
+/** Time set aside for a report is kept without its end. No session is longer than this. */
+const SESSION_MIN = 120;
 const DAY = 1440;
 
 export function span(min: number): string {
@@ -144,6 +146,10 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   const queue = sortQueue(board, now);
   const alarm = queue.find((c) => bandOf(c, now) === 'alarm');
   if (alarm) return pick('alarm', alarm, 'Alarm', '');
+
+  // Once the time set aside for a report has begun, this is it, and not "4 h free" before the next thing.
+  const session = items.filter((i) => i.booked && tag(i.card) === 'ASSIGNMENT' && i.at <= t && t < i.at + SESSION_MIN).pop();
+  if (session) return pick('assignment', session.card, 'Time to work on it', `since ${hm(session.at)}`);
 
   const late = queue.find((c) => {
     if (bandOf(c, now) !== 'urgent' || !c.due) return false;
