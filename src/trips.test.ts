@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTrip, mergeById, tripGroups } from './trips';
+import { isTrip, mergeById, tripGroups, carried } from './trips';
 import type { Card } from './types';
 
 const now = new Date('2026-11-04T12:00:00+09:00');
@@ -38,5 +38,12 @@ describe('mergeById', () => {
     const m = mergeById(a, b) as unknown as { id: string; title: string }[];
     expect(m.map((c) => c.id).sort()).toEqual(['x', 'y', 'z']);
     expect(m.find((c) => c.id === 'x')?.title).toBe('new');
+  });
+});
+
+describe('carried', () => {
+  it('leaves out what lives in the bag, and keeps the stored place of the rest', () => {
+    const list = [{ t: 'Phone' }, { t: 'Seal', got: true }, { t: 'water ' }, { t: 'Phone, charged' }];
+    expect(carried(list)).toEqual([{ t: 'Seal', got: true, at: 1 }, { t: 'Phone, charged', at: 3 }]);
   });
 });

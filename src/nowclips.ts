@@ -1,7 +1,7 @@
 import { keyFacts, type KeyFact } from './cardmeta';
 import { contactsIn, shortUrl } from './contacts';
 import { jstDay } from './strip';
-import { bringList } from './trips';
+import { bringList, carried } from './trips';
 import type { Card, CardFile } from './types';
 
 /**
@@ -88,7 +88,7 @@ export function clipOf(card: Card): Clip | null {
   const items = (Array.isArray(card.items) ? card.items : []).filter((i) => !i.deleted).map((i) => ({ id: i.id, t: i.text, got: !!i.done }));
   const bring = bringList(card);
   // A finished list stays beside other resources, and alone is nothing left to use.
-  const listOpen = [...items, ...bring].some((i) => !i.got);
+  const listOpen = [...items, ...carried(bring)].some((i) => !i.got);
   // A link in a message is worth a tap beside a code or an address, and is not by itself a reason to be here: with the
   // real cards, a shop page and a free game took the place of the rent barcode.
   return pics.length || facts.length || listOpen || files.some((f) => links.some((l) => l.href === f.viewUrl)) ? { card, ...w, pics, facts, links, items, bring } : null;

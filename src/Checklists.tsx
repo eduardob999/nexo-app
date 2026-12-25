@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ConfirmButton } from './ConfirmButton';
+import { carried } from './trips';
 import type { Card } from './types';
 
 interface Props {
@@ -25,7 +26,7 @@ function Bar({ done, total }: { done: number; total: number }) {
  */
 export function Checklists({ card, onBring, onItem, onAdd, onRemove }: Props) {
   const [text, setText] = useState('');
-  const bring = card.bring ?? [];
+  const all = card.bring ?? [], bring = bringLabel(card) === 'Bring' ? carried(all) : all.map((b, at) => ({ ...b, at }));
   const items = Array.isArray(card.items) ? card.items.filter((x) => !x.deleted) : null;
   const bringDone = bring.filter((b) => b.got).length;
   const itemsDone = (items ?? []).filter((x) => x.done).length;
@@ -40,9 +41,9 @@ export function Checklists({ card, onBring, onItem, onAdd, onRemove }: Props) {
         <details className={`bring ${bringDone === bring.length ? 'full' : ''}`} open={bringDone !== bring.length}>
           <summary><span className="blabel">{bringLabel(card)}</span><span className="bcount">{bringDone} of {bring.length}</span><Bar done={bringDone} total={bring.length} /></summary>
           <ul className="clist">
-            {bring.map((b, i) => (
-              <li key={i} className={b.got ? 'citem done' : 'citem'}>
-                <label><input type="checkbox" checked={Boolean(b.got)} onChange={(e) => onBring(i, e.target.checked)} /><span>{b.t}</span></label>
+            {bring.map((b) => (
+              <li key={b.at} className={b.got ? 'citem done' : 'citem'}>
+                <label><input type="checkbox" checked={Boolean(b.got)} onChange={(e) => onBring(b.at, e.target.checked)} /><span>{b.t}</span></label>
               </li>
             ))}
           </ul>

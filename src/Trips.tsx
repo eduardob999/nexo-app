@@ -2,7 +2,7 @@ import { dueText } from './urgency';
 import { pastTrips, tripGroups } from './trips';
 import { BringList, TripTicket } from './TripTicket';
 import { TripWalk } from './TripWalk';
-import { bringList } from './trips';
+import { bringList, carried } from './trips';
 import type { Card } from './types';
 
 type OnBring = ((card: Card, index: number, got: boolean) => void) | undefined;
@@ -15,7 +15,7 @@ function TripRow({ card, now, cards, onSelect, onBring }: { card: Card; cards?: 
         <span className="row-meta">{dueText(card, now)}{card.place ? ` · ${card.place}` : ''}</span>
       </a>
       {card.plan ? <TripTicket plan={card.plan} due={card.due} id={card.id} cards={cards} {...(onSelect ? { onSelect: (side, id) => onSelect(card, side, id) } : {})} /> : null}
-      {bringList(card).length ? <div className="ticket trip-bring"><BringList items={bringList(card)} label={card.bringAs || 'Bring'} onTick={card.status === 'done' || !onBring ? undefined : (i, g) => onBring(card, i, g)} /></div> : null}
+      {carried(bringList(card)).length ? <div className="ticket trip-bring"><BringList items={bringList(card)} label={card.bringAs || 'Bring'} onTick={card.status === 'done' || !onBring ? undefined : (i, g) => onBring(card, i, g)} /></div> : null}
       <TripWalk card={card} now={now} />
     </li>
   );

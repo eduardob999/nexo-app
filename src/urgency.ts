@@ -1,5 +1,5 @@
 import { isHis } from './nexo';
-import { isTrip } from './trips';
+import { carried, isTrip } from './trips';
 import type { Card } from './types';
 
 export type Band = 'alarm' | 'incoming' | 'assignment' | 'qa' | 'urgent' | 'overdue' | 'today' | 'progress' | 'progress' | 'prep' | 'other';
@@ -234,7 +234,7 @@ export function isGetReady(card: Card, now: Date): boolean {
   if (!due || Number.isNaN(due.getTime())) return false;
   const days = Math.floor((startOfDay(due) - startOfDay(now)) / DAY);
   if (days <= 1 || card.prio === 'high' || (card.lead ?? 0) > 0) return true;
-  const open = (card.bring ?? []).some((b) => !b.got) || (card.items ?? []).some((i) => !i.done && !i.deleted);
+  const open = carried(card.bring ?? []).some((b) => !b.got) || (card.items ?? []).some((i) => !i.done && !i.deleted);
   return days <= READY_DAYS && open;
 }
 

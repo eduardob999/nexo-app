@@ -20,7 +20,7 @@ import { useSwipe } from './ui/swipe';
 import { SwipeHints } from './ui/SwipeHints';
 import { TodayStrip } from './TodayStrip';
 import { BringList, TripTicket } from './TripTicket';
-import { bringList, currentTrip, isTrip } from './trips';
+import { bringList, carried, currentTrip, isTrip } from './trips';
 import { effective, firstRide } from './tripOptions';
 import { cardContacts } from './contacts';
 import { ContactChips } from './ContactChips';
@@ -145,7 +145,7 @@ function PrepDetail({ card }: { card: Card }) {
   const plan = card.plan;
   const out = plan?.out;
   const back = plan?.back;
-  const bring = bringList(card);
+  const bring = carried(bringList(card));
   const items = (card.items ?? []).filter((i) => !i.deleted);
   const know = (plan?.know ?? []).filter((k) => k.trim());
   const side = (s: typeof out, from?: string, to?: string) =>
@@ -204,7 +204,7 @@ function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring,
       <button type="button" className="chip-btn" onClick={() => onDone(card)}>Trip finished</button>
     </div>
   );
-  const bring = items.length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null;
+  const bring = carried(items).length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null;
   // While something else is the thing of the moment the trip is only its times, with the rest one tap down. A trip that
   // is over and still open keeps its button in sight, since that is all it waits for.
   const full = lead || phase === 'open';

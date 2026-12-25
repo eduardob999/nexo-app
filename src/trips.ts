@@ -65,3 +65,11 @@ export function bringList(card: Card): { t: string; got?: boolean }[] {
     return { t: String(b ?? ''), got: false };
   });
 }
+
+/** What never leaves the bag is not worth a line, nor a tick, on a list of things to bring. */
+const IN_THE_BAG = /^\s*(phone|water|umbrella|wallet)\s*$/i;
+
+/** The lines of a "Bring" list to show, each with its place in the stored list, which is how a tick names it. */
+export function carried<T extends { t: string }>(bring: readonly T[]): (T & { at: number })[] {
+  return bring.map((b, at) => ({ ...b, at })).filter((b) => !IN_THE_BAG.test(b.t));
+}

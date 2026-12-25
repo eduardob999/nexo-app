@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Card, Leg, Plan, PlanSide } from './types';
 import { clock, errandFit, errandNote, errandOf, roomFor, type Errand } from './tripErrands';
+import { carried } from './trips';
 import { WalkMapView } from './WalkMapView';
 import { chipLabel, durationMin, durationText, costOf, effective, fareText, firstRide, lineColor, mapHref, legOver, optionId, optionRows, routeColumns, stepLines, transfers, tripCost, type OptionRow } from './tripOptions';
 
@@ -213,16 +214,17 @@ export function TripTicket({ plan, due, id, cards = [], onSelect }: { plan: Plan
  * nmxnv2vs3om8: "no item was visible, also those list and details should be visible without having to open the card".
  */
 export function BringList({ items, label = 'Bring', onTick }: { items: { t: string; got?: boolean }[]; label?: string; onTick?: ((index: number, got: boolean) => void) | undefined }) {
-  if (items.length === 0) return null;
-  const done = items.filter((b) => b.got).length;
+  const shown = label === 'Bring' ? carried(items) : items.map((b, at) => ({ ...b, at }));
+  if (shown.length === 0) return null;
+  const done = shown.filter((b) => b.got).length;
   return (
     <>
-      <p className="tkh">{label} <span className="mut">{done} of {items.length}</span></p>
+      <p className="tkh">{label} <span className="mut">{done} of {shown.length}</span></p>
       <ul className="tkbring">
-        {items.map((b, i) => (
-          <li key={i} className={b.got ? 'got' : ''}>
+        {shown.map((b) => (
+          <li key={b.at} className={b.got ? 'got' : ''}>
             {onTick
-              ? <button type="button" role="checkbox" aria-checked={!!b.got} onClick={() => onTick(i, !b.got)}><span className="bx" aria-hidden="true">{b.got ? '✓' : ''}</span><span>{b.t}</span></button>
+              ? <button type="button" role="checkbox" aria-checked={!!b.got} onClick={() => onTick(b.at, !b.got)}><span className="bx" aria-hidden="true">{b.got ? '✓' : ''}</span><span>{b.t}</span></button>
               : <><span className="bx" aria-hidden="true">{b.got ? '✓' : ''}</span><span>{b.t}</span></>}
           </li>
         ))}
