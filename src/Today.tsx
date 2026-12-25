@@ -208,6 +208,16 @@ function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring,
   // is over and still open keeps its button in sight, since that is all it waits for.
   const full = lead || phase === 'open';
   const packed = `${card.bringAs || 'Bring'} ${items.filter((b) => b.got).length} of ${items.length}`;
+  // One from an earlier day waits for one tap and nothing else, so it is two lines. Its routes and list stay on the card.
+  if (!lead && tripDay(card, now) !== 'Trip today') return (
+    <section className="trip-alarm ta-over" aria-label={tripDay(card, now)}>
+      <div>
+        <p className="ta-kick"><span>{tripDay(card, now)}</span></p>
+        <h2 className="ta-title"><a href={`#/card/${card.id}`}>{title}</a></h2>
+      </div>
+      <button type="button" className="chip-btn" onClick={() => onDone(card)}>Finished</button>
+    </section>
+  );
   return (
     <section className={`trip-alarm${lead ? ' lead' : ''}`} aria-label={lead ? 'Now' : tripDay(card, now)}>
       <p className="ta-kick"><span>{tripDay(card, now)}</span><span className="ta-count" aria-live="polite">{text}</span></p>
