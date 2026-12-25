@@ -13,7 +13,7 @@ import { keyMove, Typed } from './webkeys';
 import { KeepLogin, Suggest, Under, type Typed as TypedLogin } from './WebExtras';
 import { canKeep, pick } from './webkept';
 import { ConfirmButton } from './ConfirmButton';
-import { fit, FULL, hostOf, ownAt, overField, ringAt, pan, Scroller, showField, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
+import { fit, FULL, hostOf, ownAt, overField, ringAt, pan, Scroller, showField, thin, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
 import { Line } from './webdirect';
 import './web.css';
 
@@ -144,10 +144,14 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
   const loop = useRef({ id: 0, at: 0 });
   const [dot, setDot] = useState<{ x: number; y: number; k: number } | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
-  const drag = useRef({ moved: false, caught: false, at: 0, speed: 0, pinch: 0, x: 0, y: 0 });
+  const drag = useRef({ moved: false, caught: false, at: 0, speed: 0, pinch: 0, cx: 0, cy: 0, x: 0, y: 0 });
   const wheel = useRef(0);
   // A finger on a part of the page that moves by itself (a list, a map, a slider) goes to the page as it moves.
   const own = useRef({ how: 0, on: false, at: 0, x: 0, y: 0, x0: 0, y0: 0, t: 0 });
+  // Without the direct line a drag goes whole when the finger lifts, so a puzzle can still be moved. Null while there is a line.
+  const path = useRef<[number, number, number][] | null>(null);
+  const pathAt = useRef(0);
+  const [drawn, setDrawn] = useState<{ x: number; y: number } | null>(null);
   const press1 = useRef(0);
   useEffect(() => () => { window.clearTimeout(press1.current); window.clearTimeout(own.current.t); }, []);
   const [pulled, setPulled] = useState(false);
@@ -266,18 +270,25 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
     // A finger on a gliding page stops it, and does not press what happens to be under it.
     const caught = scroller.current.gliding || drag.current.caught && fingers.current.size > 1;
     if (fingers.current.size === 1) scroller.current.hold();
-    drag.current = { moved: fingers.current.size > 1, caught, at: e.timeStamp, speed: 0, pinch: apart()?.d ?? 0, ...p };
+    const two = apart();
+    drag.current = { moved: fingers.current.size > 1, caught, at: e.timeStamp, speed: 0, pinch: two?.d ?? 0, cx: two?.x ?? 0, cy: two?.y ?? 0, ...p };
     window.clearTimeout(press1.current);
     const on = toPage(view, p.x, p.y, box);
     const one = fingers.current.size === 1 && !caught && on;
     if (own.current.on) finger('cancel', own.current);
-    own.current = { ...own.current, how: one && direct && view.z === 1 ? ownAt(meta?.own, on.x, on.y) : 0, on: false, x: on?.x ?? 0, y: on?.y ?? 0, x0: on?.x ?? 0, y0: on?.y ?? 0 };
+    // Zoomed in, or without the direct line, only what a finger works itself (a map, a puzzle) gets it; a list is scrolled as the page is.
+    const how = one ? ownAt(meta?.own, on.x, on.y) : 0;
+    own.current = { ...own.current, how: how === 3 || (direct && view.z === 1) ? how : 0, on: false, x: on?.x ?? 0, y: on?.y ?? 0, x0: on?.x ?? 0, y0: on?.y ?? 0 };
     if (one) press1.current = window.setTimeout(() => { drag.current.moved = drag.current.caught = true; navigator.vibrate?.(12); send({ t: 'hold', ...on }); }, 520);
   };
   const finger = (what: 'start' | 'move' | 'end' | 'cancel', at: { x: number; y: number }) => {
     own.current.on = what === 'start' || what === 'move';
     own.current.at = performance.now();
-    send({ t: 'touch', p: what, x: at.x, y: at.y });
+    if (what === 'start') { path.current = direct ? null : []; pathAt.current = own.current.at; }
+    const whole = path.current;
+    if (!whole) { send({ t: 'touch', p: what, x: at.x, y: at.y }); return; }
+    if (what === 'start' || what === 'move') whole.push([at.x, at.y, Math.round(own.current.at - pathAt.current)]);
+    else { path.current = null; setDrawn(null); if (what === 'end') send({ t: 'path', pts: thin(whole) }); }
   };
   /** The page hears of the finger at most 40 times a second, and always of the last place. */
   const trail = () => {
@@ -295,8 +306,8 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
     fingers.current.set(e.pointerId, now);
     const two = apart();
     if (two) {
-      if (d.pinch > 0) { const k = two.d / d.pinch; setView((v) => zoomAt(v, v.z * k, two.x, two.y, box)); }
-      d.pinch = two.d;
+      if (d.pinch > 0) { const k = two.d / d.pinch; const [mx, my] = [d.cx - two.x, d.cy - two.y]; setView((v) => pan(zoomAt(v, v.z * k, two.x, two.y, box), mx, my, box).view); }
+      Object.assign(d, { pinch: two.d, cx: two.x, cy: two.y });
       return;
     }
     if (!d.moved && Math.hypot(now.x - d.x, now.y - d.y) < 10) { fingers.current.set(e.pointerId, was); return; }
@@ -305,9 +316,10 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
     if (!d.moved && o.how & (Math.abs(now.x - d.x) > Math.abs(now.y - d.y) ? 1 : 2)) { finger('start', { x: o.x0, y: o.y0 }); }
     d.moved = true;
     if (o.on) {
-      const s = box.stageW / box.pageW;
+      const s = (box.stageW / box.pageW) * view.z;
       Object.assign(o, { x: Math.round(o.x0 + (now.x - d.x) / s), y: Math.round(o.y0 + (now.y - d.y) / s) });
       trail();
+      if (path.current) setDrawn(now);
       return;
     }
     const dy = was.y - now.y;
@@ -386,6 +398,7 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
       {pulled ? <p className="web-pull" role="status">Release to reload</p> : null}
       {meta?.ask?.spot && !meta.ask.going && !meta.dialog && !(typing && field && Math.abs((field.top ?? field.y) - meta.ask.spot[1]) < 4 && Math.abs((field.x ?? 0) - meta.ask.spot[0]) < 4) ? <i className="web-ring" aria-hidden="true" style={ringAt(view, meta.ask.spot, place?.page ? spotY.shown + spotY.pull : 0, box)} /> : null}
       {typing && field ? <FieldBox id={typing} direct={direct} onSecret={onSecret} onWord={onWord} field={field} send={send} flush={flush} style={overField(view, place?.page ? field : { ...field, top: field.y }, place?.page ? spotY.shown + spotY.pull : 0, box)} /> : null}
+      {drawn ? <i className="web-held" aria-hidden="true" style={{ left: drawn.x, top: drawn.y }} /> : null}
       {dot ? <i key={dot.k} className="web-dot" style={{ left: dot.x, top: dot.y }} /> : null}
     </div>
   );
@@ -555,7 +568,7 @@ function Signed({ sites, send }: { sites: SignedSite[] | undefined; send: ViewPr
       {sites.length === 0 ? <p className="mut">No site yet.</p> : (
         <ul>{sites.map((s) => (
           <li key={s.site} className="web-row web-site">
-            <span>{s.site}<small>{s.until === 'restart' ? 'Until the browser on the PC restarts' : `Until about ${dayWords(s.until)}, if the site agrees`}</small></span>
+            <span>{s.site}<small>{s.until === 'restart' ? 'As long as the site keeps you signed in' : `Until about ${dayWords(s.until)}, if the site agrees`}</small></span>
             <ConfirmButton label="Sign out" armedLabel="Tap again" ariaLabel={`Sign out of ${s.site}`} onConfirm={() => send({ t: 'signout', site: s.site })} />
           </li>
         ))}</ul>

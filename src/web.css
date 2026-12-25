@@ -14,6 +14,7 @@
 .web-paper img { position: absolute; left: 0; display: block; width: 100%; height: auto; }
 .web-blank { margin: 0; padding: 64px 24px; text-align: center; color: var(--muted); }
 .web-dot { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: var(--accent); opacity: 0; pointer-events: none; animation: web-dot .45s ease-out; }
+.web-held { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 3px solid var(--accent); box-sizing: border-box; background: var(--accent-tint); opacity: .8; pointer-events: none; }
 @keyframes web-dot { from { opacity: .45; transform: scale(.3); } to { opacity: 0; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .web-progress.on::after, .web-dot { animation: none; } .web-progress.on::after { width: 100%; } }
 .web-row { display: flex; align-items: center; gap: 8px; } .web-end { margin-left: auto; }
