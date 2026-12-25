@@ -1,5 +1,6 @@
 import { bookedOf, daysBetween, dayText, hm, itemOf, nowIn, placeOf, type Item } from './agenda';
 import { assignmentHeat, type AssignmentHeat } from './assignment';
+import { onMap } from './cardmeta';
 import { isTrip } from './trips';
 import { firstRide } from './tripOptions';
 import type { Card } from './types';
@@ -37,6 +38,8 @@ const NO_END_MIN = 15;
 const LONG_MIN = 240;
 /** Time set aside for a report is kept without its end. No session is longer than this. */
 const SESSION_MIN = 120;
+/** With this many hours left before a deadline, only something with a place, a class, a meeting or a call comes before it. */
+const PRESSED_H = 4;
 const DAY = 1440;
 
 export function span(min: number): string {
@@ -128,28 +131,31 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   // Within a quarter of an hour the next one matters more than the end of this one.
   const ev = next && (!on || next.at - t <= NO_END_MIN) ? next : on;
 
+  const due = board.filter((c) => tag(c) === 'ASSIGNMENT').map((card) => ({ card, h: assignmentHeat(card, now), day: itemOf(card)?.day ?? '' }))
+    .filter((x): x is { card: Card; h: AssignmentHeat; day: string } => !!x.h && (x.day <= today || x.h.level === 'critical'))
+    // What can still be handed in comes before what is already late.
+    .sort((a, b) => Number(a.h.hoursLeft < 0) - Number(b.h.hoursLeft < 0) || a.h.hoursLeft - b.h.hoursLeft)[0];
+  // With a few hours left to hand something in, an errand at a set time is what comes after, not what is on now. It still rings.
+  const pressed = !!due && due.h.hoursLeft >= 0 && due.h.hoursLeft <= PRESSED_H;
+  const errand = (i: Item): boolean => tag(i.card) === 'TASK' && !(placeOf(i.card) && onMap(placeOf(i.card) as string)) && !i.card.incoming;
+
   const tripPick = (): NowPick | null => (go ? pick('trip', go.card, 'Trip today', go.p.text) : null);
   const moving = go && (go.p.phase === 'going' || go.p.phase === 'back');
   if (go && (moving || !ev || (ev.at > t ? go.p.phase === 'before' && t + go.p.mins <= ev.at : go.p.mins <= PACK_UP_MIN))) return tripPick() as NowPick;
-  if (ev) {
+  if (ev && !(pressed && errand(ev))) {
     const left = ev.at - t;
     if (left > 0) return pick('event', ev.card, 'Starts soon', `in ${span(left)}`, ev.at);
     return pick('event', ev.card, 'Now', ev.ends ? `until ${hm(ev.to)}` : left === 0 ? 'starting now' : `started ${-left} min ago`);
   }
 
-  const due = board.filter((c) => tag(c) === 'ASSIGNMENT').map((card) => ({ card, h: assignmentHeat(card, now), day: itemOf(card)?.day ?? '' }))
-    .filter((x): x is { card: Card; h: AssignmentHeat; day: string } => !!x.h && (x.day <= today || x.h.level === 'critical'))
-    // What can still be handed in comes before what is already late.
-    .sort((a, b) => Number(a.h.hoursLeft < 0) - Number(b.h.hoursLeft < 0) || a.h.hoursLeft - b.h.hoursLeft)[0];
+  // Once the time set aside for a report has begun, this is it, and not "4 h free" before the next thing. What is already late does not hide it.
+  const session = items.filter((i) => i.booked && tag(i.card) === 'ASSIGNMENT' && i.at <= t && t < i.at + SESSION_MIN).pop();
+  if (session && (!due || due.h.hoursLeft < 0)) return pick('assignment', session.card, 'Time to work on it', `since ${hm(session.at)}`);
   if (due) return pick('assignment', due.card, due.h.level === 'overdue' ? 'Assignment overdue' : due.day <= today ? 'Assignment due today' : 'Assignment due soon', due.h.label);
 
   const queue = sortQueue(board, now);
   const alarm = queue.find((c) => bandOf(c, now) === 'alarm');
   if (alarm) return pick('alarm', alarm, 'Alarm', '');
-
-  // Once the time set aside for a report has begun, this is it, and not "4 h free" before the next thing.
-  const session = items.filter((i) => i.booked && tag(i.card) === 'ASSIGNMENT' && i.at <= t && t < i.at + SESSION_MIN).pop();
-  if (session) return pick('assignment', session.card, 'Time to work on it', `since ${hm(session.at)}`);
 
   const late = queue.find((c) => {
     if (bandOf(c, now) !== 'urgent' || !c.due) return false;

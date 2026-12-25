@@ -172,6 +172,17 @@ describe('time booked for a card due another day', () => {
     expect(pick('10:00', essay).slice(0, 4)).toEqual(['assignment', 'essay', 'Time to work on it', 'since 10:00']);
     expect(pick('11:59', essay)[1]).toBe('essay');
     expect(pick('12:00', essay)[2]).not.toBe('Time to work on it');
+    const missed = c('missed', { type: 'ASSIGNMENT', due: on('12:00', '2026-11-03') });
+    expect(pick('10:00', essay, missed)[1]).toBe('essay');
+    expect(pick('12:30', essay, missed)[1]).toBe('missed');
     expect(pick('08:00', report, essay)[4]).toBe('essay');
+  });
+  it('puts an errand after a report due within hours, but not something he has to be at', () => {
+    const essay = c('essay', { type: 'ASSIGNMENT', due: on('12:00') });
+    const errand = c('errand', { due: on('10:00'), place: 'Home', calEvent: ev });
+    expect(pick('09:15', essay, errand).slice(0, 2)).toEqual(['assignment', 'essay']);
+    expect(pick('09:15', essay, errand)[4]).toBe('errand');
+    expect(pick('09:15', essay, c('dentist', { due: on('10:00'), place: 'Aoi Dental, Minato', calEvent: ev }))[1]).toBe('dentist');
+    expect(pick('09:15', c('later', { type: 'ASSIGNMENT', due: on('23:59') }), errand)[1]).toBe('errand');
   });
 });
