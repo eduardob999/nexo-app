@@ -206,8 +206,8 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
     return {
       logDone: async (taskId, minutes, r, o) => {
         const f = forBonus.current;
-        const bonus = suggestFor(taskId, Date.now(), f.log, f.tasks, f.members, f.plan)?.uid === uid;
-        const at = o?.run?.at ?? Date.now();
+        const bonus = o?.at === undefined && suggestFor(taskId, Date.now(), f.log, f.tasks, f.members, f.plan)?.uid === uid;
+        const at = o?.run?.at ?? o?.at ?? Date.now();
         const main: Omit<LogEvent, 'id'> = { ...(bonus ? { bonus } : {}), taskId, uid, kind: 'done', at, minutes, planned: o?.planned ?? false, ...(o?.start !== undefined ? { start: o.start } : {}), ...(o?.custom ? { custom: o.custom.slice(0, 80) } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.dislike ? { dislike: r.dislike } : {}), ...(r.enjoyment ? { enjoyment: r.enjoyment } : {}), ...(r.note?.trim() ? { note: r.note.trim().slice(0, 500) } : {}) };
         // a bundled chore done in the same go is logged as done by the same person, so its frequency and the balance stay right
         const riders = (o?.with ?? []).map((w): Omit<LogEvent, 'id'> => ({ taskId: w.taskId, uid, kind: 'done', at, minutes: w.minutes, planned: true, ...(o?.start !== undefined ? { start: o.start } : {}) }));

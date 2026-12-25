@@ -9,8 +9,11 @@ import { spanText } from './timer';
 import type { Ratings } from './ui';
 
 /** Three faces, each optional, and one tap to skip them all. */
-export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes, onMinutes }: { lang: Lang; task: TaskType; onSave: (r: Ratings) => void; onSkip: () => void; initial?: Ratings; later?: boolean; minutes?: number; onMinutes?: (m: number) => void }) {
+export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes, onMinutes, also }: { lang: Lang; task: TaskType; onSave: (r: Ratings, also: TaskType[]) => void; /** Chores the comment says were done too. */ also?: ((note: string | undefined) => TaskType[]) | undefined; onSkip: () => void; initial?: Ratings; later?: boolean; minutes?: number; onMinutes?: (m: number) => void }) {
   const [r, setR] = useState<Ratings>(initial ?? {});
+  const [picked, setPicked] = useState<string[]>([]);
+  // The words of an earlier comment were already answered when it was written.
+  const offered = also && r.note !== initial?.note ? also(r.note) : [];
   const row = (key: keyof Ratings, label: string, scale: 'facesHard' | 'facesMind' | 'facesLike') => (
     <div>
       <p className="mut sheet-sub">{label}</p>
@@ -35,10 +38,18 @@ export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes,
         {row('dislike', t(lang, 'mind'), 'facesMind')}
         {row('enjoyment', t(lang, 'enjoy'), 'facesLike')}
         <label className="kaji-field"><span>{t(lang, 'comment')}</span><textarea rows={2} maxLength={500} value={r.note ?? ''} placeholder={t(lang, 'commentHint')} onChange={(e) => setR({ ...r, note: e.target.value })} /></label>
+        {offered.length ? (
+          <div className="kaji-also" role="group" aria-label={t(lang, 'alsoLog')}>
+            <p className="mut sheet-sub">{t(lang, 'alsoLog')}</p>
+            <div className="kaji-chips">
+              {offered.map((x) => { const on = picked.includes(x.id); return <button type="button" key={x.id} className="chip-btn" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((p) => p !== x.id) : [...picked, x.id])}>{on ? '✓' : '+'} {x.names[lang] || x.names.en}</button>; })}
+            </div>
+          </div>
+        ) : null}
         {later ? null : <p className="mut sheet-sub">{t(lang, 'rateLater')}</p>}
         <div className="sheet-foot">
           <button type="button" className="chip-btn" onClick={onSkip}>{t(lang, 'skip')}</button>
-          <button type="button" className="copy-main" onClick={() => onSave(r)}>{t(lang, 'save')}</button>
+          <button type="button" className="copy-main" onClick={() => onSave(r, offered.filter((x) => picked.includes(x.id)))}>{t(lang, 'save')}</button>
         </div>
       </div>
     </div>

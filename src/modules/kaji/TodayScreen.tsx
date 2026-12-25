@@ -8,6 +8,7 @@ import { DoItNow } from './ActionSheet';
 import { isActionAsk, previewActions, type ActionAsk } from './actions';
 import type { StoredAsk } from './asks';
 import { requestUndo, sendAction, watchAsks, type KList } from './store';
+import { alsoDone } from './also';
 import { HowLongSheet, KindSheet, LogSheet, RateSheet } from './Sheets';
 import { customTask, eventFromTimer, isOpenTimer, OPEN_TASK, type Kind } from './quicklog';
 import { DismissSheet, RescheduleSheet } from './MoveSheets';
@@ -122,6 +123,10 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
     if (custom) setUndo({ id: '', label: `${custom} · ${minutes} ${t(lang, 'minutes')}` });
     else setFlow({ step: 'timed', task, item, minutes, logged: minutes, run: r.run as string });       // he asked: finishing a timed chore always opens the form
   };
+  const usual = (task: TaskType) => { const est = data.estimates[task.id]; return capMinutes(Math.round(est && est.n ? est.meanMin : task.priorMinutes)); };
+  /** Chores ticked under the comment: each at its usual time, counted as planned when it was on his list today. */
+  const logAlso = (tasks: TaskType[], at?: number) => tasks.forEach((x) => void actions.logDone(x.id, usual(x), {}, at === undefined ? { planned: mine.some((i) => i.taskId === x.id) } : { planned: false, at }).catch(() => {}));
+  const alsoOf = (task: TaskType, at = data.now) => (note: string | undefined) => alsoDone(note, data.tasks, task.id, data.log, data.me, at);
   const amend = (f: { task: TaskType; item: PlannedItem | null; minutes: number; logged: number; run: string }, r: Ratings) => {
     setFlow(null);
     const changed = f.minutes !== f.logged;
@@ -328,7 +333,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
       ) : null}
       {flow?.step === 'later' ? (
         <RateSheet lang={lang} task={flow.task} later minutes={flow.minutes ?? flow.event.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: Math.max(1, m) })} initial={{ ...(flow.event.effort ? { effort: flow.event.effort } : {}), ...(flow.event.dislike ? { dislike: flow.event.dislike } : {}), ...(flow.event.enjoyment ? { enjoyment: flow.event.enjoyment } : {}), ...(flow.event.note ? { note: flow.event.note } : {}) }}
-          onSkip={() => setFlow(null)} onSave={(r) => { void actions.rate(flow.event.id, flow.minutes !== undefined && flow.minutes !== flow.event.minutes ? { ...r, minutes: flow.minutes } : r); setFlow(null); }} />
+          also={alsoOf(flow.task, flow.event.at)} onSkip={() => setFlow(null)} onSave={(r, also) => { logAlso(also, flow.event.at); void actions.rate(flow.event.id, flow.minutes !== undefined && flow.minutes !== flow.event.minutes ? { ...r, minutes: flow.minutes } : r); setFlow(null); }} />
       ) : null}
       {flow?.step === 'reschedule' ? (
         <RescheduleSheet lang={lang} task={flow.task} item={flow.item} now={Date.now() > data.now ? Date.now() : data.now} settings={data.settings} nexo={pick} nexoWho={pick && pick.uid !== flow.item.uid ? nameOf(pick.uid) : ''} onCancel={() => setFlow(null)}
@@ -339,10 +344,10 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
           onConfirm={(reason, note) => { void actions.dismiss(flow.item, reason, note); setFlow(null); setUndo({ id: '', label: `${taskName(flow.task, lang)} · ${t(lang, 'dismissed')}` }); }} />
       ) : null}
       {flow?.step === 'timed' ? (
-        <RateSheet lang={lang} task={flow.task} minutes={flow.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: capMinutes(m) })} onSkip={() => amend(flow, {})} onSave={(r) => amend(flow, r)} />
+        <RateSheet lang={lang} task={flow.task} minutes={flow.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: capMinutes(m) })} onSkip={() => amend(flow, {})} also={alsoOf(flow.task)} onSave={(r, also) => { amend(flow, r); logAlso(also); }} />
       ) : null}
       {flow?.step === 'rate' ? (
-        <RateSheet lang={lang} task={flow.task} minutes={flow.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: Math.max(1, m) })} onSkip={() => void commit(flow.task, flow.item, flow.minutes, {})} onSave={(r) => void commit(flow.task, flow.item, flow.minutes, r)} />
+        <RateSheet lang={lang} task={flow.task} minutes={flow.minutes} onMinutes={(m) => setFlow({ ...flow, minutes: Math.max(1, m) })} onSkip={() => void commit(flow.task, flow.item, flow.minutes, {})} also={alsoOf(flow.task)} onSave={(r, also) => { void commit(flow.task, flow.item, flow.minutes, r); logAlso(also); }} />
       ) : null}
     </>
   );

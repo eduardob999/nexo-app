@@ -32,7 +32,7 @@ export interface Ratings { effort?: number; dislike?: number; enjoyment?: number
 export interface KajiActions {
   /** `with`: chores done in the same go (a wash that carried the sink), each logged as done by the same person with its share of the minutes.
    * `run`: the shared timer this finishes. Its end is written with the entry, and the entry's id comes from it, so it is logged once. */
-  logDone: (taskId: string, minutes: number, ratings: Ratings, opts?: { start?: number; planned?: boolean; custom?: string; with?: { taskId: string; minutes: number }[]; run?: { id: string; at: number; end: import('./sharedtimer').RunPatch } }) => Promise<void>;
+  logDone: (taskId: string, minutes: number, ratings: Ratings, opts?: { start?: number; /** When it was done, if not now. */ at?: number; planned?: boolean; custom?: string; with?: { taskId: string; minutes: number }[]; run?: { id: string; at: number; end: import('./sharedtimer').RunPatch } }) => Promise<void>;
   /** Fill in or change the ratings and the comment of something already logged (the person's own entry only). */
   rate: (eventId: string, ratings: Ratings) => Promise<void>;
   undo: (eventId: string) => Promise<void>;

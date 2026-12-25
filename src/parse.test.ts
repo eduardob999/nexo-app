@@ -272,6 +272,8 @@ describe('days that were read wrongly', () => {
     ['28日に電話', '2026-12-28', null],
     ['27日 28日 29日 に予約', null, null],
     ['3日で終わる', null, null],
+    ['clase el sábado 2 de enero a las 5 de la tarde, el domingo 3 a las 9 de la mañana', '2027-01-02', '17:00'],
+    ['every friday and the 2nd of the month at 10 am not at 3pm on wednesday', '2026-12-23', '10:00'],
     ['why not tomorrow', '2026-12-21', null],
   ])('%s', (t, d, h) => { expect(date(t)).toEqual([d, h]); });
 });

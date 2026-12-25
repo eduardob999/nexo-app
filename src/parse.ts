@@ -90,7 +90,7 @@ function gone(base: Date, value: Date | null, y: string | undefined, pre: string
   return was < base && base.getTime() - was.getTime() <= JUST_GONE * 86_400_000;
 }
 /** The day he says it is not: "Friday instead of Saturday", "dec 7, not dec 6". */
-const DENIED = /(?:\binstead\s+of|\brather\s+than|(?<!\b(?:why|if)\s)\bnot|\ben\s+(?:vez|lugar)\s+del?)\s+(?:on\s+|el\s+)?$/i;
+const DENIED = /(?:\binstead\s+of|\brather\s+than|(?<!\b(?:why|if)\s)\bnot|\ben\s+(?:vez|lugar)\s+del?)\s+(?:on\s+|el\s+|at\s+|a\s+)?$/i;
 
 function collect<V>(out: Found<V>[], text: string, rx: RegExp, read: (m: RegExpExecArray) => { value: V; rank: number } | null): void {
   for (const m of text.matchAll(rx)) {
@@ -328,7 +328,7 @@ function findTimes(t: string, now?: Date): Found<Hours>[] {
     const a = jaClock(m.slice(1, 6), undefined);
     return a.min === null ? null : { value: { start: a.min }, rank: 4 };
   });
-  return out;
+  return out.filter((f) => !DENIED.test(t.slice(0, f.start)));
 }
 
 function findDurations(t: string): Found<number>[] {
@@ -426,7 +426,7 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
   // A piece cut by the limit is not read.
   if (text.length > READ_MAX) t = t.replace(/\S*$/, '');
   const tokens: Token[] = [];
-  const take = <V,>(kind: Kind, found: Found<V>[]): V | null => {
+  const take = <V,>(kind: Kind, found: Found<V>[], near?: number): V | null => {
     const best = found
       .filter((f) => {
         const words = t.slice(f.start, f.end);
@@ -435,7 +435,7 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
         // A place turned off stays off while its name is still being typed.
         return !off.has(key) && !(kind === 'place' && offPlaces.some((k) => key.startsWith(k)));
       })
-      .sort((a, b) => b.rank - a.rank || (b.end - b.start) - (a.end - a.start) || a.start - b.start)[0];
+      .sort((a, b) => b.rank - a.rank || (near === undefined ? 0 : Math.abs(a.start - near) - Math.abs(b.start - near)) || (b.end - b.start) - (a.end - a.start) || a.start - b.start)[0];
     if (!best) return null;
     tokens.push({ start: best.start, end: best.end, kind });
     // Taken words are blanked, so nothing found later can reach across them.
@@ -443,7 +443,10 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
     return best.value;
   };
 
-  const hours = take('time', findTimes(t, findDates(t, now).length ? undefined : now));
+  // Two days in one sentence have an hour each: the hour is the one said next to the day that is taken.
+  const dates = findDates(t, now).sort((a, b) => b.rank - a.rank || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
+  const other = new Set(dates.map((d) => d.value.getTime())).size > 1;
+  const hours = take('time', findTimes(t, dates.length ? undefined : now), other ? dates[0]?.end : undefined);
   const day = take('date', findDates(t, now));
   // "tonight at 8", "今夜8時": the evening, whatever half the hour alone would mean.
   let start = hours?.start ?? null;
