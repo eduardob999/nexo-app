@@ -148,14 +148,21 @@ object Store {
 
     // ---- where the PC sends "the timer changed"
     private fun devices(uid: String) = db.collection("users").document(uid).collection("devices")
+    /** Tells the PC what this phone can do. `notes`: it shows Nexo's notifications itself, so the web copy on the same phone is not used. */
     suspend fun register(c: Context) {
         val u = uid ?: return
         val token = runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull() ?: return
-        devices(u).document(device(c)).set(mapOf("token" to token, "kind" to "nexo-android", "alarm" to Alarm.allowed(c), "at" to System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        val what = "$u|$token|${Alarm.allowed(c)}|${Notes.allowed(c)}|${BuildConfig.VERSION_CODE}"
+        if (prefs(c).getString("registered", "") == what && now - prefs(c).getLong("registeredAt", 0) < 24 * 60 * MIN) return
+        val saved = withTimeoutOrNull(20_000) {
+            runCatching { devices(u).document(device(c)).set(mapOf("token" to token, "kind" to "nexo-android", "alarm" to Alarm.allowed(c), "notes" to Notes.allowed(c), "code" to BuildConfig.VERSION_CODE, "at" to now)).await() }.isSuccess
+        }
+        if (saved == true) prefs(c).edit().putString("registered", what).putLong("registeredAt", now).apply()
     }
     suspend fun signOut(c: Context) {
         uid?.let { u -> withTimeoutOrNull(5_000) { runCatching { devices(u).document(device(c)).delete().await() } } }
         FirebaseAuth.getInstance().signOut()
-        prefs(c).edit().remove("choresAt").apply()
+        prefs(c).edit().remove("choresAt").remove("registered").apply()
     }
 }

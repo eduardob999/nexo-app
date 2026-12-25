@@ -39,7 +39,7 @@ private const val NOTE = 7
 private const val PI = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
 fun open(c: Context, path: String): PendingIntent = PendingIntent.getActivity(c, path.hashCode(), page(c, path), PI)
-private fun openApp(c: Context) = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PI)
+private fun openApp(c: Context) = PendingIntent.getActivity(c, 0, Intent(c, SetupActivity::class.java), PI)
 private fun tap(c: Context, what: String, run: String?): PendingIntent =
     PendingIntent.getBroadcast(c, what.hashCode(), Intent(c, TimerActions::class.java).setAction(what).putExtra("run", run), PI)
 
@@ -150,7 +150,7 @@ class ButtonsWidget : Widget()
 
 /** Sends what is waiting, asks the server what holds, and shows it. */
 class Sync(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
-    override suspend fun doWork(): Result { Store.sent(); Show.all(applicationContext, true); return Result.success() }
+    override suspend fun doWork(): Result { Store.sent(); Store.register(applicationContext); Show.all(applicationContext, true); return Result.success() }
     companion object {
         private val net = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         fun now(c: Context) { WorkManager.getInstance(c).enqueueUniqueWork("now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<Sync>().setConstraints(net).build()) }
@@ -159,13 +159,14 @@ class Sync(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     }
 }
 
-/** "Something changed", with nothing in it: the phone then reads it from Firestore itself. Or an alarm, to ring or to end. */
+/** "Something changed", with nothing in it: the phone then reads it from Firestore itself. Or a notification, or an alarm to ring or to end. */
 class Push : FirebaseMessagingService() {
     override fun onMessageReceived(m: RemoteMessage) {
         val d = m.data
         when (d["alarm"]) {
             "ring" -> Alarm.ring(applicationContext, d["title"] ?: "Nexo", d["body"] ?: "", d["url"]?.takeIf { it.startsWith("#/") } ?: "")
             "stop" -> Alarm.stop(applicationContext)
+            null -> if (d["title"] != null) Notes.show(applicationContext, d) else runBlocking { Show.all(applicationContext, true) }
             else -> runBlocking { Show.all(applicationContext, true) }
         }
     }

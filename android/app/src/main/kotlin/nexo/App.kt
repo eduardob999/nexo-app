@@ -26,13 +26,11 @@ class App : Application() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.timer), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         Alarm.channel(this)
+        Notes.channels(this)
         Sync.every(this)
     }
 }
 
-/** A page of Nexo: in the installed web app when there is one, else in the browser. */
-fun page(c: Context, path: String = ""): Intent {
-    val i = Intent(Intent.ACTION_VIEW, Uri.parse(SITE + path)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    c.packageManager.queryIntentActivities(i, 0).map { it.activityInfo.packageName }.firstOrNull { "webapk" in it }?.let { i.setPackage(it) }
-    return i
-}
+/** A page of Nexo, in this app. */
+fun page(c: Context, path: String = ""): Intent =
+    Intent(Intent.ACTION_VIEW, Uri.parse(SITE + path), c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

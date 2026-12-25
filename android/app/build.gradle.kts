@@ -43,5 +43,6 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     implementation("androidx.work:work-runtime:2.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
+    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.8.0")
     testImplementation("junit:junit:4.13.2")
 }

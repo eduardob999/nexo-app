@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app">Nexo controls</string>
+    <string name="app">Nexo</string><string name="setup">Phone settings</string>
     <string name="timer">Chore timer</string>
     <string name="chore">Chore</string>
     <string name="start">Start</string><string name="pause">Pause</string><string name="resume">Resume</string><string name="done">Done</string>
@@ -11,11 +11,11 @@
     <string name="none_left">No chores left today</string><string name="none_left_line">Any chore can be started in Kaji.</string>
     <string name="open_kaji">Open Kaji</string>
     <string name="next_up">Next up</string><string name="nothing_next">Nothing with a time today or tomorrow.</string>
-    <string name="signed_out_title">Not signed in</string><string name="signed_out">Open Nexo controls to sign in.</string>
+    <string name="signed_out_title">Not signed in</string><string name="signed_out">Tap to sign in.</string>
     <string name="card">+ Card</string><string name="voice">Voice</string><string name="today">Today</string>
     <string name="new_card">New card</string><string name="voice_note">Voice note</string><string name="live_chat">Live chat</string>
     <string name="open_nexo">Open Nexo</string>
-    <string name="intro">The Kaji timer on your home screen and in the notification bar, and Nexo on the side button.</string>
+    <string name="intro">What Nexo can do on this phone besides its pages.</string>
     <string name="step_sign">Google account</string><string name="step_notify">Notifications</string><string name="step_side">Side button opens Nexo</string>
     <string name="step_timer">Chore timer widget</string><string name="step_next">Next up widget</string><string name="step_buttons">Card, voice and today widget</string>
     <string name="sign_in">Sign in</string><string name="allow">Allow</string><string name="choose">Choose Nexo</string><string name="add">Add</string><string name="ready">Ready</string>
@@ -38,4 +38,7 @@
     <string name="web_says">%1$s says</string><string name="web_leave">Leave this page?</string><string name="web_leave_line">What you typed on it may be lost.</string><string name="web_leave_do">Leave</string><string name="web_stay">Stay</string><string name="ok">OK</string><string name="cancel">Cancel</string>
     <string name="web_ask">Nexo wants to press a button</string><string name="web_ask_press">\u201C%1$s\u201D\non %2$s</string><string name="web_ask_enter">Enter in \u201C%1$s\u201D\non %2$s</string><string name="web_ask_why">Nexo says: %1$s</string><string name="web_ask_no">Do not press</string>
     <string name="web_does_read">Nexo is reading this page</string><string name="web_does_open">Nexo is opening a page</string><string name="web_does_click">Nexo is pressing something</string><string name="web_does_fill">Nexo is filling a field</string><string name="web_does_other">Nexo is using this screen</string><string name="web_nexo_stop">Stop Nexo</string><string name="web_nexo_off">Nexo can no longer act here. The menu turns it on again.</string>
+    <string name="notes_gentle">Answers and news</string><string name="notes_strong">Coming up and urgent</string><string name="notes_urgent">About to start</string>
+    <string name="go_voice">Voice note</string><string name="go_card">New card</string><string name="go_drafts">Drafts</string><string name="go_fude">Fude</string>
+    <string name="share_target" translatable="false">{\"action\":\"https://eduardob999.github.io/nexo-app/share-target\",\"method\":\"POST\",\"enctype\":\"multipart/form-data\",\"params\":{\"title\":\"title\",\"text\":\"text\",\"url\":\"url\",\"files\":[{\"name\":\"files\",\"accept\":[\"image/*\",\"application/pdf\",\"text/plain\"]}]}}</string>
 </resources>

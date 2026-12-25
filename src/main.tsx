@@ -6,6 +6,7 @@ import { pauseWhenHidden } from './idle';
 import { plainFailure } from './failure';
 import { noteFault, watchFaults } from './eco/faults';
 import { captureInstallPrompt } from './install';
+import { noteAndroidApp } from './androidapp';
 import { ensureBaseline } from './seen';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { startQuick } from './quick';
@@ -63,6 +64,7 @@ window.addEventListener('unhandledrejection', (e) => { console.warn('[unhandled]
 createRoot(container).render(<StrictMode><Guard>{previewing && PreviewApp ? <Suspense fallback={null}><PreviewApp /></Suspense> : <App />}</Guard></StrictMode>);
 
 ensureBaseline();
+noteAndroidApp();
 captureInstallPrompt();
 registerServiceWorker();
 if (isFirebaseConfigured && !previewing) {

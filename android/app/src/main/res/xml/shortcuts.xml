@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="voice" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/go_voice">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.eduardob999.nexo" android:targetClass="nexo.GoActivity"><extra android:name="path" android:value="\?add=voice" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="card" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/go_card">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.eduardob999.nexo" android:targetClass="nexo.GoActivity"><extra android:name="path" android:value="\?add=1" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="drafts" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/go_drafts">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.eduardob999.nexo" android:targetClass="nexo.GoActivity"><extra android:name="path" android:value="#/drafts" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="fude" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/go_fude">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.eduardob999.nexo" android:targetClass="nexo.GoActivity"><extra android:name="path" android:value="#/homework" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="setup" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/setup">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.eduardob999.nexo" android:targetClass="nexo.SetupActivity" />
+    </shortcut>
+</shortcuts>

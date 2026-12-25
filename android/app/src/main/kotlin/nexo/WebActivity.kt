@@ -201,7 +201,7 @@ class WebActivity : Activity() {
             row(R.string.web_chrome, web) { chrome(tab.url) }
             row(R.string.web_share, web) { share(tab.url) }
             row(R.string.web_copy, web) { copy(tab.url) }
-            if (Store.uid == null) row(R.string.web_nexo_out) { startActivity(Intent(this@WebActivity, MainActivity::class.java)) }
+            if (Store.uid == null) row(R.string.web_nexo_out) { startActivity(Intent(this@WebActivity, SetupActivity::class.java)) }
             else row(R.string.web_nexo) { allowNexo(!allowed) }.setCheckable(true).setChecked(allowed)
             show()
         }
