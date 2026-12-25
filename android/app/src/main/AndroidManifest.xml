@@ -6,12 +6,15 @@
     <queries>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" android:host="eduardob999.github.io" /></intent>
     </queries>
-    <application android:name=".App" android:label="@string/app" android:icon="@mipmap/icon" android:theme="@style/Nexo" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="${emu}">
+    <application android:name=".App" android:label="@string/app" android:icon="@mipmap/icon" android:theme="@style/Nexo" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
         <activity android:name=".AssistActivity" android:exported="true" android:theme="@style/Sheet" android:label="Nexo" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity="">
             <intent-filter><action android:name="android.intent.action.ASSIST" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity>
+        <activity android:name=".WebActivity" android:exported="true" android:theme="@style/Web" android:label="@string/web" android:launchMode="singleTask" android:taskAffinity="nexo.web" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|touchscreen">
+            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="nexo" android:host="web" /></intent-filter>
         </activity>
         <receiver android:name=".TimerActions" android:exported="false" />
         <receiver android:name=".AlarmStop" android:exported="false" />

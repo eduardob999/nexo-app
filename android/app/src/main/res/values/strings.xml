@@ -23,4 +23,19 @@
     <string name="alarm">Alarm before a timed step</string><string name="step_alarm">Alarm, heard on silent too</string><string name="try_it">Try it</string><string name="stop">Stop</string>
     <string name="alarm_try">Ready when you are</string><string name="alarm_try_line">A test. It ends in 15 seconds.</string>
     <string name="close">Close</string>
+    <string name="web">Browser</string><string name="step_web">Browser that Nexo can use with you</string><string name="open">Open</string>
+    <string name="web_hint">Address or search</string><string name="web_empty">Type an address above, or what to look for.</string><string name="web_unsafe">Not secure</string>
+    <string name="web_back">Back</string><string name="web_forward">Forward</string><string name="web_reload">Reload</string><string name="web_stop">Stop loading</string>
+    <string name="web_tabs">Tabs</string><string name="web_more">More</string><string name="web_new">New tab</string><string name="web_close">Close tab</string><string name="web_tab_empty">Empty tab</string>
+    <string name="web_chrome">Open in Chrome</string><string name="web_share">Share</string><string name="web_copy">Copy address</string><string name="web_open_new">Open in a new tab</string>
+    <string name="web_nexo">Let Nexo act here</string><string name="web_nexo_out">Sign in to let Nexo act here</string>
+    <string name="web_again">Try again</string><string name="web_failed">%1$s did not open.\n%2$s</string><string name="web_cert">Its certificate is not valid, so someone else could be answering for it.</string><string name="web_crashed">This page stopped. Try again to open it once more.</string>
+    <string name="web_google">Google does not allow its sign-in here, so it is open in Chrome. The sign-in stays in Chrome, not on this screen.</string>
+    <string name="web_google_site">Google does not allow its sign-in here, so %1$s is open in Chrome. Sign in there. It stays in Chrome, not on this screen.</string>
+    <string name="web_google_ask">Google does not allow its sign-in here. In Chrome it works, and stays there.</string>
+    <string name="web_other_app">This link opens another app.</string><string name="web_no_app">No app on this phone opens that link.</string><string name="web_no_tabs">Close a tab first. There are %1$d open.</string>
+    <string name="web_download">Downloading %1$s</string><string name="web_download_no">This file can only be saved in Chrome.</string><string name="web_no_files">No app on this phone can choose a file.</string>
+    <string name="web_says">%1$s says</string><string name="web_leave">Leave this page?</string><string name="web_leave_line">What you typed on it may be lost.</string><string name="web_leave_do">Leave</string><string name="web_stay">Stay</string><string name="ok">OK</string><string name="cancel">Cancel</string>
+    <string name="web_ask">Nexo wants to press a button</string><string name="web_ask_press">\u201C%1$s\u201D\non %2$s</string><string name="web_ask_enter">Enter in \u201C%1$s\u201D\non %2$s</string><string name="web_ask_why">Nexo says: %1$s</string><string name="web_ask_no">Do not press</string>
+    <string name="web_does_read">Nexo is reading this page</string><string name="web_does_open">Nexo is opening a page</string><string name="web_does_click">Nexo is pressing something</string><string name="web_does_fill">Nexo is filling a field</string><string name="web_does_other">Nexo is using this screen</string><string name="web_nexo_stop">Stop Nexo</string><string name="web_nexo_off">Nexo can no longer act here. The menu turns it on again.</string>
 </resources>
