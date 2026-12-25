@@ -121,7 +121,22 @@ describe('dayCount', () => {
       c('y', { status: 'done', doneAt: on('23:00', '2026-11-04') }), c('i', { type: 'INFO', status: 'done', doneAt: on('08:00') }),
       c('x', { status: 'done', doneAt: on('08:00'), discarded: { at: on('08:00'), reason: 'no' } }), c('z', { status: 'done', for: 'nexo', doneAt: on('08:00') }),
     ];
-    expect(dayCount(board, done, at('12:00'))).toEqual({ done: 2, left: 5 });
+    expect(dayCount(board, done, at('12:00'))).toEqual({ done: 2, left: 4 });
+  });
+  it('counts an assignment by the sessions booked today, not by its deadline or the reminder before it', () => {
+    const ev = (...starts: string[]) => starts.map((start, i) => ({ eventId: `e${i}`, start }));
+    const essay = c('essay', { type: 'ASSIGNMENT', due: on('17:00'), calEvent: ev(on('10:00'), on('16:00'), on('10:00', '2026-11-04')) });
+    expect(dayCount([essay], [], at('09:00'))).toEqual({ done: 0, left: 1 });
+    expect(dayCount([essay], [], at('11:59'))).toEqual({ done: 0, left: 1 });
+    expect(dayCount([essay], [], at('12:00'))).toEqual({ done: 1, left: 0 });
+    expect(dayCount([{ ...essay, due: '2026-11-09', calEvent: ev(on('14:00'))[0] }], [], at('09:00'))).toEqual({ done: 0, left: 1 });
+    const sent = { status: 'done' as const, doneAt: on('11:00') };
+    expect(dayCount([], [{ ...essay, ...sent }, { ...report, ...sent }], at('12:00'))).toEqual({ done: 1, left: 0 });
+  });
+  it('leaves out questions, answers and what he marked Ready, but not a trip', () => {
+    const ready = { ready: { at: on('08:00') } };
+    const qa = [c('q', { type: 'QUESTION', due: on('10:00') }), c('a', { type: 'ANSWER', due: on('10:00') }), c('k', { type: '', ask: 'Which?', due: on('10:00') })];
+    expect(dayCount([...qa, { ...shop, ...ready }, { ...mail, ...ready }, trip(ready)], qa.map((x) => ({ ...x, status: 'done', doneAt: on('09:00') })), at('12:00'))).toEqual({ done: 0, left: 1 });
   });
 });
 

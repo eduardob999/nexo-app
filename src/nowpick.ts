@@ -1,4 +1,5 @@
 import { bookedOf, daysBetween, dayText, hm, itemOf, nowIn, placeOf, sitsThrough, type Item } from './agenda';
+import { eventStarts } from './alarm';
 import { assignmentHeat, type AssignmentHeat } from './assignment';
 import { onMap } from './cardmeta';
 import { isTrip } from './trips';
@@ -173,19 +174,44 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   return pick('clear', undefined, 'Now', '');
 }
 
-/** His cards for today: done, and still to do. News and holidays are not work, and what is only coming up is not today's. */
+/** An event this close to the deadline is its reminder, not time booked to work. */
+const DEADLINE_MS = 3_600_000;
+const stamp = (s: string): number => Date.parse(s.length <= 10 ? `${s}T23:59:59+09:00` : /(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}+09:00`);
+
+/** When the work sessions booked for an assignment today begin. bookedOf (agenda.ts) leaves out the deadline's own day; here a morning of work on that day counts. */
+function sessionsToday(c: Card, today: string): number[] {
+  const due = c.due ? stamp(c.due) : Number.POSITIVE_INFINITY;
+  return eventStarts(c).filter((s) => s.length > 10).map(stamp)
+    .filter((t) => !Number.isNaN(t) && nowIn(new Date(t)).day === today && due - t > DEADLINE_MS);
+}
+
+/**
+ * His tasks for today: done, and still to do. News, holidays, questions and answers are not tasks, and what is only coming
+ * up is not today's. His words on nmy2sm40spd5: "the assignments shouldn't count except planned sessions to work into
+ * them". So a report counts by the hours booked for it today, never by its deadline, and a card he marked Ready is not left.
+ */
 export function dayCount(board: Card[], done: Card[], now: Date): { done: number; left: number } {
   const { day: today } = nowIn(now);
-  const work = (c: Card) => !c.deleted && !c.relay && !['INFO', 'HOLIDAY'].includes(tag(c));
-  const left = board.filter((c) => {
-    if (!work(c)) return false;
-    const b = bandOf(c, now);
+  const work = (c: Card) => !c.deleted && !c.relay && !['INFO', 'HOLIDAY', 'ANSWER', 'QUESTION'].includes(tag(c)) && (!!c.type || !c.ask);
+  const n = { done: 0, left: 0 };
+  for (const c of board) {
+    if (!work(c)) continue;
+    const ready = !!c.ready && !isTrip(c);
+    if (tag(c) === 'ASSIGNMENT') {
+      for (const t of sessionsToday(c, today)) {
+        if (now.getTime() >= t + SESSION_MIN * 60_000) n.done++;
+        else if (!ready) n.left++;
+      }
+      continue;
+    }
     const day = itemOf(c)?.day;
-    return ['alarm', 'incoming', 'urgent', 'overdue', 'today'].includes(b) || (!!day && day <= today);
-  }).length;
-  const did = done.filter((c) => {
+    if (!ready && (['alarm', 'incoming', 'urgent', 'overdue', 'today'].includes(bandOf(c, now)) || (!!day && day <= today))) n.left++;
+  }
+  for (const c of done) {
     const at = c.doneAt ? Date.parse(c.doneAt) : Number.NaN;
-    return c.status === 'done' && work(c) && !c.discarded && (c.for === 'you' || isTrip(c)) && !Number.isNaN(at) && nowIn(new Date(at)).day === today;
-  }).length;
-  return { done: did, left };
+    if (c.status !== 'done' || !work(c) || c.discarded || !(c.for === 'you' || isTrip(c)) || Number.isNaN(at) || nowIn(new Date(at)).day !== today) continue;
+    // Handed in: every session it had today is behind him.
+    n.done += tag(c) === 'ASSIGNMENT' ? sessionsToday(c, today).length : 1;
+  }
+  return n;
 }
