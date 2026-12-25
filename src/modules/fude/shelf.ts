@@ -55,7 +55,7 @@ function live(due: string | undefined, touched: string, now: Date): boolean {
 /** A deadline that has gone does not mean it was handed in: while its card is still open it stays in sight, for a month. */
 const owed = (due: string | undefined, now: Date): boolean => !!due && dueDate(due).getTime() > now.getTime() - 30 * DAY;
 
-export interface Assignment { id: string; title: string; due?: string }
+export interface Assignment { id: string; title: string; due?: string; language?: string }
 
 export function works(sets: readonly HomeworkSet[], docs: readonly FudeDoc[], now: Date, cards: readonly Assignment[] = []): { open: Work[]; past: Work[] } {
   const open: Work[] = [];

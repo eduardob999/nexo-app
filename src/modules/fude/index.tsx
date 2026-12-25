@@ -48,6 +48,7 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     pastFinals: (docs ?? []).filter((d) => d.flow?.final?.english?.trim()).map((d) => ({ id: d.id, title: d.title, text: d.flow?.final?.english ?? '' })),
     save: (d, patch) => say(saveFlow(uid, d.id, patch)),
     rewrite: (d, patch) => { return say(saveRewrite(uid, d.id, patch)); },
+    cardLanguage: (id) => host?.assignments?.find((a) => a.id === id)?.language,
     facts: (d, facts) => { say(saveDocFacts(uid, d.id, facts)); },
     requirements: (d, r) => { say(saveDocRequirements(uid, d.id, r)); },
     askContext: (d, sources, hint) => { say(requestContext(uid, d.id, sources, hint)); },

@@ -24,6 +24,8 @@ export interface FlowApi {
   /** Outside the assignment flow: save the rewrite box (rewrite, beforeRewrite) on the document itself, so it does not become an assignment. */
   rewrite?: (doc: FudeDoc, patch: { rewrite?: string; beforeRewrite?: string }) => void | Promise<void>;
   facts: (doc: FudeDoc, facts: string) => void;
+  /** What the assignment card has on its Language line, when it says anything. */
+  cardLanguage?: (cardId: string) => string | undefined;
   requirements: (doc: FudeDoc, text: string) => void;
   askContext: (doc: FudeDoc, sources: ContextSources, hint: string) => void;
   clearContext: (doc: FudeDoc) => void;
@@ -119,10 +121,17 @@ export function RequestStep({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
   );
 }
 
+/** "Japanese (assumed)" on the card is a guess for him to confirm, and "to fill" says nothing. */
+export function languageOnCard(value: string | undefined): { name: string; sure: boolean } | null {
+  const name = /japanese|日本語/i.test(value ?? '') ? 'Japanese' : /english|英語/i.test(value ?? '') ? 'English' : null;
+  return name && !(/japanese|日本語/i.test(value ?? '') && /english|英語/i.test(value ?? '')) ? { name, sure: !/assum|likely|probabl|\?/i.test(value ?? '') } : null;
+}
+
 /** What language the lecture was in decides what language the report is submitted in (the course rule: an English lecture gets an English report). */
 export function LanguageBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
   const lang = doc.flow?.lectureLanguage;
   const jb = jaBudgetOf(doc);
+  const onCard = languageOnCard(doc.cardId ? api.cardLanguage?.(doc.cardId) : undefined);
   const set = (l: 'ja' | 'en') => api.save(doc, { lectureLanguage: l, skipTranslation: l === 'en' });
   return (
     <div className="flow-lang">
@@ -132,7 +141,7 @@ export function LanguageBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
         <button type="button" className={`tool-chip${lang === 'en' ? ' on' : ''}`} aria-pressed={lang === 'en'} onClick={() => set('en')}>English</button>
       </div>
       <p className="mut">{lang === 'ja' ? `So the report is submitted in Japanese. You write the English first and translate it${jb ? `; the course asks for ${jb.min ?? 0}–${jb.max ?? ''} Japanese characters, which is ${(() => { const t = englishWordTarget(jb); return t ? `about ${t.min ?? ''}–${t.max ?? ''} English words` : ''; })()}` : ''}.`
-        : lang === 'en' ? 'So the report is submitted in English and the translation steps are skipped.' : 'Not set yet. The draft prompt and the translation steps depend on it.'}</p>
+        : lang === 'en' ? 'So the report is submitted in English and the translation steps are skipped.' : onCard ? `${onCard.sure ? `The card says ${onCard.name}` : `Nexo assumes ${onCard.name}`}. Tap the right one; the draft prompt and the translation steps depend on it.` : 'Not set yet. The draft prompt and the translation steps depend on it.'}</p>
     </div>
   );
 }
