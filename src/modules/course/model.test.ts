@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isEcoSummary, dueAt } from '../../eco/contract';
 import { COURSE_FIXTURE as L } from './fixture';
-import { diagnose, diagnosis, offersDiagnosis, skipDiagnosis, answer, blocks, courseSummary, dueNow, EMPTY, finish, GAPS, inline, changes, moveTo, nextDue, nextLesson, stepAt, streak, toLessons, toProgress } from './model';
+import { diagnose, diagnoseAgain, diagnosis, offersDiagnosis, skipDiagnosis, answer, blocks, courseSummary, dueNow, EMPTY, finish, GAPS, inline, changes, moveTo, nextDue, nextLesson, stepAt, streak, toLessons, toProgress } from './model';
 
 const T = Date.parse('2026-12-24T23:30:00+09:00');
 const DAY = 86_400_000;
@@ -104,6 +104,14 @@ describe('the diagnosis', () => {
     p = answer(p, 'l01r2', false, T + 4 * DAY, 'l01');
     expect(nextLesson(L, p)?.id).toBe('l01');
     expect(changes(diagnose(EMPTY, L[0]!, true, T), p).diag).toMatchObject({ l01: 0 });
+  });
+  it('puts a wrong tap right, without counting the answer twice', () => {
+    const p = diagnose(EMPTY, L[0]!, true, T);
+    const q = diagnoseAgain(p, L[0]!, false, T);
+    expect(nextLesson(L, q)?.id).toBe('l01');
+    expect(q.days).toEqual(p.days);
+    expect(diagnosis(L, q)).toMatchObject({ answered: 1, known: 0 });
+    expect(diagnoseAgain(q, L[0]!, true, T)).toEqual(p);
   });
   it('can be skipped, and the skip is saved', () => {
     const p = skipDiagnosis(EMPTY);

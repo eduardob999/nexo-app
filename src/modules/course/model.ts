@@ -110,10 +110,15 @@ export const skipDiagnosis = (p: Progress): Progress => ({ ...p, skip: true });
  * asked here sooner, so a lucky answer is caught. Not known: it stays a lesson to study.
  */
 export function diagnose(p: Progress, l: CourseLesson, knew: boolean, now: number): Progress {
+  return { ...diagnoseAgain(p, l, knew, now), ...counted(p, now, 1, 0) };
+}
+
+/** The same answer put right after a wrong tap: not counted twice. */
+export function diagnoseAgain(p: Progress, l: CourseLesson, knew: boolean, now: number): Progress {
   const recall = { ...p.recall };
   const asked = probe(l)?.id;
   if (knew) for (const r of l.recall) { const b = r.id === asked ? 2 : 1; recall[r.id] ??= { b, d: inDays(now, GAPS[b]), n: r.id === asked ? 1 : 0, m: 0 }; }
-  return { ...p, diag: { ...p.diag, [l.id]: knew ? 1 : 0 }, recall, ...counted(p, now, 1, 0) };
+  return { ...p, diag: { ...p.diag, [l.id]: knew ? 1 : 0 }, recall };
 }
 
 /** Where a lesson opens: the step he left, unless it was finished or the lesson got shorter. */

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FindButton } from '../../find/FindButton';
-import { answer, blocks, diagnose, diagnosis, dueNow, EMPTY, finish, inline, isKnown, moveTo, nextDue, nextLesson, offersDiagnosis, probe, skipDiagnosis, stepAt, streak, type CourseLesson, type Due, type Inline, type Progress, type Step } from './model';
+import { answer, blocks, diagnose, diagnoseAgain, diagnosis, dueNow, EMPTY, finish, inline, isKnown, moveTo, nextDue, nextLesson, offersDiagnosis, probe, skipDiagnosis, stepAt, streak, type CourseLesson, type Due, type Inline, type Progress, type Step } from './model';
 import './course.css';
 
 interface Props {
@@ -253,10 +253,10 @@ function Review({ lessons, progress, onChange, paper }: { lessons: CourseLesson[
 function SelfMark({ verdict, onSay }: { verdict: Verdict | null; onSay: (ok: boolean) => void }) {
   const no = verdict === 'partial' || verdict === 'wrong';
   return (
-    <>
+    <div className="cr-mark">
       <button type="button" className={no ? 'cr-main' : 'cr-back'} onClick={() => onSay(false)}>Not yet</button>
       <button type="button" className={no ? 'cr-back' : 'cr-main'} onClick={() => onSay(true)}>Knew it</button>
-    </>
+    </div>
   );
 }
 
@@ -264,8 +264,13 @@ function SelfMark({ verdict, onSay }: { verdict: Verdict | null; onSay: (ok: boo
 function Diagnose({ lessons, progress, onChange, paper }: { lessons: CourseLesson[]; progress: Progress; onChange: Props['onChange']; paper: Paper | undefined }) {
   const [shown, setShown] = useState(false);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [last, setLast] = useState<CourseLesson | null>(null);
   const d = diagnosis(lessons, progress);
   const lesson = d.next;
+  // One wrong tap would drop a lesson, or teach one he knows, so the last answer can be turned round.
+  const fix = last && progress.diag[last.id] != null ? (
+    <p className="cr-last">Last one marked <b>{isKnown(progress, last.id) ? 'Knew it' : 'Not yet'}</b> <button type="button" onClick={() => onChange((p) => diagnoseAgain(p, last, !isKnown(p, last.id), Date.now()))}>Change to {isKnown(progress, last.id) ? 'Not yet' : 'Knew it'}</button></p>
+  ) : null;
   const q = lesson && probe(lesson);
   if (!lesson || !q) {
     const gaps = lessons.filter((l) => !progress.done[l.id] && !isKnown(progress, l.id)).length;
@@ -276,6 +281,7 @@ function Diagnose({ lessons, progress, onChange, paper }: { lessons: CourseLesso
           <span className="cr-seal"><Icon d={TICK} size={34} /></span>
           <h1>You knew {d.known} of {d.total}</h1>
           <p className="cr-hint">{gaps ? `${count(gaps, 'lesson')} to study.` : 'Nothing left to teach. The questions come back now and then.'}</p>
+          {fix}
         </div>
         <footer className="cr-foot">
           <a className="cr-back" href={HOME}>Course</a>
@@ -284,7 +290,7 @@ function Diagnose({ lessons, progress, onChange, paper }: { lessons: CourseLesso
       </main>
     );
   }
-  const say = (ok: boolean) => { setShown(false); setVerdict(null); onChange((p) => diagnose(p, lesson, ok, Date.now())); };
+  const say = (ok: boolean) => { setShown(false); setVerdict(null); setLast(lesson); onChange((p) => diagnose(p, lesson, ok, Date.now())); };
   return (
     <Player label="Diagnosis" at={d.answered} of={d.total} foot={shown
       ? <SelfMark verdict={verdict} onSay={say} />
@@ -293,6 +299,7 @@ function Diagnose({ lessons, progress, onChange, paper }: { lessons: CourseLesso
       <h1 className="cr-q"><Line s={q.q} /></h1>
       {shown ? <Answer a={q.a} /> : <p className="cr-hint">Say it aloud or write it first.</p>}
       <div key={lesson.id}>{paper?.(q, { shown, reveal: () => setShown(true), verdict: setVerdict })}</div>
+      {shown ? null : fix}
     </Player>
   );
 }
