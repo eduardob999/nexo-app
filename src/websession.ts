@@ -30,7 +30,7 @@ export interface StartSite { name: string; url: string; icon: string; in: boolea
 export interface WebWants { id: string; many: boolean; accept: string }
 /** A file a page gave. `parts` once its pieces can be fetched. */
 export interface WebFile { id: string; name: string; size: number; parts?: number[] | null }
-/** A site he signed in to. `until`: a day, or 'restart' when the site forgets him with the browser. */
+/** A site he signed in to. `until`: a day, or 'restart' when the site gives none. */
 export interface SignedSite { site: string; since: string; until: string }
 export interface WebMeta {
   back?: 1; forward?: 1; loading?: 1; under?: WebUnder; places?: WebPlace[]; entered?: { id: string; site: string };
@@ -53,7 +53,7 @@ export type WebEvent =
   | { t: 'copy' | 'copied' | 'nofile' } | { t: 'pin' } | { t: 'unpin'; url?: string } | { t: 'desktop'; on: boolean } | { t: 'getfile' | 'gotfile'; id: string }
   | { t: 'files'; id: string; files: { name: string; type: string; parts: number[] }[] }
   | { t: 'select'; i: number } | { t: 'tab' | 'close'; id: number }
-  | { t: 'touch'; p: 'start' | 'move' | 'end' | 'cancel'; x: number; y: number } | { t: 'hold'; x: number; y: number } | { t: 'unhold' | 'keptlogin' }
+  | { t: 'touch'; p: 'start' | 'move' | 'end' | 'cancel'; x: number; y: number } | { t: 'path'; pts: [number, number, number][] } | { t: 'hold'; x: number; y: number } | { t: 'unhold' | 'keptlogin' }
   | { t: 'places'; on: boolean } | { t: 'login'; site: string; user: string; password: string } | { t: 'step'; id: string; to: number } | { t: 'rtc'; id: string; sdp: string } | { t: 'next' } | { t: 'notyet'; id: string } | { t: 'sites'; on: boolean } | { t: 'signout'; site: string }
   | { t: 'dialog'; ok: boolean; text?: string } | { t: 'answer'; id: string; ok: boolean };
 
@@ -400,6 +400,12 @@ export function ownAt(own: WebMeta['own'], x: number, y: number): number {
   let size = Infinity;
   for (const [l, t, w, h, k] of own ?? []) if (x >= l && x <= l + w && y >= t && y <= t + h && w * h <= size) { how = k; size = w * h; }
   return how;
+}
+
+/** A drag of any length in at most `most` points, the first and the last among them. */
+export function thin<T>(pts: T[], most = 180): T[] {
+  const step = (pts.length - 1) / (most - 1);
+  return pts.length <= most ? pts : Array.from({ length: most }, (_, i) => pts[Math.round(i * step)]!);
 }
 
 /** Zoom to `z` keeping the point under the fingers where it is. */

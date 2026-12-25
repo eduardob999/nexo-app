@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fit, FULL, hold, hostOf, makeKeys, openPicture, pan, Scroller, publicHalf, seal, sessionKey, showField, toPage, unseal, WebSession, zoomAt, type ClientDoc, type FrameDoc, type PcDoc, type WebEvent, type WebState, overField, ringAt } from './websession';
+import { fit, FULL, hold, hostOf, makeKeys, openPicture, pan, Scroller, publicHalf, seal, sessionKey, showField, thin, toPage, unseal, WebSession, zoomAt, type ClientDoc, type FrameDoc, type PcDoc, type WebEvent, type WebState, overField, ringAt } from './websession';
 
 const text = (s: string) => new TextEncoder().encode(s);
 const JPG = new Uint8Array([0xff, 0xd8, 1, 2]);
@@ -319,5 +319,15 @@ describe('the box over a field', () => {
   });
   it('is wide and tall enough to use over a small one, and stays inside', () => {
     expect(overField(FULL, { ...f, x: 370, w: 12, h: 14 }, 800, b)).toEqual({ left: 240, top: 85, width: 150, height: 44 });
+  });
+});
+
+describe('a drag sent whole', () => {
+  it('keeps its first and last point and is never too long', () => {
+    const pts = Array.from({ length: 1000 }, (_, i) => i);
+    const out = thin(pts);
+    expect(out.length).toBe(180);
+    expect([out[0], out.at(-1)]).toEqual([0, 999]);
+    expect(thin([1, 2])).toEqual([1, 2]);
   });
 });

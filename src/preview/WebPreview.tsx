@@ -34,6 +34,9 @@ const MSGS: ChatMsg[] = [
   { id: '2', by: 'nexo', text: 'The site asks for your password first. Type it in the page and press Continue.', ts: '2026-11-05T09:01:00Z' },
 ];
 
+/** A puzzle in a frame over the page, as a sign-in shows it. A finger on it works the puzzle. */
+const PUZZLE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="780" height="1300" viewBox="0 0 390 650" font-family="sans-serif"><rect width="390" height="650" fill="#777"/><rect x="35" y="125" width="320" height="400" rx="8" fill="#fff"/><rect x="45" y="135" width="300" height="80" fill="#00838f"/><text x="57" y="170" fill="#fff" font-size="16">Drag the shape to its shadow</text><rect x="45" y="230" width="300" height="200" fill="#cfd8dc"/><rect x="60" y="250" width="50" height="50" fill="#e65100"/><rect x="260" y="350" width="50" height="50" fill="#90a4ae"/><rect x="275" y="470" width="65" height="34" rx="4" fill="#555"/><text x="291" y="492" fill="#fff" font-size="14">Skip</text></svg>')}`;
+
 /** What the tab would have sent, for a script to look at. */
 const WIDE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="760"><rect width="1300" height="760" fill="#fff"/><rect width="1300" height="64" fill="#234"/><g font-family="sans-serif" fill="#fff" font-size="20"><text x="60" y="40">Example Library</text><text x="1010" y="40">Books   Loans   Help</text></g><g font-family="sans-serif" fill="#222"><text x="60" y="130" font-size="26">Sign in</text><rect x="60" y="160" width="420" height="44" fill="#fff" stroke="#888"/><text x="60" y="270" font-size="16">Opening hours, new arrivals and your loans are on this page.</text></g></svg>')}`;
 const mark = (c: string, t: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${c}"/><text x="16" y="23" font-size="19" font-family="sans-serif" text-anchor="middle" fill="#fff">${t}</text></svg>`)}`;
@@ -53,6 +56,7 @@ export function WebPreview({ which }: { which: string }) {
     : which === 'web-wants' ? { ...base, wants: { id: 'w', many: false, accept: '.pdf' } }
     : which === 'web-file' ? { ...base, file: { id: 'f', name: 'timetable-2027.pdf', size: 1_240_000 } }
     : which === 'web-pc' ? { ...base, w: 1300, h: 760, desktop: true, field: { ...card, x: 60, y: 160, top: 160, w: 420, next: false } }
+    : which === 'web-puzzle' ? { ...base, own: [[35, 125, 320, 400, 3]] }
     : which === 'web-next' ? { ...base, field: card }
     : which === 'web-ready' ? { ...base, ask: { ...ask, ready: true, text: 'The library sends a code that lasts ten minutes. It goes out when you say you are here.' } }
     : which === 'web-going' ? { ...base, ask: { ...ask, going: true } }
@@ -65,6 +69,7 @@ export function WebPreview({ which }: { which: string }) {
   const state: WebState = which === 'web-silent' ? { phase: 'silent', meta: null, at: null, pics: [], busy: false } : { phase: 'live', meta, at: { page: 'a', y: 0, h: 650, full: 650 }, pics: [{ url: PAGE, page: 'a', y: 0, h: 650 }], busy: false };
   if (which === 'web-pc') state.pics = [{ url: WIDE, page: 'a', y: 0, h: 760 }];
   if (which === 'web-pc') state.at = { page: 'a', y: 0, h: 760, full: 760 };
+  if (which === 'web-puzzle') state.pics = [{ url: PUZZLE, page: 'a', y: 0, h: 650 }];
   if (which === 'web-scroll') return <ScrollPreview base={base} />;
   return <WebView state={state} send={(ev) => { sentEvents.push(ev); }} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={chat} onChat={setChat} mouse={which === 'web-pc'}
     onFiles={async (id, files) => { sentEvents.push({ t: 'files', id, files: files.map((f) => ({ name: f.name, type: f.type, parts: [f.size] })) }); }}
