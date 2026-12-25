@@ -186,8 +186,10 @@ describe('the day an hour falls on', () => {
     expect(p('Call at 11:30').due?.slice(0, 16)).toBe('2026-11-02T11:30');
     expect(dueOf('2026-11-02', '09:00', now)?.slice(0, 16)).toBe('2026-11-02T09:00');
   });
-  it('is next year for a date already gone, and this year for today', () => {
-    expect(p('Trip 1 Nov').date).toBe('2027-11-01');
+  it('is next year for a date long gone, this year for today, and none for one just gone', () => {
+    expect(p('Trip 1 Sep').date).toBe('2027-09-01');
+    expect(p('Trip 1 Nov').date).toBeNull();
+    expect(p('Trip 1 Nov 2027').date).toBe('2027-11-01');
     expect(p('Trip 2 Nov').date).toBe('2026-11-02');
     expect(p('Trip 30 Feb').date).toBeNull();
   });
@@ -249,4 +251,27 @@ describe('the way people say it', () => {
   it('counts "in 2 hours" from now only when no day is named', () => {
     expect(read('tomorrow run 10k in 2 hours')[2]).toBeNull();
   });
+});
+
+describe('days that were read wrongly', () => {
+  // A Sunday.
+  const at = new Date(2026, 11, 20, 9, 0, 0);
+  const date = (t: string) => { const q = parseQuickAdd(t, at); return [q.date, q.time]; };
+  it.each([
+    ['the card expires on March 3rd of 2029', '2029-03-03', null],
+    ['swim on Friday instead of Saturday', '2026-12-25', null],
+    ['the talk is dec 27 not dec 28', '2026-12-27', null],
+    ['11/28の写真', null, null],
+    ['Dec 11 mail about the pump', null, null],
+    ['renew it by Dec 11', '2027-12-11', null],
+    ['party 10 Jan', '2027-01-10', null],
+    ['swim Tuesday morning next week', '2026-12-22', null],
+    ['next week Friday class is upstairs', '2026-12-25', null],
+    ['práctica el domingo 27 a las 9 de la mañana', '2026-12-27', '09:00'],
+    ['28日14:30でお願いします', '2026-12-28', '14:30'],
+    ['28日に電話', '2026-12-28', null],
+    ['27日 28日 29日 に予約', null, null],
+    ['3日で終わる', null, null],
+    ['why not tomorrow', '2026-12-21', null],
+  ])('%s', (t, d, h) => { expect(date(t)).toEqual([d, h]); });
 });

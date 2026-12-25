@@ -82,6 +82,15 @@ function calendarDay(base: Date, m: number, d: number, y?: string): Date | null 
   const now = make(base.getFullYear());
   return now && now >= base ? now : make(base.getFullYear() + 1) ?? now;
 }
+/** A day that went by in the last weeks, named without a year: "the 11/28 booking" in December is about the past, not next November. */
+const JUST_GONE = 45;
+function gone(base: Date, value: Date | null, y: string | undefined, pre: string | undefined): boolean {
+  if (!value || y || /^(by|due|before|until|para|antes|hasta|まで)/i.test(pre ?? '')) return false;
+  const was = new Date(value.getFullYear() - 1, value.getMonth(), value.getDate());
+  return was < base && base.getTime() - was.getTime() <= JUST_GONE * 86_400_000;
+}
+/** The day he says it is not: "Friday instead of Saturday", "dec 7, not dec 6". */
+const DENIED = /(?:\binstead\s+of|\brather\s+than|(?<!\b(?:why|if)\s)\bnot|\ben\s+(?:vez|lugar)\s+del?)\s+(?:on\s+|el\s+)?$/i;
 
 function collect<V>(out: Found<V>[], text: string, rx: RegExp, read: (m: RegExpExecArray) => { value: V; rank: number } | null): void {
   for (const m of text.matchAll(rx)) {
@@ -98,6 +107,8 @@ const atEdge = (text: string, end: number): boolean => !/[\p{L}\p{N}]/u.test(tex
 function findDates(t: string, now: Date): Found<Date>[] {
   const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const out: Found<Date>[] = [];
+  /** A named day of a month, unless it has just gone by. */
+  const dated = (m: number, d: number, y: string | undefined, pre: string | undefined, rank: number) => { const x = calendarDay(base, m, d, y); return gone(base, x, y, pre) ? null : day(x, pre, rank); };
   const day = (value: Date | null, pre: string | undefined, rank = 1) => (value ? { value, rank: rank + (pre ? 4 : 0) } : null);
   const wd = `(?:(?:${DAYS_EN}|${DAYS_ES}|sun|mon|tue|wed|thu|fri|sat)\\.?,?\\s+)?`;
 
@@ -117,6 +128,11 @@ function findDates(t: string, now: Date): Found<Date>[] {
 
   // Weekdays by name
   collect(out, t, re(`${L}${PRE}(?:next\\s+|this\\s+|coming\\s+|pr[oó]ximo\\s+|este\\s+)?(${DAYS_EN}|${DAYS_ES}|tues|thurs?)(?:\\s+(?:que\\s+viene|pr[oó]ximo))?${PART}${R}`), (m) => day(ahead(base, weekdayOf(m[2] as string)), m[1]));
+  // "Monday morning next week", "next week Friday": that day of the week after this one, which runs from Monday.
+  const NW = 'next\\s+week|(?:la\\s+|de\\s+la\\s+)?(?:pr[oó]xima\\s+semana|semana\\s+que\\s+viene|semana\\s+pr[oó]xima)';
+  const inNext = (w: string) => plus(base, 7 - ((base.getDay() + 6) % 7) + ((weekdayOf(w) + 6) % 7));
+  collect(out, t, re(`${L}${PRE}(${DAYS_EN}|${DAYS_ES})${PART},?\\s+(?:of\\s+|de\\s+la\\s+)?(?:${NW})${R}`), (m) => day(inNext(m[2] as string), m[1], 3));
+  collect(out, t, re(`${L}${PRE}(?:${NW}),?\\s+(?:on\\s+|el\\s+)?(${DAYS_EN}|${DAYS_ES})${PART}${R}`), (m) => day(inNext(m[2] as string), m[1], 3));
   // The three-letter ones are also words ("sun cream", "sat down"): only after a word that announces a day, before a time, or last.
   collect(out, t, re(`${L}${PRE}(next\\s+|this\\s+)?(sun|mon|tue|wed|thu|fri|sat)${R}`), (m) => {
     const end = m.index + m[0].length;
@@ -125,9 +141,9 @@ function findDates(t: string, now: Date): Found<Date>[] {
   });
 
   // A day and a month by name
-  const YEAR = '(?:,?\\s+(?:del?\\s+)?(20\\d\\d))?';
-  collect(out, t, re(`${L}${PRE}${wd}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th|º)?\\s+(?:of\\s+|de\\s+)?(${MONTH})\\.?${YEAR}${R}`), (m) => day(calendarDay(base, monthOf(m[3] as string), Number(m[2]), m[4]), m[1], 3));
-  collect(out, t, re(`${L}${PRE}${wd}(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${YEAR}${R}(?![:.%]\\d)`), (m) => day(calendarDay(base, monthOf(m[2] as string), Number(m[3]), m[4]), m[1], 3));
+  const YEAR = '(?:,?\\s+(?:del?\\s+|of\\s+)?(20\\d\\d))?';
+  collect(out, t, re(`${L}${PRE}${wd}(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th|º)?\\s+(?:of\\s+|de\\s+)?(${MONTH})\\.?${YEAR}${R}`), (m) => dated(monthOf(m[3] as string), Number(m[2]), m[4], m[1], 3));
+  collect(out, t, re(`${L}${PRE}${wd}(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${YEAR}${R}(?![:.%]\\d)`), (m) => dated(monthOf(m[2] as string), Number(m[3]), m[4], m[1], 3));
 
   // "on the 5th", "el día 5": the next one. Not the 5th floor, nor the 5th time.
   collect(out, t, re(`${L}(?:(?:by|on|due|before|until)\\s+the\\s+(\\d{1,2})(?:st|nd|rd|th)(?=\\s*(?:$|[\\0,.;!?]|(?:at|for|with|from|a|de|con|para)${R}))|(?:para\\s+|antes\\s+del?\\s+|hasta\\s+)?el\\s+d[ií]a\\s+(\\d{1,2}))${R}`), (m) => {
@@ -161,12 +177,12 @@ function findDates(t: string, now: Date): Found<Date>[] {
     if (share && !m[1] && !paren && !atEdge(t, end) && !/^\s*\0/.test(t.slice(end))) return null;
     if (/^\s*(?:cups?|kg|g|lb|oz|tsp|tbsp|inch|in\b|litros?|taza|tazas|kilos?|hours?|horas?)/i.test(t.slice(end))) return null;
     if (a > 12 && b <= 12) [a, b] = [b, a];
-    return a >= 1 && a <= 12 ? day(calendarDay(base, a - 1, b), m[1], 2) : null;
+    return a >= 1 && a <= 12 ? dated(a - 1, b, undefined, m[1], 2) : null;
   });
 
   // Japanese
   const WD = `(?:\\s?[(（]?[${DAYS_JA}](?:曜日?)?[)）])?`;
-  collect(out, t, re(`(?:(20\\d\\d)年)?(\\d{1,2})月(\\d{1,2})日(?!間)${WD}${JA_TAIL}`), (m) => day(calendarDay(base, Number(m[2]) - 1, Number(m[3]), m[1]), /まで/.test(m[0]) ? 'まで' : undefined, 3));
+  collect(out, t, re(`(?:(20\\d\\d)年)?(\\d{1,2})月(\\d{1,2})日(?!間)${WD}${JA_TAIL}`), (m) => dated(Number(m[2]) - 1, Number(m[3]), m[1], /まで/.test(m[0]) ? 'まで' : undefined, 3));
   collect(out, t, re('(明々後日|しあさって|明後日|あさって|明日|あした|今日|本日|きょう|今晩|今夜)(?:中(?=に|まで|[、,\\s]|$))?' + JA_TAIL), (m) => {
     const w = m[1] as string;
     const n = w === '明々後日' || w === 'しあさって' ? 3 : w === '明後日' || w === 'あさって' ? 2 : w === '明日' || w === 'あした' ? 1 : 0;
@@ -182,8 +198,14 @@ function findDates(t: string, now: Date): Found<Date>[] {
     const monday = plus(base, -((base.getDay() + 6) % 7) + (wk.startsWith('再') ? 14 : wk.startsWith('来') ? 7 : 0));
     return day(plus(monday, (w + 6) % 7), pre, 2);
   });
+  // 28日に, 28日14:30, 28日でお願いします: a day of this month or the next. One of several is not picked, and 3日で is how long.
+  const bare = [...t.matchAll(/(?<![\d月])\d{1,2}日(?!間|後|前|目)/gu)];
+  if (bare.length === 1) collect(out, t, re(`(?<![\\d月])(\\d{1,2})日(?:に(?!わた)|までに|まで|(?=でお願い|\\s*\\0|\\s*\\d{1,2}[:：時]))`), (m) => {
+    for (let k = 0; k < 3; k++) { const x = new Date(base.getFullYear(), base.getMonth() + k, Number(m[1])); if (Number(m[1]) >= 1 && x.getDate() === Number(m[1]) && x >= base) return day(x, 'まで'); }
+    return null;
+  });
   collect(out, t, re(`(再?来週)(?!の?[${DAYS_JA}]曜)${JA_TAIL}`), (m) => day(plus(base, m[1] === '来週' ? 7 : 14), /まで/.test(m[0]) ? 'まで' : undefined));
-  return out;
+  return out.filter((f) => !DENIED.test(t.slice(0, f.start)));
 }
 
 /* ---------- hours ---------- */
@@ -228,6 +250,8 @@ function findTimes(t: string, now?: Date): Found<Hours>[] {
     const colon = (s: string | undefined, h: string | undefined) => s !== undefined && new RegExp(`${h}[:h]${s}`).test(m[0]);
     // Two plain numbers are a score or a count. One of them has to look like a clock.
     if (!ha && !hb && !u1 && !u2 && !colon(m1, h1) && !colon(m2, h2)) return null;
+    // "el domingo 4 a las 9" is a day and an hour; a stretch is "de 4 a 9" or "de las 4 a las 9".
+    if (/^a$/i.test(sep as string) && /\sa\s+las?\s/i.test(m[0]) && !/^(de|desde)/i.test(m[0])) return null;
     if (/^(and|y)$/i.test(sep as string) && !/^(between|entre)/i.test(m[0])) return null;
     // "de 3 a 4:30", "2-3:30": with no half said and a first hour that is a bare small number, it is the afternoon.
     const loose = !ha && !hb && m1 === undefined && !u1 && Number(h1) >= 1 && Number(h1) <= 6;
