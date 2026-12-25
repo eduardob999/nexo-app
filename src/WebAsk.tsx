@@ -14,7 +14,7 @@ export function WebAsk({ uid, cardId }: { uid: string; cardId: string }) {
 export function WebAskStrip({ text, kind }: { text: string; kind?: string | undefined }) {
   const allow = kind === 'allow';
   return (
-    <section className="signin" aria-label={allow ? 'Nexo needs your approval' : 'Nexo needs you to sign in'}>
+    <section className="askstrip" aria-label={allow ? 'Nexo needs your approval' : 'Nexo needs you to sign in'}>
       <p>{text || 'Nexo needs you to sign in.'}</p>
       <a className="chip-btn primary" href="#/web">{allow ? 'Look and allow' : 'Sign in'}</a>
     </section>
