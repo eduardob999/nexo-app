@@ -17,3 +17,6 @@
 .sh-none { margin: 24px 8px; color: var(--muted); font-size: 17px; line-height: 1.5; }
 .sh-sheet p { margin: 0; } .sh-sheet .mut { font-size: 15px; }
 .sh-sheet { display: grid; gap: 12px; padding: 4px 16px 20px; } .sh-sheet .panel { margin: 0; border: 0; padding: 4px 0 0; box-shadow: none; background: transparent; } .sh-sheet .seg { justify-self: start; } .sh-sheet .seg button { text-transform: none; }
+
+.sh-wait { animation: sh-wait .2s .5s both; }
+@keyframes sh-wait { from { opacity: 0; } }

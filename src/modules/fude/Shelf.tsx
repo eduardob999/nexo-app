@@ -16,7 +16,7 @@ function Left({ w }: { w: Work }) {
 }
 
 /** What is being written, the nearest deadline first. Everything sent or long past is folded, and New is one button. */
-export function Shelf({ sets, docs, now: fixed, newDoc, newSet, cards = [], onStart }: { sets: readonly HomeworkSet[]; docs: readonly FudeDoc[]; now?: Date | undefined; newDoc?: ReactNode; newSet: ReactNode; cards?: readonly Assignment[] | undefined; onStart?: ((cardId: string) => void) | undefined }) {
+export function Shelf({ unread = false, sets, docs, now: fixed, newDoc, newSet, cards = [], onStart }: { unread?: boolean | undefined; sets: readonly HomeworkSet[]; docs: readonly FudeDoc[]; now?: Date | undefined; newDoc?: ReactNode; newSet: ReactNode; cards?: readonly Assignment[] | undefined; onStart?: ((cardId: string) => void) | undefined }) {
   const [clock, setClock] = useState(() => fixed ?? new Date());
   useEffect(() => { if (fixed) return undefined; const t = window.setInterval(() => setClock(new Date()), 60_000); return () => window.clearInterval(t); }, [fixed]);
   const [adding, setAdding] = useState<'doc' | 'set' | null>(null);
@@ -35,7 +35,7 @@ export function Shelf({ sets, docs, now: fixed, newDoc, newSet, cards = [], onSt
           <span className="sh-line"><span>{first.stage}</span>{first.words ? <small>{first.words}</small> : null}</span>
           <span className="sh-go">{first.part === 0 && !first.words ? 'Start' : 'Continue'}</span>
         </a>
-      ) : <p className="sh-none">Nothing to write now. New starts a report, a text, or a set of exercises from photos of the book.</p>}
+      ) : unread ? <p className="sh-none sh-wait" role="status">Getting your documents</p> : <p className="sh-none">Nothing to write now. New starts a report, a text, or a set of exercises from photos of the book.</p>}
       {rest.length > 0 ? (
         <ul className="sh-list panel">
           {rest.map((w) => (

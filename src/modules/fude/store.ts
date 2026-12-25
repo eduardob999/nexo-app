@@ -17,6 +17,7 @@ import { Keeper, type Version } from './versions';
 // Earlier versions: users/{uid}/documents/{id}/versions. Every write of a text goes through here, so none is replaced without a copy.
 let keptFor = '';
 let keeper = new Keeper(() => {});
+import { onceRead } from './firstread';
 import { normDoc, normSet, whole } from './norm';
 const versionsCol = (uid: string, id: string) => collection(db, 'users', uid, 'documents', id, 'versions');
 function versionsOf(uid: string): Keeper {
@@ -48,7 +49,7 @@ const col = (uid: string) => collection(db, 'users', uid, 'homework');
 const ref = (uid: string, id: string) => doc(db, 'users', uid, 'homework', id);
 
 export function watchHomework(uid: string, on: (sets: HomeworkSet[]) => void, onError: (e: Error) => void): () => void {
-  return onSnapshot(col(uid), (snap) => on(whole(snap.docs, normSet)), onError);
+  return onSnapshot(col(uid), { includeMetadataChanges: true }, onceRead((snap) => on(whole(snap.docs, normSet))), onError);
 }
 
 export function watchSet(uid: string, id: string, on: (s: HomeworkSet | null) => void): () => void {
@@ -129,7 +130,7 @@ const dcol = (uid: string) => collection(db, 'users', uid, 'documents');
 const dref = (uid: string, id: string) => doc(db, 'users', uid, 'documents', id);
 
 export function watchDocuments(uid: string, on: (docs: FudeDoc[]) => void, onError: (e: Error) => void): () => void {
-  return onSnapshot(dcol(uid), (snap) => on(seen(uid, whole(snap.docs, normDoc))), onError);
+  return onSnapshot(dcol(uid), { includeMetadataChanges: true }, onceRead((snap) => on(seen(uid, whole(snap.docs, normDoc)))), onError);
 }
 
 export function createDocument(uid: string, d: FudeDoc): Promise<void> {

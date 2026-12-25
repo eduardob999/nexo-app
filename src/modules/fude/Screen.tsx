@@ -56,6 +56,8 @@ interface Props {
   onContext?: (set: HomeworkSet, text: string) => void;
   /** Whole-text documents (reports, emails). */
   docs?: FudeDoc[];
+  /** Nothing has been read yet, so an empty list says nothing about his work. */
+  unread?: boolean | undefined;
   onCreateDoc?: (title: string, profile: string, due?: string, mode?: DocMode) => void;
   onSaveDoc?: (doc: FudeDoc, text: string) => void | Promise<void>;
   /** Switch a document between Plain and Suggestions. */
@@ -649,7 +651,7 @@ function NewDoc({ onCreate }: { onCreate: (title: string, profile: string, due?:
   );
 }
 
-export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs = {}, onPhotos, onRead, onConfirm, onDiscard, onCheck, onContext, chat = [], onChat, exports = [], onExport, docs = [], onCreateDoc, onSaveDoc, onModeDoc, onFactsDoc, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, notes = [], onReviewDoc, onNoteStatus, onBase, onSelection, onClearSelection, onSendBackDraft, flowApi, now, cards, onStart }: Props) {
+export function Homework({ sets, unread = false, openId, onCreate, onAddItem, onAnswer, thumbs = {}, onPhotos, onRead, onConfirm, onDiscard, onCheck, onContext, chat = [], onChat, exports = [], onExport, docs = [], onCreateDoc, onSaveDoc, onModeDoc, onFactsDoc, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, notes = [], onReviewDoc, onNoteStatus, onBase, onSelection, onClearSelection, onSendBackDraft, flowApi, now, cards, onStart }: Props) {
   const openDoc = openId ? docs.find((d) => d.id === openId && !d.deleted) : undefined;
   if (openDoc && flowApi?.compose && isCompose(withComposer(openDoc))) return <ComposeView key={openDoc.id} doc={withComposer(openDoc)} api={flowApi} capi={flowApi.compose} />;
   if (openDoc && onSaveDoc) return <DocView key={openDoc.id} doc={openDoc} notes={notes} onSave={onSaveDoc} onMode={onModeDoc} onFacts={onFactsDoc} onRequirements={onRequirements} onAssignmentCheck={onAssignmentCheck} onClearAssignmentCheck={onClearAssignmentCheck} onTranslate={onTranslate} onClearTranslate={onClearTranslate} onSaveTranslation={onSaveTranslation} onCheckTranslation={onCheckTranslation} onClearTranslationCheck={onClearTranslationCheck} onReview={onReviewDoc} onNote={onNoteStatus} onBase={onBase} onSelection={onSelection} onClearSelection={onClearSelection} onSendBack={onSendBackDraft} flowApi={flowApi} />;
@@ -698,5 +700,5 @@ export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs =
       </main>
     );
   }
-  return <Shelf sets={sets} docs={docs} now={now} cards={cards} onStart={onStart} newSet={<NewSet onCreate={onCreate} />} newDoc={onCreateDoc ? <NewDoc onCreate={onCreateDoc} /> : undefined} />;
+  return <Shelf sets={sets} docs={docs} unread={unread} now={now} cards={cards} onStart={onStart} newSet={<NewSet onCreate={onCreate} />} newDoc={onCreateDoc ? <NewDoc onCreate={onCreateDoc} /> : undefined} />;
 }

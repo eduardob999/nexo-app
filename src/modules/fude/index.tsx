@@ -95,7 +95,7 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     <>
     {/* The queued count, here too because the Fude page (fude.html) has no Nexo shell; inside Nexo the shell's bar is the one shown. */}
     <PendingUploads />
-    <Homework flowApi={flowApi} sets={sets ?? []} openId={openId} thumbs={thumbs} docs={docs ?? []}
+    <Homework flowApi={flowApi} sets={sets ?? []} unread={!sets || !docs} openId={openId} thumbs={thumbs} docs={docs ?? []}
       cards={sets && docs ? host?.assignments : undefined} onStart={host?.startCard}
       onCreateDoc={(title, profile, due, mode) => { const d = newDoc(title, profile, new Date(), due, mode); say(createDocument(uid, d)); window.location.hash = `#/homework/${d.id}`; }}
       onSaveDoc={(d, text) => say(saveDocText(uid, d.id, text, new Date()))}

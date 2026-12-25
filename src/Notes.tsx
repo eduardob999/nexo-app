@@ -1,3 +1,4 @@
+import { CardsComing } from './CardsComing';
 import { useKept } from './useKept';
 import { useLayoutEffect, useRef, useState, useEffect } from 'react';
 import { usePersisted } from './persist';
@@ -14,7 +15,7 @@ const day = (ts: string) => new Date(ts).toLocaleDateString('en-GB', { timeZone:
 /** The search box is only worth its place once the list is longer than a screen. */
 const SEARCH_FROM = 9;
 
-export function Notes({ asked, memos, onKeep, onDelete, onCard }: { /** One note to open, from the search. */ asked?: { id?: string } | undefined; memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void; onCard?: (text: string) => void }) {
+export function Notes({ asked, unread = false, memos, onKeep, onDelete, onCard }: { /** One note to open, from the search. */ asked?: { id?: string } | undefined; unread?: boolean | undefined; memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void; onCard?: (text: string) => void }) {
   const [text, setText] = usePersisted('memo');
   const [tag, setTag] = useKept<string>('notes.tag', '');
   const [q, setQ] = useKept<string>('notes.q', '');
@@ -51,7 +52,7 @@ export function Notes({ asked, memos, onKeep, onDelete, onCard }: { /** One note
         </div>
       ) : null}
       {memos.length >= SEARCH_FROM ? <><label className="sr" htmlFor="memo-q">Search notes</label><input id="memo-q" className="search-input" type="search" placeholder="Search notes" value={q} onChange={(e) => setQ(e.target.value)} /></> : null}
-      {memos.length === 0 ? <p className="nt-none">Ideas, names, links: anything that is not a task. Nothing is kept yet.</p> : list.length === 0 ? <p className="nt-none">No note matches.</p> : (
+      {memos.length === 0 && unread ? <CardsComing what="notes" /> : memos.length === 0 ? <p className="nt-none">Ideas, names, links: anything that is not a task. Nothing is kept yet.</p> : list.length === 0 ? <p className="nt-none">No note matches.</p> : (
         <ul className="nt-list panel">
           {list.map((m) => (
             <li key={m.id}><button type="button" onClick={() => setOpen(m)}>

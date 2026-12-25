@@ -120,6 +120,11 @@ function CardScreen(props: ComponentProps<ThreadScreen>) {
 }
 if (window.location.hash.startsWith('#/card/')) void loadThread().catch(() => {});
 
+/** The lists that are read with the cards. Before anything is read they would each say there is nothing. */
+const COMING: Partial<Record<Route['name'], [title: string, what: string]>> = {
+  upcoming: ['Upcoming', 'cards'], trips: ['Trips', 'trips'], drafts: ['Drafts', 'drafts'], shelf: ['Shelf', 'saved things'], sleep: ['Sleep', 'nights'],
+};
+
 function Loading() {
   return <main className="screen center" aria-busy="true"><p className="notice">Loading</p></main>;
 }
@@ -540,8 +545,10 @@ function OwnerApp() {
     : syncAt === null || clock - syncAt > 5 * 60_000);
   const screenOf = (tab: Route['name']) => (
       <Suspense fallback={<Loading />}>
-      {tab === 'notes' ? (
-        <Notes asked={route.name === 'notes' ? route : undefined} memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} onCard={(t) => { setAddText(t); setAdding(true); }} />
+      {COMING[tab] && notRead(cards, fromCache) ? (
+        <main className="screen"><header className="top"><h1>{COMING[tab][0]}</h1></header><CardsComing what={COMING[tab][1]} /></main>
+      ) : tab === 'notes' ? (
+        <Notes unread={notRead(cards, fromCache)} asked={route.name === 'notes' ? route : undefined} memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} onCard={(t) => { setAddText(t); setAdding(true); }} />
       ) : tab === 'sleep' ? (
         <SleepScreen recs={sleep} cards={cards} now={new Date()} wake={wake} rest={rest}
           restActions={{
@@ -565,8 +572,6 @@ function OwnerApp() {
         <KajiModule uid={user.uid} openId={route.name === 'kaji' ? route.id : undefined} />
       ) : tab === 'plans' ? (
         <Plans uid={user.uid} cards={cards} id={route.name === 'plans' ? route.id : undefined} cardId={route.name === 'plans' ? route.card : undefined} />
-      ) : (tab === 'trips' || tab === 'upcoming') && notRead(cards, fromCache) ? (
-        <main className="screen"><header className="top"><h1>{tab === 'trips' ? 'Trips' : 'Upcoming'}</h1></header><CardsComing /></main>
       ) : tab === 'trips' ? (
         <Trips cards={cards} now={new Date()} done={doneCards} onSelect={(c, side, id) => { if (user) void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { if (user) void tickBring(user.uid, c, i, g); }} />
       ) : tab === 'new' ? (
