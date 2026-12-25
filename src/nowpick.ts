@@ -65,6 +65,27 @@ export function tripPhase(card: Card, now: Date): { phase: TripPhase; mins: numb
   return open;
 }
 
+/** One part of a trip title that only says when to set off: "leave home 10:10", "train 10:20", "10:00 shuttle". */
+const SETS_OFF = /^(leave\b[^,]*\d{1,2}:\d{2}|(train|shuttle|bus) \d{1,2}:\d{2}|\d{1,2}:\d{2} (train|shuttle|bus))$/i;
+/**
+ * The title of a trip where he is in it. Once he has arrived, "leave 10:10, train 10:20" is over, and under
+ * "On the way back" it reads as the train home. A title that says anything else after the colon is left whole.
+ */
+export function tripTitle(title: string, phase: TripPhase): string {
+  if (phase === 'before' || phase === 'going') return title;
+  const at = title.lastIndexOf(': ');
+  if (at < 0 || !/\bto\b/i.test(title.slice(0, at))) return title;
+  return title.slice(at + 2).split(', ').every((p) => SETS_OFF.test(p.trim()) && !/ for /.test(p)) ? title.slice(0, at) : title;
+}
+
+/** "Trip today", or whose day it was once that day is over and the trip was never marked finished. */
+export function tripDay(card: Card, now: Date): string {
+  const i = itemOf(card), { day } = nowIn(now);
+  if (!i || i.day >= day || tripPhase(card, now).phase !== 'open') return 'Trip today';
+  if (daysBetween(day, i.day) === -1) return 'Trip yesterday';
+  return `Trip on ${new Date(`${i.day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '')}`;
+}
+
 /** `board`: the open cards Today may show, trips included. `trip`: the one under way or next to leave, as trips.ts picks it. */
 export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   const { day: today, min: t } = nowIn(now);

@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode
 import { cardTags, holidayLine, placeLabel, placeUrl, ringClass, tagKey } from './cardmeta';
 import { isHis, nexoSection, SECTION_LABEL, SECTION_ORDER } from './nexo';
 import { NexoPanel } from './NexoPanel';
-import { dayCount, nowAt, tripPhase, type NowPick } from './nowpick';
+import { dayCount, nowAt, tripDay, tripPhase, tripTitle, type NowPick } from './nowpick';
 import { clipsAt } from './nowclips';
 import { useFold } from './useFold';
 import { StudyBlock } from './eco/Study';
@@ -194,7 +194,7 @@ function TripAlarm({ card, now, lead, onDone, onReady, onSelect, onBring, childr
   const ride = firstRide(way, way?.selected);
   const arrive = h?.arrive ?? way?.arrive;
   const map = tripMap(card);
-  const title = card.title ?? card.id;
+  const title = tripTitle(card.title ?? card.id, phase);
   const actions = (
     <div className="ta-actions">
       {map ? <a className="chip-btn" href={map} target="_blank" rel="noopener noreferrer">Map</a> : null}
@@ -208,8 +208,8 @@ function TripAlarm({ card, now, lead, onDone, onReady, onSelect, onBring, childr
   const full = lead || phase === 'open';
   const packed = `${card.bringAs || 'Bring'} ${items.filter((b) => b.got).length} of ${items.length}`;
   return (
-    <section className={`trip-alarm${lead ? ' lead' : ''}`} aria-label={lead ? 'Now' : 'Trip today'}>
-      <p className="ta-kick"><span>Trip today</span><span className="ta-count" aria-live="polite">{text}</span></p>
+    <section className={`trip-alarm${lead ? ' lead' : ''}`} aria-label={lead ? 'Now' : tripDay(card, now)}>
+      <p className="ta-kick"><span>{tripDay(card, now)}</span><span className="ta-count" aria-live="polite">{text}</span></p>
       <h2 className="ta-title"><a href={`#/card/${card.id}`}>{title}</a></h2>
       {leave ? (
         <p className="ta-times num">

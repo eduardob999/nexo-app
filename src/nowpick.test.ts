@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayCount, nowAt, span, tripPhase } from './nowpick';
+import { dayCount, nowAt, span, tripDay, tripPhase, tripTitle } from './nowpick';
 import type { Card } from './types';
 
 const c = (id: string, over: Partial<Card> = {}): Card => ({ id, status: 'open', for: 'you', type: 'TASK', title: id, ...over });
@@ -124,5 +124,26 @@ describe('a trip that begins with a bus', () => {
     const t = trip({ plan: { out: { leave: '13:10', arrive: '13:52', options: [{ id: 's', leave: '13:10', start: '13:10', arrive: '13:52', txt: '', steps: [{ kind: 'train', board: '13:10', line: 'Campus shuttle bus' }] }] } } });
     expect(tripPhase(t, at('12:50')).text).toBe('Bus departs in 20 min');
     expect(nowAt([t], at('09:00')).when).toBe('Bus departs in 4 h 10 min');
+  });
+});
+
+describe('the title of a trip under way', () => {
+  it('drops the leaving time once he is there, and only that', () => {
+    const t = 'Trip to the museum: leave 10:10, train 10:20';
+    expect([tripTitle(t, 'before'), tripTitle(t, 'going')]).toEqual([t, t]);
+    expect([tripTitle(t, 'there'), tripTitle(t, 'back'), tripTitle(t, 'open')]).toEqual(Array(3).fill('Trip to the museum'));
+    expect(tripTitle('Trip to the museum, Mon: 10:00 shuttle', 'back')).toBe('Trip to the museum, Mon');
+    for (const whole of ['Trip Mon: leave home 10:10 for the 11:00 tour', 'Trip Mon: leave home 10:10, tram to the museum',
+      'Way back: shuttle 12:00 from the museum', 'Trip to the museum: leave home 10:10, meet a friend at 10:40', 'Trip to the museum: dropped', 'Trip Mon: leave home 10:10']) {
+      expect(tripTitle(whole, 'back')).toBe(whole);
+    }
+  });
+});
+
+describe('whose day a trip is on', () => {
+  it('says yesterday, or the day, once it is over and still open', () => {
+    const say = (time: string, day: string) => tripDay(trip(), at(time, day));
+    expect([say('10:00', '2026-11-05'), say('21:00', '2026-11-05'), say('07:30', '2026-11-06'), say('09:00', '2026-11-08')])
+      .toEqual(['Trip today', 'Trip today', 'Trip yesterday', 'Trip on Thu 5 Nov']);
   });
 });
