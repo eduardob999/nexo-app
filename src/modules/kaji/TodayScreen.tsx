@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../../ConfirmButton';
 import { kept } from '../../kept';
 import { useEffect, useState } from 'react';
 import { askRates, maturity, drifted, shouldAsk } from './adapt';
@@ -9,6 +10,7 @@ import { isActionAsk, previewActions, type ActionAsk } from './actions';
 import type { StoredAsk } from './asks';
 import { requestUndo, sendAction, watchAsks, type KList } from './store';
 import { alsoDone } from './also';
+import { removeDone } from './remove';
 import { HowLongSheet, KindSheet, LogSheet, RateSheet } from './Sheets';
 import { customTask, eventFromTimer, isOpenTimer, OPEN_TASK, type Kind } from './quicklog';
 import { DismissSheet, RescheduleSheet } from './MoveSheets';
@@ -307,7 +309,11 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
                 <li key={event.id} className="kaji-item">
                   <span className="kaji-ic">{task.icon}</span>
                   <span className="kaji-main"><b>{taskName(task, lang)}</b><small className="mut"><button type="button" className="chip-btn small" aria-label={`${t(lang, 'edit')} ${event.minutes} ${t(lang, 'minutes')}`} onClick={() => setFlow({ step: 'later', task, event })}>{event.minutes} {t(lang, 'minutes')} ✎</button>{event.note ? ` · ${event.note.length > 40 ? event.note.slice(0, 40) + '…' : event.note}` : ''}</small></span>
-                  <button className="chip-btn" onClick={() => setFlow({ step: 'later', task, event })}>{rated ? t(lang, 'edit') : t(lang, 'rate')}</button>
+                  <span className="kaji-end">
+                    <button className="chip-btn small" onClick={() => setFlow({ step: 'later', task, event })}>{rated ? t(lang, 'edit') : t(lang, 'rate')}</button>
+                    {/* only the doer's own are listed here, so each can be taken back (nmy3348oq1k5, 2026-12-25) */}
+                    <ConfirmButton label={t(lang, 'remove')} ariaLabel={`${t(lang, 'remove')} ${taskName(task, lang)}`} onConfirm={() => removeDone(actions, lang, event, taskName(task, lang))} />
+                  </span>
                 </li>
               ) : null;
             })}

@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { ConfirmButton } from '../../ConfirmButton';
 import { Face } from '../../SleepFeedback';
 import { CATEGORY_COLOR, DINNER_DISHES, DINNER_WASH } from './catalog';
 import { CATEGORY_LABEL, faces, t } from './i18n';
 import type { Category, Lang, TaskType } from './model';
 import type { KajiActions, KajiData } from './ui';
 import { blankTask, slug } from './quicklog';
+import { canPutAway, removeChore, restoreChore } from './remove';
 import { freqText, taskName } from './view';
 import { TimeField } from '../../TimeField';
 
@@ -36,6 +38,8 @@ function WhoPicker({ lang, data, who, onChange }: { lang: Lang; data: KajiData; 
 export function ChoresScreen({ data, actions, lang }: { data: KajiData; actions: KajiActions; lang: Lang }) {
   const [edit, setEdit] = useState<{ task: TaskType; isNew: boolean } | null>(null);
   const [survey, setSurvey] = useState(false);
+  const [showGone, setShowGone] = useState(false);
+  const gone = data.tasks.filter((x) => x.removed).sort((a, b) => (b.removed ?? 0) - (a.removed ?? 0));
   const mine = data.survey[data.me] ?? {};
   const unanswered = data.tasks.filter((x) => x.active && !x.once && mine[x.id] === undefined).length;
   return (
@@ -45,17 +49,36 @@ export function ChoresScreen({ data, actions, lang }: { data: KajiData; actions:
         <button className="chip-btn" onClick={() => setSurvey(true)}>{t(lang, 'baseline')}{unanswered ? ` (${unanswered})` : ''}</button>
       </div>
       <ul className="kaji-list panel">
-        {data.tasks.filter((x) => !x.once).map((x) => (
+        {data.tasks.filter((x) => !x.once && !x.removed).map((x) => (
           <li key={x.id} className={`kaji-item ${x.active ? '' : 'kaji-dim'}`}>
             <i className="kaji-bar" style={{ background: CATEGORY_COLOR[x.category] }} />
             <span className="kaji-ic">{x.icon}</span>
             <span className="kaji-main"><b>{taskName(x, lang)}</b>
               <small className="mut">{x.freq.adhoc ? t(lang, 'adhoc') : freqText(x.freq)} · {x.mode === 'fixed' ? t(lang, 'modeFixed') : `${x.priorMinutes} ${t(lang, 'minutes')}`}</small></span>
-            <button className="chip-btn" onClick={() => setEdit({ task: x, isNew: false })}>{t(lang, 'edit')}</button>
+            <span className="kaji-end">
+              <button className="chip-btn small" onClick={() => setEdit({ task: x, isNew: false })}>{t(lang, 'edit')}</button>
+              {canPutAway(x) ? <ConfirmButton label={t(lang, 'remove')} ariaLabel={`${t(lang, 'remove')} ${taskName(x, lang)}`} onConfirm={() => removeChore(actions, lang, x, taskName(x, lang))} /> : null}
+            </span>
             <WhoPicker lang={lang} data={data} who={x.who} onChange={(who) => { void actions.saveTask({ ...x, who }, x); }} />
           </li>
         ))}
       </ul>
+      {gone.length ? (
+        <>
+          <div className="kaji-more-nav"><button type="button" className="chip-btn" aria-expanded={showGone} onClick={() => setShowGone(!showGone)}>{t(lang, 'removedChores')} ({gone.length})</button></div>
+          {showGone ? (
+            <ul className="kaji-list panel">
+              {gone.map((x) => (
+                <li key={x.id} className="kaji-item kaji-dim">
+                  <span className="kaji-ic">{x.icon}</span>
+                  <span className="kaji-main"><b>{taskName(x, lang)}</b></span>
+                  <button type="button" className="chip-btn" onClick={() => restoreChore(actions, lang, x)}>{t(lang, 'putBack')}</button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
       {edit ? <EditSheet lang={lang} data={data} task={edit.task} isNew={edit.isNew} onClose={() => setEdit(null)}
         onSave={(task) => { void actions.saveTask(task, edit.isNew ? undefined : edit.task); setEdit(null); }} /> : null}
       {survey ? <Survey lang={lang} data={data} onClose={() => setSurvey(false)} onSave={(a) => { void actions.saveSurvey(a); setSurvey(false); }} /> : null}

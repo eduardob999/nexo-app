@@ -69,6 +69,8 @@ export interface TaskType {
   active: boolean;
   /** A one-off put on the day board for this day (YYYY-MM-DD); gone from the board once logged. */
   once?: string;
+  /** Put away by either person, when (epoch ms): off every list, kept so the log still has its name and weight (remove.ts). */
+  removed?: number;
 }
 
 export interface Member { uid: string; name: string; lang: Lang; role: 'owner' | 'member'; awayUntil?: string; share?: number }

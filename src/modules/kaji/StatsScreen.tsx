@@ -173,7 +173,7 @@ export function StatsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
           const up = r.trend.recent - r.trend.before;
           return (
             <li key={r.task.id} className="panel">
-              <div className="kaji-stat-head"><span>{r.task.icon} {taskName(r.task, lang)}{r.legacy ? <small className="mut"> · {t(lang, 'legacyChore')}</small> : null}</span>
+              <div className="kaji-stat-head"><span>{r.task.icon} {taskName(r.task, lang)}{r.legacy ? <small className="mut"> · {t(lang, r.task.removed ? 'removedLabel' : 'legacyChore')}</small> : null}</span>
                 <b title={t(lang, 'statTrend')}>{r.n28}{up > 0 ? '\u00a0↑' : up < 0 ? '\u00a0↓' : ''}</b></div>
               <small className="mut">
                 {t(lang, 'statEvery')} {days(r.gapDays)}

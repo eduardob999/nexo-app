@@ -29,7 +29,7 @@ import type { SharedNight } from './sharedsleep';
 import { useSharedSleep } from './useSharedSleep';
 import { Setup } from './Setup';
 import { backHome, goOut, type Presence } from './home';
-import { watchAwards, addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, saveSettings, saveSurvey, changePlan, replan, saveTask, setAway, setPresence,
+import { watchAwards, addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, restoreLog, saveSettings, saveSurvey, changePlan, replan, saveTask, setAway, setPresence,
   watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchFood, adjustPortions, saveDish, saveReserve, watchSettings, watchSurvey, watchSwaps, watchTasks,
   type BusyDoc, type HouseholdDoc, type NotToday, type PlanDoc, type Swap } from './store';
 import { dayKey, MIN, weekday } from './time';
@@ -217,6 +217,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       },
       rate: async (id, r) => rateEvent(hid, id, r),
       undo: async (id) => undoLog(hid, id),
+      restoreLog: async (e) => restoreLog(hid, e),
       notToday: async (item) => addNotToday(hid, uid, item.taskId, dayKey(item.start)),
       reschedule: async (item, start, reason, note, toUid) => {
         change([{ id: item.id, to: { uid: toUid ?? item.uid, start, end: start + (item.end - item.start) } }]);
