@@ -1,6 +1,7 @@
 package nexo
 
 import android.app.Activity
+import android.content.pm.ShortcutManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.browser.customtabs.CustomTabsCallback
@@ -19,6 +20,8 @@ private const val CHROME = "com.android.chrome"
 class MainActivity : LauncherActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        // The library puts "Site settings" on the icon's menu, where it takes the place of one of ours.
+        runCatching { getSystemService(ShortcutManager::class.java).removeAllDynamicShortcuts() }
         scope.launch { Store.register(applicationContext) }
     }
     /** The icon also says which version this is, so Nexo can tell him when a newer one is out. Links are left as they are. */
