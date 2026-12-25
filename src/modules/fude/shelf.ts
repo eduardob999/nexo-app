@@ -52,18 +52,23 @@ function live(due: string | undefined, touched: string, now: Date): boolean {
   return new Date(touched).getTime() > now.getTime() - 14 * DAY;
 }
 
+/** A deadline that has gone does not mean it was handed in: while its card is still open it stays in sight, for a month. */
+const owed = (due: string | undefined, now: Date): boolean => !!due && dueDate(due).getTime() > now.getTime() - 30 * DAY;
+
 export interface Assignment { id: string; title: string; due?: string }
 
 export function works(sets: readonly HomeworkSet[], docs: readonly FudeDoc[], now: Date, cards: readonly Assignment[] = []): { open: Work[]; past: Work[] } {
   const open: Work[] = [];
   const past: Work[] = [];
+  const waiting = new Set(cards.filter((c) => owed(c.due, now)).map((c) => c.id));
+  const isOpen = (x: { cardId?: string | undefined; due?: string | undefined; updatedAt: string }) => (!!x.cardId && waiting.has(x.cardId)) || live(x.due, x.updatedAt, now);
   for (const d of docs) {
     if (d.deleted) continue;
     const sent = d.flow?.submittedAt;
     const words = d.text.trim() ? (/[぀-ヿ一-鿿]/.test(d.text.slice(0, 200)) ? `${d.text.length.toLocaleString('en')} characters` : `${d.text.trim().split(/\s+/).length.toLocaleString('en')} words`) : '';
     const w: Work = { id: d.id, title: shortTitle(d.title), full: d.title, touched: d.updatedAt, ...(d.due ? { due: d.due } : {}), ...stageOf(d), heat: heat(d.due, now), words };
     if (sent) past.push({ ...w, past: `Submitted ${day(sent)}` });
-    else if (live(d.due, d.updatedAt, now)) open.push(w);
+    else if (isOpen(d)) open.push(w);
     else past.push({ ...w, past: d.due ? `Was due ${day(d.due)}` : `Last opened ${day(d.updatedAt)}` });
   }
   for (const s of sets) {
@@ -72,12 +77,12 @@ export function works(sets: readonly HomeworkSet[], docs: readonly FudeDoc[], no
     const all = p.total > 0 && p.answered === p.total;
     const w: Work = { id: s.id, title: shortTitle(s.title), full: s.title, touched: s.updatedAt, ...(s.due ? { due: s.due } : {}), heat: heat(s.due, now), words: '',
       part: p.total === 0 ? 0 : all ? 3 : 1, stage: p.total === 0 ? 'Add the questions' : all ? 'All answered' : `${p.answered} of ${p.total} answered` };
-    if (live(s.due, s.updatedAt, now)) open.push(w);
+    if (isOpen(s)) open.push(w);
     else past.push({ ...w, past: s.due ? `Was due ${day(s.due)}` : `Last opened ${day(s.updatedAt)}` });
   }
   const begun = new Set([...docs, ...sets].map((x) => x.cardId));
   for (const c of cards) {
-    if (begun.has(c.id) || !live(c.due, now.toISOString(), now)) continue;
+    if (begun.has(c.id) || !(waiting.has(c.id) || live(c.due, now.toISOString(), now))) continue;
     open.push({ id: c.id, card: c.id, title: shortTitle(c.title), full: c.title, touched: '', ...(c.due ? { due: c.due } : {}), part: 0, stage: 'Not started', heat: heat(c.due, now), words: '' });
   }
   const t = (w: Work) => (w.due ? dueDate(w.due).getTime() : Infinity);

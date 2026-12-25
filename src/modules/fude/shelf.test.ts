@@ -30,6 +30,14 @@ describe("Fude's first screen", () => {
     const { open } = works([], [doc('near', { due: '2026-12-28T12:00:00+09:00', cardId: 'c2' })], NOW, cards);
     expect(open.map((w) => [w.id, w.card, w.stage])).toEqual([['c1', 'c1', 'Not started'], ['near', undefined, 'Not started']]);
   });
+  it('keeps a late report in sight until its card is closed', () => {
+    const late = doc('late', { due: '2026-12-20T12:00:00+09:00', cardId: 'c1' });
+    const card = { id: 'c1', title: 'Late report', due: '2026-12-20T12:00:00+09:00' };
+    expect(works([], [late], NOW, [card]).open.map((w) => w.id)).toEqual(['late']);
+    expect(works([], [], NOW, [card]).open.map((w) => [w.id, w.stage])).toEqual([['c1', 'Not started']]);
+    expect(works([], [late], NOW).past.map((w) => w.past)).toEqual(['Was due 20 Dec']);
+    expect(works([], [{ ...late, flow: { submittedAt: '2026-12-20T02:00:00Z' } }], NOW, [card]).open).toEqual([]);
+  });
   it('says where each kind of document stands', () => {
     const c = { v: 3 as const, stage: 'dictate' as const, slots: [{ id: 'h', kind: 'heading' as const, text: 'A' }, { id: 'a', kind: 'para' as const, text: 'x' }, { id: 'b', kind: 'para' as const, text: 'y' }], keep: ['a'] };
     const at = (o: Partial<FudeDoc>) => { const w = works([], [doc('d', { due: '2026-12-28T12:00:00+09:00', ...o })], NOW).open[0]!; return [w.part, w.stage, w.words]; };
