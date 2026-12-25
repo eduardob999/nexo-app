@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { SAVE_TEXT, useSavedText } from './field';
 import type { CardLike } from './api';
 import { openForCard } from './api';
-import { isCompose } from './compose';
+import { budgetFor, isCompose } from './compose';
 import type { FudeDoc } from './documents';
 import { progress, type HomeworkSet } from './model';
 import { lintText, profileById } from './profiles';
@@ -43,7 +43,7 @@ function DocInline({ uid, doc }: { uid: string; doc: FudeDoc }) {
   // Once dictation has started the composer builds this text, so words typed here would be replaced when it opens.
   const composed = isCompose(doc) && !!doc.compose?.slots?.length;
   const { text, setText, state, saver } = useSavedText(`${doc.id}-text`, doc.text, (t) => saveDocText(uid, doc.id, t, new Date()), 900, () => document.getElementById(`fw-${doc.id}`) as HTMLTextAreaElement | null);
-  const lint = lintText(text, profile, doc.budget ?? profile.budget);
+  const lint = lintText(text, profile, budgetFor(doc, profile));
   const n = lint.budget?.unit === 'chars' ? lint.chars : lint.words;
   return (
     <section className="panel fude-widget col" aria-label="Fude">

@@ -17,9 +17,9 @@ describe('profiles and lint', () => {
   });
   it('reports over and under budget but not for empty text', () => {
     const long = Array.from({ length: 300 }, () => 'word').join(' ');
-    expect(lintText(long, report).over).toBe(true);
-    expect(lintText('short text', report).under).toBe(true);
-    expect(lintText('', report).under).toBe(false);
+    expect(lintText(long, report, { unit: 'words', min: 240, max: 290 }).over).toBe(true);
+    expect(lintText('short text', report, { unit: 'words', min: 240, max: 290 }).under).toBe(true);
+    expect(lintText('', report, { unit: 'words', min: 240, max: 290 }).under).toBe(false);
     expect(lintText(long, report, { unit: 'words', max: 400 }).over).toBe(false);
   });
   it('summary profile flags the voice slips and nothing in plain teacher prose', () => {

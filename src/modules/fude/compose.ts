@@ -4,7 +4,7 @@
  * the helper (relaunch/compose_core.py), which returns only a list of fixes and builds the clean text from them.
  */
 import { enWords, englishWordTarget, parseJaBudget } from './lengths';
-import type { Budget } from './profiles';
+import type { Budget, Profile } from './profiles';
 import type { Turn } from './talk';
 
 export type Stage = 'prepare' | 'dictate' | 'check' | 'submit';
@@ -268,6 +268,12 @@ export function wordRange(d: { budget?: Budget | undefined; requirements?: strin
   if (d.budget?.unit === 'words' && (d.budget.min || d.budget.max)) return { ...(d.budget.min ? { min: d.budget.min } : {}), ...(d.budget.max ? { max: d.budget.max } : {}) };
   const ja = parseJaBudget(d.requirements);
   return ja && d.flow?.lectureLanguage === 'ja' ? englishWordTarget(ja) : undefined;
+}
+
+/** What a document's counter measures against: its own length, else the course's as its request states it, else the profile's. */
+export function budgetFor(d: Parameters<typeof wordRange>[0], profile: Pick<Profile, 'lang' | 'budget'>): Budget | undefined {
+  const r = d.budget || profile.lang !== 'en' ? undefined : wordRange(d);
+  return d.budget ?? (r ? { unit: 'words', ...r } : profile.budget);
 }
 
 export function localChecks(text: string, range?: { min?: number; max?: number }, notDictated = 0): LocalCheck[] {

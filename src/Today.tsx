@@ -5,7 +5,7 @@ import { CardsComing, notRead } from './CardsComing';
 import { DISCARD_REASONS, tickItem } from './cards.ts';
 import { auth } from './firebase';
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { cardTags, holidayLine, placeLabel, placeUrl, ringClass, tagKey } from './cardmeta';
+import { cardTags, holidayLine, onMap, placeLabel, placeUrl, ringClass, tagKey } from './cardmeta';
 import { isHis, nexoSection, SECTION_LABEL, SECTION_ORDER } from './nexo';
 import { NexoPanel } from './NexoPanel';
 import { dayCount, nowAt, tripDay, tripPhase, tripTitle, type NowPick } from './nowpick';
@@ -177,7 +177,7 @@ function tripMap(card: Card): string | null {
   const p = card.plan;
   if (p?.maps && /^https:\/\//.test(p.maps)) return p.maps;
   const to = p?.to ?? p?.out?.to ?? (p ? undefined : placeLabel(card));
-  return to ? placeUrl(to) : null;
+  return to && onMap(to) ? placeUrl(to) : null;
 }
 
 /**
@@ -306,7 +306,8 @@ function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard
         {open && card.last ? <RowSaid card={card} watch={watchSaid} /> : null}
         {onFude && band === 'assignment' ? <button type="button" className="tool-chip fude-chip" onClick={() => onFude(card)}>Fude</button> : null}
         {link ? <a className="join-link" href={link} target="_blank" rel="noreferrer">Join</a> : null}
-        {placeLabel(card) && placeLabel(card) !== link ? <a className="pin pin-link" href={placeUrl(placeLabel(card) as string)} target="_blank" rel="noreferrer" aria-label={`Open ${placeLabel(card)} in Google Maps`}><PinIcon />{placeLabel(card)}</a> : null}
+        {placeLabel(card) && !onMap(placeLabel(card) as string) ? <span className="pin"><PinIcon />{placeLabel(card)}</span> : null}
+        {placeLabel(card) && onMap(placeLabel(card) as string) && placeLabel(card) !== link ? <a className="pin pin-link" href={placeUrl(placeLabel(card) as string)} target="_blank" rel="noreferrer" aria-label={`Open ${placeLabel(card)} in Google Maps`}><PinIcon />{placeLabel(card)}</a> : null}
         {open ? <ContactChips items={cardContacts(card)} /> : null}
         {closeable ? (
           <div className="row-actions">

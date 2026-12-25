@@ -62,8 +62,11 @@ export function holidayLine(card: Card, now: Date): string | null {
 /** A place worth a pin: "Anywhere" and "Online" say nothing about where to be. */
 export function placeLabel(card: Card): string | null {
   const p = (card.place ?? '').trim();
-  return p && !/^(anywhere|online)$/i.test(p) ? p : null;
+  return p && !/^(anywhere|online)\s*(\(.*\))?$/i.test(p) ? p : null;
 }
+
+/** Whether a map could find it. "Home" and "Lab" are places to him and only words to a map. */
+export const onMap = (place: string): boolean => !/^(home|lab)$/i.test(place.trim());
 
 /** A Google Maps link for a place: the text itself when it already is a link, else a search that opens that place. */
 export function placeUrl(place: string): string {

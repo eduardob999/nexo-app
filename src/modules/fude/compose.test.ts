@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { abbreviations, applyOptions, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, requirementsLine, splitDraft, withComposer, wordRange, type Compose, type Piece, prepareSection, requestState } from './compose';
+import { abbreviations, applyOptions, assemble, budgetFor, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, requirementsLine, splitDraft, withComposer, wordRange, type Compose, type Piece, prepareSection, requestState } from './compose';
 
 const FINAL = `${process.env.HOME}/git/report-system/assignments/2026-12-21-kimura-structural-virology/final.md`;
 const seq = () => { let n = 0; return () => `s${++n}`; };
@@ -78,6 +78,10 @@ describe('local checks', () => {
     expect(wordRange({ budget: { unit: 'words', min: 300, max: 500 } })).toEqual({ min: 300, max: 500 });
     expect(wordRange({ requirements: '1000〜2000字程度', flow: { lectureLanguage: 'ja' } })).toBeTruthy();
     expect(wordRange({ requirements: 'no limit' })).toBeUndefined();
+    const en = { lang: 'en' as const };
+    expect(budgetFor({ requirements: '1000〜2000字程度', flow: { lectureLanguage: 'ja' } }, en)).toEqual({ unit: 'words', min: 330, max: 640 });
+    expect(budgetFor({ requirements: '1000〜2000字程度' }, en)).toBeUndefined();
+    expect(budgetFor({ budget: { unit: 'chars', max: 400 } }, en)).toEqual({ unit: 'chars', max: 400 });
   });
   it.skipIf(!existsSync(FINAL))('runs on the 木村 report without noise', () => {
     const text = readFileSync(FINAL, 'utf8');

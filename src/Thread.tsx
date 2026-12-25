@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { storedDraft, usePersisted } from './persist';
 import { markSeen } from './seen';
 import type { Card, CardCall, CardFile, Draft, Entry } from './types';
-import { calendarLabel, cardTags, holidayLine, placeLabel, placeUrl, priorityLabel, tagKey } from './cardmeta';
+import { calendarLabel, cardTags, holidayLine, onMap, placeLabel, placeUrl, priorityLabel, tagKey } from './cardmeta';
 import { Checklists } from './Checklists';
 import { Linkified } from './Linkified';
 import { TripTicket } from './TripTicket';
@@ -234,7 +234,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
         {onMove && card.status !== 'done' ? (
           <li className="props-more"><button type="button" className="props-toggle" onClick={onMove} aria-label={`${dueText(card, now)}, move to another day`}><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" /><span className="props-sum">{dueText(card, now)}</span><span className="mut props-caret">Move</span></button></li>
         ) : <li><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" /><span>{dueText(card, now)}</span></li>}
-        {card.place && !/^anywhere$/i.test(card.place.trim()) ? <li><Icon d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />{placeLabel(card) ? <a href={placeUrl(card.place)} target="_blank" rel="noreferrer">{card.place} <span className="mut">open in Maps</span></a> : <span>{card.place}</span>}</li> : null}
+        {card.place && !/^anywhere$/i.test(card.place.trim()) ? <li><Icon d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />{placeLabel(card) && onMap(card.place) ? <a href={placeUrl(card.place)} target="_blank" rel="noreferrer">{card.place} <span className="mut">open in Maps</span></a> : <span>{card.place}</span>}</li> : null}
         {(() => { const cs = cardContacts(card, entries); return cs.length ? <li className="props-contacts"><Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /><ContactChips items={cs} files={card.files} /></li> : null; })()}
         {calendarLabel(card) ? <li><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M9 15l2 2 4-4" /><span>{calendarLabel(card)}</span></li> : null}
         <li className="props-more">

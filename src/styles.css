@@ -205,7 +205,7 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .keyfact-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .keyfact-value span { flex: 1; min-width: 0; }
 .keyfact-value svg { flex: none; }
-.keyfact-value.plain { cursor: auto; }
+.keyfact-value.plain { cursor: auto; padding: 8px 0; line-height: 1.35; }
 .keyfact-value.plain .chip-btn { flex: none; white-space: nowrap; }
 
 /* add sheet: the mirror sets the height, the textarea sits exactly over it, so wrapped text never spills */

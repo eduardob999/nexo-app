@@ -1,6 +1,6 @@
 import { ConfirmButton } from '../../ConfirmButton';
 import { usePersisted } from '../../persist';
-import { assemble } from './compose';
+import { assemble, budgetFor } from './compose';
 import { LeaveBox } from './LeaveBox';
 import { RewriteBox } from './Rewrite';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -388,7 +388,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
   const profile = profileById(doc.profile);
   const area = useRef<HTMLTextAreaElement | null>(null);
   const { text, setText, state, saver } = useSavedText(`${doc.id}-text`, doc.text, (t) => onSave(doc, t), 900, () => area.current);
-  const lint = lintText(text, profile, doc.budget ?? profile.budget);
+  const lint = lintText(text, profile, budgetFor(doc, profile));
   const suggest = docMode(doc) === 'suggest';
   const reviewProfile = () => ({ name: profile.name, lang: profile.lang, ...(lint.budget ? { budget: lint.budget } : {}), rules: profile.rules.map((r) => ({ msg: r.msg })), ...(profile.strict ? { strict: true } : {}), ...(profile.reviewNotes ? { notes: profile.reviewNotes } : {}) });
   const reviewing = doc.review?.status === 'requested' || doc.review?.status === 'working';
@@ -417,7 +417,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
   const useFix = (n: Note) => { const next = applyFix(text, n.find, n.fix); if (next !== null) { setText(next); saver.current?.change(next); saver.current?.blur(); onNote?.(doc, n, 'accepted'); } setFocusId(null); };
   // The field grows with its text so the underlines behind it never scroll out of step with it.
   useLayoutEffect(() => { const a = area.current; if (suggest && a) { a.style.height = 'auto'; a.style.height = `${Math.max(a.scrollHeight, 240)}px`; } }, [text, suggest]);
-  const unit = (doc.budget ?? profile.budget)?.unit === 'chars' ? lint.chars : lint.words;
+  const unit = budgetFor(doc, profile)?.unit === 'chars' ? lint.chars : lint.words;
   const b = lint.budget;
   const flowOn = isFlow(doc) && !!flowApi;
   const [step, setStep] = useState(() => (flowOn ? (doc.flow?.submittedAt ? LAST_STEP : doc.flow?.step ? clampStep(storedStep(doc.flow)) : firstOpenStep(doc)) : 6));
@@ -497,7 +497,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
         onBlur={() => saver.current?.blur()} />
       ) : null}
       {twin ? <RewriteBox keep={`${doc.id}-rewrite`} saved={rwSaved} before={rwBefore} text={text}
-        count={(t) => { const c = lintText(t, profile, doc.budget ?? profile.budget); return `${(doc.budget ?? profile.budget)?.unit === 'chars' ? c.chars : c.words} ${c.budget?.unit ?? 'words'}`; }}
+        count={(t) => { const c = lintText(t, profile, budgetFor(doc, profile)); return `${budgetFor(doc, profile)?.unit === 'chars' ? c.chars : c.words} ${c.budget?.unit ?? 'words'}`; }}
         onSave={(t) => saveRw({ rewrite: t })}
         onUse={(r) => { saveRw({ beforeRewrite: text, rewrite: r }); replaceAll(r); }}
         onRestore={(earlier) => replaceAll(earlier)} onClose={() => setTwinOpen(false)} /> : null}

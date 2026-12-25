@@ -13,7 +13,7 @@ const NO_EM_DASH: Rule = { id: 'em-dash', pattern: '—', sev: 'warn', msg: 'Em 
 export const PROFILES: Profile[] = [
   {
     id: 'report-en', name: 'Lecture report (English)', hint: 'Word budget, no decimals in percentages, no claims about what you did', lang: 'en',
-    budget: { unit: 'words', min: 240, max: 290 },
+    // No length here: every course sets its own, and a report without one was measured against an old report's 240 to 290 words.
     rules: [
       { id: 'r1', pattern: '\\d+\\.\\d+\\s?(%|percent)', flags: 'i', sev: 'error', msg: 'Decimal in a percentage (rule: no decimals in percentages).' },
       NO_EM_DASH,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarLabel, cardTag, cardTags, holidayLine, keyFacts, placeLabel, placeUrl, priorityLabel, ringClass, tagKey } from './cardmeta';
+import { calendarLabel, cardTag, cardTags, holidayLine, keyFacts, onMap, placeLabel, placeUrl, priorityLabel, ringClass, tagKey } from './cardmeta';
 import type { Card } from './types';
 
 const c = (extra: Partial<Card>): Card => ({ id: 'x', status: 'open', for: 'you', ...extra });
@@ -37,6 +37,9 @@ describe('holidayLine', () => {
 describe('placeLabel', () => {
   it('skips anywhere and online', () => {
     expect(placeLabel(c({ place: 'Online' }))).toBeNull();
+    expect(placeLabel(c({ place: 'Anywhere (portal)' }))).toBeNull();
+    expect(placeLabel(c({ place: 'Online shop counter' }))).toBe('Online shop counter');
+    expect([onMap('Lab'), onMap('home '), onMap('Lab building 3')]).toEqual([false, false, true]);
     expect(placeLabel(c({ place: ' Building 3 ' }))).toBe('Building 3');
   });
 });
