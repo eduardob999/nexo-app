@@ -93,7 +93,7 @@ export function itemOf(card: Card): Item | null {
 }
 
 /** A place he has to be at. "Anywhere", "Online" and "Online (Zoom)" are not. */
-const placeOf = (c: Card): string => {
+export const placeOf = (c: Card): string => {
   const p = (c.place ?? '').trim();
   return /^(anywhere|online)\b/i.test(p) || /^https?:/i.test(p) ? '' : p.toLowerCase();
 };

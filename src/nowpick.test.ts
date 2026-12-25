@@ -147,3 +147,14 @@ describe('whose day a trip is on', () => {
       .toEqual(['Trip today', 'Trip today', 'Trip yesterday', 'Trip on Thu 5 Nov']);
   });
 });
+
+describe('two things at the same hour', () => {
+  const pay = c('pay', { cal: 'yes', due: on('18:00'), dueEnd: '18:30' });
+  const cut = c('cut', { cal: 'yes', due: on('18:00'), dueEnd: '19:00', place: '北町' });
+  it('shows the one he has to be at a place for, in either order', () => {
+    for (const cards of [[pay, cut], [cut, pay]]) {
+      expect(pick('17:30', ...cards)[1]).toBe('cut');
+      expect(pick('18:10', ...cards)[1]).toBe('cut');
+    }
+  });
+});

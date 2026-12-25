@@ -132,3 +132,17 @@ describe('legOver', () => {
     for (const [d, a] of [[null, '10:00'], ['2026-11-10', undefined], ['x', '10:00']] as const) expect(legOver(d, '09:00', a, at('23:00'))).toBe(false);
   });
 });
+
+describe('the walk at the end counts', () => {
+  const walk = { kind: 'walk' as const, from: '南町', to: 'Shop', start: '10:27', end: '10:35', min: 8 };
+  const train = { kind: 'train' as const, from: '北町', to: '南町', board: '10:00', alight: '10:27' };
+  const side = (arrive: string, steps = [train, walk] as TrainOption['steps']): PlanSide => ({ options: [{ leave: '10:00', arrive, steps: steps! }] });
+  it('arrives at the door, not at the station', () => {
+    expect(effective(side('10:27'))?.arrive).toBe('10:35');
+    expect(optionRows(side('10:27').options)[0]).toMatchObject({ arrive: '10:35', oid: '10:00-10:27' });
+  });
+  it('leaves an arrival alone that already counts it, or has no walk', () => {
+    expect(effective(side('10:35'))?.arrive).toBe('10:35');
+    expect(effective(side('10:27', [train]))?.arrive).toBe('10:27');
+  });
+});

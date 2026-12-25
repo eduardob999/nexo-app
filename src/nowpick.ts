@@ -1,4 +1,4 @@
-import { daysBetween, dayText, hm, itemOf, nowIn, type Item } from './agenda';
+import { daysBetween, dayText, hm, itemOf, nowIn, placeOf, type Item } from './agenda';
 import { assignmentHeat, type AssignmentHeat } from './assignment';
 import { isTrip } from './trips';
 import { firstRide } from './tripOptions';
@@ -116,8 +116,10 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
     const long = i.to !== null && i.to - i.at > LONG_MIN && !['CLASS', 'MEETING', 'CALL'].includes(tag(i.card));
     return { ...i, ends: i.to !== null && !long, to: i.to === null || long ? i.at + NO_END_MIN : i.to };
   });
-  const on = held.filter((i) => i.at <= t && t < i.to).pop();
-  const next = held.find((i) => i.at > t && i.at - t <= EVENT_MIN);
+  // The latest to begin. Of two at the same hour, the one he has to be at a place for: a payment can wait for an appointment.
+  const on = held.filter((i) => i.at <= t && t < i.to).sort((a, b) => a.at - b.at || Number(!!placeOf(a.card)) - Number(!!placeOf(b.card))).pop();
+  const soon = held.filter((i) => i.at > t && i.at - t <= EVENT_MIN);
+  const next = soon.find((i) => i.at === soon[0]?.at && placeOf(i.card)) ?? soon[0];
   // Within a quarter of an hour the next one matters more than the end of this one.
   const ev = next && (!on || next.at - t <= NO_END_MIN) ? next : on;
 

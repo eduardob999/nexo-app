@@ -7,7 +7,18 @@ const startOf = (o: TrainOption): string => o.start ?? o.leave;
 export interface OptionRow extends TrainOption { kind: 'early' | 'pick' | 'later' | 'plain'; oid: string; startAt: string; selected: boolean }
 
 function valid(options: TrainOption[] | undefined): TrainOption[] {
-  return Array.isArray(options) ? options.filter((o) => o && o.leave && o.arrive) : [];
+  return Array.isArray(options) ? options.filter((o) => o && o.leave && o.arrive).map(door) : [];
+}
+
+/**
+ * A journey that arrives where he is going. Some cards carry the train's arrival and the walk after it as a last step, so a trip
+ * read "arrive 10:27" with eight minutes still to walk. The id keeps the times it was made from.
+ */
+function door(o: TrainOption): TrainOption {
+  const last = o.steps?.[o.steps.length - 1];
+  const train = o.steps?.filter((s) => s.kind === 'train').pop();
+  if (!last || !train || last === train || !/^\d\d:\d\d$/.test(last.end ?? '') || o.arrive !== train.alight || last.end === o.arrive) return o;
+  return { ...o, id: optionId(o), arrive: last.end as string };
 }
 
 /** The itinerary the ticket is drawn from: the one he chose, else the planned one, else the first. */
