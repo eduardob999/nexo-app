@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-25T23:58', area: 'android', title: 'Nexo is one Android app', text: 'Everything here plus widgets, alarms and the side button. Get it in Browse on the phone.', href: '#/browse', top: true },
   { at: '2026-12-25T23:35', area: 'web', title: 'Sign-in puzzles are shown whole', text: 'A captcha in the Web tab fits the page, and its pieces follow your finger, also when you zoom in with two fingers.', href: '#/web', top: true },
   { at: '2026-12-25T18:42', area: 'nexo', title: 'The day bar counts tasks only', text: 'The green bar on Today fills with your tasks. An assignment counts only by the work sessions planned for today.', href: '#/' },
   { at: '2026-12-25T05:53', area: 'nexo', title: 'Say when, the way you talk', text: 'New cards read “half past two”, “in 20 minutes” and “tomorrow evening at 8”, typed or spoken.', href: '#/', top: true },
