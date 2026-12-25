@@ -211,6 +211,8 @@ export interface TrainOption {
   /** When he starts moving (leaves the lab or the dojo). Older options only have `leave`, which means the same. */
   start?: string;
   leave: string; arrive: string; txt?: string; pick?: boolean; late?: boolean;
+  /** IC fare in yen, and the same split by company, so a pass can be taken off by eye. */
+  fare?: number; fares?: { co: string; yen: number }[];
   steps?: TripStep[];
 }
 export interface PlanSide { leave?: string; arrive?: string; from?: string; to?: string; legs?: Leg[]; txt?: string; options?: TrainOption[]; /** The itinerary he chose; absent means the planned one. */ selected?: string }

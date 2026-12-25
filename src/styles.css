@@ -435,6 +435,10 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 /* Route grid (nmxnv0db5ok0): one column per operator family, each cell a route card as Google Maps lists them. */
 .rgrid { display: grid; gap: 8px; grid-auto-flow: column; grid-auto-columns: minmax(148px, 1fr); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; margin: 0 -4px; padding-inline: 4px; }
 .rgrid.cols-1 { grid-auto-columns: 1fr; }
+.rg-ways { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.rg-ways button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; padding: 4px 12px; border: 1px solid var(--edge); border-radius: 12px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; font-size: 13px; }
+.rg-ways button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rg-ways i { width: 10px; height: 10px; border-radius: 3px; } .rg-ways small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
 .rg-col { display: grid; gap: 6px; align-content: start; scroll-snap-align: start; min-width: 0; }
 .rg-head { margin: 0; display: flex; align-items: center; gap: 6px; font: 700 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .rg-head i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }

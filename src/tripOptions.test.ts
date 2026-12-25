@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { optionRows } from './tripOptions';
+import { fareText, optionRows, routeColumns } from './tripOptions';
 
 const o = (leave: string, extra = {}) => ({ leave, arrive: '18:00', txt: 'the train', ...extra });
 
@@ -70,6 +70,22 @@ describe('choosing a journey', () => {
     expect(h.steps).toEqual([]);
     expect(h.startLabel).toBe('Start');
     expect(h.start).toBe('08:43');
+  });
+});
+
+describe('other ways to go', () => {
+  it('gives the station its own time when a walk follows, and the place the last one', () => {
+    const train = { kind: 'train' as const, board: '10:00', alight: '10:20', from: 'Aoi', to: 'Kita', line: 'Green line' };
+    const at = (steps: object[], arrive: string) => stepLines(effective({ options: [{ leave: '10:00', arrive, steps }] } as unknown as PlanSide)!).map((l) => [l.label, l.time, l.text]).slice(1);
+    expect(at([train], '10:20')).toEqual([['Arrive', '10:20', 'Kita']]);
+    expect(at([train, { kind: 'walk', start: '10:20', end: '10:35', min: 15, from: 'Kita', to: 'Hall', txt: 'Walk to Hall' }], '10:35')).toEqual([['Get off', '10:20', 'Kita'], ['Walk', '10:20', 'Walk to Hall'], ['Arrive', '10:35', 'Hall']]);
+  });
+  it('keeps the planned route first and says who is paid', () => {
+    const ride = (line: string) => ({ steps: [{ kind: 'train' as const, line }] });
+    const cols = routeColumns(optionRows([o('10:40', ride('ＪＲ奈良線')), o('10:50', { ...ride('京阪本線'), pick: true })]));
+    expect(cols.map((c) => c.key)).toEqual(['Keihan', 'JR']);
+    expect([fareText(o('1:00', { fare: 1540, fares: [{ co: 'JR', yen: 1240 }, { co: 'Keihan', yen: 300 }] })), fareText(o('1:00', { fare: 460, fares: [{ co: 'Keihan', yen: 460 }] })), fareText(o('1:00'))])
+      .toEqual(['¥1,540 (JR 1240, Keihan 300)', '¥460', '']);
   });
 });
 

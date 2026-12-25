@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Leg, Plan, PlanSide } from './types';
-import { chipLabel, durationMin, durationText, effective, firstRide, lineColor, optionRows, routeColumns, stepLines, transfers, type OptionRow } from './tripOptions';
+import { chipLabel, durationMin, durationText, effective, fareText, firstRide, lineColor, optionRows, routeColumns, stepLines, transfers, type OptionRow } from './tripOptions';
 
 type Side = 'out' | 'back';
 
@@ -54,6 +54,7 @@ function BikeGlyph() {
  * and the choice is stored on the card so it holds on every device.
  */
 function Journey({ side, label, selected, onPick }: { side: PlanSide | null | undefined; label: string; selected: string | undefined; onPick: (id: string | null) => void }) {
+  const grid = useRef<HTMLDivElement>(null);
   const rows = optionRows(side?.options, selected);
   const h = effective(side, selected);
   if (rows.length === 0 || !h) return null;
@@ -63,12 +64,21 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
   const cols = routeColumns(rows);
   const sel = rows.find((r) => r.selected);
   const trains = h.steps.filter((s) => s.kind === 'train');
+  const show = (key: string) => [...(grid.current?.children ?? [])].find((x) => x.getAttribute('data-route') === key)?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' });
   return (
     <section className="tkjourney" aria-label={label}>
       <div className="tkjh"><p className="tkh">{label}</p>{changed ? <button type="button" className="chip-btn small" onClick={() => onPick(null)}>Back to planned</button> : null}</div>
-      <div className={`rgrid cols-${Math.min(cols.length, 3)}`} role="radiogroup" aria-label={`${label}: routes`}>
+      {/* Three or more do not fit side by side on a phone, so every way to go is named here first. */}
+      {cols.length > 2 ? (
+        <div className="rg-ways" role="group" aria-label={`${label}: ways to go`}>
+          {cols.map((c) => { const f = c.rows.find((r) => r.fare)?.fare; return (
+            <button key={c.key} type="button" onClick={() => show(c.key)}><i style={{ background: c.color }} aria-hidden="true" /><b>{c.key}</b><small>{[durationText(c.fastest), f ? `¥${f}` : ''].filter(Boolean).join(', ')}</small></button>
+          ); })}
+        </div>
+      ) : null}
+      <div ref={grid} className={`rgrid cols-${Math.min(cols.length, 3)}`} role="radiogroup" aria-label={`${label}: routes`}>
         {cols.map((c) => (
-          <div key={c.key} className="rg-col">
+          <div key={c.key} className="rg-col" data-route={c.key}>
             <p className="rg-head"><i style={{ background: c.color }} aria-hidden="true" />{c.key}</p>
             {c.rows.map((r) => {
               const d = durationMin(r);
@@ -82,6 +92,7 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
                     {firstTrain?.board ? `${firstTrain.board} from ${firstTrain.from ?? ''}` : ''}
                     {n > 0 ? ` · ${n} change${n > 1 ? 's' : ''}` : (r.steps?.length ? ' · direct' : '')}
                   </span>
+                  {fareText(r) ? <span className="rg-sub">{fareText(r)}</span> : null}
                   {r.kind === 'pick' || r.late ? <span className="rg-tags">{r.kind === 'pick' ? <em className="rg-planned">Planned</em> : null}{r.late ? <em className="rg-late">After the deadline</em> : null}</span> : null}
                 </button>
               );
@@ -115,7 +126,7 @@ function Headline({ side, selected, prefix }: { side: PlanSide | null | undefine
   const h = effective(side, selected);
   if (!h || h.steps.length === 0) return null;
   const train = h.steps.find((s) => s.kind === 'train');
-  const last = [...h.steps].reverse().find((s) => s.kind === 'train');
+  const last = [...h.steps].reverse().find((s) => s.kind !== 'change' && s.to);
   const p = prefix ? `${prefix} ` : '';
   const ride = firstRide(side, selected);
   return (

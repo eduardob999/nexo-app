@@ -90,7 +90,9 @@ export function stepLines(h: Headline): StepLine[] {
       const plat = s.from_platform || s.to_platform ? `${pf(s.from_platform) || '?'} to ${pf(s.to_platform) || '?'}` : '';
       out.push({ kind: 'change', label: 'Change', time: '', text: `Change at ${s.at ?? s.from ?? ''}`.trim(), sub: [s.wait_min !== undefined ? `${s.wait_min} min` : '', plat].filter(Boolean).join(' · ') });
     }
-    if (i === lastTrain) out.push({ kind: 'arrive', label: 'Arrive', time: h.arrive, text: s.to ?? '', sub: '' });
+    // Off the train, and with a walk after it the place itself comes last: one line used to give the walk's end as the station's time.
+    if (i === lastTrain) out.push({ kind: 'arrive', label: i === h.steps.length - 1 ? 'Arrive' : 'Get off', time: i === h.steps.length - 1 ? h.arrive : s.alight ?? '', text: s.to ?? '', sub: '' });
+    else if (i > lastTrain && lastTrain >= 0 && i === h.steps.length - 1) out.push({ kind: 'arrive', label: 'Arrive', time: h.arrive, text: s.to ?? '', sub: '' });
   });
   return out;
 }
@@ -170,11 +172,17 @@ export function transfers(o: TrainOption): number {
   return Math.max(changes, trains - 1, 0);
 }
 
+/** "¥460", or "¥540 (JR 240, Keihan 300)" when two companies are paid: his pass covers one of them. */
+export function fareText(o: TrainOption): string {
+  if (typeof o.fare !== 'number' || !(o.fare > 0)) return '';
+  const parts = Array.isArray(o.fares) ? o.fares.filter((p) => p?.co && p.yen > 0) : [];
+  return `¥${o.fare.toLocaleString('en')}${parts.length > 1 ? ` (${parts.map((p) => `${p.co} ${p.yen}`).join(', ')})` : ''}`;
+}
+
 export interface RouteColumn { key: string; color: string; rows: OptionRow[]; fastest: number | null }
 
 /**
- * The rows filed into columns. Columns keep the order their first itinerary appears in (the lookup lists the planned
- * route's family first), each column's rows run by start time, and `fastest` is that column's shortest trip.
+ * The rows filed into columns. The planned route's column comes first, the others in the order they appear; each column's rows run by start time, and `fastest` is that column's shortest trip.
  */
 export function routeColumns(rows: OptionRow[]): RouteColumn[] {
   const cols = new Map<string, RouteColumn>();
@@ -193,5 +201,6 @@ export function routeColumns(rows: OptionRow[]): RouteColumn[] {
     const ds = c.rows.map(durationMin).filter((d): d is number => d !== null);
     c.fastest = ds.length ? Math.min(...ds) : null;
   }
-  return [...cols.values()];
+  const all = [...cols.values()], planned = (c: RouteColumn) => c.rows.some((r) => r.kind === 'pick');
+  return [...all.filter(planned), ...all.filter((c) => !planned(c))];
 }
