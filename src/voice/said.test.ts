@@ -29,3 +29,13 @@ describe('what is said and never typed', () => {
     expect([c.title, c.prio, c.text]).toEqual(['Go to the city office', 'high', 'I have to go to the city office this Saturday morning, it is urgent.']);
   });
 });
+
+describe('a day of the month said as a word', () => {
+  it.each([
+    ['pay the bill on the first at nine', 'Pay the bill', '2027-01-01', '09:00'],
+    ['return the books by the twenty-eighth', 'Return the books', '2026-12-28', null],
+    ['call the shop on the third', 'Call the shop', '2027-01-03', null],
+    ['llamar el primero de enero', 'Llamar', '2027-01-01', null],
+  ])('%s', (t, title, date, time) => { expect(read(t).slice(0, 3)).toEqual([title, date, time]); });
+  it.each(['it worked on the first try', 'answer on the second page', 'take the third one'])('%s is no day', (t) => { expect(read(t)[1]).toBeNull(); });
+});

@@ -139,6 +139,12 @@ function findDates(t: string, now: Date): Found<Date>[] {
     return null;
   });
 
+  // The end of the month: its last day. Only where it announces a day, not in "end of the month report".
+  const last = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+  collect(out, t, re(`${L}(?:(by|before|until|due|at|on)\\s+)?(?:the\\s+)?(?:end\\s+of\\s+(?:the|this)\\s+month|month[-\\s]end)${R}`), (m) => (m[1] || atEdge(t, m.index + m[0].length) ? day(last, 'by') : null));
+  collect(out, t, re(`${L}(?:para\\s+|antes\\s+de\\s+|hasta\\s+)?(?:a\\s+)?(?:el\\s+)?(?:fin(?:es)?\\s+de(?:l|\\s+este)?\\s+mes)${R}`), () => day(last, 'para'));
+  collect(out, t, re(`(?<!来)月末${JA_TAIL}`), () => day(last, 'まで'));
+
   // Numbers: 2027-01-12, 2027/1/12, and month/day as written in Japan
   collect(out, t, re(`${L}${PRE}(20\\d\\d)([-/.])(\\d{1,2})\\3(\\d{1,2})${R}`), (m) => day(calendarDay(base, Number(m[4]) - 1, Number(m[5]), m[2]), m[1], 3));
   collect(out, t, re(`${L}(?<![/.\\-])${PRE}${wd}(\\d{1,2})/(\\d{1,2})(?:\\s?[(（][${DAYS_JA}][)）])?${R}(?![/.\\-]\\d)`), (m) => {

@@ -60,6 +60,10 @@ export function asTyped(text: string, now: Date): string {
     .replace(rx(`${B}(?:the\\s+)?(${longest(ORD).replace(/-/g, '[-\\s]')})\\s+of\\s+(${MONTH})${Z}`), (_m, d, mo) => `${dayOf(ORD, d)} ${mo}`)
     .replace(rx(`${B}(${MONTH})\\s+(?:the\\s+)?(${longest(ORD).replace(/-/g, '[-\\s]')})${Z}`), (_m, mo, d) => `${dayOf(ORD, d)} ${mo}`)
     .replace(rx(`${B}(${longest(DIA)})\\s+de\\s+(${MES})${Z}`), (_m, d, mo) => `${dayOf(DIA, d)} de ${mo}`)
+    // el primero de enero
+    .replace(rx(`${B}primero\\s+de\\s+(${MES})${Z}`), (_m, mo) => `1 de ${mo}`)
+    // on the first at nine: a day of the month. "On the first try" and "the second one" are not.
+    .replace(rx(`${B}(by|on|due|before|until)\\s+the\\s+(${longest(ORD).replace(/-/g, '[-\\s]')})(?=\\s*(?:$|[,.;!?]|(?:at|for|with|from)${Z}))`), (_m, p, d) => { const n = dayOf(ORD, d); return `${p} the ${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`; })
     // from 3 to 5
     .replace(rx(`${B}(?:from|between|de|entre)\\s+(?:las?\\s+)?(\\d{1,2})\\s+(?:to|until|till|and|a|hasta|y)\\s+(?:las?\\s+)?(\\d{1,2})${DONE}`), (m, a, b) => {
       const s = later(Number(a)); let end = Number(b);

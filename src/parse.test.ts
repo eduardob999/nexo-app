@@ -239,8 +239,11 @@ describe('the way people say it', () => {
     ['wake up at 05:50', 'wake up', null, '05:50', null],
     ['exam on the 5th', 'exam', '2027-01-05', null, null],
     ['el día 28 pagar', 'pagar', '2026-12-28', null, null],
+    ['send the form by the end of the month', 'send the form', '2026-12-31', null, null],
+    ['pagar la luz a fin de mes', 'pagar la luz', '2026-12-31', null, null],
+    ['月末までに家賃', '家賃', '2026-12-31', null, null],
   ])('%s', (t, title, date, time, end) => { expect(read(t)).toEqual([title, date, time, end]); });
-  it.each(['from 3 to 5 people', 'a scale from 1 to 10', 'on the 5th floor', 'half of the past papers', 'score was 3 to 5'])('%s stays as it is', (t) => {
+  it.each(['from 3 to 5 people', 'a scale from 1 to 10', 'on the 5th floor', 'half of the past papers', 'score was 3 to 5', 'end of the month report'])('%s stays as it is', (t) => {
     expect(read(t)).toEqual([t, null, null, null]);
   });
   it('counts "in 2 hours" from now only when no day is named', () => {
