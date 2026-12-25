@@ -195,12 +195,14 @@ function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring,
   const leave = h?.start ?? way?.leave;
   const ride = firstRide(way, way?.selected);
   const arrive = h?.arrive ?? way?.arrive;
+  // Once he is on the way there is no stop to be at and nothing to get ready for.
+  const gone = phase === 'going' || phase === 'back';
   const map = tripMap(card);
   const title = tripTitle(card.title ?? card.id, phase);
   const actions = (
     <div className="ta-actions">
       {map ? <a className="chip-btn" href={map} target="_blank" rel="noopener noreferrer">Map</a> : null}
-      {onReady ? <button type="button" className="chip-btn" onClick={() => onReady(card)}>Ready</button> : null}
+      {onReady && phase === 'before' ? <button type="button" className="chip-btn" onClick={() => onReady(card)}>Ready</button> : null}
       <button type="button" className="chip-btn" onClick={() => onDone(card)}>Trip finished</button>
     </div>
   );
@@ -225,12 +227,12 @@ function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring,
       <h2 className="ta-title"><a href={`#/card/${card.id}`}>{title}</a></h2>
       {leave ? (
         <p className="ta-times num">
-          {ride ? <span>{ride.word} departs <b>{ride.at}</b></span> : <span>Leave <b>{leave}</b></span>}
+          {ride ? <span>{ride.word} {gone ? 'departed' : 'departs'} <b>{ride.at}</b></span> : <span>Leave <b>{leave}</b></span>}
           {!ride && h?.board ? <span>{/bus|shuttle|バス/i.test(train?.line ?? '') ? 'Bus' : 'Train'} <b>{h.board}</b>{train?.line ? ` ${train.line}` : ''}</span> : null}
           {arrive ? <span>Arrive <b>{arrive}</b></span> : null}
         </p>
       ) : null}
-      {ride ? <p className="ta-stop">Be at the stop by <b className="num">{ride.by}</b>{ride.stop ? <span className="mut">{ride.stop}</span> : null}</p> : null}
+      {ride && !gone ? <p className="ta-stop">Be at the stop by <b className="num">{ride.by}</b>{ride.stop ? <span className="mut">{ride.stop}</span> : null}</p> : null}
       {full ? actions : null}
       {children}
       {lead ? bring : null}
