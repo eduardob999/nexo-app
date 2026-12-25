@@ -13,8 +13,9 @@ import { isKanjiGoal, type KanjiGoal, type NexoStudyPlan } from './plan';
 
 export type EcoDocs = Partial<Record<EcoSummary['app'], EcoSummary>>;
 /** Starts a listener for uid and returns its stop function. Replaced by tests and the preview harness. */
-/** `plan` is the stored plan, null when there is none, or undefined when it is not known (a source without plans, an error). */
-export type EcoSource = (uid: string, onDocs: (docs: EcoDocs, plan?: NexoStudyPlan | null, goal?: KanjiGoal | null) => void) => () => void;
+/** `plan` is the stored plan, null when there is none, or undefined when it is not known (a source without plans, an error).
+ *  `fromCache`: only this device's copy, which may still hold yesterday's goal and plan. */
+export type EcoSource = (uid: string, onDocs: (docs: EcoDocs, plan?: NexoStudyPlan | null, goal?: KanjiGoal | null, fromCache?: boolean) => void) => () => void;
 /** Writes the plan doc. Replaced by tests and the preview harness, which never touch Firestore. */
 export type PlanWriter = (uid: string, plan: NexoStudyPlan) => Promise<void>;
 
@@ -40,17 +41,18 @@ export function pickPlan(raw: { id: string; data: unknown }[]): NexoStudyPlan | 
   return r && isEcoStudyPlan(r.data) ? r.data as NexoStudyPlan : null;
 }
 
-const firestoreSource: EcoSource = (uid, onDocs) => onSnapshot(collection(db, 'users', uid, 'eco'),
+const firestoreSource: EcoSource = (uid, onDocs) => onSnapshot(collection(db, 'users', uid, 'eco'), { includeMetadataChanges: true },
   (snap) => {
     const raw = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
-    onDocs(pickDocs(raw), pickPlan(raw), pickGoal(raw));
+    onDocs(pickDocs(raw), pickPlan(raw), pickGoal(raw), snap.metadata.fromCache);
   },
   // An error leaves the plan unknown (undefined), so nothing is written over a plan that could not be read.
   () => onDocs({}, undefined));
 
 const firestoreWriter: PlanWriter = (uid, plan) => setDoc(doc(db, 'users', uid, 'eco', 'plan'), plan);
 
-/** `loaded`: the stored plan is known, so a write may replace it. */
+/** `loaded`: the server has answered, so the stored plan and today's goal are known and a write may replace the plan. Before that
+ *  a phone opened in the morning planned from yesterday's goal: 90 reviews on a day whose goal was 10 (25 Dec 2026). */
 export interface EcoSnap { docs: EcoDocs; plan: NexoStudyPlan | null; loaded: boolean; goal?: KanjiGoal | null }
 
 let source: EcoSource = firestoreSource;
@@ -91,9 +93,9 @@ export function ensureEco(uid: string): void {
   cur?.stop();
   const c: { uid: string; stop: () => void; snap: EcoSnap } = { uid, stop: () => {}, snap: NONE };
   cur = c;
-  c.stop = source(uid, (docs, plan, goal) => {
+  c.stop = source(uid, (docs, plan, goal, fromCache = false) => {
     if (cur !== c) return;
-    c.snap = { docs, plan: plan ?? null, loaded: plan !== undefined, goal: goal ?? null };
+    c.snap = { docs, plan: plan ?? null, loaded: plan !== undefined && !fromCache, goal: goal ?? null };
     subs.forEach((f) => f());
   });
 }
