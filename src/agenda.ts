@@ -3,7 +3,7 @@ import { isHis } from './nexo';
 import { effective } from './tripOptions';
 import { isTrip } from './trips';
 import type { Card, PlanSide } from './types';
-import { windowEnd } from './urgency';
+import { endAfter, windowEnd } from './urgency';
 
 /**
  * The days of the Upcoming screen. Days are Japan's whatever zone the phone is in: Japan has no summer time, so a
@@ -101,7 +101,7 @@ export function itemOf(card: Card): Item | null {
     return { ...base, kind: 'trip', start, trip: { ...(arrive !== null ? { arrive } : {}), ...(backLeave !== null ? { backLeave } : {}), ...(backArrive !== null ? { backArrive } : {}) } };
   }
   if (w.min === null || base.until) return { ...base, kind: tag === 'HOLIDAY' || tag === 'INFO' ? 'notice' : 'any', start: null };
-  return { ...base, kind: 'event', end: after(w.min, minutes(windowEnd(card.dueEnd)) ?? factEnd(card, w.min)) };
+  return { ...base, kind: 'event', end: after(w.min, minutes(endAfter(hm(w.min), card.dueEnd)) ?? factEnd(card, w.min)) };
 }
 
 /**

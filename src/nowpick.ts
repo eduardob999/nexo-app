@@ -123,9 +123,12 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   const go = trips[0];
 
   // A session for a report leaves the report's own deadline in charge of the panel.
+  // What a trip was for lasts until its way back when nothing else says how long: a visit, a shift. "2 h free" there is wrong.
+  const stays = items.flatMap((i) => (i.kind === 'trip' && i.start !== null && i.trip?.backLeave !== undefined ? [{ from: i.at, to: i.at - i.start + i.trip.backLeave }] : []));
+  const stay = (i: { at: number; card: Card }): number | undefined => (placeOf(i.card) && onMap(placeOf(i.card)) ? stays.find((s) => s.from <= i.at && i.at < s.to)?.to : undefined);
   const held = items.filter((i) => i.kind === 'event' && !(i.booked && tag(i.card) === 'ASSIGNMENT') && !i.card.ready && isEasyToMiss(i.card)).map((i) => {
     const long = i.to !== null && i.to - i.at > LONG_MIN && !['CLASS', 'MEETING', 'CALL'].includes(tag(i.card));
-    return { ...i, ends: i.to !== null && !long, to: long ? i.at + NO_END_MIN : i.to ?? i.at + (sitsThrough(i.card) ? SITTING_MIN : NO_END_MIN) };
+    return { ...i, ends: i.to !== null && !long, to: long ? i.at + NO_END_MIN : i.to ?? stay(i) ?? i.at + (sitsThrough(i.card) ? SITTING_MIN : NO_END_MIN) };
   });
   // The latest to begin. Of two at the same hour, the one he has to be at a place for: a payment can wait for an appointment.
   const on = held.filter((i) => i.at <= t && t < i.to).sort((a, b) => a.at - b.at || Number(!!placeOf(a.card)) - Number(!!placeOf(b.card))).pop();
@@ -148,7 +151,7 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   if (ev && !(pressed && errand(ev))) {
     const left = ev.at - t;
     if (left > 0) return pick('event', ev.card, 'Starts soon', `in ${span(left)}`, ev.at);
-    return pick('event', ev.card, 'Now', ev.ends ? `until ${hm(ev.to)}` : left === 0 ? 'starting now' : `started ${-left} min ago`);
+    return pick('event', ev.card, 'Now', ev.ends ? `until ${hm(ev.to)}` : left === 0 ? 'starting now' : `started ${span(-left)} ago`);
   }
 
   // Once the time set aside for a report has begun, this is it, and not "4 h free" before the next thing. What is already late does not hide it.

@@ -90,6 +90,13 @@ export function sortQueue(cards: Card[], now: Date): Card[] {
   });
 }
 
+/** A card moved to another hour can keep the end of the old one: 17:00 "to 09:00" is not a visit of sixteen hours. */
+export function endAfter(start: string, raw: string | null | undefined): string {
+  const end = windowEnd(raw);
+  const min = (x: string) => Number(x.slice(0, x.indexOf(':'))) * 60 + Number(x.slice(-2));
+  return end && min(end) < min(start) && min(end) + 1440 - min(start) > 720 ? '' : end;
+}
+
 /** The end of an hour window as HH:MM, from a bare HH:MM or an ISO time. Anything else is no window. */
 export function windowEnd(raw: string | null | undefined): string {
   const e = String(raw ?? '');
@@ -107,7 +114,7 @@ export function dueText(card: Card, now: Date): string {
   const day =
     days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' :
     due.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-  const end = time ? windowEnd(card.dueEnd) : '';
+  const end = time ? endAfter(time, card.dueEnd) : '';
   return time ? `${day} ${time}${end ? `\u2013${end}` : ''}` : day;
 }
 

@@ -46,6 +46,16 @@ describe('nowAt', () => {
     expect(pick('15:00', parcel)[3]).toBe('starting now');
     expect(pick('15:15', parcel, shop)[1]).toBe('shop');
   });
+  it('a visit he made a trip for is on until the way back', () => {
+    const visit = c('visit', { due: on('14:00'), place: 'Aoi House, Minato', incoming: true });
+    expect(pick('16:00', visit, trip(), shop).slice(0, 2)).toEqual(['event', 'visit']);
+    expect(pick('17:40', visit, trip(), shop)[3]).toBe('Way back 18:00');
+    expect(pick('16:00', { ...visit, place: 'Home' }, trip(), shop)[1]).not.toBe('visit');
+    expect(pick('16:00', visit, shop)[1]).toBe('shop');
+    // Moved from 09:00 to 14:00 with the old end still on it.
+    expect(pick('16:00', { ...visit, dueEnd: '10:00' }, trip(), shop)[3]).toBe('started 2 h ago');
+    expect(pick('23:30', c('late', { type: 'MEETING', due: on('23:00'), dueEnd: '01:00' }))[3]).toBe('until 01:00');
+  });
   it('a class or a meeting with no end is on for an hour, and one whose facts give the end is on until then', () => {
     const lesson = c('lesson', { title: 'Piano lesson, Thu 15:00', due: on('15:00'), incoming: true });
     expect(pick('15:40', lesson, report)[3]).toBe('started 40 min ago');
