@@ -76,10 +76,12 @@ export function TodayStrip({ info, now, cards = [], children }: { info: TodayInf
       {hasRows ? (
         <details className="strip-info" {...fold}>
           <summary>
-            <Glance s={s} />
-            {s.updated?.stale ? <span className="strip-up stale">stale, {s.updated.label}</span> : null}
+            <span className="strip-glance">
+              <Glance s={s} />
+              {s.updated?.stale ? <span className="strip-up stale">Not updated since {s.updated.label.replace(',', '')}</span> : null}
+            </span>
           </summary>
-          {s.updated ? <p className="strip-row mut">{s.updated.stale ? 'Stale, updated' : 'Updated'} {s.updated.label}</p> : null}
+          {s.updated ? <p className="strip-row mut">{s.updated.stale ? 'Not updated since' : 'Updated'} {s.updated.label.replace(',', '')}</p> : null}
           {s.weather ? (
             <p className="strip-row">
               {s.weather.now ? <span><b>{s.weather.now}</b>{s.weather.place ? <span className="mut"> {s.weather.place}</span> : null}</span> : null}
