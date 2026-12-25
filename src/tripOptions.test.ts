@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fareText, mapHref, optionRows, routeColumns, tripCost } from './tripOptions';
+import { fareText, legOver, mapHref, optionRows, routeColumns, tripCost } from './tripOptions';
 
 const o = (leave: string, extra = {}) => ({ leave, arrive: '18:00', txt: 'the train', ...extra });
 
@@ -116,5 +116,19 @@ describe('a journey that begins with the vehicle', () => {
   it('is not one when the walk there is in the plan, or there is no plan', () => {
     expect(firstRide(side([{ kind: 'walk', start: '10:50', min: 10 }, bus]))).toBeUndefined();
     expect(firstRide(undefined)).toBeUndefined();
+  });
+});
+
+describe('legOver', () => {
+  const at = (x: string) => Date.parse(`2026-11-10T${x}:00+09:00`);
+  it('is over from the arrival on, by the day of the card in Japan', () => {
+    const due = '2026-11-10T09:00:00+09:00';
+    expect(legOver(due, '09:00', '10:15', at('10:14'))).toBe(false);
+    expect(legOver(due, '09:00', '10:15', at('10:15'))).toBe(true);
+    expect(legOver('2026-11-09T16:00:00Z', '01:00', '02:00', at('01:30'))).toBe(false);
+  });
+  it('reads an arrival past midnight as the next day, and an unknown time as not over', () => {
+    expect(legOver('2026-11-10T23:30:00+09:00', '23:30', '00:20', at('23:50'))).toBe(false);
+    for (const [d, a] of [[null, '10:00'], ['2026-11-10', undefined], ['x', '10:00']] as const) expect(legOver(d, '09:00', a, at('23:00'))).toBe(false);
   });
 });

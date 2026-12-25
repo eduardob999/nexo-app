@@ -224,3 +224,12 @@ export function routeColumns(rows: OptionRow[]): RouteColumn[] {
   const all = [...cols.values()], planned = (c: RouteColumn) => c.rows.some((r) => r.kind === 'pick');
   return [...all.filter(planned), ...all.filter((c) => !planned(c))];
 }
+
+/** Whether a direction is over: its arrival, on the card's own day in Japan, has passed. Unknown times are never over. */
+export function legOver(due: string | null | undefined, start: string | undefined, arrive: string | undefined, now: number): boolean {
+  const t = Date.parse(due ?? '');
+  if (!Number.isFinite(t) || !/^\d\d:\d\d$/.test(arrive ?? '')) return false;
+  const day = new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
+  const end = Date.parse(`${day}T${arrive}:00+09:00`);
+  return now >= (start && start > arrive! ? end + 86_400_000 : end);     // a last train may arrive after midnight
+}

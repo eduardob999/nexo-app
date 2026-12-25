@@ -14,7 +14,7 @@ function TripRow({ card, now, onSelect, onBring }: { card: Card; now: Date; onSe
         <span className="row-title">{card.title ?? card.id}</span>
         <span className="row-meta">{dueText(card, now)}{card.place ? ` · ${card.place}` : ''}</span>
       </a>
-      {card.plan ? <TripTicket plan={card.plan} {...(onSelect ? { onSelect: (side, id) => onSelect(card, side, id) } : {})} /> : null}
+      {card.plan ? <TripTicket plan={card.plan} due={card.due} {...(onSelect ? { onSelect: (side, id) => onSelect(card, side, id) } : {})} /> : null}
       {bringList(card).length ? <div className="ticket trip-bring"><BringList items={bringList(card)} label={card.bringAs || 'Bring'} onTick={card.status === 'done' || !onBring ? undefined : (i, g) => onBring(card, i, g)} /></div> : null}
       <TripWalk card={card} now={now} />
     </li>

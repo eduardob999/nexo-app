@@ -278,7 +278,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
           </div>
         ) : null;
       })()}
-      {card.plan ? <TripTicket plan={card.plan} {...(onTripSelect ? { onSelect: onTripSelect } : {})} /> : null}
+      {card.plan ? <TripTicket plan={card.plan} due={card.due} {...(onTripSelect ? { onSelect: onTripSelect } : {})} /> : null}
       <div className="cl-wrap"><Checklists card={card} onBring={onBring} onItem={onItem} onAdd={onAddItem} onRemove={onRemoveItem} /></div>
       <TripWalk card={card} now={now} />
 

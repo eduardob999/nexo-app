@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Leg, Plan, PlanSide } from './types';
 import { WalkMapView } from './WalkMapView';
-import { chipLabel, durationMin, durationText, costOf, effective, fareText, firstRide, lineColor, mapHref, optionRows, routeColumns, stepLines, transfers, tripCost, type OptionRow } from './tripOptions';
+import { chipLabel, durationMin, durationText, costOf, effective, fareText, firstRide, lineColor, mapHref, legOver, optionRows, routeColumns, stepLines, transfers, tripCost, type OptionRow } from './tripOptions';
 
 type Side = 'out' | 'back';
 
@@ -145,7 +145,7 @@ function Headline({ side, selected, prefix }: { side: PlanSide | null | undefine
  * The ticket: route, the times, every train of the journey, what to know. `onSelect` stores the chosen journey on the card;
  * without it the choice still works on screen, so a preview behaves the same.
  */
-export function TripTicket({ plan, onSelect }: { plan: Plan; onSelect?: (side: Side, id: string | null) => void }) {
+export function TripTicket({ plan, due, onSelect }: { plan: Plan; /** The card's day and time. With it, the way there folds away once he has arrived. */ due?: string | null | undefined; onSelect?: (side: Side, id: string | null) => void }) {
   const out = plan.out ?? {};
   const back = plan.back;
   const [local, setLocal] = useState<{ out?: string | null | undefined; back?: string | null | undefined }>({});
@@ -160,19 +160,21 @@ export function TripTicket({ plan, onSelect }: { plan: Plan; onSelect?: (side: S
   const pick = (side: Side) => (id: string | null) => { setLocal((l) => ({ ...l, [side]: id })); onSelect?.(side, id); };
   const outSteps = effective(out, sel('out'))?.steps.length;
   const backSteps = effective(back, sel('back'))?.steps.length;
+  const goes = effective(out, sel('out'));
+  const past = !!backSteps && !!goes && legOver(due, goes.start, goes.arrive, Date.now());
+  const there = <><Headline side={out} selected={sel('out')} prefix="" /><Journey side={out} label="Way there" selected={sel('out')} onPick={pick('out')} /></>;
   const cost = tripCost(plan, { out: sel('out'), back: sel('back') });
   return (
     <div className="ticket">
       <div className="tkroute"><span>{plan.from}</span><span aria-hidden="true">→</span><span>{plan.to}</span></div>
       {plan.why ? <p className="tkwhy">{plan.why}</p> : null}
-      {outSteps ? <Headline side={out} selected={sel('out')} prefix="" /> : (
+      {past && goes ? <details className="tkpast"><summary>Way there <b>{goes.start}–{goes.arrive}</b></summary>{there}</details> : outSteps ? there : (
         <div className="tktimes">
           <Cell label="Leave" time={out.leave} sub={out.from} />
           <Cell label="Arrive" time={out.arrive} sub={out.to} />
           {back?.leave ? <Cell label="Back" time={back.arrive ?? back.leave} sub={`leave ${back.leave}`} /> : <Cell label="Back" sub={back?.txt ?? 'not planned'} />}
         </div>
       )}
-      <Journey side={out} label="Way there" selected={sel('out')} onPick={pick('out')} />
       {backSteps ? <Headline side={back} selected={sel('back')} prefix="Back" /> : null}
       <Journey side={back} label="Way back" selected={sel('back')} onPick={pick('back')} />
       {!outSteps && out.legs?.length ? <><p className="tkh">Way there</p><Legs side={out} /></> : null}

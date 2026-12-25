@@ -227,7 +227,7 @@ function TripAlarm({ card, now, lead, onDone, onReady, onSelect, onBring, childr
         <summary>{[lead || !items.length ? '' : packed, card.plan ? 'Routes and what to know' : ''].filter(Boolean).join(', ') || 'More'}</summary>
         {full ? null : actions}
         {lead ? null : bring}
-        {card.plan ? <TripTicket plan={card.plan} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
+        {card.plan ? <TripTicket plan={card.plan} due={card.due} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
         <div className="ta-actions"><a className="chip-btn" href={`#/card/${card.id}`}>Open the card</a></div>
         {/* Last, because it arrives a moment later and must not push a button from under his finger. */}
         {fold.open ? <Suspense fallback={null}><TripWalk card={card} now={now} /></Suspense> : null}
