@@ -247,7 +247,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
       )}
     </>
   );
-  const food = <FoodStrip data={data} lang={lang} {...(onFood ? { onOpen: onFood } : {})} />;
+  const food = <FoodStrip data={data} lang={lang} onNone={(id) => void actions.foodAdjust(id, 'fridge', 0, 0)} {...(onFood ? { onOpen: onFood } : {})} />;
   // Until a portion has been counted the strip has nothing to warn about, so his chores come before it.
   const foodLater = !guest && !counted(data.food ?? []);
   return (

@@ -47,7 +47,7 @@ export function FoodScreen({ data, actions, lang }: { data: KajiData; actions: K
   return (
     <>
       <p className="notice">{t(lang, 'foodAbout')}</p>
-      <FoodStrip data={data} lang={lang} />
+      <FoodStrip data={data} lang={lang} onNone={(id) => void actions.foodAdjust(id, 'fridge', 0, 0)} />
       <div className="food-head">
         <h2 className="group-title">{t(lang, 'foodDishes')}</h2>
         <button type="button" className="chip-btn" aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? t(lang, 'done') : t(lang, 'edit')}</button>

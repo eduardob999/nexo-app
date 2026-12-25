@@ -12,7 +12,7 @@ function dayName(lang: Lang, s: Slot): string {
 }
 
 /** The next three days of lunches and dinners, and, above them, what has nothing ready. */
-export function FoodStrip({ data, lang, onOpen }: { data: KajiData; lang: Lang; onOpen?: () => void }) {
+export function FoodStrip({ data, lang, onOpen, onNone }: { data: KajiData; lang: Lang; onOpen?: () => void; /** Nothing cooked is a count too: without a way to say it, an empty fridge read as never counted and no warning came. */ onNone?: (dishId: string) => void }) {
   if (!data.food) return null;
   const dishes = dishesOf(data.food);
   const slots = coverage({ now: data.now, members: data.members, busy: data.busy, presence: data.presence, settings: data.settings, plan: data.plan, log: data.log, dishes });
@@ -50,7 +50,12 @@ export function FoodStrip({ data, lang, onOpen }: { data: KajiData; lang: Lang; 
           );
         })}
         {!known ? <p className="food-reserve">{t(lang, 'foodNever')}</p> : <p className={`food-reserve ${have.freezer < reserve ? 'bad' : ''}`}>{t(lang, 'foodFridge')} {have.fridge} · {t(lang, 'foodFreezer')} {have.freezer} ({t(lang, 'foodKeep')} {reserve}) · {t(lang, 'foodShelf')} {have.shelf}</p>}
-        {onOpen ? <p className="food-open"><button type="button" className="chip-btn" onClick={onOpen}>{t(lang, 'foodOpen')}</button></p> : null}
+        {onOpen || (!known && onNone && dishes[0]) ? (
+          <p className="food-open">
+            {onOpen ? <button type="button" className="chip-btn" onClick={onOpen}>{t(lang, 'foodOpen')}</button> : null}
+            {!known && onNone && dishes[0] ? <button type="button" className="chip-btn" onClick={() => onNone(dishes[0]!.id)}>{t(lang, 'foodZero')}</button> : null}
+          </p>
+        ) : null}
       </div>
     </>
   );
