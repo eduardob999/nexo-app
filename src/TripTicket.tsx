@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Leg, Plan, PlanSide } from './types';
+import type { Card, Leg, Plan, PlanSide } from './types';
+import { clock, errandFit, errandNote, errandOf, roomFor, type Errand } from './tripErrands';
 import { WalkMapView } from './WalkMapView';
-import { chipLabel, durationMin, durationText, costOf, effective, fareText, firstRide, lineColor, mapHref, legOver, optionRows, routeColumns, stepLines, transfers, tripCost, type OptionRow } from './tripOptions';
+import { chipLabel, durationMin, durationText, costOf, effective, fareText, firstRide, lineColor, mapHref, legOver, optionId, optionRows, routeColumns, stepLines, transfers, tripCost, type OptionRow } from './tripOptions';
 
 type Side = 'out' | 'back';
 
@@ -54,7 +55,22 @@ function BikeGlyph() {
  * colours. Every time on the timeline comes from the chosen journey, so tapping another cell rearranges all of it,
  * and the choice is stored on the card so it holds on every device.
  */
-function Journey({ side, label, selected, onPick }: { side: PlanSide | null | undefined; label: string; selected: string | undefined; onPick: (id: string | null) => void }) {
+function ErrandLine({ side, errand, sel, onPick }: { side: PlanSide; errand: Errand; sel: OptionRow | undefined; onPick: (id: string) => void }) {
+  const note = sel ? errandNote(sel, errand) : '';
+  const fit = errandFit(side, errand);
+  const leave = !note && sel && roomFor(sel, errand) !== Infinity ? errandFit({ options: [sel] }, errand)?.leave : undefined;
+  return (
+    <div className={`tkerrand${note ? ' off' : ''}`}>
+      <a href={`#/card/${errand.card.id}`}><b>{clock(errand.at)} at {errand.station}</b> {errand.card.title ?? errand.card.id}</a>
+      {note
+        ? <p>{note.startsWith('Skips') ? 'The journey below does not stop there.' : note.startsWith('Only') ? `The journey below leaves ${note.replace(/^Only (\d+ min).*/, '$1')} for it.` : 'The journey below leaves before then.'}{fit ? '' : ' None of these leaves time for it.'}</p>
+        : <p>There is time for it.{leave ? ` Leave at ${leave} to be there at ${clock(errand.at)}.` : ''}</p>}
+      {note && fit ? <button type="button" className="chip-btn small" onClick={() => onPick(optionId(fit.option))}>Take the {fit.board} instead</button> : null}
+    </div>
+  );
+}
+
+function Journey({ side, label, selected, errand, onPick }: { errand?: Errand | undefined; side: PlanSide | null | undefined; label: string; selected: string | undefined; onPick: (id: string | null) => void }) {
   const grid = useRef<HTMLDivElement>(null);
   const rows = optionRows(side?.options, selected);
   const h = effective(side, selected);
@@ -69,6 +85,7 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
   return (
     <section className="tkjourney" aria-label={label}>
       <div className="tkjh"><p className="tkh">{label}</p>{changed ? <button type="button" className="chip-btn small" onClick={() => onPick(null)}>Back to planned</button> : null}</div>
+      {errand && side ? <ErrandLine side={side} errand={errand} sel={sel} onPick={onPick} /> : null}
       {/* Three or more do not fit side by side on a phone, so every way to go is named here first. */}
       {cols.length > 2 ? (
         <div className="rg-ways" role="group" aria-label={`${label}: ways to go`}>
@@ -84,6 +101,7 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
             {c.rows.map((r) => {
               const d = durationMin(r);
               const n = transfers(r);
+              const miss = errand ? errandNote(r, errand) : '';
               const firstTrain = (r.steps ?? []).find((s) => s.kind === 'train');
               return (
                 <button key={r.oid} type="button" role="radio" aria-checked={r.selected} className={`rg-cell${r.selected ? ' sel' : ''}${r.late ? ' late' : ''}`} onClick={() => onPick(r.oid)}>
@@ -94,6 +112,7 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
                     {n > 0 ? ` · ${n} change${n > 1 ? 's' : ''}` : (r.steps?.length ? ' · direct' : '')}
                   </span>
                   {fareText(r) ? <span className="rg-sub">{fareText(r)}</span> : null}
+                  {miss ? <span className="rg-sub rg-miss">{miss}</span> : null}
                   {r.kind === 'pick' || r.late ? <span className="rg-tags">{r.kind === 'pick' ? <em className="rg-planned">Planned</em> : null}{r.late ? <em className="rg-late">After the deadline</em> : null}</span> : null}
                 </button>
               );
@@ -145,7 +164,7 @@ function Headline({ side, selected, prefix }: { side: PlanSide | null | undefine
  * The ticket: route, the times, every train of the journey, what to know. `onSelect` stores the chosen journey on the card;
  * without it the choice still works on screen, so a preview behaves the same.
  */
-export function TripTicket({ plan, due, onSelect }: { plan: Plan; /** The card's day and time. With it, the way there folds away once he has arrived. */ due?: string | null | undefined; onSelect?: (side: Side, id: string | null) => void }) {
+export function TripTicket({ plan, due, id, cards = [], onSelect }: { plan: Plan; /** The trip's own card, and the open ones it may have to make time for. */ id?: string | undefined; cards?: Card[] | undefined; /** The card's day and time. With it, the way there folds away once he has arrived. */ due?: string | null | undefined; onSelect?: (side: Side, id: string | null) => void }) {
   const out = plan.out ?? {};
   const back = plan.back;
   const [local, setLocal] = useState<{ out?: string | null | undefined; back?: string | null | undefined }>({});
@@ -160,9 +179,11 @@ export function TripTicket({ plan, due, onSelect }: { plan: Plan; /** The card's
   const pick = (side: Side) => (id: string | null) => { setLocal((l) => ({ ...l, [side]: id })); onSelect?.(side, id); };
   const outSteps = effective(out, sel('out'))?.steps.length;
   const backSteps = effective(back, sel('back'))?.steps.length;
+  const onWay = errandOf(back, due, id, cards);
+  const onOut = onWay ? undefined : errandOf(out, due, id, cards);
   const goes = effective(out, sel('out'));
   const past = !!backSteps && !!goes && legOver(due, goes.start, goes.arrive, Date.now());
-  const there = <><Headline side={out} selected={sel('out')} prefix="" /><Journey side={out} label="Way there" selected={sel('out')} onPick={pick('out')} /></>;
+  const there = <><Headline side={out} selected={sel('out')} prefix="" /><Journey side={out} label="Way there" selected={sel('out')} errand={onOut} onPick={pick('out')} /></>;
   const cost = tripCost(plan, { out: sel('out'), back: sel('back') });
   return (
     <div className="ticket">
@@ -176,7 +197,7 @@ export function TripTicket({ plan, due, onSelect }: { plan: Plan; /** The card's
         </div>
       )}
       {backSteps ? <Headline side={back} selected={sel('back')} prefix="Back" /> : null}
-      <Journey side={back} label="Way back" selected={sel('back')} onPick={pick('back')} />
+      <Journey side={back} label="Way back" selected={sel('back')} errand={onWay} onPick={pick('back')} />
       {!outSteps && out.legs?.length ? <><p className="tkh">Way there</p><Legs side={out} /></> : null}
       {!backSteps && back?.legs?.length ? <><p className="tkh">Way back</p><Legs side={back} /></> : null}
       {cost !== null ? <p className="tkcost"><span>Trains, both ways</span><b>¥{cost.toLocaleString('en')}</b></p> : null}

@@ -38,6 +38,8 @@ interface Props {
   /** Easy-to-miss flag: true, false, or null for Auto. */
   onIncoming?: (value: boolean | null) => void;
   onBring?: (index: number, got: boolean) => void;
+  /** The open cards, so a trip can see an errand on its way. */
+  board?: Card[] | undefined;
   onTripSelect?: (side: 'out' | 'back', id: string | null) => void;
   onItem?: (itemId: string, done: boolean) => void;
   onAddItem?: (text: string) => void;
@@ -89,7 +91,7 @@ const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: 'near
 
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
-export function Thread({ next, card, entries, pics = [], drafts, now, onBack, widget, waiting, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
+export function Thread({ next, card, entries, pics = [], drafts, now, onBack, widget, waiting, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, board, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
   const [attaching, setAttaching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -278,7 +280,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
           </div>
         ) : null;
       })()}
-      {card.plan ? <TripTicket plan={card.plan} due={card.due} {...(onTripSelect ? { onSelect: onTripSelect } : {})} /> : null}
+      {card.plan ? <TripTicket plan={card.plan} due={card.due} id={card.id} cards={card.status === 'done' ? [] : board} {...(onTripSelect ? { onSelect: onTripSelect } : {})} /> : null}
       <div className="cl-wrap"><Checklists card={card} onBring={onBring} onItem={onItem} onAdd={onAddItem} onRemove={onRemoveItem} /></div>
       <TripWalk card={card} now={now} />
 

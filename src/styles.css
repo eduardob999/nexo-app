@@ -1526,3 +1526,10 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .tkpast > summary::-webkit-details-marker { display: none; }
 .tkpast > summary::after { content: 'Show'; margin-inline-start: auto; color: var(--accent); font-weight: 600; }
 .tkpast[open] > summary::after { content: 'Hide'; }
+
+/* Another card that has him at a station on the way. */
+.tkerrand { display: grid; gap: 4px; justify-items: start; padding: 10px 12px; border-radius: 12px; background: var(--accent-tint); font-size: 15px; }
+.tkerrand.off { box-shadow: inset 3px 0 0 var(--urgent); }
+.tkerrand a { color: inherit; text-decoration: none; min-block-size: 44px; align-content: center; }
+.tkerrand p { margin: 0; color: var(--muted); }
+.rg-miss { color: var(--urgent); font-weight: 600; }

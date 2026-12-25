@@ -143,7 +143,7 @@ function ClosedThread({ uid, id, drafts, fromCache, onBack = goBack }: { onBack?
   return <main className="screen center"><p className="notice">{card === undefined ? 'Loading' : fromCache ? 'This card is not saved on this phone. It opens when there is a connection.' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
-function ThreadView({ next, uid, card, drafts, onDone, onMove, onVoice, onBack = goBack }: { next?: ComponentProps<ThreadScreen>['next']; onBack?: () => void; uid: string; card: Card; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
+function ThreadView({ next, uid, card, board, drafts, onDone, onMove, onVoice, onBack = goBack }: { next?: ComponentProps<ThreadScreen>['next']; onBack?: () => void; uid: string; card: Card; board?: Card[]; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   useEffect(() => watchEntries(uid, card.id, setEntries, (e) => console.warn('[entries]', e)), [uid, card.id]);
   const [pics, setPics] = useState<CardFile[]>([]);
@@ -153,7 +153,7 @@ function ThreadView({ next, uid, card, drafts, onDone, onMove, onVoice, onBack =
   // Whatever way a card was opened, the search offers it again under Recent.
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
   return (
-    <CardScreen next={next} card={card} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
+    <CardScreen next={next} card={card} board={board} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
       waiting={<WebAsk uid={uid} cardId={card.id} />} widget={<><Suspense fallback={null}><PlanLine uid={uid} card={card} /></Suspense>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
       onBack={onBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
@@ -518,7 +518,7 @@ function OwnerApp() {
   if (route.name !== 'card' || queue.current.length === 0) queue.current = live;
   const after = card && !wide ? cards.find((c) => c.id === nextInQueue(queue.current, card.id, live)) : undefined;
   const next = after ? { title: after.title ?? after.id, go: () => swapTo(`#/card/${encodeURIComponent(after.id)}`) } : undefined;
-  const cardScreen = card ? <ThreadView next={next} key={card.id} uid={user.uid} card={card} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} {...backToList} />
+  const cardScreen = card ? <ThreadView next={next} key={card.id} uid={user.uid} card={card} board={cards} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} {...backToList} />
     : route.name === 'card' ? <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} {...backToList} /> : null;
 
   if (route.name === 'web') return frame(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);

@@ -183,7 +183,7 @@ function tripMap(card: Card): string | null {
  * top as if it was an alarm." It is the Now panel itself while it is the thing of the moment, and sits right under it for
  * the rest of the day. What to pack can be ticked here; the routes and what to know are one tap down.
  */
-function TripAlarm({ card, now, lead, onDone, onReady, onSelect, onBring, children }: { card: Card; now: Date; lead: boolean; onDone: Props['onDone']; onReady?: Props['onReady']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring']; children?: ReactNode }) {
+function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring, children }: { card: Card; cards: Card[]; now: Date; lead: boolean; onDone: Props['onDone']; onReady?: Props['onReady']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring']; children?: ReactNode }) {
   const items = bringList(card);
   const fold = useFold('trip');
   const { phase, text } = tripPhase(card, now);
@@ -227,7 +227,7 @@ function TripAlarm({ card, now, lead, onDone, onReady, onSelect, onBring, childr
         <summary>{[lead || !items.length ? '' : packed, card.plan ? 'Routes and what to know' : ''].filter(Boolean).join(', ') || 'More'}</summary>
         {full ? null : actions}
         {lead ? null : bring}
-        {card.plan ? <TripTicket plan={card.plan} due={card.due} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
+        {card.plan ? <TripTicket plan={card.plan} due={card.due} id={card.id} cards={cards} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
         <div className="ta-actions"><a className="chip-btn" href={`#/card/${card.id}`}>Open the card</a></div>
         {/* Last, because it arrives a moment later and must not push a button from under his finger. */}
         {fold.open ? <Suspense fallback={null}><TripWalk card={card} now={now} /></Suspense> : null}
@@ -424,7 +424,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
       {/* The thing of the moment goes under the date and title, not above them. His words on nmxt2hi0hier: "they appear all
           the way up even above the date and the heading; that shouldn't happen." */}
       {nowIs && leadTrip ? (
-        <TripAlarm card={leadTrip} now={now} lead onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring}>
+        <TripAlarm card={leadTrip} cards={cards} now={now} lead onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring}>
           <Clipboard bare cards={[{ ...leadTrip, bring: [] }]} now={now} watchPics={watchPics} onItem={onItem} onBring={onBring} />
           <AfterLine pick={nowIs} />
         </TripAlarm>
@@ -440,7 +440,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
           <AfterLine pick={nowIs} />
         </section>
       ) : null}
-      {trip && !leadTrip ? <TripAlarm card={trip} now={now} lead={false} onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring} /> : null}
+      {trip && !leadTrip ? <TripAlarm card={trip} cards={cards} now={now} lead={false} onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring} /> : null}
       {alarms.length > 0 ? (
         <section className="panel alarm-panel" aria-label="Alarm">
           <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>
