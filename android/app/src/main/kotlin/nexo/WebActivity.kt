@@ -123,7 +123,7 @@ class WebActivity : Activity() {
     override fun onConfigurationChanged(c: Configuration) {
         super.onConfigurationChanged(c)
         if (full != null) return
-        val words = v<EditText>(R.id.address).run { if (hasFocus()) text.toString() else null }
+        val words = v<EditText>(R.id.address).run { onFocusChangeListener = null; if (hasFocus()) text.toString() else null }   // it hears of focus while the old views go
         v<ViewGroup>(R.id.page).removeAllViews()
         draw(); show(tab); hands.redraw()
         if (words != null) v<EditText>(R.id.address).run { requestFocus(); setText(words); setSelection(words.length) }
@@ -236,6 +236,7 @@ class WebActivity : Activity() {
         w.onResume()
         w.visibility = if (t.url.isEmpty() && !t.loading) View.INVISIBLE else View.VISIBLE
         if (w.parent == null) v<ViewGroup>(R.id.page).addView(w, FrameLayout.LayoutParams(-1, -1))
+        if (!w.requestFocus()) v<View>(R.id.page).requestFocus()       // or the address takes it, and Back only leaves the address
         around()
     }
     fun close(t: Tab) {
@@ -361,9 +362,9 @@ class WebActivity : Activity() {
             if (t === tab) { w.visibility = View.VISIBLE; around() }
         }
         /** The address changes when the new page is there, not when it is asked for, so no page stands under another's name. */
-        override fun doUpdateVisitedHistory(w: WebView, url: String, again: Boolean) { t.url = if (url == "about:blank") "" else url; if (t === tab) around() }
+        override fun doUpdateVisitedHistory(w: WebView, url: String, again: Boolean) { if (isWeb(url)) t.url = url; if (t === tab) around() }
         override fun onPageFinished(w: WebView, url: String) { t.loading = false; t.title = w.title.orEmpty(); if (t === tab) around() }
-        override fun onReceivedError(w: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame && e.errorCode != ERROR_UNKNOWN) fail(r.url.toString(), e.description.toString()) }
+        override fun onReceivedError(w: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail(r.url.toString(), e.description.toString()) }
         override fun onReceivedSslError(w: WebView, h: SslErrorHandler, e: SslError) { h.cancel(); if (hostOf(e.url) == hostOf(w.url) || w.url == null || w.url == "about:blank") fail(e.url, getString(R.string.web_cert)) }
         private fun fail(url: String, why: String) { t.url = url; t.failed = getString(R.string.web_failed, hostOf(url), why); t.loading = false; if (t === tab) around() }
         override fun onRenderProcessGone(w: WebView, d: RenderProcessGoneDetail): Boolean {

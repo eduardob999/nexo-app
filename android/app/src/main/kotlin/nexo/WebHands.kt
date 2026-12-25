@@ -68,7 +68,7 @@ class WebHands(private val on: WebActivity) {
     }
 
     private fun web(): WebView = on.tab.view?.takeIf { on.tab.url.isNotEmpty() } ?: throw Refused("No page is open in this tab.")
-    private fun tabs() = JSONArray().apply { for (t in on.tabs) put(JSONObject().put("id", t.id).put("url", t.url.substringBefore('#').take(300)).put("title", t.title.take(120)).put("on", t === on.tab)) }
+    private fun tabs() = JSONArray().apply { for (t in on.tabs) put(JSONObject().put("id", t.id).put("url", t.url.substringBefore('#').substringBefore('?').take(300)).put("title", t.title.take(120)).put("on", t === on.tab)) }
 
     private suspend fun page(limit: Int): JSONObject {
         on.box?.let { return JSONObject().put("text", "The page shows a box, which is his to answer: $it") }
@@ -111,7 +111,7 @@ class WebHands(private val on: WebActivity) {
             }
             // on the page it led to, there is no trace of the touch, and that is an answer too
             val g = runCatching { js(JSONObject().put("op", "landed").put("key", read!!.second)) }.getOrNull() ?: return
-            if (g.optBoolean("on") || g.optBoolean("clicked")) return
+            if (g.optBoolean("on") || g.optBoolean("fresh")) return   // fresh: another page is there already
             if (on.box != null || on.tab.loading) return
         }
         step("press", c, name)                             // something lies over it, or the touch was thrown away
