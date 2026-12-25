@@ -1,5 +1,6 @@
 import { RowReply, RowSaid } from './RowReply';
 import { waitOf, waitSummary } from './callfor';
+import { CardsComing, notRead } from './CardsComing';
 import { DISCARD_REASONS, tickItem } from './cards.ts';
 import { auth } from './firebase';
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
@@ -340,6 +341,7 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
 
 export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, onBring, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone }: Props) {
   const you = lane === 'you';
+  const unread = notRead(cards, fromCache);
   // A trip's panel stays up through the trip even after he replies on it and it becomes Nexo's move (nmxvituy9jtc).
   // A trip he marked Ready leaves the top and is an ordinary row under In progress (nmy18t6vdwl0).
   const running = you ? currentTrip(cards.filter((c) => !c.ready), now) : undefined;
@@ -390,7 +392,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
   return (
     <main className="screen">
       <header className="top top-wrap">
-        <span className="kicker">{stamp} · {you ? `${today.done ? `${today.done} DONE, ` : ''}${today.left} LEFT` : `${count} WITH NEXO`}{nexo?.health && nexo.health.state !== 'asleep' ? (nexo.health.state === 'ok'
+        <span className="kicker">{stamp}{unread ? '' : <> · {you ? `${today.done ? `${today.done} DONE, ` : ''}${today.left} LEFT` : `${count} WITH NEXO`}</>}{nexo?.health && nexo.health.state !== 'asleep' ? (nexo.health.state === 'ok'
           ? <i className="health-dot" role="img" aria-label="Nexo is online" title="Nexo is online" />
           : <span className={`health health-${nexo.health.state}`} title={nexo.health.note || undefined}> · {HEALTH_LABEL[nexo.health.state]}</span>) : null}</span>
         <h1>{lane === 'you' ? 'Today' : 'Nexo'}</h1>
@@ -430,13 +432,13 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
         </TripAlarm>
       ) : nowIs ? (
         <section className={`now now-${nowIs.kind}`} aria-label="Now">
-          <p className="now-kick"><span>{nowIs.label}</span>{nowIs.when ? <span className="now-when num">{nowIs.when}</span> : null}</p>
+          <p className="now-kick"><span>{unread ? 'Today' : nowIs.label}</span>{nowIs.when ? <span className="now-when num">{nowIs.when}</span> : null}</p>
           {leadCard ? (
             <>
               <ul className="rows">{row(leadCard, { lead: true })}</ul>
               <Clipboard bare cards={[leadCard]} now={now} watchPics={watchPics} onItem={onItem} onBring={onBring} />
             </>
-          ) : <p className="now-none">{mine.length ? 'Nothing left for today' : 'Nothing needs you'}</p>}
+          ) : unread ? <CardsComing /> : <p className="now-none">{mine.length ? 'Nothing left for today' : 'Nothing needs you'}</p>}
           <AfterLine pick={nowIs} />
         </section>
       ) : null}
@@ -463,12 +465,12 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
           <Suspense fallback={null}><DayAhead cards={cards} info={info} now={now} /></Suspense>
         </TodayStrip>
       ) : null}
-      {you ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
+      {you && !unread ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
       {you && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}
       {you ? <StudyBlock cards={cards} /> : null}
       {you ? <Relays relays={relays} onAnswer={onAnswerRelay} onClose={onCloseRelay} /> : <Relays mode="answered" relays={answeredRelays} onAnswer={onAnswerRelay} onClose={onCloseRelay} />}
       {holiday && !info ? <p className="holiday">{holiday.title ?? 'Holiday today'}</p> : null}
-      {fromCache ? <p className="notice">Showing saved data. Waiting for the network. {(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''}</p> : null}
+      {fromCache && !unread ? <p className="notice">Showing saved data. Waiting for the network. {(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''}</p> : null}
       {lane === 'nexo' && sections.length > 0 ? (
         <div className="panel">
           {sections.map((g) => (

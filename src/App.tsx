@@ -1,4 +1,5 @@
 declare const __APP_VERSION__: string | undefined;
+import { CardsComing, notRead } from './CardsComing';
 import { WebAsk } from './WebAsk';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
@@ -564,6 +565,8 @@ function OwnerApp() {
         <KajiModule uid={user.uid} openId={route.name === 'kaji' ? route.id : undefined} />
       ) : tab === 'plans' ? (
         <Plans uid={user.uid} cards={cards} id={route.name === 'plans' ? route.id : undefined} cardId={route.name === 'plans' ? route.card : undefined} />
+      ) : (tab === 'trips' || tab === 'upcoming') && notRead(cards, fromCache) ? (
+        <main className="screen"><header className="top"><h1>{tab === 'trips' ? 'Trips' : 'Upcoming'}</h1></header><CardsComing /></main>
       ) : tab === 'trips' ? (
         <Trips cards={cards} now={new Date()} done={doneCards} onSelect={(c, side, id) => { if (user) void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { if (user) void tickBring(user.uid, c, i, g); }} />
       ) : tab === 'new' ? (
