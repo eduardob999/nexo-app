@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Leg, Plan, PlanSide } from './types';
-import { chipLabel, durationMin, durationText, effective, fareText, firstRide, lineColor, optionRows, routeColumns, stepLines, transfers, type OptionRow } from './tripOptions';
+import { chipLabel, durationMin, durationText, costOf, effective, fareText, firstRide, lineColor, mapHref, optionRows, routeColumns, stepLines, transfers, tripCost, type OptionRow } from './tripOptions';
 
 type Side = 'out' | 'back';
 
@@ -71,8 +71,8 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
       {/* Three or more do not fit side by side on a phone, so every way to go is named here first. */}
       {cols.length > 2 ? (
         <div className="rg-ways" role="group" aria-label={`${label}: ways to go`}>
-          {cols.map((c) => { const f = c.rows.find((r) => r.fare)?.fare; return (
-            <button key={c.key} type="button" onClick={() => show(c.key)}><i style={{ background: c.color }} aria-hidden="true" /><b>{c.key}</b><small>{[durationText(c.fastest), f ? `¥${f}` : ''].filter(Boolean).join(', ')}</small></button>
+          {cols.map((c) => { const f = costOf(c.rows.find((r) => costOf(r) !== null)); return (
+            <button key={c.key} type="button" onClick={() => show(c.key)}><i style={{ background: c.color }} aria-hidden="true" /><b>{c.key}</b><small>{[durationText(c.fastest), f !== null ? `¥${f}` : ''].filter(Boolean).join(', ')}</small></button>
           ); })}
         </div>
       ) : null}
@@ -110,11 +110,12 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
                 <li key={i} className={`tkstep ${l.kind}`} style={train ? { ['--lc' as string]: lineColor(train.line) } : undefined}>
                   <span className="tkst">{l.time}</span>
                   <span className="tksl">{l.label}</span>
-                  <span className="tkstx">{l.text}{l.sub ? <small>{l.sub}</small> : null}</span>
+                  <span className="tkstx">{l.text}{l.sub ? <small>{l.sub}</small> : null}{l.map ? <a className="tkgo" href={l.map} target="_blank" rel="noopener noreferrer">Show the way</a> : null}</span>
                 </li>
               );
             })}
           </ol>
+          {mapHref(sel?.map) ? <p className="tkmap"><a href={mapHref(sel?.map)} target="_blank" rel="noopener noreferrer">Live times in Google Maps</a></p> : null}
         </div>
       ) : null}
     </section>
@@ -157,6 +158,7 @@ export function TripTicket({ plan, onSelect }: { plan: Plan; onSelect?: (side: S
   const pick = (side: Side) => (id: string | null) => { setLocal((l) => ({ ...l, [side]: id })); onSelect?.(side, id); };
   const outSteps = effective(out, sel('out'))?.steps.length;
   const backSteps = effective(back, sel('back'))?.steps.length;
+  const cost = tripCost(plan, { out: sel('out'), back: sel('back') });
   return (
     <div className="ticket">
       <div className="tkroute"><span>{plan.from}</span><span aria-hidden="true">→</span><span>{plan.to}</span></div>
@@ -173,6 +175,7 @@ export function TripTicket({ plan, onSelect }: { plan: Plan; onSelect?: (side: S
       <Journey side={back} label="Way back" selected={sel('back')} onPick={pick('back')} />
       {!outSteps && out.legs?.length ? <><p className="tkh">Way there</p><Legs side={out} /></> : null}
       {!backSteps && back?.legs?.length ? <><p className="tkh">Way back</p><Legs side={back} /></> : null}
+      {cost !== null ? <p className="tkcost"><span>Trains, both ways</span><b>¥{cost.toLocaleString('en')}</b></p> : null}
       {plan.know?.length ? <><p className="tkh">Know</p><ul className="tkknow">{plan.know.map((k) => <li key={k}>{k}</li>)}</ul></> : null}
       {plan.maps && /^https:\/\//.test(plan.maps) ? <p className="tkmap"><a href={plan.maps} target="_blank" rel="noopener noreferrer">Open all stops in Google Maps</a></p> : null}
       {plan.est ? <p className="tkest">Estimate: {plan.est}</p> : null}

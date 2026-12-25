@@ -203,6 +203,8 @@ export interface TripStep {
   board?: string; alight?: string; line?: string; toward?: string; platform?: string | null;
   wait_min?: number; from_platform?: string | null; to_platform?: string | null;
   txt?: string;
+  /** This leg in Google Maps: the streets, the station exit. */
+  map?: string;
 }
 /** One whole journey from a timetable lookup (nexo/trains.py). `pick` marks the one the card plans around; `late` arrives after the deadline. */
 export interface TrainOption {
@@ -213,6 +215,10 @@ export interface TrainOption {
   leave: string; arrive: string; txt?: string; pick?: boolean; late?: boolean;
   /** IC fare in yen, and the same split by company, so a pass can be taken off by eye. */
   fare?: number; fares?: { co: string; yen: number }[];
+  /** What it still costs with his commuter pass; absent when there is none or it is not known. */
+  pay?: number;
+  /** The whole way in Google Maps, with live times. */
+  map?: string;
   steps?: TripStep[];
 }
 export interface PlanSide { leave?: string; arrive?: string; from?: string; to?: string; legs?: Leg[]; txt?: string; options?: TrainOption[]; /** The itinerary he chose; absent means the planned one. */ selected?: string }

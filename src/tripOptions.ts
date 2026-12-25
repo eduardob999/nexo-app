@@ -71,7 +71,7 @@ export function firstRide(side: PlanSide | null | undefined, selected?: string):
 const pf = (p: string | null | undefined): string => (p ? (/^\d+$/.test(p) ? `platform ${p}` : p) : '');
 
 /** One line on the timeline. Platform appears only when the lookup supplied one. */
-export interface StepLine { label: string; time: string; text: string; sub: string; kind: TripStep['kind'] | 'arrive' }
+export interface StepLine { label: string; time: string; text: string; sub: string; kind: TripStep['kind'] | 'arrive'; map?: string | undefined }
 
 export function stepLines(h: Headline): StepLine[] {
   const out: StepLine[] = [];
@@ -81,7 +81,7 @@ export function stepLines(h: Headline): StepLine[] {
     if (s.kind === 'bike' || s.kind === 'walk') {
       const verb = s.kind === 'bike' ? 'Bike' : 'Walk';
       const route = [s.from ? `from ${s.from}` : '', s.to ? `to ${s.to}` : ''].filter(Boolean).join(' ');
-      out.push({ kind: s.kind, label: first ? 'Start' : verb, time: s.start ?? (first ? h.start : ''), text: s.txt ?? `${verb} ${route}`.trim(), sub: s.min && !(s.txt ?? '').includes(String(s.min)) ? `${s.min} min` : '' });
+      out.push({ kind: s.kind, label: first ? 'Start' : verb, time: s.start ?? (first ? h.start : ''), text: s.txt ?? `${verb} ${route}`.trim(), sub: s.min && !(s.txt ?? '').includes(String(s.min)) ? `${s.min} min` : '', map: mapHref(s.map) });
     } else if (s.kind === 'train') {
       const platform = pf(s.platform);
       const toward = s.toward ? `for ${s.toward}` : '';
@@ -175,9 +175,23 @@ export function transfers(o: TrainOption): number {
 /** "¥460", or "¥540 (JR 240, Keihan 300)" when two companies are paid: his pass covers one of them. */
 export function fareText(o: TrainOption): string {
   if (typeof o.fare !== 'number' || !(o.fare > 0)) return '';
+  if (typeof o.pay === 'number' && o.pay < o.fare) return `¥${o.pay.toLocaleString('en')} with your pass (full ¥${o.fare.toLocaleString('en')})`;
   const parts = Array.isArray(o.fares) ? o.fares.filter((p) => p?.co && p.yen > 0) : [];
   return `¥${o.fare.toLocaleString('en')}${parts.length > 1 ? ` (${parts.map((p) => `${p.co} ${p.yen}`).join(', ')})` : ''}`;
 }
+
+/** What he really pays for a journey, null when no fare is known. */
+export const costOf = (o: TrainOption | undefined): number | null => (typeof o?.pay === 'number' ? o.pay : typeof o?.fare === 'number' ? o.fare : null);
+
+/** Both ways together, from the journeys the ticket is showing. Null unless every way has a known fare. */
+export function tripCost(plan: { out?: PlanSide | null | undefined; back?: PlanSide | null | undefined }, sel: { out?: string | undefined; back?: string | undefined }): number | null {
+  const sides = (['out', 'back'] as const).filter((k) => plan[k]?.options?.length);
+  const each = sides.map((k) => costOf(optionRows(plan[k]?.options, sel[k]).find((r) => r.selected)));
+  return each.length === 2 && each.every((x) => x !== null) ? each.reduce<number>((a, b) => a + (b ?? 0), 0) : null;
+}
+
+/** Only a Google Maps address is ever made into a link. */
+export const mapHref = (u: string | undefined): string | undefined => (u?.startsWith('https://www.google.com/maps/') ? u : undefined);
 
 export interface RouteColumn { key: string; color: string; rows: OptionRow[]; fastest: number | null }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fareText, optionRows, routeColumns } from './tripOptions';
+import { fareText, mapHref, optionRows, routeColumns, tripCost } from './tripOptions';
 
 const o = (leave: string, extra = {}) => ({ leave, arrive: '18:00', txt: 'the train', ...extra });
 
@@ -70,6 +70,18 @@ describe('choosing a journey', () => {
     expect(h.steps).toEqual([]);
     expect(h.startLabel).toBe('Start');
     expect(h.start).toBe('08:43');
+  });
+});
+
+describe('what it costs', () => {
+  it('takes the pass off, and adds both ways from the journeys shown', () => {
+    expect(fareText(o('1:00', { fare: 460, pay: 240 }))).toBe('¥240 with your pass (full ¥460)');
+    expect(fareText(o('1:00', { fare: 420, pay: 0 }))).toBe('¥0 with your pass (full ¥420)');
+    const side = { options: [o('10:00', { id: 'a', fare: 460, pay: 240, pick: true }), o('10:10', { id: 'b', fare: 420, pay: 0 }), o('10:20', { id: 'c' })] };
+    expect([tripCost({ out: side, back: side }, {}), tripCost({ out: side, back: side }, { back: 'b' }), tripCost({ out: side, back: side }, { back: 'c' }), tripCost({ out: side }, {})]).toEqual([480, 240, null, null]);
+  });
+  it('links to Google Maps only', () => {
+    expect([mapHref('https://www.google.com/maps/dir/?api=1'), mapHref('https://example.com/'), mapHref(undefined)]).toEqual(['https://www.google.com/maps/dir/?api=1', undefined, undefined]);
   });
 });
 
