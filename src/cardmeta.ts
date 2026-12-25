@@ -78,6 +78,9 @@ export function placeUrl(place: string): string {
 /** One fact on a card's header, written by Nexo. `copy: false` shows the value without the tap-to-copy. */
 export interface KeyFact { label: string; value: string; copy: boolean }
 
+/** An address opens on the map. Only a fact that is labelled as one: the card's own place can be a different one. */
+export const isAddress = (f: KeyFact): boolean => /^(address|住所|direcci[oó]n)\b|^住所/i.test(f.label) && !/^https?:|@/.test(f.value);
+
 /**
  * The facts a card shows in its header box, always visible when it opens: amounts, account numbers, payees, codes, join
  * links. His words, 2026-12-21 (nmxwrxndo7mg): "include all the info like amounts, bank details etc in the header, not

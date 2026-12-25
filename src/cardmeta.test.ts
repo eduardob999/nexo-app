@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarLabel, cardTag, cardTags, holidayLine, keyFacts, onMap, placeLabel, placeUrl, priorityLabel, ringClass, tagKey } from './cardmeta';
+import { calendarLabel, cardTag, cardTags, holidayLine, isAddress, keyFacts, onMap, placeLabel, placeUrl, priorityLabel, ringClass, tagKey } from './cardmeta';
 import type { Card } from './types';
 
 const c = (extra: Partial<Card>): Card => ({ id: 'x', status: 'open', for: 'you', ...extra });
@@ -88,5 +88,12 @@ describe('keyFacts', () => {
   it('is empty for a card without them or with a malformed field', () => {
     expect(keyFacts({ id: 'a' } as Card)).toEqual([]);
     expect(keyFacts({ id: 'b', keyFacts: 'nope' } as unknown as Card)).toEqual([]);
+  });
+});
+
+describe('isAddress', () => {
+  it('knows an address by its label, and nothing else', () => {
+    const f = (label: string, value = '1-2-3 Example-cho') => isAddress({ label, value, copy: true });
+    expect([f('Address'), f('Shop'), f('住所'), f('Dirección'), f('Address', 'someone@example.com'), f('Phone')]).toEqual([true, false, true, true, false, false]);
   });
 });

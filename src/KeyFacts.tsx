@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { keyFacts, type KeyFact } from './cardmeta';
+import { isAddress, keyFacts, placeUrl, type KeyFact } from './cardmeta';
 import { flash } from './toast';
 import type { Card } from './types';
 
@@ -44,7 +44,7 @@ export function FactRows({ facts }: { facts: KeyFact[] }) {
     <>
       {facts.map((f, i) => (
         <li key={`${i}-${f.label}`} className="keyfact">
-          <span className="keyfact-label">{f.label}</span>
+          <span className="keyfact-label">{f.label}{isAddress(f) ? <a className="keyfact-map" href={placeUrl(f.value)} target="_blank" rel="noreferrer" aria-label={`Open ${f.value} in Google Maps`}>Map</a> : null}</span>
           {/^https?:\/\//.test(f.value) ? (
             // A join link or a form: opening it is the point, so it is a link, with the copy beside it for a desktop.
             <span className="keyfact-value plain">

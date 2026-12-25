@@ -203,9 +203,12 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .keyfact-more button { min-width: 0; } .keyfact-more .props-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .keyfact-label { flex: 0 0 34%; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
 .keyfact-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.keyfact-value span { flex: 1; min-width: 0; }
+.keyfact-value span { flex: 1; min-width: 0; padding: 8px 0; line-height: 1.35; }
+.keyfact-map { display: block; width: fit-content; margin: -4px 0 -10px; padding: 10px 24px 10px 0; font-weight: 600; color: var(--accent); text-decoration: none; }
+.props li > a { padding-block: 8px; line-height: 1.35; }
 .keyfact-value svg { flex: none; }
 .keyfact-value.plain { cursor: auto; padding: 8px 0; line-height: 1.35; }
+.keyfact-value.plain span { padding: 0; }
 .keyfact-value.plain .chip-btn { flex: none; white-space: nowrap; }
 
 /* add sheet: the mirror sets the height, the textarea sits exactly over it, so wrapped text never spills */
