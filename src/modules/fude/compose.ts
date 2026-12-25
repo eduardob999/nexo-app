@@ -144,11 +144,15 @@ export function assemble(c: Compose | undefined): string {
 }
 
 /** Nexo opens a report's card before he has the assignment page, with a list that says the instructions are "to paste here". Until
- *  he pastes them, on the card or in the box, the request is not filled in. */
+ *  he pastes them, on the card or in the box, the request is not filled in. The PC (fude_new.py) takes these words out once he has. */
+const ASKS_FOR_PAGE = /to paste here|\bpaste (?:the|this|that|your)\b[^.\n]{0,60}\b(?:here|card)\b/i;
 export function requestState(d: { requirements?: string | undefined; fromCard?: { requirements?: string } | undefined }): 'empty' | 'waiting' | 'filled' {
   const t = (d.requirements ?? '').trim();
   if (!t) return 'empty';
-  return /to paste here/i.test(t) && t === (d.fromCard?.requirements ?? '').trim() ? 'waiting' : 'filled';
+  const ask = ASKS_FOR_PAGE.exec(t);
+  const card = (d.fromCard?.requirements ?? '').trim();
+  // An older document does not know what its card said. There the request to paste is the last thing in the box, with nothing under it.
+  return ask && (card ? t === card : t.length - ask.index - ask[0].length < 40) ? 'waiting' : 'filled';
 }
 
 /**

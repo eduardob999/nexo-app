@@ -102,6 +102,11 @@ describe('requestState', () => {
     expect(requestState({ requirements: list, fromCard: { requirements: list } })).toBe('waiting');
     expect(requestState({ requirements: `${list}\n\nSummarise the lecture.`, fromCard: { requirements: list } })).toBe('filled');
     expect(requestState({ requirements: 'Summarise the lecture.' })).toBe('filled');
+    const early = 'Paste the instructions here when you are logged in. Checklist: 1) report in English; 2) submit inline.';
+    expect(requestState({ requirements: early, fromCard: { requirements: early } })).toBe('waiting');
+    const old = 'The site shows only the title, so paste that page onto this card.';
+    expect(requestState({ requirements: old, fromCard: { requirements: '' } })).toBe('waiting');
+    expect(requestState({ requirements: `${old}\n\nFive slides on a town you like, in Japanese.`, fromCard: { requirements: '' } })).toBe('filled');
   });
 });
 
