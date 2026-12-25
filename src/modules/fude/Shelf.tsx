@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Sheet } from '../../ui/Sheet';
 import type { FudeDoc } from './documents';
 import type { HomeworkSet } from './model';
-import { leftShort, works, type Work } from './shelf';
+import { leftShort, works, type Assignment, type Work } from './shelf';
 import './shelf.css';
 
 const href = (w: Work) => `#/homework/${encodeURIComponent(w.id)}`;
@@ -16,17 +16,19 @@ function Left({ w }: { w: Work }) {
 }
 
 /** What is being written, the nearest deadline first. Everything sent or long past is folded, and New is one button. */
-export function Shelf({ sets, docs, now: fixed, newDoc, newSet }: { sets: readonly HomeworkSet[]; docs: readonly FudeDoc[]; now?: Date | undefined; newDoc?: ReactNode; newSet: ReactNode }) {
+export function Shelf({ sets, docs, now: fixed, newDoc, newSet, cards = [], onStart }: { sets: readonly HomeworkSet[]; docs: readonly FudeDoc[]; now?: Date | undefined; newDoc?: ReactNode; newSet: ReactNode; cards?: readonly Assignment[] | undefined; onStart?: ((cardId: string) => void) | undefined }) {
   const [clock, setClock] = useState(() => fixed ?? new Date());
   useEffect(() => { if (fixed) return undefined; const t = window.setInterval(() => setClock(new Date()), 60_000); return () => window.clearInterval(t); }, [fixed]);
   const [adding, setAdding] = useState<'doc' | 'set' | null>(null);
-  const { open, past } = works(sets, docs, clock);
+  const { open, past } = works(sets, docs, clock, onStart ? cards : []);
+  // One not begun has no document yet: a tap starts it, and the address behind it is its card.
+  const to = (w: Work) => (w.card && onStart ? { href: `#/card/${encodeURIComponent(w.card)}`, onClick: (e: MouseEvent) => { e.preventDefault(); onStart(w.card ?? ''); } } : { href: href(w) });
   const [first, ...rest] = open;
   return (
     <main className="screen shelf-fude">
       <header className="top"><h1>Fude</h1><button type="button" className="sh-new" onClick={() => setAdding(newDoc ? 'doc' : 'set')}>New</button></header>
       {first ? (
-        <a className={`sh-first${first.heat ? ` heat-${first.heat.level}` : ''}`} href={href(first)}>
+        <a className={`sh-first${first.heat ? ` heat-${first.heat.level}` : ''}`} {...to(first)}>
           <span className="sh-line"><Left w={first} /><small>{when(first.due)}</small></span>
           <b title={first.full}>{first.title}</b>
           <Bar part={first.part} />
@@ -37,7 +39,7 @@ export function Shelf({ sets, docs, now: fixed, newDoc, newSet }: { sets: readon
       {rest.length > 0 ? (
         <ul className="sh-list panel">
           {rest.map((w) => (
-            <li key={w.id}><a href={href(w)}>
+            <li key={w.id}><a {...to(w)}>
               <span className="sh-line"><b title={w.full}>{w.title}</b><Left w={w} /></span>
               <Bar part={w.part} />
               <span className="sh-line"><small>{w.stage}</small><small>{when(w.due)}</small></span>

@@ -559,7 +559,7 @@ function OwnerApp() {
       ) : tab === 'course' ? (
         <CourseModule uid={user.uid} openId={route.name === 'course' ? route.id : undefined} />
       ) : tab === 'homework' ? (
-        <FudeModule uid={user.uid} openId={route.name === 'homework' ? route.id : undefined} host={{ markCardDone: (cardId) => markDone(user.uid, cardId), sendBackDraft: (draftId, text) => { const d = drafts.find((x) => x.id === draftId); if (d) { void editDraft(user.uid, d, text); flash('Text sent back to the draft'); window.location.hash = '#/drafts'; } } }} />
+        <FudeModule uid={user.uid} openId={route.name === 'homework' ? route.id : undefined} host={{ assignments: cards.flatMap((c) => (c.status !== 'done' && (c.type ?? '').toUpperCase() === 'ASSIGNMENT' ? [{ id: c.id, title: c.title ?? 'Homework', ...(c.due ? { due: c.due } : {}) }] : [])), startCard: (id) => { const c = cards.find((x) => x.id === id); if (c) void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }, markCardDone: (cardId) => markDone(user.uid, cardId), sendBackDraft: (draftId, text) => { const d = drafts.find((x) => x.id === draftId); if (d) { void editDraft(user.uid, d, text); flash('Text sent back to the draft'); window.location.hash = '#/drafts'; } } }} />
       ) : tab === 'kaji' ? (
         <KajiModule uid={user.uid} openId={route.name === 'kaji' ? route.id : undefined} />
       ) : tab === 'plans' ? (

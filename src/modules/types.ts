@@ -29,5 +29,7 @@ export interface ModuleProps {
   /** The open item from the URL, when there is one. */
   openId?: string | undefined;
   /** What the host can do for the module, when it wants to offer it. A module never imports host code. */
-  host?: { sendBackDraft?: (draftId: string, text: string) => void; markCardDone?: (cardId: string) => Promise<void> | void };
+  host?: { sendBackDraft?: (draftId: string, text: string) => void; markCardDone?: (cardId: string) => Promise<void> | void;
+    /** Homework and reports on the host's board, so the ones not begun here can be listed, and how to begin one. */
+    assignments?: readonly { id: string; title: string; due?: string }[]; startCard?: (cardId: string) => void };
 }

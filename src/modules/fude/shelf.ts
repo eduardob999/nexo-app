@@ -12,6 +12,8 @@ export interface Work {
   part: number; stage: string; heat: AssignmentHeat | null;
   /** What a finished or past one says instead of the time left. */
   past?: string;
+  /** Not begun: the card it would be started from. `id` is then the card's, not a document's. */
+  card?: string;
   words: string;
 }
 
@@ -50,7 +52,9 @@ function live(due: string | undefined, touched: string, now: Date): boolean {
   return new Date(touched).getTime() > now.getTime() - 14 * DAY;
 }
 
-export function works(sets: readonly HomeworkSet[], docs: readonly FudeDoc[], now: Date): { open: Work[]; past: Work[] } {
+export interface Assignment { id: string; title: string; due?: string }
+
+export function works(sets: readonly HomeworkSet[], docs: readonly FudeDoc[], now: Date, cards: readonly Assignment[] = []): { open: Work[]; past: Work[] } {
   const open: Work[] = [];
   const past: Work[] = [];
   for (const d of docs) {
@@ -70,6 +74,11 @@ export function works(sets: readonly HomeworkSet[], docs: readonly FudeDoc[], no
       part: p.total === 0 ? 0 : all ? 3 : 1, stage: p.total === 0 ? 'Add the questions' : all ? 'All answered' : `${p.answered} of ${p.total} answered` };
     if (live(s.due, s.updatedAt, now)) open.push(w);
     else past.push({ ...w, past: s.due ? `Was due ${day(s.due)}` : `Last opened ${day(s.updatedAt)}` });
+  }
+  const begun = new Set([...docs, ...sets].map((x) => x.cardId));
+  for (const c of cards) {
+    if (begun.has(c.id) || !live(c.due, now.toISOString(), now)) continue;
+    open.push({ id: c.id, card: c.id, title: shortTitle(c.title), full: c.title, touched: '', ...(c.due ? { due: c.due } : {}), part: 0, stage: 'Not started', heat: heat(c.due, now), words: '' });
   }
   const t = (w: Work) => (w.due ? dueDate(w.due).getTime() : Infinity);
   open.sort((a, b) => t(a) - t(b) || (a.touched < b.touched ? 1 : -1));

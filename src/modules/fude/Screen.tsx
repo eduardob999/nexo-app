@@ -18,6 +18,7 @@ import { STATUS_LABEL, tally } from './assignment';
 import { ComposeView } from './Compose';
 import { Versions } from './Versions';
 import { Shelf } from './Shelf';
+import type { Assignment } from './shelf';
 import { isCompose, withComposer } from './compose';
 import { clampStep, compileContext, firstOpenStep, headerFor, isFlow, jaBudgetOf, LAST_STEP, meJaRule, storedStep, SUBMIT_STEP } from './flow';
 import { AnswerStep, CompareBox, ContextStep, EditsBox, HeaderBox, JaRequirementBox, SourcesBox, NaturalizeStep, PromptStep, RequestStep, SkipTranslation, StepBar, StepHead, StepNav, SubmitStep, FeedbackStep, type FlowApi } from './Flow';
@@ -25,6 +26,9 @@ import { connectDrive, driveReady } from '../../drive';
 import { cleanProposal, orderedItems, progress, type ChatMsg, type ExportRec, type HomeworkItem, type HomeworkSet, type ItemKind, type Question } from './model';
 
 interface Props {
+  /** Homework and reports on the board; the ones not begun here are listed too, and a tap starts one. */
+  cards?: readonly Assignment[] | undefined;
+  onStart?: ((cardId: string) => void) | undefined;
   sets: HomeworkSet[];
   /** The set that is open, from the URL, or none for the list. */
   openId?: string | undefined;
@@ -645,7 +649,7 @@ function NewDoc({ onCreate }: { onCreate: (title: string, profile: string, due?:
   );
 }
 
-export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs = {}, onPhotos, onRead, onConfirm, onDiscard, onCheck, onContext, chat = [], onChat, exports = [], onExport, docs = [], onCreateDoc, onSaveDoc, onModeDoc, onFactsDoc, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, notes = [], onReviewDoc, onNoteStatus, onBase, onSelection, onClearSelection, onSendBackDraft, flowApi, now }: Props) {
+export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs = {}, onPhotos, onRead, onConfirm, onDiscard, onCheck, onContext, chat = [], onChat, exports = [], onExport, docs = [], onCreateDoc, onSaveDoc, onModeDoc, onFactsDoc, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, notes = [], onReviewDoc, onNoteStatus, onBase, onSelection, onClearSelection, onSendBackDraft, flowApi, now, cards, onStart }: Props) {
   const openDoc = openId ? docs.find((d) => d.id === openId && !d.deleted) : undefined;
   if (openDoc && flowApi?.compose && isCompose(withComposer(openDoc))) return <ComposeView key={openDoc.id} doc={withComposer(openDoc)} api={flowApi} capi={flowApi.compose} />;
   if (openDoc && onSaveDoc) return <DocView key={openDoc.id} doc={openDoc} notes={notes} onSave={onSaveDoc} onMode={onModeDoc} onFacts={onFactsDoc} onRequirements={onRequirements} onAssignmentCheck={onAssignmentCheck} onClearAssignmentCheck={onClearAssignmentCheck} onTranslate={onTranslate} onClearTranslate={onClearTranslate} onSaveTranslation={onSaveTranslation} onCheckTranslation={onCheckTranslation} onClearTranslationCheck={onClearTranslationCheck} onReview={onReviewDoc} onNote={onNoteStatus} onBase={onBase} onSelection={onSelection} onClearSelection={onClearSelection} onSendBack={onSendBackDraft} flowApi={flowApi} />;
@@ -694,5 +698,5 @@ export function Homework({ sets, openId, onCreate, onAddItem, onAnswer, thumbs =
       </main>
     );
   }
-  return <Shelf sets={sets} docs={docs} now={now} newSet={<NewSet onCreate={onCreate} />} newDoc={onCreateDoc ? <NewDoc onCreate={onCreateDoc} /> : undefined} />;
+  return <Shelf sets={sets} docs={docs} now={now} cards={cards} onStart={onStart} newSet={<NewSet onCreate={onCreate} />} newDoc={onCreateDoc ? <NewDoc onCreate={onCreateDoc} /> : undefined} />;
 }

@@ -19,8 +19,8 @@ const say = (p: Promise<void>): Promise<void> => { p.catch((e: unknown) => { con
 
 /** The Fude module: homework sets today, whole-text documents next. It watches and saves by itself. */
 export function FudeModule({ uid, openId, host }: ModuleProps) {
-  const [sets, setSets] = useState<HomeworkSet[]>([]);
-  const [docs, setDocs] = useState<FudeDoc[]>([]);
+  const [sets, setSets] = useState<HomeworkSet[] | null>(null);
+  const [docs, setDocs] = useState<FudeDoc[] | null>(null);
   useEffect(() => watchDocuments(uid, setDocs, (e) => console.warn('[fude docs]', e)), [uid]);
   const [chat, setChat] = useState<ChatMsg[]>([]);
   const openSet = openId?.startsWith('hw') ? openId : undefined;
@@ -45,7 +45,7 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
   const flowApi: FlowApi = {
     me, canCloseCard: !!host?.markCardDone,
     versions: { watch: (d, on) => watchVersions(uid, d.id, on), use: (d, v) => { say(restoreVersion(uid, d.id, v, new Date())); } },
-    pastFinals: docs.filter((d) => d.flow?.final?.english?.trim()).map((d) => ({ id: d.id, title: d.title, text: d.flow?.final?.english ?? '' })),
+    pastFinals: (docs ?? []).filter((d) => d.flow?.final?.english?.trim()).map((d) => ({ id: d.id, title: d.title, text: d.flow?.final?.english ?? '' })),
     save: (d, patch) => say(saveFlow(uid, d.id, patch)),
     rewrite: (d, patch) => { return say(saveRewrite(uid, d.id, patch)); },
     facts: (d, facts) => { say(saveDocFacts(uid, d.id, facts)); },
@@ -95,7 +95,8 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     <>
     {/* The queued count, here too because the Fude page (fude.html) has no Nexo shell; inside Nexo the shell's bar is the one shown. */}
     <PendingUploads />
-    <Homework flowApi={flowApi} sets={sets} openId={openId} thumbs={thumbs} docs={docs}
+    <Homework flowApi={flowApi} sets={sets ?? []} openId={openId} thumbs={thumbs} docs={docs ?? []}
+      cards={sets && docs ? host?.assignments : undefined} onStart={host?.startCard}
       onCreateDoc={(title, profile, due, mode) => { const d = newDoc(title, profile, new Date(), due, mode); say(createDocument(uid, d)); window.location.hash = `#/homework/${d.id}`; }}
       onSaveDoc={(d, text) => say(saveDocText(uid, d.id, text, new Date()))}
       onFactsDoc={(d, facts) => { say(saveDocFacts(uid, d.id, facts)); }}

@@ -25,6 +25,11 @@ describe("Fude's first screen", () => {
     expect(leftShort(open[2]!.heat!)).toBe('3 days left');
     expect(open[4]?.heat).toBeNull();
   });
+  it('lists a homework card that was never begun here, once', () => {
+    const cards = [{ id: 'c1', title: 'Homework 7: upload by Mon', due: '2026-12-28T10:00:00+09:00' }, { id: 'c2', title: 'Near report', due: '2026-12-28T12:00:00+09:00' }, { id: 'c3', title: 'Long gone', due: '2026-11-01T12:00:00+09:00' }];
+    const { open } = works([], [doc('near', { due: '2026-12-28T12:00:00+09:00', cardId: 'c2' })], NOW, cards);
+    expect(open.map((w) => [w.id, w.card, w.stage])).toEqual([['c1', 'c1', 'Not started'], ['near', undefined, 'Not started']]);
+  });
   it('says where each kind of document stands', () => {
     const c = { v: 3 as const, stage: 'dictate' as const, slots: [{ id: 'h', kind: 'heading' as const, text: 'A' }, { id: 'a', kind: 'para' as const, text: 'x' }, { id: 'b', kind: 'para' as const, text: 'y' }], keep: ['a'] };
     const at = (o: Partial<FudeDoc>) => { const w = works([], [doc('d', { due: '2026-12-28T12:00:00+09:00', ...o })], NOW).open[0]!; return [w.part, w.stage, w.words]; };
