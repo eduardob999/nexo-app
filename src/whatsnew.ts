@@ -22,7 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
-  { at: '2026-12-25T23:58', area: 'kaji', title: 'Remove what is done', text: 'Done recently and Chores each have a Remove button, for both of you, with Undo. A removed record no longer counts; a removed chore can be put back.', href: '#/kaji', top: true },
+  { at: '2026-12-25T23:58', area: 'kaji', title: 'Remove what is done', text: 'Done recently and Chores have a Remove button, for both of you, with Undo. A removed chore can also be put back.', href: '#/kaji', top: true },
   { at: '2026-12-25T23:55', area: 'android', title: 'A browser on the phone itself', text: 'Update Nexo controls, then open Browser. Pages load on the phone and scroll smoothly, and Nexo can help while it is open.', href: '#/web', top: true },
   { at: '2026-12-25T23:35', area: 'web', title: 'Sign-in puzzles are shown whole', text: 'A captcha in the Web tab fits the page, and its pieces follow your finger, also when you zoom in with two fingers.', href: '#/web', top: true },
   { at: '2026-12-25T18:42', area: 'nexo', title: 'The day bar counts tasks only', text: 'The green bar on Today fills with your tasks. An assignment counts only by the work sessions planned for today.', href: '#/' },

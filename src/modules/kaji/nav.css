@@ -42,3 +42,6 @@
 .kaji-sleep-row [role='cell']:first-child { font-size: 13px; white-space: nowrap; }
 .kaji-sleep-row [role='columnheader'] { display: flex; align-items: center; gap: 6px; }
 .kaji-chorebar .chip-btn { height: auto; min-height: 44px; }
+/* Two buttons beside a long name go to a second line on a narrow phone, and stay on the right there. */
+.kaji-item > .kaji-end { margin-left: auto; }
+.kaji-more-nav + .kaji-list { margin-top: 10px; }
