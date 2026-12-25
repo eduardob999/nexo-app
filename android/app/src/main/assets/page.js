@@ -1,7 +1,7 @@
 (a) => {
   // What Nexo can do on a page. WebActivity runs it with one step at a time; nothing of it stays listening on the page.
   // A field's value never leaves the page: only filled or empty. Same rules as relaunch/browser.py on the PC.
-  const SECRET = /passw|passcode|otp|cvc|cvv|card.?num|security.?code|one.?time|verification.?code|auth.?code|\bpin\b|contrase|clave|c[oó]digo de (verif|segur)|パスワード|暗証|認証コード|確認コード|ワンタイム|カード番号|セキュリティ.?コード/i;
+  const SECRET = /passw|\bpwd?\b|passcode|otp|cvc|cvv|card.?num|security.?code|one.?time|verification.?code|auth.?code|\bpin\b|contrase|clave|c[oó]digo de (verif|segur)|パスワード|暗証|認証コード|確認コード|ワンタイム|カード番号|セキュリティ.?コード/i;
   const SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,mat-list-item,[mat-list-item],[role=button],[role=link],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=option],[role=combobox],[contenteditable=""],[contenteditable=true],[onclick],label[for]';
   const NOT_TEXT = ['submit', 'image', 'button', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'hidden'];
   // signs that cannot be seen are taken out, so a name cannot be broken up to look like another
@@ -34,6 +34,7 @@
   const el = a.n ? (window[a.key] || [])[a.n - 1] : null;
   if (a.op === 'read') {
     const hand = (e) => getComputedStyle(e).cursor === 'pointer' && [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && !e.closest('a[href],button,[role=button]');
+    const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden'; };
     const refs = [], hide = [];
     let text = '';
     for (const d of docs) {
@@ -43,17 +44,18 @@
         const m = e.matches(SEL);
         if (m && e.value && about(e).secret) hide.push(e.value);
         if (refs.length >= 200 || !(m || hand(e))) continue;
-        const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-        if (r.width > 1 && r.height > 1 && s.visibility !== 'hidden') refs.push(e);
+        if (seen(e) && !(e.tagName === 'LABEL' && e.control && seen(e.control))) refs.push(e);
       }
       text += (text ? '\n' : '') + t;
     }
     // what he typed into a secret field and the page shows again
     const clean = (t) => { for (const v of hide) if (v.length > 2) for (const w of [v, encodeURIComponent(v), encodeURIComponent(v).replace(/%20/g, '+')]) t = t.split(w).join('[typed by him]'); return t; };
+    // a form that puts its fields into the address
+    const link = (u) => clean(u.replace(/([?&#])([^=&#]+)=([^&#]*)/g, (all, b, k, v) => v && SECRET.test(k.replace(/_/g, ' ')) ? b + k + '=[hidden]' : all));
     text = clean(text.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim());
     Object.defineProperty(window, a.key, { value: refs, configurable: true });
-    const controls = refs.map((e) => { const b = about(e); delete b.name; delete b.enter; delete b.host; b.text = clean(b.text); if (b.href) b.href = clean(b.href).slice(0, 160); return b; });
-    return { title: clean(document.title).slice(0, 300), url: clean(location.href).slice(0, 1000), text: text.slice(0, a.limit), total: text.length, controls, blind: [...new Set(blind)] };
+    const controls = refs.map((e) => { const b = about(e); delete b.name; delete b.enter; delete b.host; b.text = clean(b.text); if (b.href) b.href = link(b.href).slice(0, 160); return b; });
+    return { title: clean(document.title).slice(0, 300), url: link(location.href).slice(0, 1000), text: text.slice(0, a.limit), total: text.length, controls, blind: [...new Set(blind)] };
   }
   if (a.op === 'scroll') {
     const room = (e) => e.scrollHeight - e.clientHeight > 4 && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY));
@@ -63,7 +65,7 @@
     e.scrollBy({ top: a.dy, behavior: 'instant' });
     return { moved: Math.round(e.scrollTop - was), left: Math.round(e.scrollHeight - e.clientHeight - e.scrollTop) };
   }
-  if (a.op === 'landed') { const g = window[a.key + 'g']; if (g) g.off(); return { on: !!g && g.on, clicked: !!g && g.clicked }; }
+  if (a.op === 'landed') { const g = window[a.key + 'g']; if (g) g.off(); return { fresh: !g, on: !!g && g.on }; }
   if (!window[a.key]) return { changed: true };
   if (!el || !el.isConnected) return { gone: true };
   const now = about(el);
