@@ -1,8 +1,9 @@
+import { APK } from './phoneweb';
+
 /** The Android app (android/): the same Nexo, plus widgets, alarms and the phone's own notifications. */
 export const ANDROID_LATEST = 4;
-export const ANDROID_APK = 'https://github.com/eduardob999/nexo-app/releases/latest/download/nexo-controls.apk';
 /** Its settings screen on the phone. Without the app, the download opens. */
-export const ANDROID_SETUP = `intent://setup#Intent;scheme=nexo;package=io.github.eduardob999.nexo;S.browser_fallback_url=${encodeURIComponent(ANDROID_APK)};end`;
+export const ANDROID_SETUP = `intent://setup#Intent;scheme=nexo;package=io.github.eduardob999.nexo;S.browser_fallback_url=${encodeURIComponent(APK)};end`;
 const KEY = 'nexo-android-code';
 
 /** The app opens Nexo with `?app=<its version>`. Returns that version and the address without it. */

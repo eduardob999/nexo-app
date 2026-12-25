@@ -35,7 +35,9 @@ export interface KajiActions {
   logDone: (taskId: string, minutes: number, ratings: Ratings, opts?: { start?: number; /** When it was done, if not now. */ at?: number; planned?: boolean; custom?: string; with?: { taskId: string; minutes: number }[]; run?: { id: string; at: number; end: import('./sharedtimer').RunPatch } }) => Promise<void>;
   /** Fill in or change the ratings and the comment of something already logged (the person's own entry only). */
   rate: (eventId: string, ratings: Ratings) => Promise<void>;
+  /** Delete one of the person's own log records; `restoreLog` writes the same one again. */
   undo: (eventId: string) => Promise<void>;
+  restoreLog: (event: LogEvent) => Promise<void>;
   notToday: (item: PlannedItem) => Promise<void>;
   /** Move one planned chore to a new time (pinned there) and log it with the optional reason. */
   reschedule: (item: PlannedItem, start: number, reason: import('./model').Reason | null, note: string, toUid?: string) => Promise<void>;

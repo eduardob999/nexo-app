@@ -168,6 +168,8 @@ export function logEvent(hid: string, ev: Omit<LogEvent, 'id'>): Promise<string>
   return setDoc(doc(sub(hid, 'log'), id), clean({ ...ev, id })).then(() => id);
 }
 export const undoLog = (hid: string, id: string) => deleteDoc(doc(sub(hid, 'log'), id));
+/** Undo of that: the same record under the same id. */
+export const restoreLog = (hid: string, e: LogEvent) => setDoc(doc(sub(hid, 'log'), e.id), clean(e));
 /** The week worked out again, written only over the plan it was worked out from. False when that one changed meanwhile. */
 export function replan(hid: string, by: string, from: number | undefined, items: PlannedItem[]): Promise<boolean> {
   const ref = doc(sub(hid, 'plan'), 'current');

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { FindButton } from './find/FindButton';
 import { useInstall } from './install';
-import { ANDROID_APK, ANDROID_SETUP, useAndroidState } from './androidapp';
+import { ANDROID_SETUP, useAndroidState } from './androidapp';
+import { APK } from './phoneweb';
 import { sleepOptions, untilLabel } from './sleep';
 import { STUDY_PER_DAY, type Settings } from './settings';
 import { Secrets } from './Secrets';
@@ -61,8 +62,8 @@ export function Browse({ uid, usage, cards = [], memos = 0, settings, onSettings
         <>
           <h2 className="group-title">{android === 'get' ? 'Android app' : 'This phone'}</h2>
           <div className="panel settings">
-            {android === 'get' ? <div className="setting install"><span>Nexo as an app, with widgets, alarms and the side button</span><a className="copy-main" href={ANDROID_APK}>Get the app</a></div> : null}
-            {android === 'update' ? <div className="setting install"><span>A newer Nexo app is ready</span><a className="copy-main" href={ANDROID_APK}>Update</a></div> : null}
+            {android === 'get' ? <div className="setting install"><span>Nexo as an app, with widgets, alarms and the side button</span><a className="copy-main" href={APK}>Get the app</a></div> : null}
+            {android === 'update' ? <div className="setting install"><span>A newer Nexo app is ready</span><a className="copy-main" href={APK}>Update</a></div> : null}
             {android !== 'get' ? <div className="setting"><span>Widgets, alarms and side button</span><a className="chip-btn small" href={ANDROID_SETUP}>Phone settings</a></div> : null}
           </div>
         </>

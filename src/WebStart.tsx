@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { onAndroid, phoneBrowser } from './phoneweb';
 import { hostOf, type StartSite, type WebEvent } from './websession';
 
 /** What a new tab shows: his sites as buttons and where he was last. The list lives on the PC and arrives sealed. */
@@ -9,6 +10,7 @@ export function WebStart({ start, send }: { start: { pins: StartSite[]; recent: 
   return (
     <div className="web-home">
       <div className="web-home-in">
+        {onAndroid() ? <a className="web-tophone" href={phoneBrowser()}><strong>Phone browser</strong><small>Faster. Pages load in the Nexo Android app.</small></a> : null}
         <div className="web-row"><h2>Your sites</h2>
           {start.pins.length > 0 ? <button type="button" className="chip-btn small web-end" aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button> : null}</div>
         {start.pins.length === 0 ? <p className="mut">Open a page, then Tabs, then Add to start page.</p> : null}

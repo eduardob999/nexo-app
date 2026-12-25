@@ -5,6 +5,7 @@ import { t } from './i18n';
 import type { Lang } from './model';
 import { customTask } from './quicklog';
 import { clockLabel, dayKey } from './time';
+import { removeDone } from './remove';
 import type { KajiActions, KajiData } from './ui';
 import { memberColor, taskName } from './view';
 
@@ -40,7 +41,7 @@ export function HistoryScreen({ data, actions, lang }: { data: KajiData; actions
                   <span className="kaji-main"><b>{taskName(task, lang, e.taskId)}</b><small className="mut">{name} · {clockLabel(e.at)} · {what}{e.note ? ` · ${e.note.slice(0, 60)}` : ''}</small></span>
                   <span className="kaji-end">
                     <i className="kaji-dot" style={{ background: memberColor(data.members.findIndex((m) => m.uid === e.uid)) }} />
-                    {e.uid === data.me && e.kind === 'done' ? <ConfirmButton label="Remove" ariaLabel={`Remove ${taskName(task, lang, e.taskId)}`} onConfirm={() => void actions.undo(e.id)} /> : null}
+                    {e.uid === data.me && e.kind === 'done' ? <ConfirmButton label={t(lang, 'remove')} ariaLabel={`${t(lang, 'remove')} ${taskName(task, lang, e.taskId)}`} onConfirm={() => removeDone(actions, lang, e, taskName(task, lang, e.taskId))} /> : null}
                   </span>
                 </li>
               );

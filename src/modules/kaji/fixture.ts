@@ -53,7 +53,7 @@ export function kajiFixture(now = NOW): { data: KajiData; actions: KajiActions }
     ],
   };
   const noop = async () => {};
-  return { data, actions: { logDone: noop, rate: noop, undo: noop, notToday: noop, reschedule: noop, dismiss: noop, move: noop, askSwap: noop, answerSwap: noop, saveTask: noop, saveSettings: noop, saveSurvey: noop, setAway: noop, setPresence: noop, invite: noop, ask: noop, foodAdjust: noop, foodSave: noop, foodReserve: noop } };
+  return { data, actions: { logDone: noop, rate: noop, undo: noop, restoreLog: noop, notToday: noop, reschedule: noop, dismiss: noop, move: noop, askSwap: noop, answerSwap: noop, saveTask: noop, saveSettings: noop, saveSurvey: noop, setAway: noop, setPresence: noop, invite: noop, ask: noop, foodAdjust: noop, foodSave: noop, foodReserve: noop } };
 }
 export { MIN };
 

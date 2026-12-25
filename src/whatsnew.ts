@@ -22,7 +22,9 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
-  { at: '2026-12-25T23:58', area: 'android', title: 'Nexo is one Android app', text: 'Everything here plus widgets, alarms and the side button. Get it in Browse on the phone.', href: '#/browse', top: true },
+  { at: '2026-12-26T00:05', area: 'android', title: 'Nexo is one Android app', text: 'Everything here plus widgets, alarms and the side button. Get it in Browse on the phone.', href: '#/browse', top: true },
+  { at: '2026-12-25T23:58', area: 'kaji', title: 'Remove what is done', text: 'Done recently and Chores have a Remove button, for both of you, with Undo. A removed chore can also be put back.', href: '#/kaji', top: true },
+  { at: '2026-12-25T23:55', area: 'android', title: 'A browser on the phone itself', text: 'Update the Nexo app, then open Phone browser. Pages load on the phone, and Nexo can help while it is open.', href: '#/web', top: true },
   { at: '2026-12-25T23:35', area: 'web', title: 'Sign-in puzzles are shown whole', text: 'A captcha in the Web tab fits the page, and its pieces follow your finger, also when you zoom in with two fingers.', href: '#/web', top: true },
   { at: '2026-12-25T18:42', area: 'nexo', title: 'The day bar counts tasks only', text: 'The green bar on Today fills with your tasks. An assignment counts only by the work sessions planned for today.', href: '#/' },
   { at: '2026-12-25T05:53', area: 'nexo', title: 'Say when, the way you talk', text: 'New cards read “half past two”, “in 20 minutes” and “tomorrow evening at 8”, typed or spoken.', href: '#/', top: true },

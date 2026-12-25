@@ -68,3 +68,5 @@ textarea.web-field { padding: 8px 12px; resize: none; } .web-field::placeholder 
 .web-keep label { font-size: 14px; white-space: nowrap; } .web-keep .reply-input { flex: 1; min-width: 0; } .web-keep .web-row:last-child { justify-content: flex-end; }
 .web-steps { display: flex; align-items: center; gap: 10px; color: var(--muted); } .web-ask .web-steps { font-size: 13px; } .web-steps i { display: flex; gap: 4px; } .web-steps b { width: 18px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 25%, transparent); } .web-steps b[data-on] { background: var(--accent); }
 .web-ring { position: absolute; z-index: 1; border: 3px solid var(--accent); border-radius: 10px; pointer-events: none; box-shadow: 0 0 0 4px var(--accent-tint); }
+.web-phone { justify-self: start; display: inline-flex; align-items: center; box-sizing: border-box; color: var(--ink); text-decoration: none; }
+.web-tophone { display: grid; gap: 2px; padding: 12px 16px; border-radius: 18px; background: var(--accent-tint); color: var(--accent); text-decoration: none; font-size: 16px; } .web-tophone small { font-size: 13px; color: var(--ink); }
