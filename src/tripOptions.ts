@@ -71,7 +71,7 @@ export function firstRide(side: PlanSide | null | undefined, selected?: string):
 const pf = (p: string | null | undefined): string => (p ? (/^\d+$/.test(p) ? `platform ${p}` : p) : '');
 
 /** One line on the timeline. Platform appears only when the lookup supplied one. */
-export interface StepLine { label: string; time: string; text: string; sub: string; kind: TripStep['kind'] | 'arrive'; map?: string | undefined }
+export interface StepLine { label: string; time: string; text: string; sub: string; kind: TripStep['kind'] | 'arrive'; map?: string | undefined; path?: string | undefined }
 
 export function stepLines(h: Headline): StepLine[] {
   const out: StepLine[] = [];
@@ -81,7 +81,7 @@ export function stepLines(h: Headline): StepLine[] {
     if (s.kind === 'bike' || s.kind === 'walk') {
       const verb = s.kind === 'bike' ? 'Bike' : 'Walk';
       const route = [s.from ? `from ${s.from}` : '', s.to ? `to ${s.to}` : ''].filter(Boolean).join(' ');
-      out.push({ kind: s.kind, label: first ? 'Start' : verb, time: s.start ?? (first ? h.start : ''), text: s.txt ?? `${verb} ${route}`.trim(), sub: s.min && !(s.txt ?? '').includes(String(s.min)) ? `${s.min} min` : '', map: mapHref(s.map) });
+      out.push({ kind: s.kind, label: first ? 'Start' : verb, time: s.start ?? (first ? h.start : ''), text: s.txt ?? `${verb} ${route}`.trim(), sub: s.min && !(s.txt ?? '').includes(String(s.min)) ? `${s.min} min` : '', map: mapHref(s.map), path: s.path });
     } else if (s.kind === 'train') {
       const platform = pf(s.platform);
       const toward = s.toward ? `for ${s.toward}` : '';

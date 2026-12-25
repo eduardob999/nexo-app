@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Leg, Plan, PlanSide } from './types';
+import { WalkMapView } from './WalkMapView';
 import { chipLabel, durationMin, durationText, costOf, effective, fareText, firstRide, lineColor, mapHref, optionRows, routeColumns, stepLines, transfers, tripCost, type OptionRow } from './tripOptions';
 
 type Side = 'out' | 'back';
@@ -115,6 +116,7 @@ function Journey({ side, label, selected, onPick }: { side: PlanSide | null | un
               );
             })}
           </ol>
+          {lines.filter((l) => l.path).map((l) => <WalkMapView key={l.path} path={l.path!} href={l.map} />)}
           {mapHref(sel?.map) ? <p className="tkmap"><a href={mapHref(sel?.map)} target="_blank" rel="noopener noreferrer">Live times in Google Maps</a></p> : null}
         </div>
       ) : null}

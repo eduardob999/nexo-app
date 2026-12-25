@@ -205,6 +205,8 @@ export interface TripStep {
   txt?: string;
   /** This leg in Google Maps: the streets, the station exit. */
   map?: string;
+  /** The streets of a leg on foot, an encoded polyline from the station to the place. */
+  path?: string;
 }
 /** One whole journey from a timetable lookup (nexo/trains.py). `pick` marks the one the card plans around; `late` arrives after the deadline. */
 export interface TrainOption {
