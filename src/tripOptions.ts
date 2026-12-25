@@ -143,7 +143,7 @@ export function lineColor(line: string | undefined): string {
 /** The short name a chip carries: the line without its operator prefix where that leaves something ("宇治線", "本線特急"). */
 export function chipLabel(line: string | undefined): string {
   const l = `${line ?? ''}`.trim();
-  const short = l.replace(/^(京阪|ＪＲ|JR|近鉄|阪急)/, '');
+  const short = l.replace(/^(京阪|ＪＲ|JR|近鉄|阪急)/, '').replace(/ (bus|line)$/i, '');
   return short || l || 'Train';
 }
 

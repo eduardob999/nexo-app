@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fareText, legOver, mapHref, optionRows, routeColumns, tripCost } from './tripOptions';
+import { chipLabel, fareText, legOver, mapHref, optionRows, routeColumns, tripCost } from './tripOptions';
 
 const o = (leave: string, extra = {}) => ({ leave, arrive: '18:00', txt: 'the train', ...extra });
 
@@ -144,5 +144,11 @@ describe('the walk at the end counts', () => {
   it('leaves an arrival alone that already counts it, or has no walk', () => {
     expect(effective(side('10:35'))?.arrive).toBe('10:35');
     expect(effective(side('10:27', [train]))?.arrive).toBe('10:27');
+  });
+});
+
+describe('chipLabel', () => {
+  it('drops the operator and a closing "bus" or "line", which the column already says', () => {
+    expect(['京阪本線', 'Campus shuttle bus', 'Bus', 'Red Line', ''].map(chipLabel)).toEqual(['本線', 'Campus shuttle', 'Bus', 'Red', 'Train']);
   });
 });
