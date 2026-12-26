@@ -9,7 +9,7 @@ export interface OutboxInfo {
 }
 
 const WAIT_MS = 10 * 60_000;
-const NOUN: Record<string, string> = { reply: 'Your reply', add: 'A new card', draft: 'A draft change', tripselect: 'Your train choice', later: 'A new date', checklist: 'A tick', attach: 'A file' };
+const NOUN: Record<string, string> = { reply: 'Your reply', add: 'A new card', draft: 'A draft change', tripselect: 'Your train choice', tripdepart: 'Your late route', later: 'A new date', checklist: 'A tick', attach: 'A file' };
 
 /** The one line to show, or null. `seen` is the time of the newest failure he has already opened. */
 export function outboxLine(o: OutboxInfo | null | undefined, now: number, seen = ''): { text: string; card: string | null; failedAt?: string } | null {

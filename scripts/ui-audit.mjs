@@ -42,6 +42,10 @@ const VIEWPORTS = [
 /** name -> preview route. */
 const SCREENS = {
   today: '',
+  'now-late': 'now-late',
+  'now-latewait': 'now-latewait',
+  'now-lateroutes': 'now-lateroutes',
+  'now-latefail': 'now-latefail',
   thread: 'thread',
   'thread-multi': 'thread-multi',
   kaji: 'sky-1200-clear-1120-subtle',

@@ -8,6 +8,7 @@ import { stamp } from './stamp';
 import { calendarLabel, cardTags, holidayLine, onMap, placeLabel, placeUrl, priorityLabel, tagKey } from './cardmeta';
 import { Checklists } from './Checklists';
 import { Linkified } from './Linkified';
+import { Depart } from './Depart';
 import { TripTicket } from './TripTicket';
 import { TripWalk } from './TripWalk';
 import { cardContacts } from './contacts';
@@ -275,6 +276,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
           </div>
         ) : null;
       })()}
+      {card.plan ? <Depart card={card} now={now} /> : null}
       {card.plan ? <TripTicket plan={card.plan} due={card.due} id={card.id} cards={card.status === 'done' ? [] : board} {...(onTripSelect ? { onSelect: onTripSelect } : {})} /> : null}
       <div className="cl-wrap"><Checklists card={card} onBring={onBring} onItem={onItem} onAdd={onAddItem} onRemove={onRemoveItem} /></div>
       <TripWalk card={card} now={now} />

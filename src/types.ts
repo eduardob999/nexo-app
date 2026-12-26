@@ -223,7 +223,7 @@ export interface TrainOption {
   map?: string;
   steps?: TripStep[];
 }
-export interface PlanSide { leave?: string; arrive?: string; from?: string; to?: string; legs?: Leg[]; txt?: string; options?: TrainOption[]; /** The itinerary he chose; absent means the planned one. */ selected?: string }
+export interface PlanSide { leave?: string; arrive?: string; from?: string; to?: string; legs?: Leg[]; txt?: string; options?: TrainOption[]; /** The itinerary he chose; absent means the planned one. */ selected?: string; /** The hour he was due there, kept when he takes a late route. */ dueArrive?: string }
 /** A trip ticket: the way there, the way back, what to know. Times are HH:MM. */
 export interface Plan {
   from?: string;

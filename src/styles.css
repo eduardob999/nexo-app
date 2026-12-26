@@ -481,6 +481,18 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .rg-steps .tkstep .tksl { padding-left: 10px; }
 .rg-steps .tkstep.train .tksl { color: color-mix(in srgb, var(--lc, var(--accent)) 45%, var(--ink)); }
 
+/* Depart, on a trip he is late for. */
+.depart { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--edge); color: var(--ink); min-width: 0; }
+.depart { margin: 10px 8px 0; } .trip-alarm .depart { margin: 0; }
+.dp-ask { margin: 0; font-size: 16px; font-weight: 600; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; } .dp-ask .mut { font-weight: 400; font-size: 14px; }
+.depart .ta-actions .dp-go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.dp-wait { margin: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; } .dp-note { margin: 0; font-size: 15px; }
+.dp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dp-route { border: 1px solid var(--edge); border-radius: 12px; min-width: 0; } .dp-route.open { border-color: var(--accent); } .dp-route.gone .dp-head { opacity: .75; }
+.dp-head { all: unset; box-sizing: border-box; width: 100%; display: grid; gap: 5px; padding: 10px; min-height: 44px; cursor: pointer; } .dp-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.dp-head .rg-top b { font-size: 17px; } .dp-head .rg-sub { font-size: 13px; } .dp-late { font-size: 14px; font-weight: 600; color: var(--urgent); } .dp-late.ok { color: color-mix(in srgb, #188038 60%, var(--ink)); }
+.dp-body { display: grid; gap: 10px; padding: 10px; border-top: 1px dashed var(--edge); }
+
 /* The trip happening today, first thing on Today, drawn as an alarm (nmxnv0db5ok0). */
 .trip-alarm { margin: 10px 8px 0; padding: 14px 14px 12px; border-radius: 18px; background: var(--tg-trip-t); border: 2px solid var(--tg-trip); display: grid; gap: 8px; }
 .ta-kick { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--tg-trip); }

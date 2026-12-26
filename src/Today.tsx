@@ -3,6 +3,7 @@ import { RowReply, RowSaid } from './RowReply';
 import { waitOf, waitSummary } from './callfor';
 import { CardsComing, notRead } from './CardsComing';
 import { DISCARD_REASONS, tickItem } from './cards.ts';
+import { Depart, type DepartStore } from './Depart';
 import { auth } from './firebase';
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { cardTags, holidayLine, onMap, placeLabel, placeUrl, ringClass, tagKey } from './cardmeta';
@@ -63,6 +64,8 @@ interface Props {
   onBring?: ((card: Card, index: number, got: boolean) => void) | undefined;
   /** Tick one line of a card's checklist from the Clipboard. Saved as the open card saves it when not given; the preview gives its own. */
   onItem?: ((card: Card, itemId: string, done: boolean) => void) | undefined;
+  /** Where the Depart button asks and is answered. The preview gives its own. */
+  depart?: DepartStore | undefined;
   onWake?: () => void;
   /** His cards finished today, for the count at the top. */
   watchDone?: ((on: (cards: Card[]) => void) => () => void) | undefined;
@@ -185,7 +188,7 @@ function tripMap(card: Card): string | null {
  * top as if it was an alarm." It is the Now panel itself while it is the thing of the moment, and sits right under it for
  * the rest of the day. What to pack can be ticked here; the routes and what to know are one tap down.
  */
-function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring, children }: { card: Card; cards: Card[]; now: Date; lead: boolean; onDone: Props['onDone']; onReady?: Props['onReady']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring']; children?: ReactNode }) {
+function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring, depart, children }: { card: Card; cards: Card[]; now: Date; lead: boolean; onDone: Props['onDone']; onReady?: Props['onReady']; onSelect?: Props['onTripSelect']; onBring?: Props['onBring']; depart?: DepartStore | undefined; children?: ReactNode }) {
   const items = bringList(card);
   const fold = useFold('trip');
   const { phase, text } = tripPhase(card, now);
@@ -233,6 +236,7 @@ function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring,
         </p>
       ) : null}
       {ride && !gone ? <p className="ta-stop">Be at the stop by <b className="num">{ride.by}</b>{ride.stop ? <span className="mut">{ride.stop}</span> : null}</p> : null}
+      <Depart card={card} now={now} store={depart} />
       {full ? actions : null}
       {children}
       {lead ? bring : null}
@@ -353,7 +357,7 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
   return cards.find((c) => c.type === 'HOLIDAY' && (c.due ?? '').slice(0, 10) === k);
 }
 
-export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, onBring, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone }: Props) {
+export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, onBring, depart, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone }: Props) {
   const you = lane === 'you';
   const unread = notRead(cards, fromCache);
   // A trip's panel stays up through the trip even after he replies on it and it becomes Nexo's move (nmxvituy9jtc).
@@ -440,7 +444,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
       {/* The thing of the moment goes under the date and title, not above them. His words on nmxt2hi0hier: "they appear all
           the way up even above the date and the heading; that shouldn't happen." */}
       {nowIs && leadTrip ? (
-        <TripAlarm card={leadTrip} cards={cards} now={now} lead onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring}>
+        <TripAlarm card={leadTrip} cards={cards} now={now} lead onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring} depart={depart}>
           <Clipboard bare cards={[{ ...leadTrip, bring: [] }]} now={now} watchPics={watchPics} onItem={onItem} onBring={onBring} />
           <AfterLine pick={nowIs} />
         </TripAlarm>
@@ -456,7 +460,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
           <AfterLine pick={nowIs} />
         </section>
       ) : null}
-      {trip && !leadTrip ? <TripAlarm card={trip} cards={cards} now={now} lead={false} onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring} /> : null}
+      {trip && !leadTrip ? <TripAlarm card={trip} cards={cards} now={now} lead={false} onDone={onDone} onReady={onReady} onSelect={onTripSelect} onBring={onBring} depart={depart} /> : null}
       {alarms.length > 0 ? (
         <section className="panel alarm-panel" aria-label="Alarm">
           <h2 className="band-title band-alarm">{BAND_LABEL.alarm} <span>{alarms.length}</span></h2>

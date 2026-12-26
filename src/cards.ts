@@ -6,6 +6,7 @@ import { checklistLines } from './checklistlines';
 import type { NewCard } from './addmodel';
 import type { Ask, AskMode } from './asklogic';
 import type { DraftAttachment, Alloc, Market, Receipt, Card, CardCall, CardFile, Draft, Entry, NexoStatus, Memo, Relay, Resource, TodayInfo } from './types';
+import { withLate, type DepartDoc, type LateRoute } from './departure';
 import { todayYmd } from './urgency';
 import { onlyDone } from './shelf';
 import type { RestRec } from './restmodel';
@@ -662,6 +663,29 @@ export function selectTrip(uid: string, card: Card, side: 'out' | 'back', id: st
   const batch = writeBatch(db);
   batch.update(doc(db, ...root(uid), 'cards', card.id), { [`plan.${side}.selected`]: id === null ? deleteField() : id });
   intent(batch, uid, { type: 'tripselect', cardId: card.id, side, id });
+  return batch.commit();
+}
+
+const departRef = (uid: string, cardId: string) => doc(db, ...root(uid), 'departs', cardId);
+
+/** Ask the PC for routes from this minute (PM relaunch/depart.py). It does not wait in the outbox, which stands still while Nexo is writing. */
+export function askDepart(uid: string, cardId: string): Promise<void> {
+  return setDoc(departRef(uid, cardId), { status: 'asked', at: new Date().toISOString() });
+}
+
+export function watchDepart(uid: string, cardId: string, on: (d: DepartDoc | null) => void): () => void {
+  return onSnapshot(departRef(uid, cardId), (s) => on(s.exists() ? (s.data() as DepartDoc) : null), () => on(null));
+}
+
+/** Take a late route: it joins the ones on the card and becomes the chosen one. The planned one stays in the list, and the way back is left as it is. */
+export function takeDepart(uid: string, card: Card, route: LateRoute, due: string | null | undefined): Promise<void> {
+  const { lateMin: _, ...option } = route;
+  const out = card.plan?.out, batch = writeBatch(db);
+  batch.update(doc(db, ...root(uid), 'cards', card.id), {
+    'plan.out.options': withLate(out, option), 'plan.out.selected': option.id, ...(due && !out?.dueArrive ? { 'plan.out.dueArrive': due } : {}),
+  });
+  batch.delete(departRef(uid, card.id));
+  intent(batch, uid, { type: 'tripdepart', cardId: card.id, option, due: due ?? null });
   return batch.commit();
 }
 

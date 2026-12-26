@@ -26,7 +26,7 @@ function Cell({ label, time, sub }: { label: string; time?: string | undefined; 
 const platformText = (p: string | null | undefined): string => (p ? (/^\d+$/.test(p) ? `platform ${p}` : p) : '');
 
 /** The lines of one itinerary as Google-Maps-style chips: a walk or bike glyph, then each train in its line colour, joined by chevrons. */
-function Chips({ o }: { o: OptionRow }) {
+export function Chips({ o }: { o: OptionRow }) {
   const steps = (o.steps ?? []).filter((s) => s.kind !== 'change');
   if (steps.length === 0) return <span className="rg-chips"><span className="rg-txt">{o.txt}</span></span>;
   return (

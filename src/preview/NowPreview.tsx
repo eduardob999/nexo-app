@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { TodayInfo } from '../strip';
 import { TabBar } from '../TabBar';
 import { Today } from '../Today';
+import type { DepartStore } from '../Depart';
+import { withLate, type DepartDoc, type LateRoute } from '../departure';
 import type { Card, Relay } from '../types';
 
 /** Today at one moment each: `now-trip`, `now-going`, `now-event`, `now-assign`, `now-alarm`, `now-overdue`, `now-calm`, `now-todo`, `now-empty`. All invented. */
@@ -33,6 +35,10 @@ const news = c('i', 'Lab cleaning day', { type: 'INFO', due: '2026-11-05' });
 const STATES: Record<string, [string, Card[]]> = {
   trip: ['12:45', [trip, lecture, report, later, shop, any, ahead]],
   going: ['13:30', [trip, lecture, report, shop]],
+  late: ['13:17', [trip, lecture, report, shop]],
+  latewait: ['13:17', [trip, lecture, report, shop]],
+  lateroutes: ['13:17', [trip, lecture, report, shop]],
+  latefail: ['13:17', [trip, lecture, report, shop]],
   event: ['13:48', [lecture, report, later, group, shop, any]],
   assign: ['12:30', [report, later, mail, group, shop, any, ahead, trip].filter((x) => x !== trip)],
   tripday: ['09:00', [trip, lecture, report, shop]],
@@ -42,6 +48,26 @@ const STATES: Record<string, [string, Card[]]> = {
   todo: ['20:30', [any, later, ahead]],
   empty: ['10:00', [ahead]],
   nothing: ['10:00', []],
+};
+
+/** `now-late`: past the leaving time. `now-latewait`, `now-lateroutes`, `now-latefail`: the same after a tap, as the PC answers. */
+const leg = (kind: 'walk' | 'train', from: string, to: string, a: string, b: string, line = '') => (kind === 'walk'
+  ? { kind, from, to, start: a, end: b, min: Number(b.slice(3)) - Number(a.slice(3)) + (Number(b.slice(0, 2)) - Number(a.slice(0, 2))) * 60 }
+  : { kind, from, to, board: a, alight: b, line });
+const MAP = 'https://www.google.com/maps/dir/?api=1&destination=Hall';
+const LATE: LateRoute[] = [
+  { id: 'd1', start: '13:18', leave: '13:18', arrive: '14:15', lateMin: 23, txt: '', fare: 710, pay: 470, map: MAP, steps: [leg('walk', 'Lab', 'Hillside', '13:18', '13:26'), leg('train', 'Hillside', 'Bridge', '13:26', '13:38', '京阪宇治線'), leg('train', 'Bridge', 'North', '13:44', '14:03', '京都市営烏丸線'), leg('walk', 'North', 'North campus', '14:03', '14:15')] },
+  { id: 'd2', start: '13:18', leave: '13:18', arrive: '14:19', lateMin: 27, txt: '', fare: 590, pay: 230, map: MAP, steps: [leg('walk', 'Lab', 'Hillside', '13:18', '13:26'), leg('train', 'Hillside', 'Third Avenue', '13:26', '13:51', '京阪本線特急'), leg('train', 'Third Avenue', 'Campus gate', '13:56', '14:17', '京都市営バス 37号系統'), leg('walk', 'Campus gate', 'North campus', '14:17', '14:19')] },
+  { id: 'd3', start: '13:30', leave: '13:30', arrive: '14:36', lateMin: 44, txt: '', fare: 360, pay: 0, map: MAP, steps: [leg('walk', 'Lab', 'Hillside', '13:30', '13:38'), leg('train', 'Hillside', 'Third Avenue', '13:38', '14:01', '京阪本線特急'), leg('walk', 'Third Avenue', 'North campus', '14:01', '14:36')] },
+];
+const depart = (which: string, take: (c: Card, o: LateRoute) => void): DepartStore => {
+  let put: (d: DepartDoc | null) => void = () => {};
+  const d = (over: Partial<DepartDoc>): DepartDoc => ({ status: 'looking', at: new Date().toISOString(), from: '13:17', due: '13:52', ...over });
+  return {
+    watch: (_, set) => { put = set; set(which === 'latewait' ? d({}) : which === 'lateroutes' ? d({ status: 'ready', options: LATE }) : which === 'latefail' ? d({ status: 'asked', at: new Date(Date.now() - 20_000).toISOString() }) : null); return () => {}; },
+    ask: () => { put(d({})); setTimeout(() => put(d({ options: LATE.slice(0, 1) })), 900); setTimeout(() => put(d({ status: 'ready', options: LATE })), 2000); },
+    take: (c, o) => { put(null); take(c, o); },
+  };
 };
 
 const pop = (from: number, to: number) => Array.from({ length: 24 }, (_, h) => (h >= from && h < to ? 70 : 10));
@@ -60,9 +86,10 @@ export function NowPreview({ which }: { which: string }) {
   const [cards, setCards] = useState(start);
   const [done, setDone] = useState<Card[]>(['a', 'b', 'd'].map((id) => c(id, id, { status: 'done', doneAt: on('08:30') })));
   const patch = (id: string, f: (x: Card) => Card) => setCards((l) => l.map((x) => (x.id === id ? f(x) : x)));
+  const [store] = useState(() => depart(which, (x, o) => patch(x.id, (y) => ({ ...y, plan: { ...y.plan, out: { ...y.plan?.out, options: withLate(y.plan?.out, o), selected: o.id as string, dueArrive: '13:52' } } }))));
   return (
     <>
-      <Today key={done.length} cards={cards} now={new Date(on(hm))} fromCache={false} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onQuickReply={() => {}} onJoin={() => {}} onFude={() => {}} onCallNexo={() => {}}
+      <Today depart={store} key={done.length} cards={cards} now={new Date(on(hm))} fromCache={false} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onQuickReply={() => {}} onJoin={() => {}} onFude={() => {}} onCallNexo={() => {}}
         info={which === 'nothing' ? null : info(which !== 'empty')} relays={which === 'assign' ? [relay] : []} waiting={which === 'event' ? 3 : 0}
         watchDone={(put) => { put(which === 'nothing' ? [] : done); return () => {}; }}
         onDone={(x) => { setCards((l) => l.filter((y) => y.id !== x.id)); setDone((l) => [...l, { ...x, status: 'done', doneAt: on(hm) }]); }}
