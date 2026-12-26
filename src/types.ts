@@ -200,7 +200,7 @@ export interface TripStep {
   kind: 'bike' | 'walk' | 'train' | 'change';
   from?: string; to?: string; at?: string;
   start?: string; end?: string; min?: number;
-  board?: string; alight?: string; line?: string; toward?: string; platform?: string | null;
+  board?: string; alight?: string; line?: string; toward?: string; platform?: string | null; note?: string | null;
   wait_min?: number; from_platform?: string | null; to_platform?: string | null;
   txt?: string;
   /** This leg in Google Maps: the streets, the station exit. */

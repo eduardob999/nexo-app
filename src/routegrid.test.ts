@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationMin, operatorOf, optionRows, routeColumns, routeKey, transfers } from './tripOptions';
+import { chipLabel, durationMin, operatorOf, optionRows, routeColumns, routeKey, stepLines, transfers } from './tripOptions';
 import { bringList, currentTrip } from './trips';
 import type { Card, TrainOption } from './types';
 
@@ -11,6 +11,16 @@ describe('route grid (nmxnv0db5ok0)', () => {
     expect(operatorOf('京阪本線特急')).toBe('Keihan');
     expect(operatorOf('ＪＲ奈良線')).toBe('JR');
     expect(operatorOf('近鉄京都線急行')).toBe('Kintetsu');
+  });
+  it('tells a city bus from the subway and from the pass company (n-trip-buses)', () => {
+    expect(['京都市営バス 37号系統', '京阪バス 6号系統', '京都市営烏丸線', 'Campus shuttle bus'].map(operatorOf)).toEqual(['Bus', 'Bus', 'Subway', 'Bus']);
+    expect(['京都市営バス 37号系統', '京都市営烏丸線'].map(chipLabel)).toEqual(['Bus 37', '烏丸線']);
+    const o: TrainOption = { start: '15:58', leave: '15:58', arrive: '17:24', steps: [
+      { kind: 'train', line: '京都市営バス 37号系統', board: '16:47', alight: '17:20', from: '三条京阪前', to: '東高縄町', toward: '西賀茂車庫', note: 'via 北大路バスターミナル' },
+      { kind: 'walk', from: '東高縄町', to: 'Hall', start: '17:22', end: '17:24', min: 2, txt: 'Walk to Hall' }] };
+    const l = stepLines({ option: o, startLabel: 'Start', start: '15:58', arrive: '17:24', steps: o.steps ?? [] });
+    expect([l[0]?.time, l[0]?.text, l[0]?.sub]).toEqual(['16:47', 'Bus 37 (京都市営バス) for 西賀茂車庫', 'at 三条京阪前 · arrives 17:20 at 東高縄町 · via 北大路バスターミナル']);
+    expect(l.map((x) => x.label)).toEqual(['Board', 'Get off', 'Walk', 'Arrive']);
   });
   it('files itineraries into one column per operator family, each by start time', () => {
     const rows = optionRows([opt('k2', '16:00', '16:28', ['京阪宇治線', '京阪本線特急'], true), opt('j1', '15:55', '16:36', ['ＪＲ奈良線', '近鉄京都線']), opt('k1', '15:48', '16:16', ['京阪宇治線', '京阪本線特急'])]);

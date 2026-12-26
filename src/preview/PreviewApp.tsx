@@ -458,10 +458,20 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       { kind: 'walk', from: '桃山', to: '桃山御陵前', min: 6, txt: 'Walk to 桃山御陵前' },
       { kind: 'train', board: '16:31', alight: arrive, from: '桃山御陵前', to: '丹波橋', line: '近鉄京都線急行', toward: '京都', platform: '2番線' },
     ] as TripStep[] });
+    // A place far from the station: the city bus or the subway for the last stretch, and the walk it replaces (n-trip-buses).
+    const far = (id: string, start: string, board: string, change: string, at: string, arrive: string, last: TripStep[], x: Partial<TrainOption> = {}): TrainOption => ({ id, start, leave: start, arrive, txt: '', steps: [
+      ...(keihan(id, start, board, change, at).steps ?? []).map((s, i) => (i === 3 ? { ...s, to: '三条(京都府)' } : s)), ...last], ...x });
+    const bus = far('b1', '16:00', '16:10', '16:26', '16:40', '17:24', [{ kind: 'walk', from: '三条(京都府)', to: '三条京阪前', start: '16:42', end: '16:45', min: 3, txt: 'Walk' },
+      { kind: 'train', board: '16:47', alight: '17:20', from: '三条京阪前', to: '東高縄町', line: '京都市営バス 37号系統', toward: '西賀茂車庫', note: 'via 北大路バスターミナル・上賀茂御薗橋' },
+      { kind: 'walk', from: '東高縄町', to: 'The hall', start: '17:22', end: '17:24', min: 2, txt: 'Walk to The hall' }], { pick: true, fare: 590, pay: 230 });
+    const sub = far('b2', '16:00', '16:10', '16:26', '16:40', '17:19', [{ kind: 'walk', from: '三条(京都府)', to: '三条京阪', start: '16:42', end: '16:44', min: 2, txt: 'Walk' },
+      { kind: 'train', board: '16:47', alight: '16:51', from: '三条京阪', to: '烏丸御池', line: '京都市営東西線', toward: '太秦天神川' }, { kind: 'change', at: '烏丸御池', wait_min: 5 },
+      { kind: 'train', board: '16:56', alight: '17:03', from: '烏丸御池', to: '北大路', line: '京都市営烏丸線', toward: '国際会館' },
+      { kind: 'walk', from: '北大路', to: 'The hall', start: '17:07', end: '17:19', min: 12, txt: 'Walk to The hall' }], { fare: 620, pay: 260 });
     const trip: Card = { id: 'tt', status: 'open', for: 'you', type: 'TRIP', trip: true, title: 'Leave 16:00 for the housing office, Tue 3 Nov', due: '2026-11-03T16:00:00+09:00', place: 'Housing office, 丹波橋',
       bring: [{ t: 'Residence card' }, { t: '認印', got: true }, 'Bank book' as never],
       last: { by: 'nexo', ts: '', text: 'Office phone 075-611-2345, mail desk@example.jp, map https://example.org/office' },
-      plan: { from: 'Home', to: 'Housing office', why: 'Visit at 17:00', out: { leave: '16:00', arrive: '16:28', ...(which === 'today-trip-jr' ? { selected: 'j1' } : {}), options: [keihan('k1', '15:48', '15:58', '16:14', '16:16'), keihan('k2', '16:00', '16:10', '16:26', '16:28', true), keihan('k3', '16:12', '16:22', '16:38', '16:40'), jr('j1', '15:55', '16:07', '16:36'), jr('j2', '16:10', '16:22', '16:51')] }, back: null, know: ['The office closes at 18:00.'] } };
+      plan: { from: 'Home', to: 'Housing office', why: 'Visit at 17:00', out: { leave: '16:00', arrive: '16:28', ...(which === 'today-trip-jr' ? { selected: 'j1' } : {}), options: which === 'today-trip-bus' ? [bus, sub] : [keihan('k1', '15:48', '15:58', '16:14', '16:16'), keihan('k2', '16:00', '16:10', '16:26', '16:28', true), keihan('k3', '16:12', '16:22', '16:38', '16:40'), jr('j1', '15:55', '16:07', '16:36'), jr('j2', '16:10', '16:22', '16:51')] }, back: null, know: ['The office closes at 18:00.'] } };
     const other: Card = { id: 'o1', status: 'open', for: 'you', title: 'Reply to the lab about the seminar slot', due: '2026-11-03T18:00:00+09:00', last: { by: 'nexo', ts: '', text: 'Their address is lab-office@example.jp; phone 0774-38-3000.' } };
     return (<><Today cards={[trip, other]} now={now} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} onTripSelect={() => {}} onBring={() => {}} /><TabBar current="today" draftCount={0} /></>);
   }

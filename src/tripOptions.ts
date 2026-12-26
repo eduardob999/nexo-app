@@ -96,7 +96,8 @@ export function stepLines(h: Headline): StepLine[] {
     } else if (s.kind === 'train') {
       const platform = pf(s.platform);
       const toward = s.toward ? `for ${s.toward}` : '';
-      out.push({ kind: 'train', label: 'Board', time: s.board ?? '', text: [s.line, toward].filter(Boolean).join(' '), sub: [s.from ? `at ${s.from}` : '', platform, s.alight ? `arrives ${s.alight}${s.to ? ` at ${s.to}` : ''}` : ''].filter(Boolean).join(' · ') });
+      const bus = busNumber(s.line), via = bus ? /via \S+/.exec(s.note ?? '')?.[0] ?? '' : '';
+      out.push({ kind: 'train', label: 'Board', time: s.board ?? '', text: [bus ? `Bus ${bus} (${s.line?.split(' ')[0]})` : s.line, toward].filter(Boolean).join(' '), sub: [s.from ? `at ${s.from}` : '', platform, s.alight ? `arrives ${s.alight}${s.to ? ` at ${s.to}` : ''}` : '', via].filter(Boolean).join(' · ') });
     } else {
       const plat = s.from_platform || s.to_platform ? `${pf(s.from_platform) || '?'} to ${pf(s.to_platform) || '?'}` : '';
       out.push({ kind: 'change', label: 'Change', time: '', text: `Change at ${s.at ?? s.from ?? ''}`.trim(), sub: [s.wait_min !== undefined ? `${s.wait_min} min` : '', plat].filter(Boolean).join(' · ') });
@@ -117,6 +118,7 @@ export function stepLines(h: Headline): StepLine[] {
  */
 export function operatorOf(line: string | undefined): string {
   const l = `${line ?? ''}`;
+  if (/バス|\bbus\b/i.test(l)) return 'Bus';      // before the companies: 京都市営バス is not the subway, 京阪バス is not on the Keihan pass
   if (/京阪|keihan/i.test(l)) return 'Keihan';
   if (/ＪＲ|JR|ジェイアール/i.test(l)) return 'JR';
   if (/近鉄|kintetsu/i.test(l)) return 'Kintetsu';
@@ -124,7 +126,6 @@ export function operatorOf(line: string | undefined): string {
   if (/地下鉄|市営|subway|烏丸線|東西線/i.test(l)) return 'Subway';
   if (/叡電|叡山/i.test(l)) return 'Eiden';
   if (/嵐電|京福/i.test(l)) return 'Randen';
-  if (/バス|bus/i.test(l)) return 'Bus';
   return l.split(/[\s(（]/)[0] || 'Train';
 }
 
@@ -140,10 +141,15 @@ export function lineColor(line: string | undefined): string {
   return ({ Keihan: '#1d4f91', JR: '#0b72b9', Kintetsu: '#c8102e', Hankyu: '#6d1f2b', Subway: '#0f8a4b', Eiden: '#b5651d', Randen: '#7a3e9d', Bus: '#b45309' } as Record<string, string>)[op] ?? '#475569';
 }
 
+/** The number on the front of a city bus: "京都市営バス 37号系統" gives "37". */
+const busNumber = (line: string | undefined): string | undefined => /バス.*?(\d+)号/.exec(`${line ?? ''}`)?.[1];
+
 /** The short name a chip carries: the line without its operator prefix where that leaves something ("宇治線", "本線特急"). */
 export function chipLabel(line: string | undefined): string {
   const l = `${line ?? ''}`.trim();
-  const short = l.replace(/^(京阪|ＪＲ|JR|近鉄|阪急)/, '').replace(/ (bus|line)$/i, '');
+  const bus = busNumber(l);
+  if (bus) return `Bus ${bus}`;
+  const short = l.replace(/^(京都市営(?!バス)|京阪|ＪＲ|JR|近鉄|阪急)/, '').replace(/ (bus|line)$/i, '');
   return short || l || 'Train';
 }
 

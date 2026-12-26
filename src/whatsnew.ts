@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-26T16:20', area: 'nexo', title: 'City buses on trip cards', text: 'Where the walk from the station is long, a trip shows the bus and the subway, with stop, number, times and fare.', href: '#/' },
   { at: '2026-12-26T00:05', area: 'android', title: 'Nexo is one Android app', text: 'Everything here plus widgets, alarms and the side button. Get it in Browse on the phone.', href: '#/browse', top: true },
   { at: '2026-12-25T23:58', area: 'kaji', title: 'Remove what is done', text: 'Done recently and Chores have a Remove button, for both of you, with Undo. A removed chore can also be put back.', href: '#/kaji', top: true },
   { at: '2026-12-25T23:55', area: 'android', title: 'A browser on the phone itself', text: 'Update the Nexo app, then open Phone browser. Pages load on the phone, and Nexo can help while it is open.', href: '#/web', top: true },
