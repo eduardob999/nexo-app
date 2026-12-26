@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" class="eco">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Get Nexo for Android</title>
+    <meta name="description" content="Download Nexo for Android and install it in five steps." />
+    <meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1114" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  </head>
+  <body>
+    <!-- Plain HTML, so it reads and downloads even before anyone has signed in. {{version}} and {{apk}} are filled in by vite.config.ts. -->
+    <main class="screen get-app">
+      <header class="get-head">
+        <img src="/icons/icon-192.png" width="72" height="72" alt="" />
+        <div>
+          <h1>Nexo</h1>
+          <p>For Android</p>
+        </div>
+      </header>
+      <p class="get-what">Your cards, trips and home in one app, with widgets, alarms that ring on silent and the phone's side button.</p>
+      <a class="copy-main get-button" href="{{apk}}">Download Nexo</a>
+      <p class="get-meta">Version {{version}} · about 4 MB · Android 12 or newer</p>
+
+      <section class="panel get-panel" aria-labelledby="get-how">
+        <h2 id="get-how">How to install or update</h2>
+        <ol>
+          <li><b>Download</b><span>Tap Download Nexo above. If the browser asks, choose to keep the file.</span></li>
+          <li><b>Open the file</b><span>Tap the finished download, <span class="get-file">nexo-controls.apk</span>, in the notification or in Downloads.</span></li>
+          <li><b>Allow this browser, if asked</b><span>Android asks once. Tap Settings, turn on installs from this browser, then go back.</span></li>
+          <li><b>Tap Install or Update</b><span>An update goes over the version you have. Do not remove the old one first.</span></li>
+          <li><b>Open Nexo and sign in</b><span>Use the same Google account as on the web.</span></li>
+        </ol>
+      </section>
+
+      <section class="panel get-panel" aria-labelledby="get-why">
+        <h2 id="get-why">Why Android shows a warning</h2>
+        <p>The app comes from Nexo's own releases on GitHub, not from Google Play, and Android warns about any app from outside a store. An update installs only if it is signed with the same key as the version you have.</p>
+        <p><a href="https://github.com/eduardob999/nexo-app/releases">All versions on GitHub</a></p>
+      </section>
+
+      <p class="get-foot">On a computer or an iPhone? <a href="./">Use Nexo on the web</a></p>
+    </main>
+    <script type="module" src="/src/installpage.ts"></script>
+  </body>
+</html>

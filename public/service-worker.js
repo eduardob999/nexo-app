@@ -29,16 +29,16 @@ function scoped(path) {
 const INDEX_URL = scoped('index.html');
 
 /**
- * Two pages share this worker: Nexo (index.html) and Fude on its own (fude.html). Each navigation is stored and
+ * Three pages share this worker: Nexo (index.html), Fude on its own (fude.html) and the Android install page (install.html). Each navigation is stored and
  * answered offline under its own page. Before, every navigation was stored as index.html, so after opening Fude once
  * Nexo opened offline as Fude.
  */
-const FUDE_URL = scoped('fude.html');
+const OTHER_PAGES = [scoped('fude.html'), scoped('install.html')];
 function pageKey(request) {
   const url = new URL(request.url);
   url.search = '';
   url.hash = '';
-  return url.toString() === FUDE_URL ? FUDE_URL : INDEX_URL;
+  return OTHER_PAGES.includes(url.toString()) ? url.toString() : INDEX_URL;
 }
 
 /**

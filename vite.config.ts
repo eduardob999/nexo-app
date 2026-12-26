@@ -3,6 +3,8 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { ANDROID_LATEST } from './src/androidapp';
+import { APK } from './src/phoneweb';
 
 /**
  * GitHub Pages serves this app from a sub-path (e.g. /nexo-app/), so the
@@ -20,6 +22,7 @@ const SHELL_ASSETS = [
   'manifest.webmanifest',
   'fude.html',
   'fude.webmanifest',
+  'install.html',
   'icons/icon-192.png',
   'icons/badge-96.png',
   'icons/icon-512.png',
@@ -78,6 +81,14 @@ function serviceWorkerManifest(): Plugin {
   };
 }
 
+/** install.html states the version Browse offers, from the same constant, so the two cannot disagree. */
+function installPage(): Plugin {
+  return {
+    name: 'nexo:install-page',
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('{{version}}', `1.${ANDROID_LATEST}`).replaceAll('{{apk}}', APK) },
+  };
+}
+
 const version = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8')).version;
 
 export default defineConfig({
@@ -85,7 +96,7 @@ export default defineConfig({
   // So the About screen states the shipped version rather than a number kept in
   // step by hand, which is a number that eventually is not.
   define: { __APP_VERSION__: JSON.stringify(`${version}+${new Date().toISOString().slice(5, 16).replace(/[-:T]/g, '')}`) },
-  plugins: [react(), serviceWorkerManifest()],
+  plugins: [react(), installPage(), serviceWorkerManifest()],
   // Firestore imports re2js only for Pipelines expressions, which Nexo does not use; see src/eco/re2js-stub.ts.
   resolve: { alias: { re2js: resolve(import.meta.dirname, 'src/eco/re2js-stub.ts') } },
   // A git worktree links node_modules from the main checkout; let the dev server read the fonts through that link.
@@ -93,7 +104,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
-    // Two pages: Nexo, and the Fude module on its own (fude.html). More modules add a line here.
-    rollupOptions: { input: { main: 'index.html', fude: 'fude.html' } },
+    // Three pages: Nexo, the Fude module on its own (fude.html), and the Android app's install page. More modules add a line here.
+    rollupOptions: { input: { main: 'index.html', fude: 'fude.html', install: 'install.html' } },
   },
 });

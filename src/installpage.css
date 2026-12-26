@@ -1,0 +1,20 @@
+/* install.html. His words, 2026-12-25: the download should be "easy and intuitive, not some shady". */
+.get-app { max-width: 520px; padding: 32px 20px calc(40px + env(safe-area-inset-bottom)); }
+.get-app a:not(.copy-main) { color: var(--accent); display: inline-block; padding: 10px 0; }
+.get-head { display: flex; align-items: center; gap: 16px; }
+.get-head img { border-radius: 18px; }
+.get-head p { margin: 4px 0 0; color: var(--muted); }
+.get-what { margin: 20px 0; font-size: 17px; }
+.get-button { display: flex; align-items: center; justify-content: center; height: 54px; font-size: 17px; text-decoration: none; }
+.get-meta { margin: 10px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+.get-panel { margin-top: 24px; padding: 18px; }
+.get-panel + .get-panel { margin-top: 14px; }
+.get-panel h2 { margin: 0 0 12px; font-size: 18px; }
+.get-panel p { margin: 0; font-size: 15px; }
+.get-panel ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: step; }
+.get-panel li { counter-increment: step; display: grid; grid-template-columns: 32px 1fr; column-gap: 12px; }
+.get-panel li::before { content: counter(step); grid-row: span 2; width: 32px; height: 32px; border-radius: 50%; display: grid; place-content: center; background: var(--accent-tint); color: var(--accent); font-weight: 700; }
+.get-panel li b { padding-top: 4px; }
+.get-panel li span { color: var(--muted); font-size: 15px; }
+.get-foot { margin: 18px 0 0; text-align: center; color: var(--muted); font-size: 15px; }
+.get-file { white-space: nowrap; }

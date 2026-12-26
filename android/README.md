@@ -24,8 +24,7 @@ button to stop it, and the menu has a switch. Commands and answers pass through 
 press that pays, moves money or deletes waits for Allow. Google's sign-in opens in Chrome, since Google refuses it inside an app.
 Plain http pages open, marked Not secure.
 
-Install: <https://github.com/eduardob999/nexo-app/releases/latest/download/nexo-controls.apk>. Android asks once to allow
-installing from the browser.
+Install: <https://eduardob999.github.io/nexo-app/install.html>, which has the download and the steps (`install.html`).
 
 - `./build.sh test|debug|release [-Pcode=N] [-Pemu=true]`. The tools and the signing key are on the PC, not here. A new
   release needs a higher `code`, and the same key, or the phone refuses the update.
