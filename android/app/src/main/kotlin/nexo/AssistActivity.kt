@@ -57,7 +57,7 @@ class AssistActivity : Activity() {
         listenOnResume = false
         // Test builds only: the virtual phone cannot hear, so the words come with the intent.
         val typed = if (BuildConfig.EMU) intent.getStringExtra("said") else null
-        if (typed != null) typed.split('|').forEach(::heard) else listen()
+        if (typed != null) typed.split('|').forEach { heard(listOf(it)) } else listen()
     }
     override fun onPause() { super.onPause(); hush() }
 
@@ -102,9 +102,9 @@ class AssistActivity : Activity() {
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(b: Bundle) {
                 if (ears !== r) return
-                val words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                val all = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.isNotBlank() }
                 hush()
-                if (words.isBlank()) status(getString(R.string.say_nothing), getString(R.string.say_hint)) else heard(words)
+                if (all.isEmpty()) status(getString(R.string.say_nothing), getString(R.string.say_hint)) else heard(all)
             }
             override fun onPartialResults(b: Bundle) {
                 if (ears === r) b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { status(getString(R.string.say_listening), it) }
@@ -131,6 +131,7 @@ class AssistActivity : Activity() {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         // Android 14 can follow him into one of the other two.
         if (Build.VERSION.SDK_INT >= 34) {
             val all = ArrayList(LANGUAGES.map { it.second })
@@ -156,11 +157,12 @@ class AssistActivity : Activity() {
 
     private fun button(text: Int, go: () -> Unit) = findViewById<TextView>(R.id.again).run { setText(text); setOnClickListener { go() } }
 
-    private fun heard(words: String) {
+    private fun heard(all: List<String>) {
+        val words = all.first()
         val now = LocalDateTime.now()
         val under = getString(R.string.say_heard, words)
         findViewById<View>(R.id.choices).visibility = View.GONE
-        when (val h = AlarmCore.hear(words, now, pending)) {
+        when (val h = AlarmCore.hearAll(all, now, pending)) {
             is AlarmCore.Heard.Ring -> ring(h.at, under)
             is AlarmCore.Heard.No -> { pending = null; status(h.why, under) }
             is AlarmCore.Heard.Ask -> {

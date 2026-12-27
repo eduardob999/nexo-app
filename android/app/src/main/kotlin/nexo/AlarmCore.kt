@@ -43,6 +43,15 @@ object AlarmCore {
         return "${at.format(DATE)}, ${at.format(TIME)} (in $left)"
     }
 
+    /** The speech service's other readings of the same words. If one gives another time, he picks: a misheard time is never set by itself. */
+    fun hearAll(said: List<String>, now: LocalDateTime, pending: Pending? = null): Heard {
+        val first = hear(said.first(), now, pending)
+        if (first !is Heard.Ring) return first
+        val other = said.drop(1).map { hear(it, now, pending) }.filterIsInstance<Heard.Ring>().firstOrNull { it.at != first.at } ?: return first
+        return Heard.Ask("I am not sure of the time. Which one?", Pending(said.any { s -> WAKE.any { it.containsMatchIn(plain(s)) } } || pending?.wake == true),
+            listOf(first.at, other.at))
+    }
+
     fun hear(said: String, now: LocalDateTime, pending: Pending? = null): Heard {
         var s = plain(said)
         val wake = WAKE.any { it.containsMatchIn(s) }

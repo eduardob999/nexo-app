@@ -79,5 +79,11 @@ class AlarmCoreTest {
         assertTrue(AlarmCore.hear("um I don't know", night, what.pending) is Heard.Ask)
     }
 
+    @Test fun asksWhenTheReadingsDisagree() {
+        val h = AlarmCore.hearAll(listOf("wake me up at 10 am", "wake me up at 9:10 am"), night) as Heard.Ask
+        assertEquals(listOf("2026-12-28T10:00", "2026-12-28T09:10"), h.choices.map { it.toString() })
+        assertTrue(AlarmCore.hearAll(listOf("wake me up at 9:10 am", "wake me up at 9 10 a.m.", "wake me up"), night) is Heard.Ring)
+    }
+
     @Test fun saysHowLong() { assertEquals("Mon 28 Dec, 07:00 (in 8 h 30 min)", AlarmCore.say(LocalDateTime.of(2026, 12, 28, 7, 0), night)) }
 }
