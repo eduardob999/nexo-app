@@ -11,7 +11,7 @@ import { todayYmd } from './urgency';
 import { onlyDone } from './shelf';
 import type { RestRec } from './restmodel';
 import type { EditRequest } from './modules/fude/edits';
-import { bringList, mergeById } from './trips';
+import { bringList } from './trips';
 import { sortChat, type ChatFile, type ChatMsg } from './chatlogic';
 import { bedDate, isoLocal, nightKey, planDoc, wakeDate, type SleepPlan, type SleepRec } from './sleepmodel';
 
@@ -509,20 +509,6 @@ export function watchDoneCards(uid: string, onCards: (c: Card[]) => void, onErro
 export function watchRecentDoneCards(uid: string, sinceIso: string, onCards: (c: Card[]) => void, onError: (e: Error) => void): () => void {
   const q = query(collection(db, ...root(uid), 'cards'), where('doneAt', '>=', sinceIso));
   return onSnapshot(q, (snap) => onCards(onlyDone(snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown))), onError);
-}
-
-/**
- * Finished trips only, for the Trips screen's Past fold. A trip is `type === 'TRIP'` or `trip === true`, so two
- * equality queries (no composite index needed) merged by id, instead of every finished card filtered afterwards.
- */
-export function watchDoneTrips(uid: string, onCards: (c: Card[]) => void, onError: (e: Error) => void): () => void {
-  const col = collection(db, ...root(uid), 'cards');
-  let a: Card[] = [];
-  let b: Card[] = [];
-  const take = (snap: { docs: { id: string; data: () => unknown }[] }) => snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown);
-  const stopA = onSnapshot(query(col, where('status', '==', 'done'), where('type', '==', 'TRIP')), (s) => { a = take(s); onCards(mergeById(a, b)); }, onError);
-  const stopB = onSnapshot(query(col, where('status', '==', 'done'), where('trip', '==', true)), (s) => { b = take(s); onCards(mergeById(a, b)); }, onError);
-  return () => { stopA(); stopB(); };
 }
 
 export function watchClosedRelays(uid: string, onRelays: (r: Relay[]) => void, onError: (e: Error) => void): () => void {

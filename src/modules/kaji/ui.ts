@@ -1,5 +1,5 @@
 import type { Estimate, Interval, LogEvent, Member, PlannedItem, Settings, TaskType } from './model';
-import type { HouseholdDoc, Swap } from './store';
+import type { HouseholdDoc } from './store';
 import type { Unplaced } from './planner';
 
 export interface KajiData {
@@ -17,7 +17,6 @@ export interface KajiData {
   busy: Record<string, Interval[]>;
   plan: PlannedItem[];
   unplaced: Unplaced[];
-  swaps: Swap[];
   estimates: Record<string, Estimate>;
   now: number;
   /** Food documents (food.ts); absent until they have been read, so nothing reads as an empty kitchen. */
@@ -44,8 +43,6 @@ export interface KajiActions {
   /** Take a planned chore off the plan for good, with a required reason, and log it. */
   dismiss: (item: PlannedItem, reason: import('./model').Reason, note: string) => Promise<void>;
   move: (item: PlannedItem, uid: string, start: number) => Promise<void>;
-  askSwap: (item: PlannedItem, toUid: string) => Promise<void>;
-  answerSwap: (swap: Swap, accept: boolean) => Promise<void>;
   saveTask: (task: TaskType, before?: TaskType) => Promise<void>;
   saveSettings: (s: Settings) => Promise<void>;
   saveSurvey: (answers: Record<string, number>) => Promise<void>;

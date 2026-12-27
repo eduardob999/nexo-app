@@ -1,7 +1,6 @@
 import type { IconName } from './find/icons';
 import type { EcoDocs } from './eco/useEco';
 import { courseLine, ecoLine, ecoView } from './eco/useEco';
-import { isTrip } from './trips';
 import type { Card } from './types';
 import { dueText, onTodayBoard } from './urgency';
 
@@ -44,8 +43,6 @@ export function browseTiles({ cards, memos, docs, now, extra, apps, fresh = 0 }:
   const nexo = open.filter((c) => c.for === 'nexo').length;
   const work = open.filter((c) => c.type === 'ASSIGNMENT' && onTodayBoard(c, at));
   const due = next(work, at);
-  const trips = open.filter(isTrip);
-  const trip = next(trips, at);
   const t = (group: TileGroup, id: string, label: string, hint: string, href: string, icon: IconName, more: Partial<Tile> = {}): Tile => ({ group, id, label, hint, href, icon, ...more });
   const study: Tile[] = apps.filter((a) => a.app !== 'portfolio').flatMap((a): Tile[] => {
     const app = STUDY_TILES.find((x) => x === a.app);
@@ -72,7 +69,6 @@ export function browseTiles({ cards, memos, docs, now, extra, apps, fresh = 0 }:
     t('home', 'kaji/food', 'Food', 'Meals and the fridge', '#/kaji/food', 'food'),
     t('records', 'sleep', 'Sleep', '', '#/sleep', 'moon'),
     t('records', 'notes', 'Notes', '', '#/notes', 'note', { count: memos, unit: memos === 1 ? 'note' : 'notes' }),
-    t('records', 'trips', 'Trips', trip ? dueText(trip, at) : '', '#/trips', 'trip', { count: trips.length, unit: 'ahead' }),
     t('records', 'shelf', 'Shelf', '', '#/shelf', 'shelf'),
     t('records', 'new', 'News', '', '#/new', 'bell', { count: fresh, unit: 'not seen' }),
     ...apps.filter((a) => a.app === 'portfolio' && a.href).map((a) => t('records', a.id, a.name, '', a.href, 'globe')),

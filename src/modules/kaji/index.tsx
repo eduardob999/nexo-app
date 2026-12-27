@@ -1,6 +1,6 @@
 import { kept } from '../../kept';
 import { screenNow } from './view';
-import { addMoves, applyMoves, loadMoves, movesBetween, storeMoves, type Move } from './moves';
+import { addMoves, applyMoves, loadMoves, storeMoves, type Move } from './moves';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countScreen } from '../../cards';
 import type { ModuleProps } from '../types';
@@ -20,7 +20,7 @@ import { MoneyTab } from './MoneyScreen';
 import { t } from './i18n';
 import { wantsMoney } from '../../useHash';
 import { DEFAULT_SETTINGS, type Interval, type Lang, type LogEvent, type PlannedItem, type Settings, type TaskType } from './model';
-import { applySwaps, plan as makePlan, type Unplaced } from './planner';
+import { oldDeclines, plan as makePlan, type Unplaced } from './planner';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
 import { SleepTab } from './SleepTab';
@@ -29,10 +29,10 @@ import type { SharedNight } from './sharedsleep';
 import { useSharedSleep } from './useSharedSleep';
 import { Setup } from './Setup';
 import { backHome, goOut, type Presence } from './home';
-import { watchAwards, addNotToday, answerSwap, clearAway, createHousehold, invite, join, logEvent, members as membersOf, proposeSwap, rateEvent, sendAsk, undoLog, restoreLog, saveSettings, saveSurvey, changePlan, replan, saveTask, setAway, setPresence,
+import { watchAwards, addNotToday, clearAway, createHousehold, invite, join, logEvent, members as membersOf, rateEvent, sendAsk, undoLog, restoreLog, saveSettings, saveSurvey, changePlan, replan, saveTask, setAway, setPresence,
   watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchFood, adjustPortions, saveDish, saveReserve, watchSettings, watchSurvey, watchSwaps, watchTasks,
   type BusyDoc, type HouseholdDoc, type NotToday, type PlanDoc, type Swap } from './store';
-import { dayKey, MIN, weekday } from './time';
+import { dayKey, MIN } from './time';
 import { finishRun } from './timerstore';
 import { TodayScreen } from './TodayScreen';
 import type { KajiActions, KajiData } from './ui';
@@ -169,8 +169,8 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       const now = slot * 5 * MIN;
       const busyBy: Record<string, Interval[]> = busy?.events ?? {};
       const today = dayKey(now);
-      const declines = swaps.filter((s) => s.state === 'declined').map((s) => ({ uid: s.toUid, taskId: s.taskId, dow: weekday(s.start) }));
-      const out = makePlan({ now, horizonDays: 7, tasks, members, estimates, log, busy: busyBy, existing: existing.current, settings, swaps, awayUntil: away, presence: awayDocs, notToday: notToday.filter((n) => n.day >= today), declines });
+      const declines = oldDeclines(swaps);
+      const out = makePlan({ now, horizonDays: 7, tasks, members, estimates, log, busy: busyBy, existing: existing.current, settings, awayUntil: away, presence: awayDocs, notToday: notToday.filter((n) => n.day >= today), declines });
       setComputed({ items: out.items, unplaced: out.unplaced });
       const sig = JSON.stringify(out.items.map((i) => [i.id, i.uid, i.start, i.end, i.pinned ? 1 : 0]));
       // Worked out from an old copy, it is only shown: written, it would undo what the other phone changed since.
@@ -228,16 +228,6 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
         await kept(logEvent(hid, { taskId: item.taskId, uid, kind: 'dismissed', at: Date.now(), minutes: 0, planned: true, plannedStart: item.start, reason, ...(note ? { note: note.slice(0, 200) } : {}) }));
       },
       move: async (item, to, start) => change([{ id: item.id, to: { uid: to, start, end: start + (item.end - item.start) } }]),
-      askSwap: async (item, to) => { await kept(proposeSwap(hid, item, to)); },
-      answerSwap: async (s, accept) => {
-        const told = answerSwap(hid, s.id, accept ? 'accepted' : 'declined');
-        // pinned on the item the swap is about, found by id or, when a re-plan changed the id, by chore and time; the planner applies it again on every re-plan
-        if (accept) {
-          const next = applySwaps(existing.current, [{ ...s, state: 'accepted' }], Date.now());
-          change(movesBetween(existing.current, next));
-        }
-        await kept(told);
-      },
       saveTask: async (task, before) => saveTask(hid, uid, task, before),
       saveSettings: async ({ restDays: _days, ...s }) => saveSettings(hid, uid, s, stored),
       saveSurvey: async (a) => saveSurvey(hid, uid, a),
@@ -252,8 +242,8 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   }, [hid, uid, settings, stored, house]);
 
   const data = useMemo<KajiData | null>(() => (hid && house && members.length ? {
-    hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, swaps, estimates, now: screenNow(slot * 5 * MIN, log, Date.now()), ...(food ? { food } : {}),
-  } : null), [hid, house, members, tasks, log, survey, settings, away, awayDocs, busy, computed, swaps, estimates, slot, uid, food]);
+    hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, estimates, now: screenNow(slot * 5 * MIN, log, Date.now()), ...(food ? { food } : {}),
+  } : null), [hid, house, members, tasks, log, survey, settings, away, awayDocs, busy, computed, estimates, slot, uid, food]);
   return { hid, data, actions };
 }
 

@@ -56,7 +56,7 @@ export function screenItems(): Item[] {
   const own = new Set(['fude', 'kaji', 'kanjiba', 'jlpt', 'guitar', 'gre', 'portfolio']);
   return [
     go('#/', 'Today', 'What needs you now', 'today', 'hoy queue inicio home 今日'),
-    go('#/upcoming', 'Upcoming', 'The week ahead', 'week', 'week calendar semana calendario próximos agenda 予定 来週 カレンダー'),
+    go('#/upcoming', 'Upcoming', 'The week ahead', 'week', 'week calendar trips travel train semana calendario próximos agenda viaje viajes tren 予定 来週 カレンダー 旅行 電車'),
     go('#/drafts', 'Drafts', 'Mail ready to send', 'mail', 'mail email correo borradores 下書き メール'),
     go('#/web', 'Web', 'Ask, browse and chat', 'globe', 'ask browser internet buscar search deep navegador ウェブ 検索'),
     go('#/browse', 'Browse', 'Every screen and the settings', 'screen', 'menu más everything メニュー'),
@@ -66,7 +66,6 @@ export function screenItems(): Item[] {
     go('#/sleep', 'Sleep', 'Nights and tonight’s plan', 'moon', 'sueño dormir bed rest descanso 睡眠'),
     go('#/study', 'Study', 'Plan, streak, reviews ahead and weak spots', 'chart', 'streak heatmap accuracy forecast progress stats kanjiba jlpt estudio racha progreso estadísticas 勉強 学習 統計'),
     go('#/plans', 'Plans', 'Big things made of many cards', 'steps', 'project move trip steps plan mudanza proyecto 計画'),
-    go('#/trips', 'Trips', 'Tickets for the trips ahead', 'trip', 'travel train viaje viajes tren 旅行 電車'),
     go('#/shelf', 'Shelf', 'Resources and finished cards', 'shelf', 'done archive resources links recursos archivo terminado 棚 資料'),
     go('#/new', 'What’s new', 'Changes to your apps, each one opens', 'bell', 'changes updates release news novedades cambios 新機能 更新'),
     go('#/homework', 'Fude', 'Homework and reports', 'pen', 'fude homework report essay assignment tarea informe 宿題 レポート 筆'),

@@ -7,8 +7,8 @@
 import { estimateFor } from './adapt';
 import { currentTasks } from './catalog';
 import { DEFAULT_SETTINGS } from './model';
-import { plan, planBreaks, type PlanInput } from './planner';
-import { dayKey, weekday } from './time';
+import { oldDeclines, plan, planBreaks, type PlanInput } from './planner';
+import { dayKey } from './time';
 
 let raw = '';
 process.stdin.setEncoding('utf8');
@@ -20,9 +20,9 @@ process.stdin.on('end', () => {
   i.settings = { ...DEFAULT_SETTINGS, ...(i.settings ?? {}) };
   const estimates = Object.fromEntries(i.tasks.map((t: { id: string }) => [t.id, estimateFor(i.tasks.find((x: { id: string }) => x.id === t.id), i.log, i.survey, i.members)]));
   const today = dayKey(i.now);
-  const declines = (i.swaps ?? []).filter((s: { state: string }) => s.state === 'declined').map((s: { toUid: string; taskId: string; start: number }) => ({ uid: s.toUid, taskId: s.taskId, dow: weekday(s.start) }));
+  const declines = oldDeclines(i.swaps ?? []);
   const input: PlanInput = { now: i.now, horizonDays: 7, tasks: i.tasks, members: i.members, estimates, log: i.log, busy: i.busy ?? {}, existing: i.existing ?? [], settings: i.settings,
-    awayUntil: i.away ?? {}, presence: i.presence ?? {}, swaps: i.swaps ?? [], notToday: (i.notToday ?? []).filter((n: { day: string }) => n.day >= today), declines };
+    awayUntil: i.away ?? {}, presence: i.presence ?? {}, notToday: (i.notToday ?? []).filter((n: { day: string }) => n.day >= today), declines };
   if (i.check) { process.stdout.write(JSON.stringify({ breaks: planBreaks(input) })); return; }
   const out = plan(input);
   process.stdout.write(JSON.stringify({ items: out.items, unplaced: out.unplaced }));

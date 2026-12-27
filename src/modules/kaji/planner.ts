@@ -32,8 +32,6 @@ export interface PlanInput {
   notToday?: { uid: string; taskId: string; day: string }[];
   /** Learned declines: that person declined that chore on that weekday before. */
   declines?: { uid: string; taskId: string; dow: number }[];
-  /** Swap requests. An accepted one holds the chore with the person who took it on every re-plan, whoever wrote the plan; a declined one is remembered through `declines`. */
-  swaps?: SwapRecord[];
   /** Minutes added each side of an event that has a place other than home. */
   travelMin?: number;
   /** The last Go out / Back home press per person (home.ts). Back home ends the calendar outing it interrupted; meals follow both. */
@@ -52,29 +50,12 @@ const HOME = /^home$/i;
 /** Bump when the shape or meaning of a stored plan changes: the service re-plans any plan with another version. */
 export const PLAN_VERSION = 6;      // 6, 2026-12-20: adaptive schedule for repeating chores, past days dropped (nmxvvsfzn2d8); 5, 2026-12-15: chores rotate between the two (nmxnw94wgzmm); 4, 2026-11-22: rack the next morning, washes and cooking only for meals eaten at home
 
-/** The planned item a swap is about: the same id, or, when a re-plan changed the id, the same chore of either person closest in time (within 12 hours). */
-export function swapItem(items: PlannedItem[], s: Pick<SwapRecord, 'itemId' | 'taskId' | 'fromUid' | 'toUid' | 'start'>): PlannedItem | undefined {
-  const byId = items.find((i) => i.id === s.itemId && i.taskId === s.taskId);
-  if (byId) return byId;
-  return items.filter((i) => i.taskId === s.taskId && (i.uid === s.fromUid || i.uid === s.toUid) && Math.abs(i.start - s.start) <= 12 * 60 * MIN)
-    .sort((a, b) => Math.abs(a.start - s.start) - Math.abs(b.start - s.start))[0];
-}
-
 /**
- * Accepted swaps made binding: the chore goes to the person who accepted and is pinned there, so a re-plan (the app's or the service's)
- * keeps it. Applied only while the chore is still with the person who asked and not pinned by someone since, so a later manual move wins.
+ * Who once declined a swapped chore, and on which weekday. Swaps were removed on 2026-12-27; what the old answers taught still counts,
+ * as a preference. Requests left open or accepted change nothing: the chore stays where the plan has it.
  */
-export function applySwaps(existing: PlannedItem[], swaps: SwapRecord[] | undefined, now: number): PlannedItem[] {
-  const accepted = (swaps ?? []).filter((x) => x.state === 'accepted').sort((a, b) => a.at - b.at);
-  if (!accepted.length) return existing;
-  let out = existing;
-  for (const sw of accepted) {
-    const it = swapItem(out, sw);
-    if (!it || it.end <= now - 5 * MIN) continue;
-    if (it.uid === sw.fromUid && !it.pinned) out = out.map((x) => (x.id === it.id ? { ...x, uid: sw.toUid, pinned: true } : x));
-  }
-  return out;
-}
+export const oldDeclines = (swaps: readonly Pick<SwapRecord, 'state' | 'toUid' | 'taskId' | 'start'>[]): { uid: string; taskId: string; dow: number }[] =>
+  swaps.filter((s) => s.state === 'declined').map((s) => ({ uid: s.toUid, taskId: s.taskId, dow: weekday(s.start) }));
 
 /**
  * How many times each person did each chore in the window, split doings counted for each person in them. The planner and the day board
@@ -101,7 +82,7 @@ export function rotationTerm(counts: Record<string, number> | undefined, uid: st
 
 export function plan(input: PlanInput): PlanOutput {
   const { now, members, estimates, log, settings: s } = input;
-  const existingIn = applySwaps(input.existing, input.swaps, now);
+  const existingIn = input.existing;
   const tz = input.tz ?? JST;
   const travel = (input.travelMin ?? 45) * MIN;
   const buffer = s.bufferMin * MIN;

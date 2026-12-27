@@ -12,7 +12,7 @@ import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
 import { OutboxLine } from './OutboxLine';
 import type { OutboxInfo } from './outbox';
-import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchDoneTrips, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
+import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
 import { dayStart, doneCutoff } from './shelf';
 import { refreshPush } from './push';
 import type { RestRec } from './restmodel';
@@ -97,7 +97,6 @@ const Notes = lazyScreen(() => import('./Notes').then((m) => m.Notes));
 const WhatsNew = lazyScreen(() => import('./WhatsNew').then((m) => m.WhatsNew));
 const Shelf = lazyScreen(() => import('./Shelf').then((m) => m.Shelf));
 const ShareSheet = lazyScreen(() => import('./ShareSheet').then((m) => m.ShareSheet));
-const Trips = lazyScreen(() => import('./Trips').then((m) => m.Trips));
 const LaterSheet = lazyScreen(() => import('./LaterSheet').then((m) => m.LaterSheet));
 const loadUpcoming = () => import('./Upcoming').then((m) => m.Upcoming);
 const Upcoming = lazyScreen(loadUpcoming);
@@ -122,7 +121,7 @@ if (window.location.hash.startsWith('#/card/')) void loadThread().catch(() => {}
 
 /** The lists that are read with the cards. Before anything is read they would each say there is nothing. */
 const COMING: Partial<Record<Route['name'], [title: string, what: string]>> = {
-  upcoming: ['Upcoming', 'cards'], trips: ['Trips', 'trips'], drafts: ['Drafts', 'drafts'], shelf: ['Shelf', 'saved things'], sleep: ['Sleep', 'nights'],
+  upcoming: ['Upcoming', 'cards'], drafts: ['Drafts', 'drafts'], shelf: ['Shelf', 'saved things'], sleep: ['Sleep', 'nights'],
 };
 
 function Loading() {
@@ -384,11 +383,6 @@ function OwnerApp() {
   }, [user, onNotes]);
 
   const onShelf = route.name === 'shelf';
-  const onTrips = route.name === 'trips';
-  useEffect(() => {
-    if (!user || !onTrips) return undefined;
-    return watchDoneTrips(user.uid, setDoneCards, (e) => console.warn('[trips]', e));
-  }, [user, onTrips]);
   useEffect(() => {
     if (!user || !onShelf) return undefined;
     const warn = (e: Error) => console.warn('[shelf]', e);
@@ -473,7 +467,7 @@ function OwnerApp() {
   };
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
 
-  const barTab = ['nexo', 'search', 'shelf', 'new', 'trips', 'plans', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
+  const barTab = ['nexo', 'search', 'shelf', 'new', 'plans', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
   const todayCount = cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length;
   const draftCount = drafts.filter((d) => d.status !== 'sent').length;
   const tabBar = wide ? null : (
@@ -572,8 +566,6 @@ function OwnerApp() {
         <KajiModule uid={user.uid} openId={route.name === 'kaji' ? route.id : undefined} />
       ) : tab === 'plans' ? (
         <Plans uid={user.uid} cards={cards} id={route.name === 'plans' ? route.id : undefined} cardId={route.name === 'plans' ? route.card : undefined} />
-      ) : tab === 'trips' ? (
-        <Trips cards={cards} now={new Date()} done={doneCards} onSelect={(c, side, id) => { if (user) void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { if (user) void tickBring(user.uid, c, i, g); }} />
       ) : tab === 'new' ? (
         <WhatsNew uid={user.uid} />
       ) : tab === 'shelf' ? (

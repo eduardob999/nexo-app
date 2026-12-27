@@ -13,12 +13,6 @@ export function applyMoves(items: PlannedItem[], moves: readonly Move[]): Planne
 /** A later move of the same chore takes the place of the earlier one. */
 export const addMoves = (old: readonly Move[], more: readonly Move[]): Move[] => [...old.filter((m) => !more.some((n) => n.id === m.id)), ...more];
 
-/** The moves that turn one list into the other. */
-export const movesBetween = (from: PlannedItem[], to: PlannedItem[]): Move[] => to.flatMap((x) => {
-  const was = from.find((y) => y.id === x.id);
-  return was && (was.uid !== x.uid || was.start !== x.start || was.end !== x.end) ? [{ id: x.id, to: { uid: x.uid, start: x.start, end: x.end } }] : [];
-});
-
 const key = (hid: string) => `nexo-kaji-moves:${hid}`;
 const isMove = (m: unknown): m is Move => !!m && typeof m === 'object' && typeof (m as Move).id === 'string';
 /** A move whose time has passed is dropped. */

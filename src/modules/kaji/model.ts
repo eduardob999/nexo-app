@@ -75,7 +75,7 @@ export interface TaskType {
 
 export interface Member { uid: string; name: string; lang: Lang; role: 'owner' | 'member'; awayUntil?: string; share?: number }
 
-/** A request to hand one planned chore to the other person. `accepted` is binding on every re-plan; `declined` is remembered by the planner. */
+/** A stored request to hand one planned chore to the other person. Swaps were removed on 2026-12-27: none are written any more, and only the declined ones are still read (planner.ts, oldDeclines). */
 export interface SwapRecord { id: string; itemId: string; taskId: string; fromUid: string; toUid: string; state: 'open' | 'accepted' | 'declined'; at: number; start: number }
 
 export interface Interval { start: number; end: number; label?: string; place?: string }   // epoch milliseconds
@@ -177,7 +177,7 @@ export interface PlannedItem {
   start: number;
   end: number;
   frozen?: boolean;
-  /** Fixed by a person (an accepted swap or a drag): kept exactly until it is past. */
+  /** Fixed by a person (a drag, or a swap before those were removed): kept exactly until it is past. */
   pinned?: boolean;
   reason?: string;
   /** Chores done in the same go (TaskType.bundle), with their planned minutes; `end` already includes them. */

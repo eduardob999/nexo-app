@@ -4,8 +4,8 @@ import { CARLA_UID, SEED as REAL_SEED, migrateTasks } from './catalog';
 import { estimateFor } from './adapt';
 import { DEFAULT_SETTINGS as S, type Interval, type LogEvent, type Member, type PlannedItem, type SwapRecord } from './model';
 import { burdenOf, weightOf } from './burden';
-import { applySwaps, bundleSplit, candidateSlots, doneCounts, findCollisions, nexoPick, plan, rotationTerm, swapItem, type PlanInput } from './planner';
-import { atHm, dayKey, dayStart, DAY, MIN } from './time';
+import { bundleSplit, candidateSlots, doneCounts, findCollisions, nexoPick, oldDeclines, plan, rotationTerm, type PlanInput } from './planner';
+import { atHm, dayKey, dayStart, DAY, MIN, weekday } from './time';
 
 /** The seed with Mia's real uid replaced by the test's B, so her chores can be planned here. */
 const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === CARLA_UID ? 'b' : u)) } : t));
@@ -248,41 +248,11 @@ describe('Mia-only chores', () => {
   });
 });
 
-describe('swaps', () => {
-  const sw = (over: Partial<SwapRecord> = {}): SwapRecord => ({ id: 's1', itemId: 'x', taskId: 'aspirar', fromUid: 'a', toUid: 'b', state: 'accepted', at: NOW, start: 0, ...over });
-  const base = () => plan(input());
-  it('moves an accepted swap to the other person, pinned', () => {
-    const first = base();
-    const item = first.items.find((i) => i.taskId === 'aspirar' && i.uid === 'a') ?? first.items.find((i) => i.taskId === 'cena' && i.uid === 'a')!;
-    const out = plan(input({ existing: first.items, swaps: [sw({ itemId: item.id, taskId: item.taskId, start: item.start })] }));
-    const kept = out.items.find((i) => i.id === item.id)!;
-    expect([kept.uid, kept.start, kept.pinned]).toEqual(['b', item.start, true]);
-  });
-  it('still holds after a re-plan changed the item id (the old code pinned by id and did nothing)', () => {
-    const first = base();
-    const item = first.items.find((i) => i.taskId === 'aspirar' && i.start > NOW + 2 * DAY && i.uid === 'a') ?? first.items.find((i) => i.taskId === 'cena' && i.start > NOW + 2 * DAY && i.uid === 'a')!;
-    const renamed = first.items.map((i) => (i.id === item.id ? { ...i, id: 'renamed-by-replan' } : i));
-    const swap = sw({ itemId: item.id, taskId: item.taskId, start: item.start });
-    const out = plan(input({ existing: renamed, swaps: [swap] }));
-    const kept = out.items.find((i) => i.taskId === item.taskId && Math.abs(i.start - item.start) < 12 * 3_600_000 && i.uid === 'b' && i.pinned);
-    expect(kept).toBeDefined();
-    expect(swapItem(renamed, swap)?.id).toBe('renamed-by-replan');
-    // and again on the next re-plan, with no swap data needed once it is pinned
-    expect(plan(input({ existing: out.items, swaps: [swap] })).items.some((i) => i.id === kept!.id && i.uid === 'b')).toBe(true);
-  });
-  it('is applied even if the person who accepted never wrote the plan (state only in the swap)', () => {
-    const existing = [{ id: 'q', taskId: 'aspirar', uid: 'a', start: NOW + 3 * DAY, end: NOW + 3 * DAY + 20 * MIN }];
-    expect(applySwaps(existing, [sw({ itemId: 'q', start: existing[0]!.start })], NOW)[0]).toMatchObject({ uid: 'b', pinned: true });
-  });
-  it('ignores open and declined swaps, and a swap whose chore was since moved by hand', () => {
-    const existing: PlannedItem[] = [{ id: 'q', taskId: 'aspirar', uid: 'a', start: NOW + 3 * DAY, end: NOW + 3 * DAY + 20 * MIN }];
-    for (const state of ['open', 'declined'] as const) expect(applySwaps(existing, [sw({ itemId: 'q', state })], NOW)).toBe(existing);
-    const pinned = [{ ...existing[0]!, pinned: true }];
-    expect(applySwaps(pinned, [sw({ itemId: 'q' })], NOW)).toBe(pinned);
-  });
-  it('does not match a swap to another chore', () => {
-    const existing: PlannedItem[] = [{ id: 'q', taskId: 'cena', uid: 'a', start: NOW + DAY, end: NOW + DAY + 20 * MIN }];
-    expect(swapItem(existing, sw({ itemId: 'nope', taskId: 'aspirar', start: NOW + DAY }))).toBeUndefined();
+describe('swaps stored before they were removed', () => {
+  const sw = (over: Partial<SwapRecord> = {}): SwapRecord => ({ id: 's1', itemId: 'x', taskId: 'aspirar', fromUid: 'a', toUid: 'b', state: 'open', at: NOW, start: NOW, ...over });
+  it('keeps what a declined one taught, and lets an open or accepted one change nothing', () => {
+    expect(oldDeclines([sw(), sw({ state: 'accepted' })])).toEqual([]);
+    expect(oldDeclines([sw({ state: 'declined' })])).toEqual([{ uid: 'b', taskId: 'aspirar', dow: weekday(NOW) }]);
   });
 });
 

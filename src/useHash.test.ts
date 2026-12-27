@@ -19,7 +19,7 @@ describe('parseHash', () => {
     expect(parseHash('#/browse')).toEqual({ name: 'browse' });
     expect(parseHash('#/search')).toEqual({ name: 'search' });
     expect(parseHash('#/shelf')).toEqual({ name: 'shelf' });
-    expect(parseHash('#/trips')).toEqual({ name: 'trips' });
+    expect(parseHash('#/trips')).toEqual({ name: 'upcoming' });
     expect(parseHash('#/notes')).toEqual({ name: 'notes' });
     expect(parseHash('#/money')).toEqual({ name: 'kaji', id: 'money' });
     expect(parseHash('#/card/n-abc')).toEqual({ name: 'card', id: 'n-abc' });

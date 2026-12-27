@@ -21,10 +21,10 @@ import { HomeStrip } from './HomeStrip';
 import { capMinutes, isStartEcho, logIdOf } from './sharedtimer';
 import { clockText, elapsedMin, endAt, forgottenAfter, recentAnswers, spanText, type Running } from './timer';
 import { useTimer } from './useTimer';
-import { bundleSplit, nexoPick, swapItem } from './planner';
+import { bundleSplit, nexoPick } from './planner';
 import { clockLabel } from './time';
 import type { KajiActions, KajiData, Ratings } from './ui';
-import { latestSwap, memberColor, recentDone, swapButtonState, taskName, todayFor, withNames as withLabel } from './view';
+import { memberColor, recentDone, taskName, todayFor, withNames as withLabel } from './view';
 
 type Flow = { step: 'minutes'; task: TaskType; item: PlannedItem | null; start?: number; est?: number } | { step: 'rate'; task: TaskType; item: PlannedItem | null; minutes: number } | { step: 'timed'; task: TaskType; item: PlannedItem | null; minutes: number; logged: number; run: string } | { step: 'forgot'; task: TaskType; item: PlannedItem | null; run: Running; end: number; ran: number; choices: number[]; custom?: string; isNew?: boolean } | { step: 'log' } | { step: 'kind'; run: Running; end: number } | { step: 'later'; task: TaskType; event: LogEvent; minutes?: number } | { step: 'reschedule'; task: TaskType; item: PlannedItem } | { step: 'dismiss'; task: TaskType; item: PlannedItem } | null;
 
@@ -39,8 +39,6 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   const [, setTick] = useState(0);
   const [flow, setFlow] = useState<Flow>(null);
   const [undo, setUndo] = useState<{ id: string; label: string } | null>(null);
-  const [sendingSwap, setSendingSwap] = useState<string | null>(null);
-  const [swapErr, setSwapErr] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [allDone, setAllDone] = useState(false);
   const owner = data.members.find((m) => data.house.members[m.uid] === 'owner');
@@ -88,17 +86,8 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   const mine = todayFor(data.plan, data.me, data.log, data.now);
   const others = data.members.filter((m) => m.uid !== data.me);
   const theirs = others.flatMap((m) => todayFor(data.plan, m.uid, data.log, data.now).map((i) => ({ i, m })));
-  // a request still shown to me only while its chore is still planned for the person who asked (a re-plan can change the id, so it is matched by chore and time too)
-  const openSwaps = data.swaps.filter((s) => s.state === 'open' && s.toUid === data.me && swapItem(data.plan, s)?.uid === s.fromUid);
   const withNames = (i: PlannedItem) => withLabel(i, byId, lang, t(lang, 'withWord'));
   const nameOf = (uid: string) => data.members.find((m) => m.uid === uid)?.name ?? '';
-  /** The other person who may do this chore: the one a swap can be asked of. */
-  const swapTarget = (task: TaskType) => others.find((m) => !task.who?.length || task.who.includes(m.uid));
-  const askSwap = async (item: PlannedItem, to: string) => {
-    setSendingSwap(item.id); setSwapErr(false); setMenu(null);
-    try { await actions.askSwap(item, to); setUndo({ id: '', label: `${taskName(byId.get(item.taskId), lang, item.taskId)} · ${t(lang, 'swapSent')} ${nameOf(to)}` }); } catch { setSwapErr(true); }
-    setSendingSwap(null);
-  };
   const nexoSlot = (item: PlannedItem) => nexoPick({ now: Math.max(Date.now(), data.now), horizonDays: 7, tasks: data.tasks, members: data.members, estimates: data.estimates, log: data.log, busy: data.busy, existing: data.plan, settings: data.settings, awayUntil: data.away, presence: data.presence }, item);
 
   const start = (item: PlannedItem) => timer.start(item.taskId, item.id);
@@ -182,7 +171,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   const runTask = running ? byId.get(running.taskId) : undefined;
   // no chore yet, or one that is no longer in the list: Finish then asks what it was, so a timer can always be ended
   const open = isOpenTimer(running) || (running !== null && !runTask && data.tasks.length > 0);
-  // What asks her or informs her: the other person's timer and the swaps waiting for an answer.
+  // What asks her or informs her: the other person's timer.
   const waiting = (
     <>
       {othersTiming.map((o) => {
@@ -195,17 +184,10 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
           </p>
         );
       })}
-      {openSwaps.map((s) => (
-        <div className="panel kaji-swap" key={s.id}>
-          <span>{nameOf(s.fromUid)} {t(lang, 'swapFromName')}: {byId.get(s.taskId)?.icon} {taskName(byId.get(s.taskId), lang, s.taskId)} {clockLabel(s.start)}</span>
-          <span><button className="copy-main" onClick={() => void actions.answerSwap(s, true)}>{t(lang, 'accept')}</button> <button className="chip-btn" onClick={() => void actions.answerSwap(s, false)}>{t(lang, 'decline')}</button></span>
-        </div>
-      ))}
     </>
   );
   const chores = (
     <>
-      {swapErr ? <p className="notice" role="alert">{t(lang, 'swapFailed')}</p> : null}
       <h2 className="group-title">{t(lang, 'yourChores')}</h2>
       {mine.length === 0 ? (
         <div className="panel kaji-empty"><b>{t(lang, 'nothingToday')}</b><p className="mut">{t(lang, 'nothingTodayHelp')}</p></div>
@@ -233,12 +215,6 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
                     <>
                       {on ? null : <button className="chip-btn" onClick={() => { setMenu(null); finish(task, i); }}>{t(lang, 'doneNoTimer')}</button>}
                       <button className="chip-btn" onClick={() => { setMenu(null); void actions.notToday(i); }}>{t(lang, 'notToday')}</button>
-                      {(() => {
-                        const to = swapTarget(task);
-                        if (!to) return null;
-                        const state = swapButtonState(latestSwap(data.swaps, data.me, i), sendingSwap === i.id);
-                        return <button className="chip-btn" disabled={state !== 'idle'} onClick={() => void askSwap(i, to.uid)}>{state === 'sending' ? t(lang, 'swapSending') : state === 'open' ? `${t(lang, 'swapSent')} ${to.name}` : state === 'declined' ? `${to.name}: ${t(lang, 'swapDeclined')}` : t(lang, 'swap')}</button>;
-                      })()}
                     </>
                   ) : null}
                 </span>

@@ -1,5 +1,5 @@
 /** The line icons used by the search and Browse, one path each on a 24 grid. */
-export type IconName = 'card' | 'done' | 'mail' | 'plus' | 'bell' | 'chat' | 'book' | 'moon' | 'screen' | 'home' | 'pen' | 'clock' | 'steps' | 'note' | 'trip' | 'shelf' | 'globe' | 'gear' | 'nexo' | 'today' | 'week' | 'coin' | 'food' | 'chart';
+export type IconName = 'card' | 'done' | 'mail' | 'plus' | 'bell' | 'chat' | 'book' | 'moon' | 'screen' | 'home' | 'pen' | 'clock' | 'steps' | 'note' | 'shelf' | 'globe' | 'gear' | 'nexo' | 'today' | 'week' | 'coin' | 'food' | 'chart';
 
 export const ICONS: Record<IconName, string> = {
   card: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',
@@ -15,7 +15,6 @@ export const ICONS: Record<IconName, string> = {
   pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',
   note: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
-  trip: 'M6 4h12v12H6zM6 11h12M9 20l-2 1M15 20l2 1M9 16v4M15 16v4',
   shelf: 'M4 4v16M20 4v16M4 12h16M4 19h16M8 12V6h3v6M14 12V8h3v4',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',

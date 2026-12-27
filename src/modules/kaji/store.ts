@@ -144,6 +144,7 @@ export function watchAway(hid: string, on: (a: Record<string, number>) => void):
 export function watchAwayDocs(hid: string, on: (a: Record<string, AwayDoc>) => void): () => void {
   return onSnapshot(sub(hid, 'away'), (s) => on(Object.fromEntries(s.docs.map((d) => [d.id, d.data() as AwayDoc]))), () => on({}));
 }
+/** Swaps were removed on 2026-12-27. Old records stay, and only the planner still reads them (oldDeclines). */
 export function watchSwaps(hid: string, on: (s: Swap[]) => void): () => void {
   return onSnapshot(sub(hid, 'swaps'), (s) => on(s.docs.map((d) => d.data() as Swap)), () => on([]));
 }
@@ -200,12 +201,6 @@ export const setAway = (hid: string, uid: string, until: number) => setDoc(doc(s
 export const clearAway = (hid: string, uid: string) => deleteDoc(doc(sub(hid, 'away'), uid));
 /** Go out or Back home, for either person: whoever is at the phone can press it for the other too. */
 export const setPresence = (hid: string, uid: string, p: AwayDoc) => setDoc(doc(sub(hid, 'away'), uid), clean(p));
-
-export async function proposeSwap(hid: string, item: PlannedItem, toUid: string): Promise<void> {
-  const id = newId();
-  await setDoc(doc(sub(hid, 'swaps'), id), clean({ id, itemId: item.id, taskId: item.taskId, fromUid: item.uid, toUid, state: 'open', at: Date.now(), start: item.start } satisfies Swap));
-}
-export const answerSwap = (hid: string, id: string, state: 'accepted' | 'declined') => updateDoc(doc(sub(hid, 'swaps'), id), { state });
 
 export async function householdExists(hid: string): Promise<boolean> {
   try { return (await getDoc(house(hid))).exists(); } catch { return false; }

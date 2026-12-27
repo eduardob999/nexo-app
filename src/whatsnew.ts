@@ -22,6 +22,8 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-27T23:45', area: 'nexo', title: 'The Trips screen is gone', text: 'Nobody opened it. Trips stay on Today, in Upcoming and on their own cards, with tickets and maps.', href: '#/upcoming' },
+  { at: '2026-12-27T23:45', area: 'kaji', title: 'Chore swaps are gone', text: 'Nobody used them. To hand a chore over, tap it in the week and pick a time with the other name.', href: '#/kaji' },
   { at: '2026-12-27T14:30', area: 'android', title: 'The side button listens', text: 'Update the app, hold the side button and say “wake me up at 7”. Anything else you say becomes a new card.', href: '#/browse', top: true },
   { at: '2026-12-26T23:27', area: 'android', title: 'A clear page to install the app', text: 'Get the app in Browse opens a page with the download, the steps and why Android warns.', href: '#/browse' },
   { at: '2026-12-26T16:22', area: 'nexo', title: 'Depart, when you leave late', text: 'Past the leaving time, a trip shows Depart. Tap it for routes from that minute, with how late each one gets you there.', href: '#/', top: true },
@@ -61,7 +63,7 @@ export const WHATS_NEW: readonly NewThing[] = [
   { at: '2026-12-24T19:50', area: 'web', title: 'The Web tab feels like a phone browser', text: 'Pages follow your finger, a long press opens a menu, the back gesture works and addresses are suggested.', href: '#/web', top: true },
   { at: '2026-12-24T19:50', area: 'web', title: 'Save a password after signing in', text: 'The app offers to keep it in Google Password Manager. Nexo never sees it.', href: '#/web' },
   { at: '2026-12-24T16:54', area: 'android', title: 'Nexo controls for Android', text: 'The chore timer in the notification bar and as a widget, what is next, and quick notes.' },
-  { at: '2026-12-24T16:47', area: 'nexo', title: 'Mark a trip as ready', text: 'It then sits under In progress on Today.', href: '#/trips' },
+  { at: '2026-12-24T16:47', area: 'nexo', title: 'Mark a trip as ready', text: 'It then sits under In progress on Today.', href: '#/' },
   { at: '2026-12-24T15:51', area: 'fude', title: 'Fude opens on the nearest report', text: 'Each report shows its stage and the time left.', href: '#/homework' },
   { at: '2026-12-24T15:46', area: 'nexo', title: 'A real layout on the computer', text: 'The list and the open card side by side. Press ? for the keys.', href: '#/', top: true },
   { at: '2026-12-24T15:25', area: 'web', title: 'A new tab shows your sites', text: 'The sites you use and the last pages you opened.', href: '#/web' },
