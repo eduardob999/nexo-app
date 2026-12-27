@@ -8,7 +8,9 @@ sign-in, offline data and pages, and a web release reaches it without an update 
 What the app adds, all listed on its "Phone settings" screen (`SetupActivity`, `nexo://setup`):
 
 - the Kaji chore timer in the notification bar and as a widget, a "Next up" widget, and one with New card, Voice and Today
-- a sheet for the side button, and long-press shortcuts on the icon
+- a sheet for the side button that listens at once: an alarm is set in the clock app (`AlarmCore.kt`, English, Spanish and
+  Japanese, only the next occurrence of a time), anything else opens a new card with the words (`?add=1#say=`)
+- long-press shortcuts on the icon
 - Nexo's notifications (`Notes.kt`), sent by the PC to the app instead of to the web copy once the phone allows them
 - an alarm that rings on silent, when the PC sends `alarm: ring`
 - a browser screen that Nexo can use while it is open (`WebActivity`)

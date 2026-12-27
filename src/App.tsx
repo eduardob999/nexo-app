@@ -258,10 +258,10 @@ function OwnerApp() {
   useEffect(() => {
     if (!user) return;
     // The "New card" home-screen shortcut (manifest) opens the Add sheet once.
-    const { add, voice, url } = takeAddFlag(window.location);
+    const { add, voice, say, url } = takeAddFlag(window.location);
     if (!add && !voice) return;
     window.history.replaceState(null, '', url);
-    if (voice) setSpeaking('card'); else setAdding(true);
+    if (voice) setSpeaking('card'); else { if (say) setAddText(say); setAdding(true); }
   }, [user]);
 
   useEffect(() => {

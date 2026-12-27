@@ -42,3 +42,15 @@ describe('manifests', () => {
     for (const s of nexo.shortcuts) for (const i of s.icons) expect(readFileSync(resolve(root, 'public', i.src)).length).toBeGreaterThan(0);
   });
 });
+
+describe('what the side button heard', () => {
+  const at = (hash: string, search = '?add=1') => takeAddFlag({ pathname: '/nexo-app/', search, hash });
+  it('is put in the sheet, and leaves the address', () => {
+    expect(at('#say=buy%20milk%20%E7%89%9B%E4%B9%B3')).toEqual({ add: true, say: 'buy milk 牛乳', url: '/nexo-app/' });
+  });
+  it('is nothing when broken or empty, and any other fragment stays', () => {
+    expect(at('#say=%E7')).toEqual({ add: true, url: '/nexo-app/' });
+    expect(at('#say=')).toEqual({ add: true, url: '/nexo-app/' });
+    expect(at('#/chat')).toEqual({ add: true, url: '/nexo-app/#/chat' });
+  });
+});
