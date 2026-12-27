@@ -24,6 +24,7 @@ export interface NewThing {
 export const WHATS_NEW: readonly NewThing[] = [
   { at: '2026-12-27T23:45', area: 'nexo', title: 'The Trips screen is gone', text: 'Nobody opened it. Trips stay on Today, in Upcoming and on their own cards, with tickets and maps.', href: '#/upcoming' },
   { at: '2026-12-27T23:45', area: 'kaji', title: 'Chore swaps are gone', text: 'Nobody used them. To hand a chore over, tap it in the week and pick a time with the other name.', href: '#/kaji' },
+  { at: '2026-12-28T00:05', area: 'android', title: 'Alarms: it asks when unsure', text: 'Update the app. If the time you said can be read two ways, the side button asks which one before setting it.', href: '#/browse', top: true },
   { at: '2026-12-27T14:30', area: 'android', title: 'The side button listens', text: 'Update the app, hold the side button and say “wake me up at 7”. Anything else you say becomes a new card.', href: '#/browse', top: true },
   { at: '2026-12-26T23:27', area: 'android', title: 'A clear page to install the app', text: 'Get the app in Browse opens a page with the download, the steps and why Android warns.', href: '#/browse' },
   { at: '2026-12-26T16:22', area: 'nexo', title: 'Depart, when you leave late', text: 'Past the leaving time, a trip shows Depart. Tap it for routes from that minute, with how late each one gets you there.', href: '#/', top: true },
