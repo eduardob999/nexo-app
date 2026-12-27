@@ -14,8 +14,9 @@ import { KeepLogin, Suggest, Under, type Typed as TypedLogin } from './WebExtras
 import { canKeep, pick } from './webkept';
 import { onAndroid, phoneBrowser } from './phoneweb';
 import { ConfirmButton } from './ConfirmButton';
-import { fit, FULL, hostOf, ownAt, overField, ringAt, pan, Scroller, showField, thin, toPage, WebSession, zoomAt, type Box, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
+import { fit, FULL, hostOf, ownAt, overField, ringAt, pan, Scroller, showField, thin, toPage, WebSession, zoomAt, type Box, type Pic, type View, type SignedSite, type WebEvent, type WebField, type WebMeta, type WebState, type Wire } from './websession';
 import { Line } from './webdirect';
+import { Sheet } from './webvideo';
 import './web.css';
 
 const Icon = ({ d, size = 22 }: { d: string; size?: number }) => (
@@ -65,7 +66,7 @@ export function WebView({ state, send, onSize, onRetry, msgs, onSay, chatOpen, o
   const typedSecret = (f: WebField, password: string) => { if (f.login && password) login.current = { site: f.login.site, user: f.login.user || lastUser.current, password, at: Date.now() }; };
   const answer = (ok: boolean) => { if (ask) { setAnswered(ask.id); send({ t: 'answer', id: ask.id, ok }); } };
   return (
-    <main className="web" data-line={state.direct ? 1 : undefined} data-chat={chatOpen || undefined}>
+    <main className="web" data-line={state.direct ? 1 : undefined} data-video={state.video ? 1 : undefined} data-chat={chatOpen || undefined}>
       <AddressBar back={!meta?.line || !!meta.back} places={meta?.places} url={tab?.url ?? ''} count={meta?.tabs.length ?? 0} send={send} live={live} tabsOpen={tabsOpen} onTabs={() => setTabsOpen(!tabsOpen)} chatOpen={chatOpen} onChat={() => onChat(!chatOpen)} />
       <div className={`web-progress ${phase === 'connecting' || meta?.starting || meta?.loading || (state.busy && !state.direct) ? 'on' : ''}`} aria-hidden="true" />
       {ask ? (
@@ -156,8 +157,26 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
   const press1 = useRef(0);
   useEffect(() => () => { window.clearTimeout(press1.current); window.clearTimeout(own.current.t); }, []);
   const [pulled, setPulled] = useState(false);
-  const { meta, at: place, pics } = state;
+  const { meta, at: place, pics, video } = state;
   const box: Box = { stageW: size.w || 1, stageH: size.h || 1, pageW: meta?.w ?? (size.w || 1), pageH: meta?.h ?? (size.h || 1) };
+
+  // The canvas the video is drawn on, one more piece of the page over the still ones.
+  const sheet = useRef<Sheet | null>(null);
+  const canvas = useRef((el: HTMLCanvasElement | null) => { sheet.current = el && new Sheet(el); }).current;
+  const seen = useRef<Pic[]>([]);
+  const now = useRef({ video, pics });
+  now.current = { video, pics };
+  const pieces = () => [...now.current.pics, ...(sheet.current?.piece ?? [])];
+  /** Draw the newest frame, if there is one, and take the place it was made at. */
+  const film = () => {
+    const next = sheet.current && now.current.video?.take();
+    if (!next) return;
+    sheet.current!.draw(next.frame, next.head);
+    next.frame.close();
+    scroller.current.place(next.head, pieces(), performance.now());
+  };
+  /** The next place for the PC, while it follows live. */
+  const tell = () => { const go = scroller.current.tell(performance.now()); if (go) out.current({ t: 'to', ...go }); };
 
   // The page is laid out for the window at rest. The keyboard and the chat only cover part of it, so the page does not jump.
   const hold = useRef(holdSize);
@@ -183,21 +202,37 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
     if (loop.current.id) return;
     loop.current.at = performance.now();
     const step = (now: number) => {
-      const on = scroller.current.step(Math.min(64, now - loop.current.at), performance.now());
+      film();
+      const on = scroller.current.step(Math.min(64, Math.max(0, now - loop.current.at)), performance.now());
       loop.current.at = now;
       draw();
-      loop.current.id = on ? requestAnimationFrame(step) : 0;
+      tell();
+      loop.current.id = on || scroller.current.untold ? requestAnimationFrame(step) : 0;
     };
     loop.current.id = requestAnimationFrame(step);
   };
   useEffect(() => () => { cancelAnimationFrame(loop.current.id); loop.current.id = 0; }, []);
   // Before the picture is painted, so a new one never shows for a moment in the place of the old one.
   useLayoutEffect(() => {
-    if (place) scroller.current.place(place, pics, performance.now()); else scroller.current.reset();
+    if (place && sheet.current?.page && sheet.current.page !== place.page && !video?.waiting) sheet.current.empty();
+    if (place) scroller.current.place(place, pieces(), performance.now()); else scroller.current.reset();
     draw();
     run();
   }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { scroller.current.more(pics); run(); }, [pics]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    // A still picture newer than the video is clearer, so the video opens for it in the same paint that shows it.
+    pics.forEach((p) => { if (!p.under && !seen.current.includes(p)) sheet.current?.open(p.page, p.y, p.h); });
+    seen.current = pics;
+    scroller.current.more(pieces());
+    run();
+  }, [pics]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { sheet.current?.scale(box.stageW / box.pageW); }, [box.stageW, box.pageW, blank, !place]);
+  useLayoutEffect(() => {
+    scroller.current.follows(!!video);
+    if (video) video.wake = run;
+    run();
+    return () => { if (video) video.wake = undefined; };
+  }, [video, blank]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Tell the PC how far the page went. */
   const settle = (speed: number, p: { x: number; y: number }) => {
     if (scroller.current.pulled && !view.y) send({ t: 'reload' });
@@ -252,6 +287,8 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
   const held = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
 
   const spot = (e: { clientX: number; clientY: number }) => { const r = ref.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  /** Over a list inside the page, only `scroll` reaches what is under the finger or the mouse. */
+  const inner = (p: { x: number; y: number }) => { const on = toPage(view, p.x, p.y, box); return !!on && (ownAt(meta?.own, on.x, on.y) & 2) > 0; };
   const apart = () => { const [a, b] = [...fingers.current.values()]; return a && b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; };
   const down = (e: PointerEvent) => {
     if (mouse && e.pointerType === 'mouse') {
@@ -270,7 +307,7 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
     fingers.current.set(e.pointerId, p);
     // A finger on a gliding page stops it, and does not press what happens to be under it.
     const caught = scroller.current.gliding || drag.current.caught && fingers.current.size > 1;
-    if (fingers.current.size === 1) scroller.current.hold();
+    if (fingers.current.size === 1) scroller.current.hold(inner(p));
     const two = apart();
     drag.current = { moved: fingers.current.size > 1, caught, at: e.timeStamp, speed: 0, pinch: two?.d ?? 0, cx: two?.x ?? 0, cy: two?.y ?? 0, ...p };
     window.clearTimeout(press1.current);
@@ -331,6 +368,8 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
     scroller.current.move(r.rest);
     setPulled(scroller.current.pulled && !r.view.y);
     draw();
+    tell();
+    run();
   };
   const up = (e: PointerEvent) => {
     if (mouse && e.pointerType === 'mouse') {
@@ -367,9 +406,11 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
     <div className="web-stage" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={(e) => { if (mouse) e.preventDefault(); }}
       onWheel={(e) => {
         const p = spot(e);
-        if (!wheel.current) scroller.current.hold();
+        if (!wheel.current) scroller.current.hold(inner(p));
         scroller.current.move(e.deltaY);
         draw();
+        tell();
+        run();
         window.clearTimeout(wheel.current);
         wheel.current = window.setTimeout(() => { wheel.current = 0; settle(0, p); }, 120);
       }}>
@@ -377,6 +418,7 @@ function Stage({ direct, onSecret, onWord, state, send, onSize, blank, holdSize,
         : place ? (
           <div className="web-paper" role="img" aria-label={`The page ${hostOf(at ?? '')}`} style={{ transform: `translate(${-view.x}px, ${-view.y - (spotY.shown + spotY.pull) * px}px) scale(${view.z})` }}>
             {pics.map((p) => <img key={p.url} src={p.url} alt="" draggable={false} decoding="sync" style={{ top: p.y * (box.stageW / box.pageW) }} />)}
+            <canvas ref={canvas} aria-hidden="true" />
           </div>
         )
           : <p className="web-blank">Opening the browser on the PC</p>}

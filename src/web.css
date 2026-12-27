@@ -12,6 +12,7 @@
 .web-stage { position: relative; flex: 1 1 0; min-height: 90px; overflow: hidden; background: var(--chip); touch-action: none; user-select: none; -webkit-user-select: none; }
 .web-paper { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
 .web-paper img { position: absolute; left: 0; display: block; width: 100%; height: auto; }
+.web-paper canvas { position: absolute; left: 0; display: none; width: 100%; }
 .web-blank { margin: 0; padding: 64px 24px; text-align: center; color: var(--muted); }
 .web-dot { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: var(--accent); opacity: 0; pointer-events: none; animation: web-dot .45s ease-out; }
 .web-held { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 3px solid var(--accent); box-sizing: border-box; background: var(--accent-tint); opacity: .8; pointer-events: none; }

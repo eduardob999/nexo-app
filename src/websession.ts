@@ -7,6 +7,7 @@
  * and what the pages show cannot be read from Firestore, or from the offline copy on the phone. Nothing here is stored.
  */
 import type { LineDoc } from './webdirect';
+import { canVideo, onQuality, quality, VideoFeed, type VideoAsk, type VideoHead } from './webvideo';
 
 export interface WebTabInfo { id: number; title: string; url: string }
 export interface WebField {
@@ -47,7 +48,7 @@ export interface WebMeta {
 }
 export type WebEvent =
   | { t: 'open'; url: string } | { t: 'back' | 'forward' | 'reload' | 'new' | 'blur' }
-  | { t: 'tap'; x: number; y: number } | { t: 'scroll'; x: number; y: number; dx?: number; dy: number; k?: number }
+  | { t: 'tap'; x: number; y: number } | { t: 'scroll'; x: number; y: number; dx?: number; dy: number; k?: number } | { t: 'to'; y: number; k: number }
   | { t: 'type'; text: string; replace?: boolean; enter?: boolean; next?: boolean } | { t: 'key'; k: string; n?: number }
   | { t: 'click'; x: number; y: number; n?: number; right?: boolean } | { t: 'hover'; x: number; y: number } | { t: 'drag'; x: number; y: number; x2: number; y2: number }
   | { t: 'copy' | 'copied' | 'nofile' } | { t: 'pin' } | { t: 'unpin'; url?: string } | { t: 'desktop'; on: boolean } | { t: 'getfile' | 'gotfile'; id: string }
@@ -61,14 +62,17 @@ export type Phase = 'connecting' | 'live' | 'silent' | 'elsewhere' | 'failed';
 /** Where the PC's window is on the page, in picture pixels, and the last swipe (`k`) it had carried out by then. */
 export interface Place { page: string; y: number; h: number; full: number; k?: number }
 /** A piece of the page the phone holds, and where on the page it goes. */
-export interface Pic { url: string; page: string; y: number; h: number }
-export interface WebState { /** Straight to the PC, not through Firestore. */ direct?: boolean; phase: Phase; meta: WebMeta | null; at: Place | null; pics: Pic[]; busy: boolean }
+export interface Pic { url: string; page: string; y: number; h: number; /** Older than the video that shows. */ under?: true }
+type Piece = Pick<Pic, 'page' | 'y' | 'h'>;
+export interface WebState { /** Straight to the PC, not through Firestore. */ direct?: boolean; phase: Phase; meta: WebMeta | null; at: Place | null; pics: Pic[]; busy: boolean;
+  /** Live video, from its first frame until it ends. The frames are taken from here, not through the state: they are too many. */
+  video?: VideoFeed | null }
 
 export interface PcDoc { sid: string; pub: string; ack: number; n: number; d: Uint8Array }
 export type PicKind = 'frame' | 'more';
 export interface FrameDoc { sid: string; n: number; d: Uint8Array }
 export interface ClientDoc {
-  sid: string; pub: string; opened: number; w: number; h: number; beat: number; tall: 1; mouse?: 1;
+  sid: string; pub: string; opened: number; w: number; h: number; beat: number; tall: 1; mouse?: 1; video?: VideoAsk;
   q: { n: number; d: Uint8Array }[]; closed?: boolean;
 }
 export interface DirectLine { open: boolean; offer(): Promise<string>; accept(sdp: string): Promise<void>; put(d: ClientDoc): boolean; end(): void }
@@ -145,7 +149,7 @@ export class WebSession {
   private key: CryptoKey | null = null;
   private peer = '';
   private n = 0;
-  private q: { n: number; d: Uint8Array }[] = [];
+  private q: { n: number; d: Uint8Array; to?: true }[] = [];
   private opened = 0;
   private seenPc = 0;
   private seenFrame = { frame: 0, more: 0 };
@@ -161,6 +165,11 @@ export class WebSession {
   private lineId = '';
   private tries = 0;
   private lineTimer: ReturnType<typeof setTimeout> | undefined;
+  private asks: VideoAsk | undefined;     // the video asked for; not while this browser cannot show it, nor after it failed here
+  private feed: VideoFeed | null = null;
+  private seenVideo = 0;
+  private shownVideo = 0;                 // the number of the newest frame that was decoded
+  private last: Place | null = null;      // the newest place of the window, by video or picture
   private stored = { at: 0, q: 0 };       // the last write to Firestore: when, and how much was waiting in it
   state: WebState = { phase: 'connecting', meta: null, at: null, pics: [], busy: false };
 
@@ -180,6 +189,12 @@ export class WebSession {
     ];
     this.write();
     this.timers = [setInterval(() => this.write(), BEAT_MS)];
+    if (this.wire.line) void canVideo().then((can) => {
+      if (!can || this.over) return;
+      this.asks = quality();
+      this.stops.push(onQuality((q) => { if (this.asks && this.asks !== q) { this.asks = q; this.write(); } }));
+      this.write();
+    });
     this.silent = setTimeout(() => { if (this.state.phase === 'connecting') this.set({ phase: 'silent' }); }, SILENT_MS);
   }
 
@@ -190,8 +205,18 @@ export class WebSession {
 
   private set(s: Partial<WebState>): void {
     if (this.over) return;
-    this.state = { ...this.state, ...s, busy: this.q.length > 0 };
+    this.state = { ...this.state, ...s, busy: this.waits };
     this.on(this.state);
+  }
+
+  /** Something he did is on its way. The places of a scroll do not count: they come many a second, and each would draw the tab again. */
+  private get waits(): boolean { return this.q.some((i) => !i.to); }
+
+  /** The PC has everything he did up to here. */
+  private acked(ack: number): void {
+    const had = this.q.length;
+    this.q = this.q.filter((i) => i.n > ack);
+    if (had > 0 && this.q.length === 0) this.write();   // so nothing he typed stays in the document, sealed or not
   }
 
   private async onPc(d: PcDoc | null): Promise<void> {
@@ -205,16 +230,16 @@ export class WebSession {
       this.peer = d.pub;
       this.seenPc = 0;
       this.seenFrame = { frame: 0, more: 0 };
+      this.seenVideo = 0;
+      this.endVideo();
     }
     if (d.n <= this.seenPc) return;
     const meta = JSON.parse(new TextDecoder().decode(await unseal(this.key as CryptoKey, this.sid, 'pc', d.n, d.d))) as WebMeta;
     this.seenPc = d.n;
-    const had = this.q.length;
-    this.q = this.q.filter((i) => i.n > d.ack);
+    this.acked(d.ack);
     this.set({ phase: 'live', meta });
     if (meta.line) this.reach();
     if (meta.rtc && meta.rtc.id === this.lineId) { this.lineId = ''; void this.line?.accept(meta.rtc.sdp).catch(() => this.line?.end()); }
-    if (had > 0 && this.q.length === 0) this.write();   // so nothing he typed stays in the document, sealed or not
     const held = [...this.heldFrame];
     this.heldFrame.clear();
     for (const [kind, f] of held) await this.onFrame(kind, f);
@@ -230,21 +255,79 @@ export class WebSession {
     if (this.over) return;
     const h = this.state.meta?.h ?? this.size.h;
     const place = at ?? { page: '', y: 0, h, full: h };
-    const was = this.state.at;
+    const was = this.last;
     // The screens under a page he has already left, or under one whose own picture has not come yet: kept until the next one.
     if (kind === 'more' && place.page !== was?.page) { this.heldFrame.set(kind, d); return; }
     this.seenFrame[kind] = d.n;
     const url = URL.createObjectURL(new Blob([jpg], { type: 'image/jpeg' }));
     await drawable(url);
-    if (this.over) { URL.revokeObjectURL(url); return; }
+    const under = d.n < this.shownVideo;
+    // The video has passed a window that is older than it, as the stored copy always is.
+    if (this.over || (under && kind === 'frame') || (kind === 'more' && place.page !== this.last?.page)) { URL.revokeObjectURL(url); return; }
     // The page changed its length without being scrolled, so what is held from under the window is no longer true.
     const shifted = kind === 'frame' && was?.page === place.page && was.k === place.k && Math.abs(was.full - place.full) > 2;
-    const pics = hold(shifted ? this.state.pics.filter((p) => p.y < place.y) : this.state.pics, { url, page: place.page, y: place.y, h: place.h });
+    const pics = hold(shifted ? this.state.pics.filter((p) => p.y < place.y) : this.state.pics, { url, page: place.page, y: place.y, h: place.h, ...(under ? { under } : {}) });
+    if (kind === 'frame') { this.last = place; this.feed?.drop(); }
+    this.show(pics, kind === 'frame' ? { at: place } : {});
+    if (kind === 'frame') await this.onHeldMore();
+  }
+
+  private show(pics: Pic[], s: Partial<WebState>): void {
     const gone = this.state.pics.filter((p) => !pics.includes(p));
-    this.set({ pics, ...(kind === 'frame' ? { at: place } : {}) });
+    this.set({ ...s, pics });
     if (gone.length > 0) setTimeout(() => gone.forEach((p) => URL.revokeObjectURL(p.url)), 1000);
-    const under = this.heldFrame.get('more');
-    if (kind === 'frame' && under) { this.heldFrame.delete('more'); await this.onFrame('more', under); }
+  }
+
+  private async onHeldMore(): Promise<void> {
+    const more = this.heldFrame.get('more');
+    if (more) { this.heldFrame.delete('more'); await this.onFrame('more', more); }
+  }
+
+  private async onVideo(d: FrameDoc): Promise<void> {
+    if (d.sid !== this.sid || !this.key || d.n <= this.seenVideo) return;
+    this.seenVideo = d.n;
+    let got: ReturnType<typeof openPicture>;
+    try { got = openPicture(await unseal(this.key, this.sid, 'video', d.n, d.d)); } catch { this.noVideo(); return; }   // the next ones stand on this one
+    const head = got.at as VideoHead | null;
+    if (this.over || !head) return;
+    // The picture itself says what the PC has done, which is sooner than the details do.
+    const busy = this.waits;
+    this.acked(head.a);
+    if (busy !== this.waits) this.set({});
+    if (!this.asks) return;
+    try { this.feed ??= new VideoFeed((h, n) => this.onShown(h, n), () => this.noVideo()); } catch { this.noVideo(); return; }
+    this.feed.feed(head, d.n, got.jpg);
+  }
+
+  /** A frame is ready to be drawn. Only what changes on the page itself goes through the state. */
+  private onShown(at: VideoHead, n: number): boolean {
+    if (this.over || n < this.seenFrame.frame) return false;
+    const was = this.last;
+    this.shownVideo = n;
+    this.last = at;
+    const { pics } = this.state;
+    const same = was?.page === at.page;
+    const shifted = same && was.k === at.k && Math.abs(was.full - at.full) > 2;
+    if (!this.state.video || !same || was.full !== at.full || was.h !== at.h) {
+      this.show(!same ? pics.filter((p) => p.page === at.page) : shifted ? pics.filter((p) => p.y < at.y) : pics, { video: this.feed, at });
+    }
+    if (!same) this.inOrder(() => this.onHeldMore());
+    return true;
+  }
+
+  /** Back to still pictures. The last frame stays on the screen until one of them has taken its place. */
+  private endVideo(): void {
+    this.feed?.end();
+    this.feed = null;
+    this.shownVideo = 0;
+    if (this.state.video) this.set({ video: null });
+  }
+
+  /** It cannot be shown here after all, so the PC is not asked for it again. */
+  private noVideo(): void {
+    this.asks = undefined;
+    this.endVideo();
+    this.write();
   }
 
   /** Ask the PC for a direct line. Everything works without it, only slower, so nothing waits for this. */
@@ -252,7 +335,7 @@ export class WebSession {
     if (this.line || this.over || !this.wire.line || this.tries >= LINE_TRIES || this.lineTimer) return;
     this.tries += 1;
     const line: DirectLine = this.wire.line(
-      (d) => this.inOrder(() => (d.k === 'pc' ? this.onPc(d as PcDoc) : this.onFrame(d.k, d))),
+      (d) => this.inOrder(() => (d.k === 'pc' ? this.onPc(d as PcDoc) : d.k !== 'video' ? this.onFrame(d.k, d) : this.line === line ? this.onVideo(d) : Promise.resolve())),
       (open) => {
         if (this.line !== line) return;
         clearTimeout(this.lineTimer);
@@ -261,6 +344,7 @@ export class WebSession {
         else {                                                    // a lost line, as when the phone changes network, is made again
           this.line = null;
           if (this.over) return;
+          this.endVideo();
           this.lineTimer = setTimeout(() => { this.lineTimer = undefined; this.reach(); }, 1500 * this.tries + 500);
         }
         this.set({ direct: open });
@@ -280,8 +364,9 @@ export class WebSession {
       if (!this.key) return;
       this.n += 1;
       const n = this.n;
-      this.q = [...this.q, { n, d: await seal(this.key, this.sid, 'in', n, utf8(JSON.stringify(ev))) }];
-      this.set({});
+      const busy = this.waits;
+      this.q = [...this.q, { n, d: await seal(this.key, this.sid, 'in', n, utf8(JSON.stringify(ev))), ...(ev.t === 'to' ? { to: true as const } : {}) }];
+      if (busy !== this.waits) this.set({});
       this.write();
     });
   }
@@ -336,7 +421,7 @@ export class WebSession {
     if (!this.sid || (this.over && !closed)) return;
     if (this.writing && !closed) { this.dirty = true; return; }
     this.writing = true;
-    const doc: ClientDoc = { sid: this.sid, pub: this.pub, opened: this.opened, ...this.size, beat: Date.now(), tall: 1, ...(this.mouse ? { mouse: 1 as const } : {}), q: this.q, ...(closed ? { closed, q: [] } : {}) };
+    const doc: ClientDoc = { sid: this.sid, pub: this.pub, opened: this.opened, ...this.size, beat: Date.now(), tall: 1, ...(this.mouse ? { mouse: 1 as const } : {}), ...(this.asks ? { video: this.asks } : {}), q: this.q, ...(closed ? { closed, q: [] } : {}) };
     const direct = this.line?.put(doc) ?? false;
     // The stored copy still says he is here, and is emptied of what the PC already has.
     if (direct && !closed && !(this.stored.q > 0 && doc.q.length === 0) && doc.beat - this.stored.at < BEAT_MS - 1000) {
@@ -368,6 +453,7 @@ export class WebSession {
     this.key = null;
     this.keys = null;
     clearTimeout(this.lineTimer);
+    this.feed?.end();
     this.line?.end();
     this.line = null;
   }
@@ -450,11 +536,17 @@ export function ringAt(v: View, [x, top, w, h]: [number, number, number, number]
 }
 
 const GLIDE = 325;          // ms; how long a flick takes to run out, as phones do it
+const EVERY = 33;           // ms between two places told to the PC while it follows live
+const NEAR = 2;             // pixels; the PC rounds, and that is not the page having moved
+const RECENT = 64;          // ms; how far back the speed of a drag is measured, and so how long a resting finger still counts as moving
 const STALE = 4000;         // ms; after this a picture is believed even if it does not know about the last swipe
 
 /**
  * The phone's own scrolling. The picture follows the finger and glides on its own; the PC is told once, when the finger
  * lifts, how far the page should go, and its next picture only corrects what is shown here. All in picture pixels.
+ *
+ * While there is video the PC follows instead (`follows`): `tell` gives the places as he moves, and during a glide a little ahead of
+ * what is shown, so the video of a place is here by the time the glide reaches it.
  */
 export class Scroller {
   /** Where the top of the window is on the page, as he sees it. */
@@ -473,6 +565,15 @@ export class Scroller {
   private speed = 0;
   private lo = 0;
   private hi = 0;
+  private live = false;
+  private told = 0;         // where the PC's window is once it has done everything sent, also while `base` is where a glide ends
+  private mine = false;     // the page stands where he put it, not where it went by itself
+  private plain = false;    // this one goes to the PC the old way, whole
+  private owed = false;     // the video ended during a glide, and the PC has not heard where it ends
+  private lag = 100;        // ms from telling a place to seeing it
+  private probe: { k: number; at: number } | null = null;
+  private trace: { at: number; y: number }[] = [];    // where the page was during the last moments of a drag
+  private pace = 0;         // how fast the finger moves the page, in pixels per ms
 
   private in(y: number): number { return clamp(y, 0, this.max); }
   private get far(): boolean { return Math.abs(this.shown - this.in(this.base)) > 1; }
@@ -483,10 +584,10 @@ export class Scroller {
   get settled(): boolean { return !this.down && !this.far && this.pull === 0; }
 
   /** A new session: nothing sent to it yet. */
-  reset(): void { Object.assign(this, { shown: 0, pull: 0, k: 0, base: 0, rest: 0, down: false, page: '', max: 0, speed: 0 }); }
+  reset(): void { Object.assign(this, { shown: 0, pull: 0, k: 0, base: 0, rest: 0, down: false, page: '', max: 0, speed: 0, told: 0, mine: false, plain: false, owed: false, probe: null, trace: [], pace: 0 }); }
 
   /** What the phone holds around the window, without gaps: the glide stops there until more arrives. */
-  private reach(pics: Pic[]): void {
+  private reach(pics: Piece[]): void {
     this.lo = this.hi = this.shown + this.h / 2;
     for (let grew = true; grew;) {
       grew = false;
@@ -498,30 +599,91 @@ export class Scroller {
     }
   }
 
-  place(at: Place, pics: Pic[], now: number): void {
+  /** Whether the PC follows live. */
+  follows(on: boolean): void {
+    if (this.live === on) return;
+    this.live = on;
+    if (on) return;
+    if (this.down) { this.rest += this.base - this.told; this.base = this.told; }
+    else this.owed = this.mine && !this.plain && this.max > 0 && Math.round(this.in(this.base)) !== Math.round(this.told);
+  }
+
+  private get want(): number {
+    if (this.down) {
+      // Where the page will be halfway through the time the frame shows. Told where the finger is now, the PC is most of a window late in a hard flick.
+      // Nothing for a slow drag, which is reading, and all of it from twice that speed on, so the lead does not come in one jump.
+      const fast = Math.sign(this.pace) * Math.min(Math.abs(this.pace), Math.max(0, Math.abs(this.pace) - 0.3) * 2);
+      return Math.round(this.in(this.shown + clamp(fast * Math.min(350, this.lag + EVERY / 2), -0.75 * this.h, 0.75 * this.h)));
+    }
+    const to = this.in(this.base);
+    const lead = Math.min(350, Math.max(80, this.lag * 1.3 + 40));
+    // Less than a window ahead, so there is no gap between two frames.
+    const y = this.shown + clamp((to - this.shown) * (1 - Math.exp(-lead / GLIDE)), -0.75 * this.h, 0.75 * this.h);
+    return Math.round(Math.abs(to - y) < 8 ? to : y);
+  }
+
+  /** Measure the drag. It is 0 again once the finger has rested for `RECENT`. */
+  private clock(now: number): void {
+    if (!this.down) return;
+    const t = this.trace;
+    // Nobody measures while the finger rests, and that time does not belong to the movement after it.
+    if (this.pace === 0 && t.length > 0 && now - t.at(-1)!.at > RECENT) t.length = 0;
+    t.push({ at: now, y: this.shown });
+    while (t.length > 2 && t[1]!.at <= now - RECENT) t.shift();
+    // The first few ms say little about the speed, so they count as 40.
+    this.pace = (this.shown - t[0]!.y) / Math.max(40, now - t[0]!.at);
+  }
+
+  /** The PC does not know yet where the page should be, or that is still changing with the speed of the finger. */
+  get untold(): boolean { return this.owed || (this.live && this.mine && !this.plain && this.max > 0 && ((this.down && this.pace !== 0) || this.want !== Math.round(this.told))); }
+
+  /** The next place to tell the PC, when there is one and it is time. */
+  tell(now: number): { y: number; k: number } | null {
+    this.clock(now);
+    if (!this.untold || (!this.owed && (now - this.sentAt < EVERY || this.want === Math.round(this.told)))) return null;
+    this.told = this.owed ? Math.round(this.in(this.base)) : this.want;
+    this.owed = false;
+    this.sentAt = now;
+    this.k += 1;
+    this.probe ??= { k: this.k, at: now };
+    return { y: this.told, k: this.k };
+  }
+
+  place(at: Place, pics: Piece[], now: number): void {
     const known = at.k === undefined || at.k >= this.k || now - this.sentAt > STALE;
     const still = !this.down && !this.far;
     this.h = at.h;
     this.max = Math.max(0, at.full - at.h);
+    if (this.probe && (at.k ?? 0) >= this.probe.k) { this.lag += 0.3 * (Math.min(1000, now - this.probe.at) - this.lag); this.probe = null; }
     if (at.page !== this.page) {
       this.page = at.page;
-      this.base = this.shown = at.y;
-      this.rest = this.pull = this.speed = 0;
+      this.base = this.shown = this.told = at.y;
+      this.rest = this.pull = this.speed = this.pace = 0;
+      this.trace = [];
+      this.mine = this.owed = false;
+    } else if (known && this.live && Math.abs(at.y - this.told) <= NEAR) {
+      if (this.max === 0 && !this.down) this.pull = 0;          // it is where he put it, and the glide goes on from there
     } else if (known) {
-      this.base = at.y;
-      if (this.down) this.follow(); else { this.pull = 0; if (still) this.shown = this.in(at.y); }
+      this.base = this.down ? this.base + at.y - this.told : at.y;
+      this.told = at.y;
+      if (this.down) { const was = this.shown; this.follow(); this.trace.forEach((t) => { t.y += this.shown - was; }); } else { this.pull = 0; this.mine = false; if (still) this.shown = this.in(at.y); }
     }
     this.reach(pics);
   }
 
   /** New pieces arrived without the window having moved. */
-  more(pics: Pic[]): void { this.reach(pics); }
+  more(pics: Piece[]): void { this.reach(pics); }
 
-  /** A finger lands. Whatever was still gliding stops there. */
-  hold(): void {
+  /** A finger lands. Whatever was still gliding stops there. `plain`: it may be a part of the page that scrolls, which only `scroll` does. */
+  hold(plain = false): void {
+    this.plain = plain;
+    this.mine = true;
+    this.owed = false;
+    if (plain || !this.live) this.base = this.told;
     this.rest = this.shown - this.base;
     this.down = true;
-    this.speed = 0;
+    this.speed = this.pace = 0;
+    this.trace = [];
   }
 
   move(dy: number): void { this.rest += dy; this.follow(); }
@@ -536,13 +698,20 @@ export class Scroller {
   /** The finger lifts at `speed` (pixels per ms). How far the PC should scroll, or null when it is already there. */
   release(speed: number, now: number): { dy: number; k: number } | null {
     this.down = false;
+    if (this.live && !this.plain && this.max > 0) {
+      this.base = Math.round(this.in(Math.abs(speed) > 0.3 ? this.base + this.rest + speed * GLIDE : this.shown));
+      this.rest = 0;
+      this.speed = speed;
+      return null;
+    }
     if (Math.abs(speed) > 0.3) this.rest += speed * GLIDE;
     const dy = Math.round(this.rest);
     this.rest = 0;
     if (Math.abs(dy) <= 4) { this.shown = this.in(this.base); this.pull = 0; return null; }
-    this.base = this.in(this.base + dy);
+    this.base = this.told = this.in(this.base + dy);
     this.speed = speed;
     this.sentAt = now;
+    this.plain = true;
     this.k += 1;
     return { dy, k: this.k };
   }

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { LineDoc } from './webdirect';
+import { FakeDecoder, head } from './webvideo.fake';
 import { fit, FULL, hold, hostOf, makeKeys, openPicture, pan, Scroller, publicHalf, seal, sessionKey, showField, thin, toPage, unseal, WebSession, zoomAt, type ClientDoc, type FrameDoc, type PcDoc, type WebEvent, type WebState, overField, ringAt } from './websession';
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -305,6 +307,281 @@ describe('scrolling on the phone', () => {
     expect(s.shown).toBe(0);
     s.reset();
     expect(s.k).toBe(0);
+  });
+});
+
+describe('scrolling while the PC follows live', () => {
+  const at = (y: number, k: number, more = {}) => ({ page: 'a', y, h: 600, full: 5000, k, ...more });
+  /** A PC that shows each place `late` frames after it was told, and what he sees in each frame. */
+  const run = (late: number, held = [{ page: 'a', y: 0, h: 600 }]) => {
+    const s = new Scroller();
+    s.place(at(0, 0), held, 0);
+    s.follows(true);
+    const way: { y: number; k: number; due: number }[] = [];
+    let now = 0;
+    let lo = 0;
+    let hi = 600;
+    let pc = at(0, 0);
+    const seen: number[] = [];
+    const told: { y: number; k: number }[] = [];
+    const frame = (dy?: number) => {
+      now += 16;
+      while (way[0] && way[0].due <= now) { const g = way.shift()!; pc = at(g.y, g.k); lo = Math.min(lo, g.y); hi = Math.max(hi, g.y + 600); }
+      if (dy !== undefined) s.move(dy);
+      s.place(pc, [{ page: 'a', y: lo, h: hi - lo }], now);
+      s.step(16, now);
+      const go = s.tell(now);
+      if (go) { told.push(go); way.push({ ...go, due: now + late * 16 }); }
+      seen.push(s.shown);
+    };
+    return { s, frame, seen, told, pc: () => pc, now: () => now };
+  };
+  const rises = (v: number[]) => v.every((y, i) => i === 0 || y >= v[i - 1]!);
+
+  it('tells the PC the places during the drag, with no jump back for late frames', () => {
+    const r = run(8);
+    r.s.hold();
+    for (let i = 0; i < 40; i += 1) r.frame(10);
+    expect(r.s.shown).toBe(400);
+    expect(rises(r.seen)).toBe(true);
+    expect(r.told.length).toBeGreaterThan(10);
+    expect(r.told.length).toBeLessThan(22);                     // 640 ms, at most 30 a second
+    expect(r.told.map((t) => t.k)).toEqual(r.told.map((_, i) => i + 1));
+    expect(r.s.release(0, r.now())).toBeNull();
+    for (let i = 0; i < 20; i += 1) r.frame();
+    expect([r.s.shown, r.pc().y, r.s.untold]).toEqual([400, 400, false]);
+  });
+  it('glides past what the phone held, and both end exactly at the same place', () => {
+    for (const late of [1, 4, 8, 15]) {
+      const r = run(late);
+      r.s.hold();
+      for (let i = 0; i < 10; i += 1) r.frame(20);
+      expect(r.s.release(4, r.now())).toBeNull();
+      for (let i = 0; i < 250; i += 1) r.frame();
+      expect(rises(r.seen)).toBe(true);
+      expect([r.s.shown, r.pc().y, r.told.at(-1)!.y, r.s.untold]).toEqual([1500, 1500, 1500, false]);
+    }
+  });
+  it('comes to rest where a finger stops the glide, and takes the PC back there', () => {
+    const r = run(5);
+    r.s.hold(); r.frame(200); r.s.release(4, r.now());
+    for (let i = 0; i < 12; i += 1) r.frame();
+    const there = r.s.shown;
+    expect(r.s.gliding).toBe(true);
+    r.s.hold();
+    r.s.release(0, r.now());
+    for (let i = 0; i < 30; i += 1) r.frame();
+    expect([r.s.shown, r.pc().y]).toEqual([Math.round(there), Math.round(there)]);
+  });
+  it('gives in when the page goes elsewhere by itself, without arguing', () => {
+    const r = run(2);
+    r.s.hold(); r.frame(200); r.s.release(0, r.now());
+    for (let i = 0; i < 10; i += 1) r.frame();
+    const n = r.told.length;
+    r.s.place(at(0, r.s.k), [], r.now() + 16);
+    expect([r.s.shown, r.s.untold, r.s.tell(9999)]).toEqual([0, false, null]);
+    expect(r.told.length).toBe(n);
+  });
+  /** The part of the window that is grey, with the PC's windows at these places. */
+  const grey = (shown: number, tops: number[]) => {
+    let y = shown;
+    let bare = 0;
+    for (const top of [...tops].sort((a, b) => a - b)) {
+      if (top + 600 <= y) continue;
+      bare += Math.max(0, Math.min(top, shown + 600) - y);
+      y = Math.max(y, Math.min(top + 600, shown + 600));
+    }
+    return (bare + shown + 600 - y) / 600;
+  };
+  /** The mean grey while `dys` are dragged: as it is, and as it was with the PC told only where the finger is. */
+  const drags = (late: number, dys: number[]) => {
+    const r = run(late);
+    r.s.hold();
+    const tops = [0];
+    let is = 0;
+    let was = 0;
+    dys.forEach((dy, i) => {
+      r.frame(dy);
+      if (!tops.includes(r.pc().y)) tops.push(r.pc().y);
+      is += grey(r.s.shown, tops) / dys.length;
+      was += grey(r.s.shown, [0, ...r.seen.slice(0, Math.max(0, i + 1 - late))]) / dys.length;
+    });
+    return { r, is, was };
+  };
+  it('keeps the window covered during a hard drag, by telling the PC where the finger is going', () => {
+    const { r, is, was } = drags(5, Array.from({ length: 40 }, () => 64));
+    expect(was).toBeGreaterThan(0.4);
+    expect(is).toBeLessThan(was / 3);                           // most of what is left is the wait for the first frame
+    expect(r.told.every((t, i) => i === 0 || t.y - r.told[i - 1]!.y < 600)).toBe(true);    // no gap between two frames
+    const up = run(5);
+    up.s.hold(); up.frame(3000);
+    for (let i = 0; i < 10; i += 1) up.frame();
+    for (let i = 0; i < 30; i += 1) up.frame(-50);
+    expect(up.told.at(-1)!.y).toBeLessThan(up.s.shown - 200);
+    for (let i = 0; i < 60; i += 1) up.frame(-50);
+    expect(up.told.at(-1)!.y).toBe(0);                          // and never past the edge of the page
+  });
+  it('does not lead a slow drag', () => {
+    const r = run(5);
+    r.s.hold();
+    r.frame(12);                                                // what it takes to count as a drag comes at once
+    for (let i = 0; i < 60; i += 1) { const n = r.told.length; r.frame(i % 2 ? 5 : 3); if (r.told.length > n) expect(r.told.at(-1)!.y).toBe(r.s.shown); }
+    expect(r.told.length).toBeGreaterThan(15);
+  });
+  it('has the PC exactly at the finger once it rests, and then has nothing more to say', () => {
+    const { r } = drags(5, Array.from({ length: 12 }, () => 40.3));
+    expect(r.told.at(-1)!.y).toBeGreaterThan(r.s.shown + 100);
+    for (let i = 0; i < 20; i += 1) r.frame();
+    expect([r.told.at(-1)!.y, r.pc().y, r.s.untold]).toEqual([484, 484, false]);
+    const n = r.told.length;
+    for (let i = 0; i < 20; i += 1) r.frame();
+    expect(r.told.length).toBe(n);
+    expect(r.s.shown).toBeCloseTo(483.6);
+  });
+  it('turns with the finger, and the page never leaves it', () => {
+    const { r } = drags(5, Array.from({ length: 25 }, () => 50));
+    let y = r.s.shown;
+    const n = r.told.length;
+    for (let i = 0; i < 12; i += 1) { r.frame(-50); y -= 50; expect(r.s.shown).toBe(y); }
+    const back = r.told.slice(n).map((t) => t.y);
+    expect(back.every((v, i) => i === 0 || v < back[i - 1]!)).toBe(true);
+    expect(back.at(-1)).toBeLessThan(y - 200);
+    expect(back.every((v, i) => Math.abs(v - (i ? back[i - 1]! : r.told[n - 1]!.y)) < 600)).toBe(true);
+    r.s.follows(false);
+    r.s.move(-7);
+    expect(r.s.shown).toBe(y - 7);
+    expect(r.s.untold).toBe(false);
+  });
+  it('goes the old way where the page has nowhere to scroll, or a part of it may', () => {
+    const s = new Scroller();
+    s.place(at(0, 0, { full: 600 }), [], 0);
+    s.follows(true);
+    s.hold(); s.move(80);
+    expect(s.tell(100)).toBeNull();
+    expect(s.release(0, 100)).toEqual({ dy: 80, k: 1 });
+    s.place(at(0, 1, { page: 'b' }), [], 200);
+    s.hold(true); s.move(90);
+    expect(s.tell(300)).toBeNull();
+    expect(s.release(0, 300)).toEqual({ dy: 90, k: 2 });
+    expect(s.tell(400)).toBeNull();
+  });
+  it('goes on the old way when the video ends, wherever that finds it', () => {
+    const r = run(3);
+    r.s.hold();
+    for (let i = 0; i < 6; i += 1) r.frame(50);
+    const told = r.told.at(-1)!.y;
+    r.s.follows(false);
+    r.s.move(40);
+    expect(r.s.shown).toBe(340);
+    expect(r.s.release(0, r.now())).toMatchObject({ dy: 340 - told });
+    const g = run(3);
+    g.s.hold(); g.frame(200); g.s.release(4, g.now()); g.frame(); g.frame();
+    g.s.follows(false);
+    expect(g.s.tell(g.now())).toMatchObject({ y: 1500 });
+    expect(g.s.tell(g.now() + 99)).toBeNull();
+  });
+});
+
+describe('video', () => {
+  const put = async (pc: Pc, on: (d: LineDoc) => void, k: 'video' | 'frame', n: number, h: object) => {
+    const sid = pc.doc!.sid;
+    on({ sid, n, k, d: await seal(pc.key, sid, k, n, headed(h)) } as LineDoc);
+    await tick();
+  };
+  const start = async (can = true) => {
+    FakeDecoder.all = [];
+    if (can) vi.stubGlobal('VideoDecoder', FakeDecoder);
+    vi.stubGlobal('EncodedVideoChunk', class { constructor(i: object) { Object.assign(this, i); } });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => `blob:${Math.random()}`, revokeObjectURL: () => {} }));
+    const pc = new Pc();
+    const line = { open: false, offer: async () => '', accept: async () => {}, put: (d: ClientDoc) => { pc.doc = d; return line.open; }, end: () => { if (line.open) { line.open = false; change(false); } } };
+    let on: (d: LineDoc) => void = () => {};
+    let change: (o: boolean) => void = () => {};
+    Object.assign(pc.wire, { line: (a: typeof on, b: typeof change) => { on = a; change = b; return line; } });
+    let state = null as unknown as WebState;
+    const said: WebState[] = [];
+    const s = new WebSession(pc.wire, { w: 390, h: 600 }, (x) => { state = x; said.push(x); });
+    live.push(s);
+    await s.start();
+    await tick();
+    await pc.answer(0, { tabs: [], line: 1 });
+    await vi.waitFor(() => expect(state?.phase).toBe('live'));
+    line.open = true;
+    change(true);
+    await tick();
+    await put(pc, on, 'frame', 10, { page: 'a', y: 0, h: 600, full: 5000, k: 0 });
+    return { pc, s, line, state: () => state, said, frame: (n: number, h: object) => put(pc, on, 'frame', n, h), film: (n: number, h: object) => put(pc, on, 'video', n, h), dec: () => FakeDecoder.all.at(-1)! };
+  };
+
+  it('is asked for only where it can be shown', async () => {
+    expect((await start(false)).pc.doc).not.toHaveProperty('video');
+    expect((await start()).pc.doc).toMatchObject({ video: 'full' });
+  });
+  it('shows over an older still picture, and gives way to a newer one', async () => {
+    const t = await start();
+    await t.film(11, head(0, { key: 1, h: 600, full: 5000 }));
+    expect(t.state().video).toBeFalsy();                        // not before there is a frame
+    t.dec().give();
+    expect(t.state().video?.waiting).toBe(true);
+    await t.film(12, head(300, { h: 600, full: 5000, k: 1 }));
+    const n = t.said.length;
+    t.dec().give();
+    expect(t.said.length).toBe(n);                              // a frame alone does not draw the tab again
+    expect(t.state().video!.take()!.head.y).toBe(300);
+    await t.frame(9, { page: 'a', y: 0, h: 600, full: 5000, k: 0 });
+    expect(t.state().pics).toHaveLength(1);
+    await t.film(13, head(310, { h: 600, full: 5000, k: 1 }));
+    t.dec().give();
+    await t.frame(15, { page: 'a', y: 310, h: 600, full: 5000, k: 1 });
+    expect(t.state()).toMatchObject({ at: { y: 310 }, pics: [{ y: 0 }, { y: 310 }] });
+    expect(t.state().video!.waiting).toBe(false);
+    await t.film(14, head(311, { h: 600, full: 5000, k: 1 }));
+    t.dec().give();
+    expect(t.state().video!.waiting).toBe(false);               // older than the picture that shows
+  });
+  it('takes a new page from the video at once', async () => {
+    const t = await start();
+    await t.film(11, head(0, { key: 1, h: 600, page: 'b', full: 600 }));
+    t.dec().give();
+    expect(t.state()).toMatchObject({ at: { page: 'b' }, pics: [] });
+  });
+  it('knows from the picture that the PC has what he did, and does not call a scroll waiting', async () => {
+    const t = await start();
+    t.s.send({ t: 'back' });
+    await tick();
+    expect(t.state().busy).toBe(true);
+    t.s.send({ t: 'to', y: 40, k: 1 });
+    await tick();
+    expect(await t.pc.read()).toMatchObject([{ t: 'rtc' }, { t: 'back' }, { t: 'to', y: 40, k: 1 }]);
+    await t.film(11, head(0, { key: 1, a: 2 }));
+    expect(t.state().busy).toBe(false);
+    await t.film(12, head(0, { a: 3 }));
+    expect(t.pc.doc!.q).toEqual([]);
+  });
+  it('goes back to still pictures after an error, and does not ask again', async () => {
+    const t = await start();
+    await t.film(11, head(0, { key: 1, h: 600, full: 5000 }));
+    t.dec().give();
+    t.dec().init.error(new DOMException('x'));
+    expect(t.state().video).toBeNull();
+    expect(t.state().pics).toHaveLength(1);
+    expect(t.pc.doc).not.toHaveProperty('video');
+    await t.film(12, head(0, { key: 1 }));
+    expect(FakeDecoder.all).toHaveLength(1);
+    await t.frame(13, { page: 'a', y: 20, h: 600, full: 5000, k: 0 });
+    expect(t.state().at!.y).toBe(20);
+  });
+  it('ends with the line, and still asks for the next one', async () => {
+    const t = await start();
+    await t.film(11, head(0, { key: 1 }));
+    t.dec().give();
+    t.line.end();
+    await tick();
+    expect(t.state()).toMatchObject({ video: null, direct: false });
+    expect(t.dec().state).toBe('closed');
+    expect(t.pc.doc).toMatchObject({ video: 'full' });
+    await t.film(12, head(0, { key: 1 }));                      // what was still on its way when it closed
+    expect(FakeDecoder.all).toHaveLength(1);
   });
 });
 

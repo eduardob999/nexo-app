@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChatMsg } from '../chatlogic';
 import { WebView } from '../Web';
-import { hold, type Pic, type Place, type WebEvent, type WebMeta, type WebState } from '../websession';
+import { hold, makeKeys, publicHalf, seal, sessionKey, unseal, WebSession, type ClientDoc, type Pic, type Place, type WebEvent, type WebMeta, type WebState, type Wire } from '../websession';
+import type { LineDoc } from '../webdirect';
 
 /** An invented page, drawn here, so the preview needs no PC and no session. */
 const PAGE = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="780" height="1300" viewBox="0 0 390 650" font-family="sans-serif">
@@ -28,6 +29,157 @@ function ScrollPreview({ base }: { base: WebMeta }) {
     setTimeout(() => setState((s) => ({ ...s, pics: hold(s.pics, slice(at.y + 650, Math.min(1300, Math.max(1, LONG - at.y - 650)))) })), 900);
   };
   return <WebView state={state} send={send} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={false} onChat={() => {}} />;
+}
+
+/**
+ * `web-video`: the real session against a PC invented here, which films the long page as the real one does. `webPc.delay` is the way
+ * there and back in ms, `webPc.fail()` sends it a piece that cannot be decoded, and `webPc.cut()` closes the line.
+ */
+class VideoPc {
+  delay = 80;
+  mute = false;
+  y = 0;
+  got: WebEvent[] = [];
+  private k = 0;
+  private ack = 0;
+  private n = 0;
+  private f = 0;
+  private stillAt = 0;
+  private shot = '';
+  private client: ClientDoc | null = null;
+  private keys: CryptoKeyPair | null = null;
+  private key: CryptoKey | null = null;
+  private out: ((d: LineDoc) => void) | null = null;
+  private open: ((open: boolean) => void) | null = null;
+  private pcDoc: Parameters<Wire['watchPc']>[0] = () => {};
+  private enc: VideoEncoder | null = null;
+  private g = new OffscreenCanvas(780, 1300).getContext('2d')!;
+  private timer = 0;
+  private asked = '';
+  private chain = Promise.resolve();
+
+  wire: Wire = {
+    put: async (d) => { void this.hear(d); },
+    watchPc: (on) => { this.pcDoc = on; return () => { window.clearInterval(this.timer); }; },
+    watchFrame: () => () => {},
+    line: (on, change) => {
+      const line = {
+        open: false, accept: async () => {}, put: (d: ClientDoc) => { if (line.open) setTimeout(() => void this.hear(d), this.delay / 2); return line.open; },
+        end: () => { if (line.open) { line.open = false; this.out = null; this.enc = null; change(false); } },
+        offer: async () => { setTimeout(() => { line.open = true; this.out = on; change(true); this.shot = ''; }, 100); return 'x'; },
+      };
+      this.open = () => line.end();
+      return line;
+    },
+  };
+  cut() { this.open?.(false); }
+  fail() { void this.give('video', { ...this.place(), a: this.ack, key: 1, w: 780 }, new Uint8Array(30).fill(255)); }
+
+  private async hear(d: ClientDoc) {
+    this.client = d;
+    if (!this.keys) {
+      this.keys = await makeKeys();
+      this.key = await sessionKey(this.keys, d.pub, d.sid);
+      this.timer = window.setInterval(() => this.film(), 22);
+      await this.say();
+    }
+    if (d.video !== this.asked) { this.asked = d.video ?? ''; this.enc = null; this.shot = ''; }
+    this.chain = this.chain.then(async () => {
+      for (const i of d.q) {
+        if (i.n <= this.ack || !this.key) continue;
+        const ev = JSON.parse(new TextDecoder().decode(await unseal(this.key, d.sid, 'in', i.n, i.d))) as WebEvent;
+        this.ack = i.n;
+        this.got.push(ev);
+        if (ev.t === 'to') { this.y = ev.y; this.k = ev.k; }
+        if (ev.t === 'scroll') { this.y += ev.dy; this.k = ev.k ?? this.k; }
+        this.y = Math.min(LONG * 2 - 1300, Math.max(0, this.y));
+      }
+    });
+  }
+  private async say() {
+    this.n += 1;
+    const c = this.client!;
+    const n = this.n;
+    const meta: WebMeta = { tabs: [{ id: 1, title: 'Example Library', url: 'https://www.library.example/list' }], tab: 1, w: 780, h: 1300, line: 1 };
+    this.pcDoc({ sid: c.sid, pub: await publicHalf(this.keys!), ack: this.ack, n, d: await seal(this.key!, c.sid, 'pc', n, new TextEncoder().encode(JSON.stringify(meta))) });
+  }
+  private place = (): Place => ({ page: 'long', y: this.y, h: 1300, full: LONG * 2, k: this.k });
+  private async give(k: 'video' | 'frame' | 'more', head: object, body: Uint8Array) {
+    this.n += 1;
+    const n = this.n;
+    const h = new TextEncoder().encode(JSON.stringify(head));
+    const raw = new Uint8Array(2 + h.length + body.length);
+    raw.set([h.length >> 8, h.length & 255]); raw.set(h, 2); raw.set(body, 2 + h.length);
+    const d = await seal(this.key!, this.client!.sid, k, n, raw);
+    const { out } = this;
+    setTimeout(() => out?.({ sid: this.client!.sid, n, k, d } as LineDoc), this.delay / 2);
+  }
+  private paint(g: OffscreenCanvasRenderingContext2D, y: number, h: number, name: string) {
+    g.setTransform(2, 0, 0, 2, 0, -y);
+    g.fillStyle = '#fff'; g.fillRect(0, y / 2, 390, h / 2);
+    for (let i = Math.floor(y / 200); i * 200 < y + h; i += 1) {
+      g.fillStyle = `hsl(${i * 37} 45% 70%)`; g.fillRect(16, i * 100 + 12, 76, 76);
+      g.fillStyle = '#111'; g.font = '18px sans-serif'; g.fillText(`Item ${i + 1}`, 108, i * 100 + 42);
+      g.fillStyle = '#555'; g.font = '14px sans-serif'; g.fillText(`A line about this item, ${name}`, 108, i * 100 + 68);
+    }
+  }
+  private film() {
+    if (!this.out) return;
+    const at = this.place();
+    const shot = `${at.y}|${at.k}`;
+    if (shot === this.shot) {
+      if (this.stillAt && performance.now() - this.stillAt > 250) { this.stillAt = 0; void this.still(at); }
+      return;
+    }
+    this.shot = shot;
+    this.stillAt = performance.now();
+    if (!this.asked || this.mute) return;
+    if (!this.enc) {
+      const heads: { at: Place; a: number }[] = [];
+      this.enc = new VideoEncoder({ error: console.error, output: (c) => {
+        const d = new Uint8Array(c.byteLength);
+        c.copyTo(d);
+        void this.give('video', { ...heads.shift()!.at, a: this.ack, key: c.type === 'key' ? 1 : 0, w: 780 }, d);
+      } });
+      const small = this.asked === 'light' ? 2 / 3 : 1;
+      this.enc.configure({ codec: 'vp8', width: 780 * small, height: Math.round((1300 * small) / 2) * 2, bitrate: 6e6, latencyMode: 'realtime' });
+      Object.assign(this.enc, { heads });
+      this.f = 0;
+    }
+    (this.enc as unknown as { heads: object[] }).heads.push({ at, a: this.ack });
+    this.paint(this.g, at.y, 1300, 'video');
+    const frame = new VideoFrame(this.g.canvas, { timestamp: this.f * 22_000 });
+    this.enc.encode(frame, { keyFrame: this.f === 0 });
+    this.f += 1;
+    frame.close();
+  }
+  private async still(at: Place) {
+    for (const [k, y, h] of [['frame', at.y, 1300], ['more', at.y + 1300, Math.min(2600, at.full - at.y - 1300)]] as const) {
+      if (h < 1) continue;
+      const c = new OffscreenCanvas(780, h);
+      this.paint(c.getContext('2d')!, y, h, 'still');
+      const b = await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+      if (`${this.y}|${this.k}` !== `${at.y}|${at.k}`) return;
+      await this.give(k, { ...at, y, h }, new Uint8Array(await b.arrayBuffer()));
+    }
+  }
+}
+
+function VideoPreview() {
+  const [state, setState] = useState<WebState>({ phase: 'connecting', meta: null, at: null, pics: [], busy: false });
+  const session = useRef<WebSession | null>(null);
+  useEffect(() => {
+    const pc = new VideoPc();
+    const ask = new URLSearchParams(window.location.search);
+    pc.delay = Number(ask.get('delay') ?? 80);
+    pc.mute = ask.has('old');
+    const s = new WebSession(pc.wire, { w: 390, h: 650 }, setState);
+    session.current = s;
+    Object.assign(window, { webPc: pc, webSession: s });
+    void s.start();
+    return () => s.stop();
+  }, []);
+  return <WebView state={state} send={(ev) => session.current?.send(ev)} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={false} onChat={() => {}} mouse={new URLSearchParams(window.location.search).has('mouse')} />;
 }
 const MSGS: ChatMsg[] = [
   { id: '1', by: 'you', text: 'Renew the two books due on Friday', ts: '2026-11-05T09:00:00Z', status: 'done' },
@@ -70,6 +222,7 @@ export function WebPreview({ which }: { which: string }) {
   if (which === 'web-pc') state.pics = [{ url: WIDE, page: 'a', y: 0, h: 760 }];
   if (which === 'web-pc') state.at = { page: 'a', y: 0, h: 760, full: 760 };
   if (which === 'web-puzzle') state.pics = [{ url: PUZZLE, page: 'a', y: 0, h: 650 }];
+  if (which === 'web-video') return <VideoPreview />;
   if (which === 'web-scroll') return <ScrollPreview base={base} />;
   return <WebView state={state} send={(ev) => { sentEvents.push(ev); }} onSize={() => {}} onRetry={() => {}} msgs={MSGS} onSay={() => {}} chatOpen={chat} onChat={setChat} mouse={which === 'web-pc'}
     onFiles={async (id, files) => { sentEvents.push({ t: 'files', id, files: files.map((f) => ({ name: f.name, type: f.type, parts: [f.size] })) }); }}

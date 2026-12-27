@@ -10,7 +10,7 @@ const GATHER_MS = 1500;
 const toB64 = (b: Uint8Array) => { let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s); };
 export const clientText = (d: ClientDoc) => JSON.stringify({ ...d, q: d.q.map((i) => ({ n: i.n, d: toB64(i.d) })) });
 
-export type LineDoc = (PcDoc | FrameDoc) & { k: 'pc' | 'frame' | 'more' };
+export type LineDoc = (PcDoc | FrameDoc) & { k: 'pc' | 'frame' | 'more' | 'video' };
 /** Puts the pieces of a document together: 1 marks the last one. */
 export class Joiner {
   private parts: Uint8Array[] = [];
