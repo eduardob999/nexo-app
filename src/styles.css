@@ -1323,6 +1323,11 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .talk-p { display: grid; grid-template-columns: 22px 1fr; gap: 6px; width: 100%; padding: 10px 12px 10px 8px; border: 0; border-left: 3px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: 17px/1.6 var(--sans); text-align: left; scroll-margin: 120px; }
 .talk-p.draft { background: var(--chip); }
 .talk-p.here { border-left-color: var(--accent); }
+.talk-p.changed .talk-n { color: var(--accent); font-weight: 700; }
+.talk-p.changed .talk-n::after { content: '•'; display: block; font-size: 16px; line-height: 1; }
+.talk > .talk-a, .talk > div > .talk-a { margin-left: 0; }
+.talk-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.talk-changed .tool-chip { min-width: 44px; justify-content: center; }
 .talk-n { padding-top: 5px; font: 500 12px var(--mono); color: var(--muted); text-align: right; }
 .talk-acts { padding: 6px 12px 10px; justify-content: flex-start; }
 .talk-acts .cmp-more { flex-basis: 100%; }
@@ -1349,6 +1354,17 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .talk-say { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
 .talk-say textarea { width: 100%; min-height: 48px; max-height: 38dvh; field-sizing: content; font: 17px/1.5 var(--sans); resize: none; }
 .talk-say button { min-height: 48px; }
+.final-a { display: grid; gap: 10px; font: 16px/1.5 var(--sans); }
+.final-a p, .final-a ul { margin: 0; }
+.final .cmp-more > summary { padding: 14px 0; }
+.final-past { display: grid; gap: 20px; padding: 8px 0 12px; }
+.final-v { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 18px; }
+.final-v span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-tint); font-size: 14px; }
+.final-fixes { display: grid; gap: 10px; padding: 0; list-style: none; }
+.final-fixes li { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--chip); overflow-wrap: anywhere; }
+.final-fixes s { color: var(--muted); }
+.final-fixes small, .final-a li small { font-size: 13px; color: var(--muted); }
+.final-fixes button { justify-self: start; min-height: 44px; }
 .talk-counts { display: grid; gap: 4px; margin: 0; font-size: 14px; }
 .talk-counts div { display: flex; justify-content: space-between; gap: 12px; }
 .talk-counts dd { margin: 0; font: 500 14px var(--mono); }

@@ -5,7 +5,8 @@ import type { FlowApi } from '../modules/fude/Flow';
 import type { FudeDoc } from '../modules/fude/documents';
 import type { Version } from '../modules/fude/versions';
 import type { Turn } from '../modules/fude/talk';
-import { splitDraft, type Compose, type Piece, type Stage } from '../modules/fude/compose';
+import type { FinalTurn } from '../modules/fude/finalcheck';
+import { assemble, splitDraft, type Compose, type Piece, type Stage } from '../modules/fude/compose';
 
 const DRAFT = `1. Lecture Content
 
@@ -66,6 +67,17 @@ function talking(state: string): FudeDoc {
   const first: Turn = { id: 't1', order: 1, status: 'ready', at: '', slot: 's2', kind: 'passage', said: 'at the beginning the lecturer explained the history of virus research', reply: 'Paragraph 1 is yours.', ask: '', flags: [], changes: [] };
   const offer: Turn = { id: 't3', order: 3, status: 'ready', at: '', slot: 's6', kind: 'question', said: 'my last paragraph is kinda bad don\'t you think?', reply: 'It is the weakest one. It says the lecture connects to your work but not how, so it could be about any research.', ask: 'What did you think about your own work during this lecture?', flags: [], suggest: { slot: 's6', text: 'The lecture showed how a structure can guide a design, which made me think about whether the properties I predict could be used the same way, to decide what to make next.' } };
   const busy: Turn = { id: 't4', order: 3, status: 'working', at: '', slot: 's4', said: 'negative staining was presented as a quick way to check the particles before collecting data' };
+  if (state === 'general' || state === 'uneven') {
+    // "Make it shorter" over three paragraphs, then new borders.
+    const text = (id: string) => slots.find((x) => x.id === id)?.text ?? '';
+    const short: Record<string, string> = { s3: 'The lecturer compared X-ray crystallography with cryo-electron microscopy (cryo-EM), which needs no crystals.', s4: 'Negative staining is a quick check before cryo-EM.', s6: 'Structure guides design, which connects to my own work on predicting properties of chemical compounds.' };
+    const cut = slots.map((x) => (short[x.id] ? { ...x, text: short[x.id] ?? '' } : x));
+    const shorter: Turn = { id: 't5', order: 5, status: 'ready', at: '', slot: 's2', kind: 'instruction', said: 'make it shorter', reply: 'Paragraphs 2 to 4 are shorter and still in the draft\'s wording. The first one is unchanged.', ask: '', flags: [], changes: Object.keys(short).map((id) => ({ op: 'draft', slot: id, was: text(id), now: short[id] ?? '', before: { text: text(id) } })) };
+    const joined = [slots[0], { ...slots[1], text: `${text('s2')} ${text('s3')}` }, slots[3], slots[4], slots[5]] as typeof slots;
+    const borders: Turn = { id: 't6', order: 6, status: 'ready', at: '', slot: 's2', kind: 'instruction', said: 'Merge and split the paragraphs so their lengths are clearly uneven. Keep every word.', reply: 'Paragraph 1 now holds the first two. Every word is the same.', ask: '', flags: [], changes: [{ op: 'layout', slot: 's2', touched: ['s2'], now: joined.map((x) => ({ id: x.id, text: x.text })), before: { slots, yours: {}, keep: slots.filter((x) => x.kind === 'para').map((x) => x.id), pieces: [] } }] };
+    const g = state === 'general';
+    return { ...d, course: { name: 'Virology II', label: 'the Monday report', english: true }, compose: { v: 3, talk: true, stage: 'dictate', draft: DRAFT, slots: g ? cut : joined, pieces: {}, keep: g ? [] : joined.map((x) => x.id), yours: {}, turns: g ? { t5: shorter } : { t6: borders }, current: 's2' } } as FudeDoc;
+  }
   const turns: Record<string, Turn> = state === 'new' ? {} : { t1: first, t2: placed, ...(state === 'offer' ? { t3: offer } : state === 'busy' ? { t4: busy } : {}) };
   const compose: Compose = { v: 3, talk: true, stage: 'dictate', draft: DRAFT, slots, pieces: {}, keep: [], yours: state === 'new' ? {} : { s2: 'At the beginning, the lecturer explained the history of virus research.', s3: now }, turns, current: state === 'offer' ? 's6' : state === 'new' ? 's2' : 's4' };
   return { ...d, compose, budget: { unit: 'words', max: 90 } } as FudeDoc;
@@ -73,6 +85,20 @@ function talking(state: string): FudeDoc {
 
 /** The last stage of a Japanese report, with a version pasted. */
 const japanese = (): FudeDoc => { const d = talking('placed'); return { ...d, compose: { ...(d.compose as Compose), stage: 'submit' }, requirements: '全体で1,000字以内にまとめて述べてください。', translationDraft: '【講義内容】\n\n講師はまず、ウイルス研究の歴史について説明した。\n\n【考察・感想】\n\n構造が設計を導くという点が印象に残った。', translationRequest: { status: 'ready', text: 'x', items: [] }, flow: { ...d.flow, lectureLanguage: 'ja', skipTranslation: false } } as FudeDoc; };
+
+/** The final check: not asked yet, being read, with fixes, and clear. */
+function finals(state: string): FudeDoc {
+  const d = talking('placed');
+  const compose = { ...(d.compose as Compose), stage: 'submit' as const };
+  const text = assemble(compose);
+  const turn = (x: Partial<FinalTurn>): FinalTurn => ({ id: 'f1', order: 1, said: '', text, status: 'ready', at: '', ...x });
+  const asks = [{ what: 'Summary of the lecture', ok: true, note: 'Lecture Content covers both methods.' }, { what: 'Your own thoughts, related to your research', ok: true, note: 'Discussion, last paragraph.' }];
+  const fix = turn({ verdict: 'fix', reply: 'Not yet. One statement goes against the lecture, then you can submit. Both parts of the assignment are there.', asks, checked: 14, unsure: [{ said: 'Staining comes before data collection', source: 'The lecture says it is optional.' }],
+    fixes: [{ find: 'Negative staining provides a quick check', to: 'Negative staining can provide a quick check', why: 'The lecture says it is optional.', must: true }, { find: 'guides design', to: 'guides a design', why: 'Reads more naturally.', must: false }] });
+  const chat: Record<string, FinalTurn> = state === 'none' ? {} : state === 'busy' ? { f1: turn({ status: 'working' }) } : state === 'fix' ? { f1: fix }
+    : { f1: { ...fix, text: 'before' }, f2: turn({ id: 'f2', order: 2, verdict: 'submit', reply: 'Yes, submit it as it is. Both parts are there and nothing goes against the lecture. I cannot see the page, so check that it says submitted afterwards.', asks, checked: 14, unsure: [], fixes: [] }) };
+  return { ...d, compose, text, finalChat: chat } as FudeDoc;
+}
 
 /** A report just opened: a request that asks for his own view, sources ticked, no draft. It should open Sources, not the draft. */
 const fresh = (): FudeDoc => { const d = fixture('prepare'); return { ...d, text: '', compose: { v: 3, stage: 'prepare' }, requirements: 'Summarise the lecture and write your own thoughts, 1,000 characters or fewer.' }; };
@@ -82,11 +108,13 @@ const LIST = 'Due Monday 12:00. Checklist: 1) the instructions from the assignme
 const waiting = (): FudeDoc => ({ ...fresh(), requirements: LIST, fromCard: { requirements: LIST } });
 
 export function ComposePreview({ stage, blank, talk }: { stage: Stage; blank?: boolean; talk?: string }) {
-  const [doc, setDoc] = useState<FudeDoc>(() => (talk === 'ja' ? japanese() : talk === 'wait' ? waiting() : talk ? talking(talk) : blank ? fresh() : fixture(stage)));
+  const [doc, setDoc] = useState<FudeDoc>(() => (talk?.startsWith('final-') ? finals(talk.slice(6)) : talk === 'ja' ? japanese() : talk === 'wait' ? waiting() : talk ? talking(talk) : blank ? fresh() : fixture(stage)));
   const put = (f: (c: Compose) => Compose) => setDoc((d) => ({ ...d, compose: f(d.compose as Compose) }));
   const capi: ComposeApi = {
     save: (_d, patch) => put((c) => { const x = { ...c } as Record<string, unknown>; for (const [k, v] of Object.entries(patch)) { const path = k.split('.'); let at = x; for (const p of path.slice(0, -1)) { at[p] = { ...(at[p] as object) }; at = at[p] as Record<string, unknown>; } const end = path[path.length - 1] as string; if (v === undefined) delete at[end]; else at[end] = v; } return x as unknown as Compose; }),
     sendTurn: (_d, t) => put((c) => ({ ...c, turns: { ...(c.turns ?? {}), [t.id]: t } })),
+    sendFinal: (_d, t) => setDoc((d) => ({ ...d, finalChat: { ...(d.finalChat ?? {}), [t.id]: t } })),
+    markFixes: (_d, tid, fixes) => setDoc((d) => { const t = d.finalChat?.[tid]; return t ? { ...d, finalChat: { ...d.finalChat, [tid]: { ...t, fixes } } } : d; }),
     askTranslation: () => {}, clearTranslation: () => {}, saveJa: (_d, ja) => setDoc((d) => ({ ...d, translationDraft: ja })), checkJa: () => {}, clearCheckJa: () => {},
     addPiece: (_d, p) => put((c) => ({ ...c, current: p.slot, pieces: { ...(c.pieces ?? {}), [p.id]: p } })),
     patchPiece: (_d, pid, patch) => put((c) => { const old = c.pieces?.[pid]; if (!old) return c; const x = { ...old } as Record<string, unknown>; for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete x[k]; else x[k] = v; } return { ...c, pieces: { ...(c.pieces ?? {}), [pid]: x as unknown as Piece } }; }),

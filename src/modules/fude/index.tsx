@@ -8,7 +8,7 @@ import { newDoc, type FudeDoc, type Note } from './documents';
 import { newSet, type ChatMsg, type ExportRec, type HomeworkSet } from './model';
 import { Homework } from './Screen';
 import type { FlowApi } from './Flow';
-import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, replaceDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, sendTurn, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, leaveVersions, restoreVersion, watchVersions, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
+import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, replaceDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, sendTurn, sendFinal, markFixes, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, leaveVersions, restoreVersion, watchVersions, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
 
 export { fudeManifest } from './manifest';
 export { openForCard, openForDraft } from './api';
@@ -72,6 +72,8 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     compose: {
       save: (d, patch) => { say(saveCompose(uid, d.id, patch)); },
       sendTurn: (d, t) => { say(sendTurn(uid, d.id, t)); },
+      sendFinal: (d, t) => { say(sendFinal(uid, d.id, t)); },
+      markFixes: (d, tid, fixes) => { say(markFixes(uid, d.id, tid, fixes)); },
       askTranslation: (d, text) => { say(requestTranslation(uid, d.id, text)); },
       clearTranslation: (d) => { say(clearTranslation(uid, d.id)); },
       saveJa: (d, ja) => { say(saveTranslationDraft(uid, d.id, ja)); },

@@ -12,6 +12,7 @@ import type { CompareRequest } from './edits';
 import type { CardFile } from '../../types';
 import type { Piece, PiecePatch } from './compose';
 import type { Turn } from './talk';
+import type { FinalFix, FinalTurn } from './finalcheck';
 import { Keeper, type Version } from './versions';
 
 // Earlier versions: users/{uid}/documents/{id}/versions. Every write of a text goes through here, so none is replaced without a copy.
@@ -360,6 +361,15 @@ export function addPiece(uid: string, id: string, piece: Piece): Promise<void> {
 /** A message in the Talk view, and the request the helper answers. Also how a failed one is sent again. */
 export function sendTurn(uid: string, id: string, turn: Turn): Promise<void> {
   return updateDoc(dref(uid, id), { [`compose.turns.${turn.id}`]: turn, talkRequest: { status: 'requested', at: new Date().toISOString() } });
+}
+
+/** A message in the final check, and the request the helper answers. Also how a failed one is sent again. */
+export function sendFinal(uid: string, id: string, turn: FinalTurn): Promise<void> {
+  return updateDoc(dref(uid, id), { [`finalChat.${turn.id}`]: turn, finalRequest: { status: 'requested', at: new Date().toISOString() } });
+}
+
+export function markFixes(uid: string, id: string, turnId: string, fixes: FinalFix[]): Promise<void> {
+  return updateDoc(dref(uid, id), { [`finalChat.${turnId}.fixes`]: fixes });
 }
 
 /** Change one piece. `clean: true` sends it back to the cleaner (after he corrected what was heard). */

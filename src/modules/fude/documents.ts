@@ -1,4 +1,5 @@
 /** Whole-text documents: a report, an email, free writing. One text, one profile (profiles.ts). */
+import type { FinalTurn } from './finalcheck';
 import type { CardFile } from '../../types';
 import type { Budget } from './profiles';
 import type { AssignmentCheck, SourcesCheck } from './assignment';
@@ -60,6 +61,11 @@ export interface FudeDoc {
   compose?: Compose;
   /** Messages waiting in the Talk view (compose.turns with status requested). */
   talkRequest?: { status: 'requested' | 'working' | 'ready' | 'error'; at?: string };
+  /** The course the report is for, when it is one whose instructions are the same every week (relaunch/courses.json). */
+  course?: { name: string; label: string; english?: boolean };
+  /** The final check in Submit (finalcheck.ts), and the request the helper answers. */
+  finalChat?: Record<string, FinalTurn>;
+  finalRequest?: { status: 'requested' | 'working' | 'ready' | 'error'; at?: string };
   /** The helper is cleaning dictated pieces (compose.pieces with status requested). */
   cleanRequest?: { status: 'requested' | 'working' | 'ready' | 'error'; at?: string };
   /** Content the sources hold and the assignment asks for, missing from the text. */

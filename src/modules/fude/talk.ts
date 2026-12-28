@@ -6,11 +6,15 @@ import { headingless, jaChars } from './lengths';
 import { isMine, ownText, piecesOf, type Compose, type Fix, type Slot } from './compose';
 
 export interface TurnChange {
-  op: 'set' | 'insert' | 'remove' | 'approve';
+  /** `draft` rewords a paragraph that is still the draft's; `layout` moves paragraph borders and changes no word. */
+  op: 'set' | 'insert' | 'remove' | 'approve' | 'draft' | 'layout';
   slot: string;
   was?: string;
-  now?: string;
-  before?: { yours?: string | null; keep?: boolean; pieces?: string[]; slot?: Slot; index?: number };
+  /** What the change left there: the paragraph's words, or for `layout` the whole report. */
+  now?: string | { id: string; text: string }[];
+  before?: { yours?: string | null | Record<string, string>; keep?: boolean | string[]; pieces?: string[]; slot?: Slot; index?: number; text?: string; slots?: Slot[] };
+  /** The paragraphs a `layout` changed. */
+  touched?: string[];
   fixes?: Fix[];
   /** Changes it wanted to make to his words that were more than a repair: not made, offered here. */
   left?: Fix[];
@@ -57,29 +61,74 @@ export function changeOf(c: Compose, slot: string, text: string): TurnChange {
   return { op: 'set', slot, was: ownText(c, slot) || (s?.text ?? ''), now: text.trim(), before: { yours: c.yours?.[slot] ?? null, keep: !!c.keep?.includes(slot), pieces: piecesOf(c, slot).filter((p) => p.status === 'accepted').map((p) => p.id) } };
 }
 
+/** The paragraphs a message changed that are still there, in reading order. */
+export function changedSlots(c: Compose | undefined, t: Turn): string[] {
+  const ids = new Set((t.changes ?? []).flatMap((x) => (x.op === 'approve' ? [] : x.op === 'layout' ? x.touched ?? [] : [x.slot])));
+  return (c?.slots ?? []).filter((s) => ids.has(s.id)).map((s) => s.id);
+}
+
+/** A change over the report, not one paragraph: its answer stands above the text, with the changed paragraphs marked. */
+export const isGeneral = (t: Turn): boolean => !t.undone && ((t.changes ?? []).some((x) => x.op === 'layout') || new Set((t.changes ?? []).filter((x) => x.op !== 'approve').map((x) => x.slot)).size > 1);
+
 /** The patch that takes a message's changes back, or null when he changed one of those paragraphs since. */
 export function undoPatch(c: Compose, t: Turn): Record<string, unknown> | null {
   const changes = t.changes ?? [];
   if (!changes.length || t.undone) return null;
-  const last = new Map(changes.map((x) => [x.slot, x]));       // several changes to one paragraph: only the last one is on the screen
-  if ([...last.values()].some((x) => (x.op === 'set' || x.op === 'insert') && ownText(c, x.slot) !== x.now)) return null;
   let slots = [...(c.slots ?? [])];
   let keep = [...(c.keep ?? [])];
+  let yours = { ...(c.yours ?? {}) };
+  const pieces = { ...(c.pieces ?? {}) };
   const out: Record<string, unknown> = { [`turns.${t.id}.undone`]: true };
+  const back = (ids: string[] | undefined) => { for (const p of ids ?? []) { const q = pieces[p]; if (q) { pieces[p] = { ...q, status: 'accepted' }; out[`pieces.${p}.status`] = 'accepted'; } } };
+  const here = (): Compose => ({ ...c, slots, keep, yours, pieces });
+  const words = (id: string) => ownText(here(), id) || (slots.find((s) => s.id === id)?.text ?? '');
   for (const x of [...changes].reverse()) {
+    if ((x.op === 'set' || x.op === 'insert') && ownText(here(), x.slot) !== x.now) return null;
+    if (x.op === 'draft' && words(x.slot) !== x.now) return null;
     if (x.op === 'set') {
-      out[`yours.${x.slot}`] = x.before?.yours ?? undefined;
-      for (const p of x.before?.pieces ?? []) if (c.pieces?.[p]) out[`pieces.${p}.status`] = 'accepted';
+      if (typeof x.before?.yours === 'string') yours[x.slot] = x.before.yours; else delete yours[x.slot];
+      back(x.before?.pieces);
+    } else if (x.op === 'draft') slots = slots.map((s) => (s.id === x.slot ? { ...s, text: x.before?.text ?? '' } : s));
+    else if (x.op === 'layout') {
+      const was = Array.isArray(x.now) ? x.now : [];
+      if (was.length !== slots.length || was.some((w, i) => w.id !== slots[i]?.id || w.text !== words(w.id))) return null;
+      slots = [...(x.before?.slots ?? slots)];
+      yours = { ...((x.before?.yours as Record<string, string> | undefined) ?? {}) };
+      keep = Array.isArray(x.before?.keep) ? [...x.before.keep] : [];
+      back(x.before?.pieces);
     } else if (x.op === 'approve') keep = keep.filter((k) => k !== x.slot);
-    else if (x.op === 'insert') { slots = slots.filter((s) => s.id !== x.slot); out[`yours.${x.slot}`] = undefined; }
+    else if (x.op === 'insert') { slots = slots.filter((s) => s.id !== x.slot); delete yours[x.slot]; }
     else if (x.op === 'remove' && x.before?.slot) slots.splice(Math.min(x.before.index ?? slots.length, slots.length), 0, x.before.slot);
   }
   out.slots = slots;
   out.keep = keep;
+  out.yours = yours;
   const first = changes[0]?.slot;
-  if (first && slots.some((s) => s.id === first)) out.current = first;
+  if (!isGeneral(t) && first && slots.some((s) => s.id === first)) out.current = first;
+  else if (!slots.some((s) => s.id === c.current)) out.current = slots.find((s) => s.kind === 'para')?.id;
   return out;
 }
+
+/** What one paragraph said before a change over the report, when it can still go back on its own. New borders only go back together. */
+export function before(c: Compose, t: Turn, slot: string): string | undefined {
+  if (!isGeneral(t) || (t.changes ?? []).some((x) => x.op === 'layout')) return undefined;
+  const mine = (t.changes ?? []).filter((x) => x.slot === slot);
+  const x = mine[0];
+  return mine.length === 1 && x && (x.op === 'draft' || x.op === 'set') && x.was !== undefined && undoPatch(c, { ...t, changes: [x] }) ? x.was : undefined;
+}
+
+/** Take back that one paragraph and keep the rest of the change. */
+export function undoOne(c: Compose, t: Turn, slot: string): Record<string, unknown> | null {
+  const x = (t.changes ?? []).find((y) => y.slot === slot);
+  const p = x ? undoPatch(c, { ...t, changes: [x] }) : null;
+  if (!p) return null;
+  delete p[`turns.${t.id}.undone`];
+  delete p.current;
+  return { ...p, [`turns.${t.id}.changes`]: (t.changes ?? []).filter((y) => y !== x) };
+}
+
+/** Said by the button; the helper only moves borders for it, so no word can change. */
+export const UNEVEN = 'Merge and split the paragraphs so their lengths are clearly uneven. Keep every word.';
 
 /** The next paragraph still in the draft's wording after this one, going round once. */
 export function nextDraft(c: Compose, after: string): string | undefined {

@@ -1,6 +1,6 @@
 /**
  * The last stage. An English report is copied and marked submitted. A Japanese one is finished here too: the translation prompt,
- * the versions he pastes back compared and merged, the count each way a course may count, and a check of what is on the page.
+ * the versions he pastes back compared and merged, and the count each way a course may count. Both end in the final check (FinalCheck.tsx).
  */
 import { isMine, localChecks, requirementsLine, wordRange, type Compose } from './compose';
 import { useEffect, useState } from 'react';
@@ -10,7 +10,8 @@ import type { FudeDoc } from './documents';
 import { compileContext, headerFor, jaBudgetOf, meJaRule } from './flow';
 import { CompareBox, HeaderBox, JaRequirementBox, SkipTranslation, type FlowApi } from './Flow';
 import { editorCounterNote, enWords, lengthVerdict } from './lengths';
-import { countRows, pasteCheck } from './talk';
+import { FinalCheck } from './FinalCheck';
+import { countRows } from './talk';
 import { TranslatePanel } from './TranslatePanel';
 
 export function Submit({ doc, api, capi, text, onCheck }: { doc: FudeDoc; api: FlowApi; capi: ComposeApi; text: string; onCheck: () => void }) {
@@ -23,7 +24,6 @@ export function Submit({ doc, api, capi, text, onCheck }: { doc: FudeDoc; api: F
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [page, setPage] = useState('');
   const done = !!flow.submittedAt;
   const archive = (doc as { archiveRequest?: { status?: string } }).archiveRequest;
   useEffect(() => setCopied(false), [out]);
@@ -35,7 +35,6 @@ export function Submit({ doc, api, capi, text, onCheck }: { doc: FudeDoc; api: F
   // What Check still says about the English text, so nothing left open there is found out after handing it in.
   const notMine = (doc.compose?.slots ?? []).filter((s) => s.kind === 'para' && !isMine(doc.compose as Compose, s)).length;
   const review = [requirementsLine(doc.assignmentCheck, text), ...localChecks(text, wordRange(doc), notMine).filter((k) => !k.ok)];
-  const check = page.trim() && out ? pasteCheck(out, page) : undefined;
   return (
     <div className="fude-tools">
       {flow.lectureLanguage === 'ja' ? (
@@ -47,6 +46,7 @@ export function Submit({ doc, api, capi, text, onCheck }: { doc: FudeDoc; api: F
           {ja ? <JaRequirementBox doc={doc} api={api} ja={ja} /> : null}
         </SkipTranslation>
       ) : null}
+      {out ? <FinalCheck doc={doc} capi={capi} out={out} ja={toJa} /> : null}
       <section className="panel fude-tool" aria-label="Final text">
         <header className="fude-tool-head"><h3>Final text{toJa ? ', in Japanese' : ''}</h3><p>{!out ? (toJa ? 'It appears here once a Japanese version is pasted above.' : 'Nothing written yet.') : toJa ? 'This is what you submit.' : `${enWords(text)} words.`}</p></header>
         {out ? <pre className="flow-pre cmp-final" {...(toJa ? { lang: 'ja' } : {})}>{out}</pre> : null}
@@ -58,14 +58,6 @@ export function Submit({ doc, api, capi, text, onCheck }: { doc: FudeDoc; api: F
           <button type="button" className="flow-primary" disabled={!out} onClick={() => { void navigator.clipboard.writeText(out).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Copied' : 'Copy text'}</button>
         </div>
       </section>
-      {out ? (
-        <section className="panel fude-tool" aria-label="Check the page">
-          <header className="fude-tool-head"><h3>Is the right text on the page?</h3><p>Optional. Copy the submission page and paste it here.</p></header>
-          <textarea className="hw-answer" rows={3} value={page} autoCorrect="off" aria-label="What is on the submission page" onChange={(e) => setPage(e.target.value)} />
-          {check?.same ? <p role="status">It matches the final text exactly.</p> : null}
-          {check && !check.same ? <div className="fude-tool-warn" role="status">It is different from here:<p>Final text: “{check.ours}”</p><p>On the page: “{check.theirs || 'nothing'}”</p></div> : null}
-        </section>
-      ) : null}
       <section className="panel fude-tool" aria-label="Submit">
         <ul className="flow-checks">
           {done || !text.trim() ? null : review.map((k) => <li key={k.key} className={k.ok ? 'ok' : 'no'}><span aria-hidden="true">{k.ok ? '✓' : '○'}</span>{k.label}</li>)}

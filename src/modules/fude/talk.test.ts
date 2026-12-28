@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assemble, composeProgress, isMine, ownText, type Compose, type Piece } from './compose';
-import { countRows, nextDraft, pasteCheck, roomText, setWords, takeWords, turnSlot, undoPatch, type Turn } from './talk';
+import { before, changedSlots, countRows, isGeneral, nextDraft, pasteCheck, roomText, setWords, takeWords, turnSlot, undoOne, undoPatch, type Turn } from './talk';
 
 const base = (): Compose => ({ v: 3, talk: true, keep: [], pieces: {}, yours: {}, turns: {}, current: 'a', slots: [
   { id: 'h', kind: 'heading', text: 'Lecture' }, { id: 'a', kind: 'para', text: 'Draft a.' }, { id: 'b', kind: 'para', text: 'Draft b.' }, { id: 'c', kind: 'para', text: 'Draft c.' }] });
@@ -71,6 +71,32 @@ describe('taking a version and undoing it', () => {
   it('shows an answer under a paragraph that still exists', () => {
     expect(turnSlot(base(), turn({ slot: 'b', changes: [{ op: 'remove', slot: 'gone' }] }))).toBe('b');
   });
+});
+
+describe('a change over the report', () => {
+  const short = turn({ changes: [{ op: 'draft', slot: 'a', was: 'Draft a.', now: 'A.', before: { text: 'Draft a.' } }, { op: 'set', slot: 'b', was: 'My b.', now: 'B.', before: { yours: 'My b.', keep: false, pieces: [] } }] });
+  const after = (): Compose => ({ ...base(), current: 'b', yours: { b: 'B.' }, slots: base().slots!.map((s) => (s.id === 'a' ? { ...s, text: 'A.' } : s)), turns: { t: short } });
+  it('leaves the draft the draft, lists what changed, and goes back whole or one at a time', () => {
+    const c = after();
+    expect([isGeneral(short), changedSlots(c, short), isMine(c, c.slots![1]!)]).toEqual([true, ['a', 'b'], false]);
+    expect([before(c, short, 'a'), before(c, short, 'b'), before(c, short, 'c')]).toEqual(['Draft a.', 'My b.', undefined]);
+    const all = put(c, undoPatch(c, short)!);
+    expect([assemble(all), all.current]).toEqual(['Lecture\n\nDraft a.\n\nMy b.\n\nDraft c.', 'b']);
+    const one = put(c, undoOne(c, short, 'a')!);
+    expect(assemble(one)).toBe('Lecture\n\nDraft a.\n\nB.\n\nDraft c.');
+    expect([one.turns!.t!.changes!.length, one.turns!.t!.undone]).toEqual([1, undefined]);
+  });
+  it('puts moved borders back only while nothing else moved', () => {
+    const b = { ...base(), yours: { a: 'One. Two.' }, keep: ['b'] };
+    const slots = [b.slots![0]!, b.slots![1]!, { id: 'n', kind: 'para' as const, text: 'Two. Draft b.' }, b.slots![3]!];
+    const c: Compose = { ...b, slots, yours: { a: 'One.' }, keep: [], current: 'n' };
+    const t = turn({ changes: [{ op: 'layout', slot: 'a', touched: ['a', 'n'], now: [{ id: 'h', text: 'Lecture' }, { id: 'a', text: 'One.' }, { id: 'n', text: 'Two. Draft b.' }, { id: 'c', text: 'Draft c.' }], before: { slots: b.slots!, yours: { a: 'One. Two.' }, keep: ['b'], pieces: [] } }] });
+    const back = put({ ...c, turns: { t } }, undoPatch(c, t)!);
+    expect([assemble(back), back.keep, back.current]).toEqual([assemble(b), ['b'], 'a']);
+    expect(undoPatch({ ...c, yours: { a: 'Edited.' } }, t)).toBeNull();
+    expect(before(c, t, 'a')).toBeUndefined();
+  });
+  it('is not what one paragraph is', () => { expect(isGeneral(turn({ changes: [{ op: 'set', slot: 'a', now: 'x' }] }))).toBe(false); });
 });
 
 describe('the last step', () => {

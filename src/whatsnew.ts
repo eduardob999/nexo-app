@@ -22,6 +22,8 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-28T12:25', area: 'fude', title: 'Fude: a final check you can talk to', text: 'In Submit. It reads the exact text against the assignment, the lecture and your notes, and says if you can submit.', href: '#/homework', top: true },
+  { at: '2026-12-28T12:24', area: 'fude', title: 'Fude: changes over the whole report', text: 'Ask for shorter, or merge and split. The changed paragraphs are listed, and each can go back.', href: '#/homework' },
   { at: '2026-12-28T11:10', area: 'kaji', title: 'Stats show time and tama', text: 'Minutes and tama sit next to the chore counts, per person, per week and for each chore.', href: '#/kaji' },
   { at: '2026-12-28T00:15', area: 'web', title: 'The Web tab is live video', text: 'Pages follow your finger and moving pages move. Mobile data gets a lighter picture, and the old way takes over if it fails.', href: '#/web', top: true },
   { at: '2026-12-27T23:45', area: 'nexo', title: 'The Trips screen is gone', text: 'Nobody opened it. Trips stay on Today, in Upcoming and on their own cards, with tickets and maps.', href: '#/upcoming' },

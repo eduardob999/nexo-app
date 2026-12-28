@@ -17,6 +17,7 @@ import {
 } from './compose';
 import { TalkView } from './Talk';
 import type { Turn } from './talk';
+import type { FinalFix, FinalTurn } from './finalcheck';
 import { Submit } from './Submit';
 import { Versions } from './Versions';
 import { missingOwnInput } from './flow';
@@ -27,6 +28,9 @@ export interface ComposeApi {
   save: (doc: FudeDoc, patch: Record<string, unknown>) => void;
   /** A message in Talk; also how a failed one is sent again. */
   sendTurn: (doc: FudeDoc, turn: Turn) => void;
+  /** A message in the final check, and the fixes of one answer he used. */
+  sendFinal: (doc: FudeDoc, turn: FinalTurn) => void;
+  markFixes: (doc: FudeDoc, turnId: string, fixes: FinalFix[]) => void;
   askTranslation: (doc: FudeDoc, text: string) => void;
   clearTranslation: (doc: FudeDoc) => void;
   saveJa: (doc: FudeDoc, ja: string) => void;
@@ -64,7 +68,7 @@ export function ComposeView({ doc, api, capi }: { doc: FudeDoc; api: FlowApi; ca
   };
   return (
     <main className="screen hw cmp">
-      <header className="thread-top"><a className="icon-btn" aria-label="Back" href="#/homework"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></a><span className="kicker">{SLIDES.test(doc.title) ? 'Slides' : 'Report'} · due {dueText(doc.due)}</span></header>
+      <header className="thread-top"><a className="icon-btn" aria-label="Back" href="#/homework"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></a><span className="kicker">{SLIDES.test(doc.title) ? 'Slides' : doc.course ? doc.course.label.replace(/^the /, '') : 'Report'} · due {dueText(doc.due)}</span></header>
       <h1 className="thread-title">{doc.title}</h1>
       <nav className="cmp-stages" aria-label="Stages">
         {STAGES.map((s) => (

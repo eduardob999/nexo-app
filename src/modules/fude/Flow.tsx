@@ -132,7 +132,9 @@ export function LanguageBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
   const lang = doc.flow?.lectureLanguage;
   const jb = jaBudgetOf(doc);
   const onCard = languageOnCard(doc.cardId ? api.cardLanguage?.(doc.cardId) : undefined);
-  const set = (l: 'ja' | 'en') => api.save(doc, { lectureLanguage: l, skipTranslation: l === 'en' });
+  // Some courses take English whatever the lecture was in (courses.json); there a Japanese lecture does not turn the translation on.
+  const english = !!doc.course?.english;
+  const set = (l: 'ja' | 'en') => api.save(doc, { lectureLanguage: l, skipTranslation: l === 'en' || english });
   return (
     <div className="flow-lang">
       <p className="mut">The lecture was given in</p>
@@ -140,7 +142,7 @@ export function LanguageBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
         <button type="button" className={`tool-chip${lang === 'ja' ? ' on' : ''}`} aria-pressed={lang === 'ja'} onClick={() => set('ja')}>Japanese</button>
         <button type="button" className={`tool-chip${lang === 'en' ? ' on' : ''}`} aria-pressed={lang === 'en'} onClick={() => set('en')}>English</button>
       </div>
-      <p className="mut">{lang === 'ja' ? `So the report is submitted in Japanese. You write the English first and translate it${jb ? `; the course asks for ${jb.min ?? 0}–${jb.max ?? ''} Japanese characters, which is ${(() => { const t = englishWordTarget(jb); return t ? `about ${t.min ?? ''}–${t.max ?? ''} English words` : ''; })()}` : ''}.`
+      <p className="mut">{english && lang !== 'en' && doc.flow?.skipTranslation ? 'This course takes English, so the report is submitted in English. You can still turn the Japanese on in Submit.' : lang === 'ja' ? `So the report is submitted in Japanese. You write the English first and translate it${jb ? `; the course asks for ${jb.min ?? 0}–${jb.max ?? ''} Japanese characters, which is ${(() => { const t = englishWordTarget(jb); return t ? `about ${t.min ?? ''}–${t.max ?? ''} English words` : ''; })()}` : ''}.`
         : lang === 'en' ? 'So the report is submitted in English and the translation steps are skipped.' : onCard ? `${onCard.sure ? `The card says ${onCard.name}` : `Nexo assumes ${onCard.name}`}. Tap the right one; the draft prompt and the translation steps depend on it.` : 'Not set yet. The draft prompt and the translation steps depend on it.'}</p>
     </div>
   );

@@ -10,7 +10,7 @@ import type { FudeDoc } from './documents';
 import { useKeptEdit } from './field';
 import { assemble, currentSlot, fixSegments, isMine, isNote, newId, ownText, slotText, wordRange, type Compose, type Fix, type Slot } from './compose';
 import { enWords } from './lengths';
-import { nextDraft, nextOrder, roomText, setWords, takeWords, turnsOf, turnSlot, undoPatch, type Turn } from './talk';
+import { before, changedSlots, isGeneral, nextDraft, nextOrder, roomText, setWords, takeWords, turnsOf, turnSlot, undoOne, undoPatch, UNEVEN, type Turn } from './talk';
 
 export function TalkView({ doc, capi, onCheck }: { doc: FudeDoc; capi: ComposeApi; onCheck: () => void }) {
   const c = doc.compose as Compose;
@@ -20,7 +20,10 @@ export function TalkView({ doc, capi, onCheck }: { doc: FudeDoc; capi: ComposeAp
   const cur = currentSlot(c);
   const turns = turnsOf(c);
   const last = turns[turns.length - 1];
-  const at = last ? turnSlot(c, last) : undefined;
+  // A change over the report is answered above the text, with the paragraphs it changed marked; anything else under its paragraph.
+  const general = !!last && last.status === 'ready' && isGeneral(last);
+  const changed = general ? changedSlots(c, last) : [];
+  const at = last && !general ? turnSlot(c, last) : undefined;
   const [open, setOpen] = useState<string>();
   const [said, setSaid] = usePersisted(`fude-${doc.id}-talk`);
   const range = wordRange(doc);
@@ -35,31 +38,32 @@ export function TalkView({ doc, capi, onCheck }: { doc: FudeDoc; capi: ComposeAp
     seen.current = k;
     card.current?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [last?.id, last?.status]); // eslint-disable-line react-hooks/exhaustive-deps
-  const send = () => {
-    const t = said.trim();
-    if (!t) return;
+  const busy = last?.status === 'requested' || last?.status === 'working';
+  const post = (t: string) => {
     capi.sendTurn(doc, { id: newId('t'), order: nextOrder(c), said: t, status: 'requested', at: new Date().toISOString(), ...(cur ? { slot: cur.id } : {}), room: { words, ...range } });
-    setSaid('');
     setOpen(undefined);
   };
+  const send = () => { const t = said.trim(); if (t) { post(t); setSaid(''); } };
+  const jump = (id: string) => { setOpen(id); document.getElementById(`talk-${id}`)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   const tap = (s: Slot) => { capi.save(doc, { current: s.id }); setOpen(open === s.id ? undefined : s.id); };
-  const answer = last ? <div ref={card}><Answer key={last.id} doc={doc} capi={capi} t={last} n={paras.findIndex((s) => s.id === last.suggest?.slot) + 1} /></div> : null;
+  const answer = last ? <div ref={card}><Answer key={last.id} doc={doc} capi={capi} t={last} n={paras.findIndex((s) => s.id === last.suggest?.slot) + 1} changed={changed.map((id) => ({ id, n: paras.findIndex((s) => s.id === id) + 1 }))} onJump={jump} /></div> : null;
   return (
     <div className="talk">
       {last ? null : <p className="talk-hint">Say your version of a paragraph, say what to change, or ask. What you do not mention stays as it is.</p>}
       {left.length ? <p className="talk-key"><span aria-hidden="true" /> still the draft's wording</p> : null}
+      {general ? answer : null}
       <article className="talk-text" aria-label="The report">
         {slots.map((s) => (s.kind === 'heading' ? <h2 key={s.id} className="cmp-h">{s.text}</h2> : (
-          <div key={s.id}>
-            <Para doc={doc} capi={capi} s={s} n={paras.indexOf(s) + 1} here={cur?.id === s.id} open={open === s.id} onTap={() => tap(s)} onClose={() => setOpen(undefined)}
+          <div key={s.id} id={`talk-${s.id}`}>
+            <Para doc={doc} capi={capi} s={s} n={paras.indexOf(s) + 1} here={cur?.id === s.id} open={open === s.id} changed={changed.includes(s.id) ? last : undefined} onTap={() => tap(s)} onClose={() => setOpen(undefined)}
               fixes={last?.status === 'ready' && !last.undone ? last.changes?.filter((x) => x.slot === s.id && x.now === ownText(c, s.id)).pop()?.fixes : undefined} />
             {at === s.id ? answer : null}
           </div>
         )))}
-        {last && !at ? answer : null}
+        {last && !at && !general ? answer : null}
       </article>
       <div className="flow-nav">
-        {left.length > 0 && left.length < paras.length ? <ConfirmButton className="tool-chip" label={`The other ${left.length === 1 ? 'one is' : `${left.length} are`} fine`} armedLabel="Tap again: keeps the draft's wording there" onConfirm={() => capi.save(doc, { keep: [...(c.keep ?? []), ...left.map((s) => s.id)] })} /> : <span />}
+        {left.length > 0 && left.length < paras.length ? <ConfirmButton className="tool-chip" label={`The other ${left.length === 1 ? 'one is' : `${left.length} are`} fine`} armedLabel="Tap again: keeps the draft's wording there" onConfirm={() => capi.save(doc, { keep: [...(c.keep ?? []), ...left.map((s) => s.id)] })} /> : !left.length && paras.length > 3 ? <button type="button" className="tool-chip" disabled={busy} onClick={() => post(UNEVEN)}>Uneven paragraphs</button> : <span />}
         <button type="button" className={`flow-next${left.length ? '' : ' ready'}`} onClick={onCheck}>Final check</button>
       </div>
       {turns.length > 1 ? (
@@ -79,11 +83,12 @@ export function TalkView({ doc, capi, onCheck }: { doc: FudeDoc; capi: ComposeAp
   );
 }
 
-function Para({ doc, capi, s, n, here, open, onTap, onClose, fixes }: { doc: FudeDoc; capi: ComposeApi; s: Slot; n: number; here: boolean; open: boolean; onTap: () => void; onClose: () => void; fixes?: Fix[] | undefined }) {
+function Para({ doc, capi, s, n, here, open, changed, onTap, onClose, fixes }: { doc: FudeDoc; capi: ComposeApi; s: Slot; n: number; here: boolean; open: boolean; /** The change over the report that altered this paragraph. */ changed?: Turn | undefined; onTap: () => void; onClose: () => void; fixes?: Fix[] | undefined }) {
   const c = doc.compose as Compose;
   const [edit, setEdit] = useKeptEdit(`fude-${doc.id}-${s.id}-own`);
   const mine = isMine(c, s);
   const text = slotText(c, s) || s.text;
+  const was = changed ? before(c, changed, s.id) : undefined;
   if (edit !== null) {
     return (
       <div className="talk-edit">
@@ -97,7 +102,7 @@ function Para({ doc, capi, s, n, here, open, onTap, onClose, fixes }: { doc: Fud
   }
   return (
     <>
-      <button type="button" className={`talk-p${mine ? '' : ' draft'}${here ? ' here' : ''}`} aria-expanded={open} aria-label={`Paragraph ${n}${mine ? '' : ", still the draft's wording"}. ${text}`} onClick={onTap}>
+      <button type="button" className={`talk-p${mine ? '' : ' draft'}${here ? ' here' : ''}${changed ? ' changed' : ''}`} aria-expanded={open} aria-label={`Paragraph ${n}${mine ? '' : ", still the draft's wording"}${changed ? ', changed just now' : ''}. ${text}`} onClick={onTap}>
         <span className="talk-n" aria-hidden="true">{n}</span>
         <span>{fixes?.length ? fixSegments(text, fixes).map((g, i) => (g.fix ? <mark key={i} className={`cmp-fix why-${g.fix.why}`}>{g.text}</mark> : <span key={i}>{g.text}</span>)) : text}</span>
       </button>
@@ -105,14 +110,18 @@ function Para({ doc, capi, s, n, here, open, onTap, onClose, fixes }: { doc: Fud
         <div className="fude-tool-actions talk-acts">
           <button type="button" className="tool-chip" onClick={() => setEdit(text)}>Edit</button>
           {mine || isNote(s) ? null : <button type="button" className="tool-chip" onClick={() => { capi.save(doc, { keep: [...(c.keep ?? []), s.id], current: nextDraft(c, s.id) ?? s.id }); onClose(); }}>Fine as it is</button>}
-          {ownText(c, s.id) && s.text ? <details className="cmp-more"><summary>The draft's version</summary><p className="cmp-heard">{s.text}</p></details> : null}
+          {was !== undefined && changed ? (<>
+            <button type="button" className="tool-chip" onClick={() => { const p = undoOne(c, changed, s.id); if (p) capi.save(doc, p); }}>Put this one back</button>
+            <details className="cmp-more"><summary>Before the change</summary><p className="cmp-heard">{was}</p></details>
+          </>) : null}
+          {was === undefined && ownText(c, s.id) && s.text ? <details className="cmp-more"><summary>The draft's version</summary><p className="cmp-heard">{s.text}</p></details> : null}
         </div>
       ) : null}
     </>
   );
 }
 
-function Answer({ doc, capi, t, n }: { doc: FudeDoc; capi: ComposeApi; t: Turn; n: number }) {
+function Answer({ doc, capi, t, n, changed, onJump }: { doc: FudeDoc; capi: ComposeApi; t: Turn; n: number; changed: { id: string; n: number }[]; onJump: (id: string) => void }) {
   const c = doc.compose as Compose;
   const one = useOneTap();
   if (t.status === 'requested' || t.status === 'working') {
@@ -133,6 +142,9 @@ function Answer({ doc, capi, t, n }: { doc: FudeDoc; capi: ComposeApi; t: Turn; 
     <section className="talk-a" aria-label="Answer" aria-live="polite">
       <p className="talk-said">{t.said}</p>
       <p>{t.undone ? 'Taken back.' : t.reply}</p>
+      {changed.length ? (
+        <div className="talk-changed"><span>Changed</span>{changed.map((x) => <button key={x.id} type="button" className="tool-chip" aria-label={`Go to paragraph ${x.n}`} onClick={() => onJump(x.id)}>{x.n}</button>)}</div>
+      ) : null}
       {!t.undone && t.flags?.length ? <ul className="talk-flags">{t.flags.map((f) => <li key={f}>{f}</li>)}</ul> : null}
       {leftOut.map(({ f, slot }, i) => (
         <div key={i} className="talk-left"><span>Left as heard: “{f.from}”</span>
@@ -147,7 +159,7 @@ function Answer({ doc, capi, t, n }: { doc: FudeDoc; capi: ComposeApi; t: Turn; 
         <div className="talk-foot">
           {fixes.length ? <details className="cmp-more"><summary>{fixes.length} small fix{fixes.length === 1 ? '' : 'es'}</summary>
             <ul className="cmp-list">{fixes.map((f, i) => <li key={i}><s>{f.from}</s> → {f.to}{f.note ? <small> · {f.note}</small> : null}</li>)}</ul></details> : <span />}
-          {undo ? <button type="button" className="tool-chip" onClick={() => one(() => capi.save(doc, undo))}>Undo</button> : null}
+          {undo ? <button type="button" className="tool-chip" onClick={() => one(() => capi.save(doc, undo))}>{changed.length > 1 ? 'Undo all of it' : 'Undo'}</button> : null}
         </div>
       ) : null}
     </section>
