@@ -279,33 +279,58 @@ function Photos({ set, thumbs, onPhotos }: { set: HomeworkSet; thumbs: Record<st
   );
 }
 
-/** The reader's proposal: editable rows, and nothing becomes a question until he says so. */
+const KIND_LABEL: Record<ItemKind, string> = { text: 'Write', choice: 'Choose', reorder: 'Reorder' };
+
+/** The reader's proposal, read as text with all of it visible; one row opens for editing. Nothing becomes a question until he says so. */
 function Proposal({ set, onConfirm, onDiscard }: { set: HomeworkSet; onConfirm: NonNullable<Props['onConfirm']>; onDiscard: NonNullable<Props['onDiscard']> }) {
   const [rows, setRows] = useState<Question[]>(() => (set.proposed ?? []).filter((q) => !set.items[q.n]).map((q) => ({ ...q })));
-  const edit = (i: number, k: 'n' | 'prompt', v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const [editing, setEditing] = useState<number | null>(null);
+  const patch = (i: number, p: Partial<Question>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const ok = cleanProposal(rows);
+  const skipped = rows.length - ok.length;
+  const confirm = (
+    <button type="button" className="send-wide hw-confirm" disabled={ok.length === 0} onClick={() => onConfirm(set, ok)}>Use these {ok.length} questions</button>
+  );
   return (
     <section className="panel hw-proposal" aria-label="Questions read from the photos">
       <b>Check the questions</b>
-      <p className="mut">Read from your photos. Fix any mistake, then confirm. Nothing is answered for you.</p>
+      <p className="mut">This is what was read from your photos, not the answer sheet. Fix any misread with Edit, then confirm. You answer after that.</p>
       {set.transcribe?.notes ? <p className="mut">{set.transcribe.notes}</p> : null}
+      {confirm}
+      {skipped > 0 ? <p className="mut" role="status">{skipped} left out: each needs its own number and some text.</p> : null}
       <ul>
-        {rows.map((q, i) => (
-          <li key={i}>
-            <input className="reply-input hw-add-n" aria-label={`Number ${i + 1}`} value={q.n} onChange={(e) => edit(i, 'n', e.target.value)} />
-            <div className="hw-prop-main">
-              <input className="reply-input" lang="ja" aria-label={`Question ${q.n}`} value={q.prompt} onChange={(e) => edit(i, 'prompt', e.target.value)} />
-              <select className="reply-input hw-type" aria-label={`Kind of question ${q.n}`} value={q.type ?? 'text'} onChange={(e) => setRows((r) => r.map((x, j) => (j === i ? { ...x, type: e.target.value as ItemKind } : x)))}>
-                <option value="text">Write</option><option value="choice">Choose</option><option value="reorder">Reorder</option>
-              </select>
-              {(q.type ?? 'text') !== 'text' ? <input className="reply-input" lang="ja" aria-label={`Options of ${q.n}`} placeholder="Options, separated by |" value={(q.options ?? []).join(' | ')} onChange={(e) => setRows((r) => r.map((x, j) => (j === i ? { ...x, options: e.target.value.split('|') } : x)))} /> : null}
-            </div>
-            <button type="button" className="tool-chip hw-x" aria-label={`Remove ${q.n}`} onClick={() => setRows((r) => r.filter((_, j) => j !== i))}>×</button>
-          </li>
-        ))}
+        {rows.map((q, i) => {
+          const type = q.type ?? 'text';
+          const options = q.options ?? [];
+          return (
+            <li key={i}>
+              <div className="hw-prop-head">
+                <b lang="ja">{q.n}</b>
+                <span className="mut">{KIND_LABEL[type]}</span>
+                <button type="button" className="tool-chip" aria-expanded={editing === i} aria-label={`${editing === i ? 'Done editing' : 'Edit'} ${q.n}`} onClick={() => setEditing(editing === i ? null : i)}>{editing === i ? 'Done' : 'Edit'}</button>
+              </div>
+              {editing === i ? (
+                <div className="hw-prop-edit">
+                  <label className="mut">Number<input className="reply-input hw-add-n" value={q.n} onChange={(e) => patch(i, { n: e.target.value })} /></label>
+                  <label className="mut">Question<textarea className="reply-input" lang="ja" rows={3} value={q.prompt} onChange={(e) => patch(i, { prompt: e.target.value })} /></label>
+                  <label className="mut">Kind<select className="reply-input" value={type} onChange={(e) => patch(i, { type: e.target.value as ItemKind })}>
+                    {(Object.keys(KIND_LABEL) as ItemKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+                  </select></label>
+                  {type !== 'text' ? <label className="mut">Options, one per line<textarea className="reply-input" lang="ja" rows={Math.max(3, options.length)} value={options.join('\n')} onChange={(e) => patch(i, { options: e.target.value.split('\n') })} /></label> : null}
+                  <button type="button" className="tool-chip" aria-label={`Remove ${q.n}`} onClick={() => { setEditing(null); setRows((r) => r.filter((_, j) => j !== i)); }}>Remove this question</button>
+                </div>
+              ) : (
+                <>
+                  <p className="hw-prop-text" lang="ja">{q.prompt}</p>
+                  {type !== 'text' && options.length ? <p className="hw-prop-text mut" lang="ja">{options.map((o) => o.trim()).filter(Boolean).join(' ／ ')}</p> : null}
+                </>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <div className="hw-photo-actions">
-        <button type="button" className="send-wide hw-confirm" disabled={ok.length === 0} onClick={() => onConfirm(set, ok)}>Use these {ok.length} questions</button>
+        {confirm}
         <button type="button" className="tool-chip" onClick={() => onDiscard(set)}>Discard</button>
       </div>
     </section>
