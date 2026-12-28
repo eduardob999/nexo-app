@@ -6,38 +6,84 @@ import { CATEGORY_LABEL } from './i18n';
 import type { Category, Lang, TaskType } from './model';
 import { newTaskFrom, type Kind } from './quicklog';
 import { spanText } from './timer';
+import { setShare, splitTime } from './splitTime';
 import type { Ratings } from './ui';
 
-/** Three faces, each optional, and one tap to skip them all. */
-export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes, onMinutes, also }: { lang: Lang; task: TaskType; onSave: (r: Ratings, also: TaskType[]) => void; /** Chores the comment says were done too. */ also?: ((note: string | undefined) => TaskType[]) | undefined; onSkip: () => void; initial?: Ratings; later?: boolean; minutes?: number; onMinutes?: (m: number) => void }) {
-  const [r, setR] = useState<Ratings>(initial ?? {});
-  const [picked, setPicked] = useState<string[]>([]);
-  // The words of an earlier comment were already answered when it was written.
-  const offered = also && r.note !== initial?.note ? also(r.note) : [];
-  const row = (key: keyof Ratings, label: string, scale: 'facesHard' | 'facesMind' | 'facesLike') => (
+/** One more chore done in the same go: its share of the time and its own ratings. */
+export interface Part { task: TaskType; minutes: number; ratings: Ratings }
+
+function Faces({ lang, value, onChange }: { lang: Lang; value: Ratings; onChange: (r: Ratings) => void }) {
+  const row = (key: 'effort' | 'dislike' | 'enjoyment', label: string, scale: 'facesHard' | 'facesMind' | 'facesLike') => (
     <div>
       <p className="mut sheet-sub">{label}</p>
       <div className="faces" role="radiogroup" aria-label={label}>
         {faces(lang, scale).map((w, i) => (
-          <button type="button" key={w} role="radio" aria-checked={r[key] === i + 1} className={`face ${r[key] === i + 1 ? 'on' : ''}`}
-            onClick={() => setR({ ...r, [key]: r[key] === i + 1 ? undefined : i + 1 } as Ratings)}><Face v={scale === 'facesLike' ? i + 1 : 5 - i} /><small>{w}</small></button>
+          <button type="button" key={w} role="radio" aria-checked={value[key] === i + 1} className={`face ${value[key] === i + 1 ? 'on' : ''}`}
+            onClick={() => { const next = { ...value }; if (value[key] === i + 1) delete next[key]; else next[key] = i + 1; onChange(next); }}><Face v={scale === 'facesLike' ? i + 1 : 5 - i} /><small>{w}</small></button>
         ))}
       </div>
     </div>
   );
   return (
-    <div className="scrim" onClick={onSkip}>
+    <>
+      {row('effort', t(lang, 'effort'), 'facesHard')}
+      {row('dislike', t(lang, 'mind'), 'facesMind')}
+      {row('enjoyment', t(lang, 'enjoy'), 'facesLike')}
+      <label className="kaji-field"><span>{t(lang, 'comment')}</span><textarea rows={2} maxLength={500} value={value.note ?? ''} placeholder={t(lang, 'commentHint')} onChange={(e) => onChange({ ...value, note: e.target.value })} /></label>
+    </>
+  );
+}
+
+/** Three faces, each optional, and one tap to skip them all. Other chores can be added: the time is then shared between them, each rated on its own. */
+export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes, onMinutes, also, tasks = [], usual }: { lang: Lang; task: TaskType; onSave: (r: Ratings, also: TaskType[], split?: { main: number; parts: Part[] }) => void; /** Chores the comment says were done too. */ also?: ((note: string | undefined) => TaskType[]) | undefined; onSkip: () => void; initial?: Ratings; later?: boolean; minutes?: number; onMinutes?: (m: number) => void; /** Chores that can be added to this one. */ tasks?: TaskType[]; /** Usual minutes of a chore, the weight its share starts from. */ usual?: (x: TaskType) => number }) {
+  const [r, setR] = useState<Ratings>(initial ?? {});
+  const [picked, setPicked] = useState<string[]>([]);
+  const [parts, setParts] = useState<{ task: TaskType; ratings: Ratings }[]>([]);
+  const [shares, setShares] = useState<number[]>([]);        // this chore first, then each added one
+  const total = minutes ?? 0;
+  // The total can change under the shares (the clock was fixed): they keep their proportions.
+  const now = parts.length ? (shares.reduce((a, b) => a + b, 0) === total ? shares : splitTime(total, shares)) : [total];
+  const weight = (x: TaskType) => Math.max(1, usual ? usual(x) : x.priorMinutes);
+  const reshare = (list: { task: TaskType }[]) => setShares(splitTime(total, [task, ...list.map((p) => p.task)].map(weight)));
+  const add = (id: string) => {
+    const found = tasks.find((x) => x.id === id);
+    if (!found) return;
+    const next = [...parts, { task: found, ratings: {} }];
+    setParts(next); reshare(next); setPicked(picked.filter((p) => p !== id));
+  };
+  const drop = (i: number) => { const next = parts.filter((_, n) => n !== i); setParts(next); reshare(next); };
+  const left = tasks.filter((x) => x.active && x.id !== task.id && !parts.some((p) => p.task.id === x.id));
+  // The words of an earlier comment were already answered when it was written.
+  const offered = (also && r.note !== initial?.note ? also(r.note) : []).filter((x) => !parts.some((p) => p.task.id === x.id));
+  const share = (i: number, name: string) => (
+    <div className="kaji-field"><span>{t(lang, 'tookMin')}</span><MinutesPicker value={now[i] ?? 1} onChange={(m) => setShares(setShare(now, i, m))} unit={t(lang, 'minutes')} label={`${name}: ${t(lang, 'tookMin')}`} /></div>
+  );
+  return (
+    <div className="scrim" onClick={parts.length ? undefined : onSkip}>
       <div className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'rateTitle')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         <b className="sheet-title">{task.icon} {task.names[lang]}</b>
         {minutes !== undefined && onMinutes ? (
-          <div className="kaji-field"><span>{t(lang, 'tookMin')} · {t(lang, 'fixClock')}</span>
-            <MinutesPicker value={minutes} onChange={onMinutes} unit={t(lang, 'minutes')} label={t(lang, 'tookMin')} /></div>
+          <div className="kaji-field"><span>{t(lang, parts.length ? 'totalTime' : 'tookMin')} · {t(lang, 'fixClock')}</span>
+            <MinutesPicker value={minutes} onChange={(m) => onMinutes(Math.max(parts.length + 1, m))} unit={t(lang, 'minutes')} label={t(lang, parts.length ? 'totalTime' : 'tookMin')} /></div>
         ) : null}
-        {row('effort', t(lang, 'effort'), 'facesHard')}
-        {row('dislike', t(lang, 'mind'), 'facesMind')}
-        {row('enjoyment', t(lang, 'enjoy'), 'facesLike')}
-        <label className="kaji-field"><span>{t(lang, 'comment')}</span><textarea rows={2} maxLength={500} value={r.note ?? ''} placeholder={t(lang, 'commentHint')} onChange={(e) => setR({ ...r, note: e.target.value })} /></label>
+        {parts.length ? share(0, task.names[lang]) : null}
+        <Faces lang={lang} value={r} onChange={setR} />
+        {parts.map((p, i) => (
+          <section className="kaji-part" key={p.task.id} aria-label={p.task.names[lang] || p.task.names.en}>
+            <div className="kaji-part-head"><b className="sheet-title">{p.task.icon} {p.task.names[lang] || p.task.names.en}</b>
+              <button type="button" className="chip-btn small" onClick={() => drop(i)}>{t(lang, 'remove')}</button></div>
+            {share(i + 1, p.task.names[lang] || p.task.names.en)}
+            <Faces lang={lang} value={p.ratings} onChange={(v) => setParts(parts.map((x, n) => (n === i ? { ...x, ratings: v } : x)))} />
+          </section>
+        ))}
+        {minutes !== undefined && left.length && total > parts.length + 1 ? (
+          <label className="kaji-field kaji-add"><span>{t(lang, 'addAlong')}</span>
+            <select value="" onChange={(e) => add(e.target.value)}>
+              <option value="">+</option>
+              {left.map((x) => <option key={x.id} value={x.id}>{x.icon} {x.names[lang] || x.names.en}</option>)}
+            </select></label>
+        ) : null}
         {offered.length ? (
           <div className="kaji-also" role="group" aria-label={t(lang, 'alsoLog')}>
             <p className="mut sheet-sub">{t(lang, 'alsoLog')}</p>
@@ -49,7 +95,7 @@ export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes,
         {later ? null : <p className="mut sheet-sub">{t(lang, 'rateLater')}</p>}
         <div className="sheet-foot">
           <button type="button" className="chip-btn" onClick={onSkip}>{t(lang, 'skip')}</button>
-          <button type="button" className="copy-main" onClick={() => onSave(r, offered.filter((x) => picked.includes(x.id)))}>{t(lang, 'save')}</button>
+          <button type="button" className="copy-main" onClick={() => onSave(r, offered.filter((x) => picked.includes(x.id)), parts.length ? { main: now[0]!, parts: parts.map((p, i) => ({ ...p, minutes: now[i + 1]! })) } : undefined)}>{t(lang, 'save')}</button>
         </div>
       </div>
     </div>
