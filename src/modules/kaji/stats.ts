@@ -3,8 +3,10 @@
  * so on, we want to make our lifestyle more efficient". Pure: computed from the append-only log every time, nothing stored.
  */
 import { cadence } from './adaptive';
+import { tamaParts } from './burden';
 import { WEEK, weekStartsThrough } from './cycles';
-import type { LogEvent, Member, TaskType } from './model';
+import type { Estimate, LogEvent, Member, Settings, TaskType } from './model';
+import { CUSTOM_ID, customTask } from './quicklog';
 import { DAY, dayStart, JST, MIN } from './time';
 
 /** Six parts of the day, for the hour pattern. */
@@ -12,6 +14,33 @@ export const DAY_PARTS = [
   { label: 'Night', from: 0, to: 6 }, { label: 'Morning', from: 6, to: 10 }, { label: 'Midday', from: 10, to: 14 },
   { label: 'Afternoon', from: 14, to: 18 }, { label: 'Evening', from: 18, to: 22 }, { label: 'Late', from: 22, to: 24 },
 ] as const;
+
+/** Minutes spent and tama earned per person in one doing: the same numbers the Balance tab adds up. */
+export type Work = (e: LogEvent) => Record<string, { minutes: number; tama: number }>;
+type ByUid = Record<string, number>;
+
+export function workOf(tasks: TaskType[], estimates: Record<string, Estimate>, members: Member[], s: Settings): Work {
+  const byId = new Map(tasks.map((x) => [x.id, x]));
+  const rest = new Set(s.restDays ?? []);
+  return (e) => {
+    const out: Record<string, { minutes: number; tama: number }> = {};
+    const task = byId.get(e.taskId) ?? (e.taskId === CUSTOM_ID ? customTask(e.custom ?? '') : undefined);
+    if (!task) return out;
+    const at = (uid: string) => (out[uid] ??= { minutes: 0, tama: 0 });
+    for (const p of tamaParts(e, task, estimates[e.taskId], members, s, rest)) {
+      at(p.uid).minutes += p.minutes;
+      for (const [uid, got] of Object.entries(p.got)) at(uid).tama += got;
+    }
+    return out;
+  };
+}
+
+function addWork(e: LogEvent, work: Work | undefined, minutes: ByUid, tama: ByUid): void {
+  for (const [uid, w] of Object.entries(work?.(e) ?? {})) {
+    minutes[uid] = (minutes[uid] ?? 0) + w.minutes;
+    tama[uid] = (tama[uid] ?? 0) + w.tama;
+  }
+}
 
 export interface ChoreStat {
   task: TaskType;
@@ -25,6 +54,9 @@ export interface ChoreStat {
   /** The catalog's number, for comparison. Null for logged-only chores. */
   catalogEvery: number | null;
   byUid: Record<string, number>;
+  /** Minutes and tama per person over the whole log. */
+  minByUid: Record<string, number>;
+  tamaByUid: Record<string, number>;
   /** Doings per weekday, 0 = Sunday, over the whole log. */
   byDow: number[];
   /** Doings per part of the day (DAY_PARTS). */
@@ -47,7 +79,7 @@ function median(xs: number[]): number {
 
 const local = (ms: number, tz: number) => new Date(ms + tz * MIN);
 
-export function choreStats(tasks: TaskType[], log: LogEvent[], now: number, tz = JST): ChoreStat[] {
+export function choreStats(tasks: TaskType[], log: LogEvent[], now: number, tz = JST, work?: Work): ChoreStat[] {
   const out: ChoreStat[] = [];
   for (const task of tasks) {
     // the chore's own doings only: a split chore's history shows once, under the old chore it was logged as
@@ -56,6 +88,9 @@ export function choreStats(tasks: TaskType[], log: LogEvent[], now: number, tz =
     const times = own.map((e) => e.at).sort((a, b) => a - b);
     const gaps = times.slice(1).map((t, i) => (t - (times[i] as number)) / DAY).filter((g) => g > 0.25);
     const byUid: Record<string, number> = {};
+    const minByUid: ByUid = {};
+    const tamaByUid: ByUid = {};
+    for (const e of own) addWork(e, work, minByUid, tamaByUid);
     const byDow = [0, 0, 0, 0, 0, 0, 0];
     const byPart = DAY_PARTS.map(() => 0);
     for (const e of own) {
@@ -75,7 +110,7 @@ export function choreStats(tasks: TaskType[], log: LogEvent[], now: number, tz =
       gapDays: gaps.length ? median(gaps) : null,
       planEvery: repeating ? cadence(task, log, now, tz).days : null,
       catalogEvery: per,
-      byUid, byDow, byPart,
+      byUid, minByUid, tamaByUid, byDow, byPart,
       meanMin: timed.length ? timed.reduce((a, e) => a + e.minutes, 0) / timed.length : null,
       trend: { recent: own.filter((e) => e.at >= now - 14 * DAY).length, before: own.filter((e) => e.at >= now - 28 * DAY && e.at < now - 14 * DAY).length },
       lastAt: times[times.length - 1] ?? 0,
@@ -86,28 +121,32 @@ export function choreStats(tasks: TaskType[], log: LogEvent[], now: number, tz =
   return out.sort((a, b) => b.n28 - a.n28 || b.nAll - a.nAll || (a.task.id < b.task.id ? -1 : 1));
 }
 
-export interface WeekRow { from: number; byUid: Record<string, number>; total: number }
+export interface WeekRow { from: number; byUid: ByUid; total: number }
+export interface WorkWeekRow extends WeekRow { minByUid: ByUid; tamaByUid: ByUid }
 
 /** Chores done per person in each of the last `weeks` weeks (Monday to Sunday), oldest first. */
-export function weekly(log: LogEvent[], members: Member[], now: number, weeks = 8, tz = JST): WeekRow[] {
+export function weekly(log: LogEvent[], members: Member[], now: number, weeks = 8, tz = JST, work?: Work): WorkWeekRow[] {
   const today = dayStart(now, tz);
   const dow = (local(today, tz).getUTCDay() + 6) % 7;      // 0 = Monday
   const monday = today - dow * DAY;
   return Array.from({ length: weeks }, (_, k) => {
     const from = monday - (weeks - 1 - k) * 7 * DAY;
     const byUid: Record<string, number> = Object.fromEntries(members.map((m) => [m.uid, 0]));
+    const minByUid: ByUid = {};
+    const tamaByUid: ByUid = {};
     for (const e of log) {
       if (e.kind !== 'done' || e.at < from || e.at >= from + 7 * DAY) continue;
       byUid[e.uid] = (byUid[e.uid] ?? 0) + 1;
+      addWork(e, work, minByUid, tamaByUid);
     }
-    return { from, byUid, total: Object.values(byUid).reduce((a, b) => a + b, 0) };
+    return { from, byUid, minByUid, tamaByUid, total: Object.values(byUid).reduce((a, b) => a + b, 0) };
   });
 }
 
-export interface Summary { done28: number; byUid28: Record<string, number>; minutesByUid28: Record<string, number>; plannedShare: number | null; skipped28: number; activeDays28: number }
+export interface Summary { done28: number; byUid28: Record<string, number>; minutesByUid28: Record<string, number>; tamaByUid28: Record<string, number>; plannedShare: number | null; skipped28: number; activeDays28: number }
 
 /** The household over the last 28 days: how much, by whom, and how much of it was the planned chore at its planned time. */
-export function summary(log: LogEvent[], members: Member[], now: number, tz = JST): Summary {
+export function summary(log: LogEvent[], members: Member[], now: number, tz = JST, work?: Work): Summary {
   const recent = log.filter((e) => e.at >= now - 28 * DAY && e.at <= now);
   const done = recent.filter((e) => e.kind === 'done');
   const byUid28: Record<string, number> = Object.fromEntries(members.map((m) => [m.uid, 0]));
@@ -116,8 +155,10 @@ export function summary(log: LogEvent[], members: Member[], now: number, tz = JS
     const parts = e.split?.length ? e.split : [{ uid: e.uid, minutes: e.minutes }];
     for (const p of parts) { byUid28[p.uid] = (byUid28[p.uid] ?? 0) + 1; minutesByUid28[p.uid] = (minutesByUid28[p.uid] ?? 0) + p.minutes; }
   }
+  const tamaByUid28: ByUid = Object.fromEntries(members.map((m) => [m.uid, 0]));
+  for (const e of done) addWork(e, work, {}, tamaByUid28);
   return {
-    done28: done.length, byUid28, minutesByUid28,
+    done28: done.length, byUid28, minutesByUid28, tamaByUid28,
     plannedShare: done.length ? done.filter((e) => e.planned).length / done.length : null,
     skipped28: recent.filter((e) => e.kind === 'dismissed' || e.kind === 'rescheduled').length,
     activeDays28: new Set(done.map((e) => dayStart(e.at, tz))).size,

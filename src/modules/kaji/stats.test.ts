@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LogEvent, Member, TaskType } from './model';
-import { findings, lateEffects, partMetrics, personMetrics, soloMinutes } from './stats';
+import { choreStats, findings, lateEffects, partMetrics, personMetrics, soloMinutes, summary, weekly, workOf } from './stats';
 
 const NOW = Date.parse('2026-12-20T12:00:00+09:00');
 const task = (id: string, x: Partial<TaskType> = {}): TaskType => ({ id, names: { en: id, es: id, ja: id }, icon: '', category: 'kitchen', freq: { times: 1, perDays: 1 }, mode: 'measured', priorMinutes: 10, active: true, ...x });
@@ -35,5 +35,20 @@ describe('time and liking', () => {
     expect(lateEffects([task('long'), task('short')], mix, NOW)).toEqual([]);
     const same = [...times(3, () => ev('x', 'a', '23:00', 12, { enjoyment: 2 })), ...times(4, () => ev('x', 'a', '10:00', 12, { enjoyment: 4 }))];
     expect(findings([task('x')], [...mix, ...same], members, NOW)).toEqual([{ kind: 'late', metric: 'enjoyment', late: 2, rest: 4, nLate: 3, nRest: 4 }]);
+  });
+});
+
+describe('time and tama (nmy6mkh9xief)', () => {
+  const members = [{ uid: 'a', name: 'A' }, { uid: 'b', name: 'B' }] as never[];
+  const tasks = [{ id: 'x', active: true, mode: 'measured', priorMinutes: 10, freq: { times: 1, perDays: 7 } }] as never[];
+  const at = Date.parse('2026-12-23T12:00:00+09:00');
+  const log = [{ kind: 'done', taskId: 'x', uid: 'a', at, minutes: 30, split: [{ uid: 'a', minutes: 20 }, { uid: 'b', minutes: 10 }] }] as never[];
+  const work = workOf(tasks, {}, members, { burdenA: 1, burdenB: 0 } as never);
+  it('adds up minutes and tama per person', () => {
+    const s = summary(log, members, at + 1000, undefined, work);
+    expect(s.minutesByUid28).toEqual({ a: 20, b: 10 });
+    expect(s.tamaByUid28).toEqual({ a: 2, b: 1 });
+    expect(weekly(log, members, at + 1000, 1, undefined, work)[0]?.tamaByUid).toEqual({ a: 2, b: 1 });
+    expect(choreStats(tasks, log, at + 1000, undefined, work)[0]?.minByUid).toEqual({ a: 20, b: 10 });
   });
 });

@@ -39,6 +39,22 @@ export interface Balance {
   cycle: CycleInfo;
 }
 
+/** One person's part of one doing: their minutes, and who the tama goes to (shared between everybody on a day off). */
+export function tamaParts(ev: LogEvent, task: TaskType, est: Estimate | undefined, members: Pick<Member, 'uid'>[], s: Settings,
+  rest: ReadonlySet<string>): { uid: string; minutes: number; weight: number; own: number; got: Record<string, number> }[] {
+  const parts = ev.split && ev.split.length ? ev.split : [{ uid: ev.uid, minutes: ev.minutes }];
+  const sum = parts.reduce((a, p) => a + p.minutes, 0) || 1;
+  const fullWeight = weightOf(task, est, task.mode === 'fixed' ? undefined : ev.minutes);
+  return parts.filter((p) => members.some((m) => m.uid === p.uid)).map((p) => {
+    const weight = fullWeight * (p.minutes / sum);
+    const own = dislikeOf(ev, p.uid, est);
+    // the bonus for doing what was suggested to you (the day board) goes to whoever logged it
+    const tama = burdenOf(weight, own, s) * (ev.bonus && p.uid === ev.uid ? 1 + (s.pickBonus ?? 0.2) : 1);
+    const got = rest.has(dayKey(ev.at)) ? Object.fromEntries(members.map((m) => [m.uid, tama / members.length])) : { [p.uid]: tama };
+    return { uid: p.uid, minutes: p.minutes, weight, own, got };
+  });
+}
+
 function dislikeOf(ev: LogEvent, uid: string, est: Estimate | undefined): number {
   if (ev.uid === uid && ev.dislike) return ev.dislike;
   return est?.dislike[uid] ?? 3;
@@ -110,24 +126,16 @@ function weekBalance(log: LogEvent[], tasks: TaskType[], estimates: Record<strin
     const task = byId.get(ev.taskId) ?? (ev.taskId === CUSTOM_ID ? customTask(ev.custom ?? '') : undefined);
     if (!task) continue;
     const est = estimates[ev.taskId];
-    const parts = ev.split && ev.split.length ? ev.split : [{ uid: ev.uid, minutes: ev.minutes }];
-    const sum = parts.reduce((a, p) => a + p.minutes, 0) || 1;
-    const fullWeight = weightOf(task, est, task.mode === 'fixed' ? undefined : ev.minutes);
-    for (const p of parts) {
+    for (const p of tamaParts(ev, task, est, members, s, rest)) {
       const row = perUid[p.uid];
       if (!row) continue;
-      const w = fullWeight * (p.minutes / sum);
-      const own = dislikeOf(ev, p.uid, est);
-      row.weight += w;
+      row.weight += p.weight;
       row.minutes += p.minutes;
-      // the bonus for doing what was suggested to you (the day board) goes to whoever logged it
-      const got = burdenOf(w, own, s) * (ev.bonus && p.uid === ev.uid ? 1 + (s.pickBonus ?? 0.2) : 1);
-      if (rest.has(dayKey(ev.at))) for (const r of Object.values(perUid)) r.burden += got / members.length;
-      else row.burden += got;
+      for (const [uid, got] of Object.entries(p.got)) { const r = perUid[uid]; if (r) r.burden += got; }
       for (const other of members) {
         if (other.uid === p.uid) continue;
         const theirs = est?.dislike[other.uid] ?? 3;
-        if (theirs > own) row.credit += w * (theirs - own) * s.burdenB;
+        if (theirs > p.own) row.credit += p.weight * (theirs - p.own) * s.burdenB;
       }
     }
   }

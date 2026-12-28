@@ -1,6 +1,6 @@
 import { t } from './i18n';
 import type { Lang } from './model';
-import { type Avg, choreStats, DAY_PARTS, type Finding, findings, type Metrics, MIN_N, partMetrics, personMetrics, summary, weekly } from './stats';
+import { type Avg, choreStats, DAY_PARTS, type Finding, findings, type Metrics, MIN_N, partMetrics, personMetrics, summary, weekly, workOf, type WorkWeekRow } from './stats';
 import './stats.css';
 import type { KajiData } from './ui';
 import { memberColor, taskName } from './view';
@@ -87,6 +87,37 @@ function findingText(f: Finding, lang: Lang, name: (uid: string) => string): str
   return `${w[f.kind].replace(/\{([abxy])\}/g, (_, c: string) => put[c] ?? '')} (n=${f.n}, ${f.otherN})`;
 }
 
+/** One stacked bar per week, a colour per person: chores, minutes or tama. */
+function WeekChart({ weeks, of, unit, members }: { weeks: WorkWeekRow[]; of: 'byUid' | 'minByUid' | 'tamaByUid'; unit: string; members: KajiData['members'] }) {
+  const date = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(5, 10);
+  const totals = weeks.map((w) => members.reduce((a, m) => a + (w[of][m.uid] ?? 0), 0));
+  const max = Math.max(1, ...totals);
+  return (
+    <svg className="kaji-weeks" viewBox="0 0 330 120" role="img" aria-label={`${unit}. ${weeks.map((w, k) => `${date(w.from)}: ${Math.round(totals[k] ?? 0)}`).join(', ')}`}>
+      {weeks.map((w, k) => {
+        const x = 8 + k * 40;
+        const total = totals[k] ?? 0;
+        let y = 100;
+        return (
+          <g key={w.from}>
+            <title>{`${date(w.from)}: ${members.map((m) => `${m.name} ${Math.round(w[of][m.uid] ?? 0)} ${unit}`).join(', ')}`}</title>
+            <rect x={x - 4} y={0} width={40} height={120} fill="transparent" />
+            {members.map((m, i) => {
+              const h = ((w[of][m.uid] ?? 0) / max) * 86;
+              if (h <= 0) return null;
+              y -= h;
+              return <rect key={m.uid} x={x} y={y + (i ? 2 : 0)} width={28} height={Math.max(0, h - (i ? 2 : 0))} rx={i === members.length - 1 ? 4 : 0} fill={memberColor(i)} />;
+            })}
+            <text x={x + 14} y={114} fontSize="10" textAnchor="middle" fill="var(--muted)">{date(w.from).replace('-', '/')}</text>
+            {total ? <text x={x + 14} y={y - 3} fontSize="10" textAnchor="middle" fill="var(--muted)">{Math.round(total)}</text> : null}
+          </g>
+        );
+      })}
+      <line x1="4" x2="326" y1="100.5" y2="100.5" stroke="var(--edge)" />
+    </svg>
+  );
+}
+
 const days = (d: number | null) => (d === null ? '–' : d < 1.5 ? `${Math.round(d * 24)} h` : `${d.toFixed(d < 10 ? 1 : 0)} d`);
 
 /**
@@ -94,13 +125,13 @@ const days = (d: number | null) => (d === null ? '–' : d < 1.5 ? `${Math.round
  * whether it is going up or down. Everything comes from the log.
  */
 export function StatsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
-  const sum = summary(data.log, data.members, data.now);
-  const weeks = weekly(data.log, data.members, data.now);
-  const all = choreStats(data.tasks, data.log, data.now);
+  const work = workOf(data.tasks, data.estimates, data.members, data.settings);
+  const sum = summary(data.log, data.members, data.now, undefined, work);
+  const weeks = weekly(data.log, data.members, data.now, undefined, undefined, work);
+  const all = choreStats(data.tasks, data.log, data.now, undefined, work);
   const rows = all.filter((r) => r.nAll > 0);
   // chores never logged are one line, not a card each: they are the candidates to drop or to rethink
   const never = all.filter((r) => r.nAll === 0);
-  const maxWeek = Math.max(1, ...weeks.map((w) => w.total));
   const name = (uid: string) => data.members.find((m) => m.uid === uid)?.name ?? '?';
   const w = L[lang];
   const found = findings(data.tasks, data.log, data.members, data.now);
@@ -119,34 +150,19 @@ export function StatsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
         <div className="kaji-cols">
           {data.members.map((m, i) => (
             <div key={m.uid}><i className="kaji-dot" style={{ background: memberColor(i) }} /> <b>{m.name}</b>
-              <small className="mut">{sum.byUid28[m.uid] ?? 0} {t(lang, 'statChores')} · {Math.round(sum.minutesByUid28[m.uid] ?? 0)} {t(lang, 'minutes')}</small></div>
+              <small className="mut">{sum.byUid28[m.uid] ?? 0} {t(lang, 'statChores')} · {Math.round(sum.minutesByUid28[m.uid] ?? 0)} {t(lang, 'minutes')} · {(sum.tamaByUid28[m.uid] ?? 0).toFixed(1)} {t(lang, 'tama')}</small></div>
           ))}
         </div>
       </div>
 
       <h2 className="group-title">{t(lang, 'statWeeks')}</h2>
       <div className="panel kaji-bal">
-        <svg className="kaji-weeks" viewBox="0 0 330 120" role="img" aria-label={weeks.map((w) => `${new Date(w.from + 9 * 3600000).toISOString().slice(5, 10)}: ${w.total}`).join(', ')}>
-          {weeks.map((w, k) => {
-            const x = 8 + k * 40;
-            let y = 100;
-            return (
-              <g key={w.from}>
-                <title>{`${new Date(w.from + 9 * 3600000).toISOString().slice(5, 10)}: ${data.members.map((m) => `${m.name} ${w.byUid[m.uid] ?? 0}`).join(', ')}`}</title>
-                <rect x={x - 4} y={0} width={40} height={120} fill="transparent" />
-                {data.members.map((m, i) => {
-                  const h = ((w.byUid[m.uid] ?? 0) / maxWeek) * 86;
-                  if (h <= 0) return null;
-                  y -= h;
-                  return <rect key={m.uid} x={x} y={y + (i ? 2 : 0)} width={28} height={Math.max(0, h - (i ? 2 : 0))} rx={i === data.members.length - 1 ? 4 : 0} fill={memberColor(i)} />;
-                })}
-                <text x={x + 14} y={114} fontSize="10" textAnchor="middle" fill="var(--muted)">{new Date(w.from + 9 * 3600000).toISOString().slice(5, 10).replace('-', '/')}</text>
-                {w.total ? <text x={x + 14} y={y - 3} fontSize="10" textAnchor="middle" fill="var(--muted)">{w.total}</text> : null}
-              </g>
-            );
-          })}
-          <line x1="4" x2="326" y1="100.5" y2="100.5" stroke="var(--edge)" />
-        </svg>
+        {([['byUid', t(lang, 'statChores')], ['minByUid', t(lang, 'minutes')], ['tamaByUid', t(lang, 'tama')]] as const).map(([k, unit]) => (
+          <div key={k}>
+            <small className="mut">{unit}</small>
+            <WeekChart weeks={weeks} of={k} unit={unit} members={data.members} />
+          </div>
+        ))}
         <div className="kaji-legend">{data.members.map((m, i) => <span key={m.uid}><i className="kaji-dot" style={{ background: memberColor(i) }} /> {m.name}</span>)}</div>
       </div>
 
@@ -182,7 +198,10 @@ export function StatsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
                 {r.meanMin !== null ? ` · ${Math.round(r.meanMin)} ${t(lang, 'minutes')}` : ''}
                 {r.skipped28 ? ` · ${r.skipped28} ${t(lang, 'statSkipped')}` : ''}
               </small>
-              <small className="mut">{r.nAll ? data.members.map((m) => `${name(m.uid)} ${r.byUid[m.uid] ?? 0}`).join(' · ') : t(lang, 'statNever')}{r.nAll ? ` · ${t(lang, 'statTotal')} ${r.nAll}` : ''}</small>
+              {data.members.map((m, i) => (
+                <small key={m.uid} className="mut"><i className="kaji-dot" style={{ background: memberColor(i) }} /> {m.name} {r.byUid[m.uid] ?? 0} {t(lang, 'statChores')} · {Math.round(r.minByUid[m.uid] ?? 0)} {t(lang, 'minutes')} · {(r.tamaByUid[m.uid] ?? 0).toFixed(1)} {t(lang, 'tama')}</small>
+              ))}
+              <small className="mut">{t(lang, 'statTotal')} {r.nAll}</small>
               <MetricTable lang={lang} first="" rows={data.members.flatMap((m, i) => { const x = per[r.task.id]?.[m.uid]; return x ? [{ label: m.name, color: memberColor(i), m: x }] : []; })} />
               {r.nAll ? <div className="kaji-stat-strips"><Strip counts={r.byDow} labels={DOW} title={t(lang, 'statWeekday')} /><Strip counts={r.byPart} labels={DAY_PARTS.map((p) => p.label)} title={t(lang, 'statTime')} /></div> : null}
             </li>
