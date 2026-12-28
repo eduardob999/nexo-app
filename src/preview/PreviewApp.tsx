@@ -239,6 +239,18 @@ function CoursePreview({ mode }: { mode: string }) {
   return <><CourseView lessons={mode === 'loading' ? null : COURSE_FIXTURE} progress={p} openId={openId} paper={paper} onChange={(f) => setP(f)} />{openId ? null : <TabBar current="browse" draftCount={0} />}</>;
 }
 
+/** A full chat (80 kept messages) ending in a long reply; `preview:push` adds one more, keeping 80, as the live query does. */
+function ChatLong() {
+  const [msgs, setMsgs] = useState<ChatMsg[]>(() => Array.from({ length: 80 }, (_, i) => ({ id: String(i), by: i % 2 ? 'nexo' as const : 'you' as const, ts: new Date(Date.UTC(2026, 10, 5, 0, i)).toISOString(), status: 'done' as const,
+    text: i === 79 ? Array.from({ length: 14 }, (_, n) => `Line ${n + 1} of the last reply, with the place and the time.`).join('\n') : `Message ${i}` })));
+  useEffect(() => {
+    const push = () => setMsgs((m) => [...m.slice(1), { id: `p${Date.now()}`, by: 'nexo', ts: new Date().toISOString(), text: 'A new message from Nexo.\nSecond line.\nLast line.' }]);
+    window.addEventListener('preview:push', push);
+    return () => window.removeEventListener('preview:push', push);
+  }, []);
+  return <Chat msgs={msgs} onBack={() => {}} onSend={() => {}} />;
+}
+
 export function PreviewApp({ route }: { route?: string } = {}) {
   const which = route ?? window.location.hash.replace('#/preview', '').replace(/^\//, '');
   if (which.endsWith('-queued')) {
@@ -530,6 +542,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which.startsWith('web')) return <><WebPreview which={which} /><TabBar current="web" draftCount={2} /></>;
   if (which === 'card-allow') return <Thread card={card} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} waiting={<WebAskStrip kind="allow" text={'Nexo wants to press "Pay now" on shop.example. The ticket for the 5 Nov talk.'} />} />;
   if (which === 'chat-signin') return <Chat msgs={[]} onBack={() => {}} onSend={() => {}} waiting={<WebAskStrip text="Sign in to KULMS." />} />;
+  if (which === 'chat-long') return <ChatLong />;
   if (which === 'chat' || which === 'chat-empty') {
     const at = (min: number) => new Date(new Date('2026-11-05T09:00:00+09:00').getTime() + min * 60_000).toISOString();
     const msgs: ChatMsg[] = which === 'chat-empty' ? [] : [

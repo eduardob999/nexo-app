@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatState, outgoing, sortChat, type ChatMsg } from './chatlogic';
+import { chatState, outgoing, sortChat, type ChatMsg, incomingFiles, nearEnd } from './chatlogic';
 
 const m = (id: string, by: 'you' | 'nexo', ts: string, status?: ChatMsg['status']): ChatMsg => ({ id, by, text: id, ts, ...(status ? { status } : {}) });
 
@@ -35,4 +35,18 @@ describe('chatState', () => {
 describe('outgoing', () => {
   it('rejects whitespace', () => { expect(outgoing('  \n ')).toBeNull(); });
   it('trims real text', () => { expect(outgoing('  hi ')).toBe('hi'); });
+});
+
+describe('incomingFiles', () => {
+  const png = new File(['x'], 'image.png', { type: 'image/png' });
+  const data = (files: File[], text = '', items: unknown[] = []) => ({ files: files as unknown as FileList, items: items as unknown as DataTransferItemList, getData: () => text });
+  it('takes a pasted or dropped image', () => expect(incomingFiles(data([png]))).toEqual([png]));
+  it('reads file items where files is empty', () => expect(incomingFiles(data([], '', [{ kind: 'string' }, { kind: 'file', getAsFile: () => png }]))).toEqual([png]));
+  it('leaves copied text that carries a picture of itself', () => expect(incomingFiles(data([png], 'a table'))).toEqual([]));
+  it('leaves a text paste alone', () => expect(incomingFiles(data([], 'words'))).toEqual([]));
+  it('takes a document even with its name as text', () => { const pdf = new File(['x'], 'a.pdf', { type: 'application/pdf' }); expect(incomingFiles(data([pdf], 'a.pdf'))).toEqual([pdf]); });
+});
+
+describe('nearEnd', () => {
+  it('is true at the end and false once scrolled up', () => { expect(nearEnd(1000, 800, 1800)).toBe(true); expect(nearEnd(400, 800, 1800)).toBe(false); });
 });

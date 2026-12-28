@@ -54,3 +54,19 @@ export function outgoing(text: string): string | null {
 }
 
 export const CHAT_SUGGESTIONS = ['What is left today?', 'Add a task: ', 'When do I need to leave tomorrow?'] as const;
+
+/**
+ * The files a paste or a drop brought: `files`, or the file items where a browser only fills those. Text copied from a
+ * document often carries a picture of itself, so pictures beside plain text are left alone and the text is pasted.
+ */
+export function incomingFiles(data: Pick<DataTransfer, 'files' | 'items' | 'getData'> | null | undefined): File[] {
+  if (!data) return [];
+  let files = Array.from(data.files ?? []);
+  if (files.length === 0) files = Array.from(data.items ?? []).filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter((f): f is File => !!f);
+  if (files.every((f) => f.type.startsWith('image/')) && data.getData('text/plain').trim()) return [];
+  return files;
+}
+
+/** How close to the end still counts as reading the newest message. */
+export const NEAR_END_PX = 80;
+export const nearEnd = (scrollY: number, viewport: number, height: number): boolean => height - scrollY - viewport <= NEAR_END_PX;

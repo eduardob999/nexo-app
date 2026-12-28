@@ -24,7 +24,9 @@
 [data-desk='1'] .screen:not(.center) { max-width: 760px; }
 [data-desk] .screen.hw.twin-open { max-width: 1240px; } [data-desk] .screen.cmp { max-width: 1040px; }
 [data-desk='2'] .desk-main > .screen { max-width: 760px; }
-[data-desk] .thread { padding-bottom: 240px; }
+[data-desk] .thread { padding-bottom: max(240px, calc(var(--reply-h, 0px) + 24px)); }
+/* The general desk padding above outranks the chat's own, and left its last lines under the reply bar. */
+[data-desk] .screen.chat { padding-bottom: calc(var(--reply-h, 120px) + 24px); }
 [data-desk] :is(.reply-bar, .talk-bar, .web) { left: var(--main-l); }
 [data-desk] .reply-bar { max-width: 760px; }
 [data-desk] .web { bottom: 0; }

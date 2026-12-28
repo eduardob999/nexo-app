@@ -597,7 +597,7 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .chat-pic img { display: block; width: 100%; max-height: 50vh; object-fit: contain; background: #fff; }
 
 /* chat */
-.chat { padding-bottom: calc(var(--reply-h, 120px) + 24px); }
+.chat { padding-bottom: calc(var(--reply-h, 120px) + var(--eco-keyboard-inset, 0px) + 24px); }
 .chat-title { font-size: 22px; margin: 0; }
 .chat-keys { margin-left: auto; color: var(--muted); font-size: 14px; }
 .chat-empty { margin: 48px 16px 0; color: var(--muted); font-size: 16px; line-height: 1.4; text-align: center; }
