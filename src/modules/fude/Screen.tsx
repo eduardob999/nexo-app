@@ -137,9 +137,9 @@ function ExportPanel({ set, exports, onExport }: { set: HomeworkSet; exports: Ex
           <div className="hw-exp-latest">
             <div className="hw-exp-head"><b>{latest.name}</b><span className="mut">version {latest.version} · {latest.format.toUpperCase()} · {Math.max(1, Math.round(latest.size / 1024))} KB</span></div>
             <div className="hw-exp-preview" lang="ja" aria-label="Preview">
-              <h3>{latest.spec.title}</h3>
-              {latest.spec.subtitle ? <p className="mut">{latest.spec.subtitle}</p> : null}
-              {latest.spec.blocks.map((b, i) => b.type === 'heading' ? <h4 key={i}>{b.text}</h4>
+              <h3>{latest.spec?.title ?? latest.name}</h3>
+              {latest.spec?.subtitle ? <p className="mut">{latest.spec.subtitle}</p> : null}
+              {(latest.spec?.blocks ?? []).map((b, i) => b.type === 'heading' ? <h4 key={i}>{b.text}</h4>
                 : b.type === 'qa' ? <div key={i} className="hw-exp-qa"><b>{(b.label ?? b.n) ? `${b.label ?? b.n}. ` : ''}{b.question}</b>{(b.options ?? []).map((o) => <span key={o} className="mut">{o}</span>)}<span>{b.answer?.trim() ? b.answer : <i className="mut">(no answer)</i>}</span></div>
                   : <p key={i} className={b.type === 'note' ? 'mut' : ''}>{b.text}</p>)}
             </div>
