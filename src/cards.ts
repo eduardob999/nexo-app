@@ -9,6 +9,7 @@ import type { DraftAttachment, Alloc, Market, Receipt, Card, CardCall, CardFile,
 import { withLate, type DepartDoc, type LateRoute } from './departure';
 import { todayYmd } from './urgency';
 import { onlyDone } from './shelf';
+import { NEWS_MS, reportable, type Asked } from './news';
 import type { RestRec } from './restmodel';
 import type { EditRequest } from './modules/fude/edits';
 import { bringList } from './trips';
@@ -499,6 +500,35 @@ export function requestMailCheck(uid: string): Promise<void> {
 export function watchDoneCards(uid: string, onCards: (c: Card[]) => void, onError: (e: Error) => void): () => void {
   const q = query(collection(db, ...root(uid), 'cards'), where('status', '==', 'done'));
   return onSnapshot(q, (snap) => onCards(snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown)), onError);
+}
+
+/** When he last wrote on a card, by card and number of entries, so a card is asked about once and not at every change. */
+const askedAt = new Map<string, string>();
+
+/**
+ * Cards he wrote on that Nexo has since answered, for News on Today. Found by the last entry's time and not `doneAt`, which
+ * a card Nexo closes does not carry. The list knows only a card's last message, so whether he ever wrote is asked per card.
+ */
+export function watchAnswered(uid: string, onCards: (c: Asked[]) => void, onError: (e: Error) => void): () => void {
+  const q = query(collection(db, ...root(uid), 'cards'), where('last.ts', '>=', new Date(Date.now() - NEWS_MS).toISOString()));
+  let turn = 0;
+  const stop = onSnapshot(q, (snap) => {
+    const mine = ++turn;
+    const now = new Date();
+    const cards = snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter((c) => shown(c) && reportable(c, now));
+    void Promise.all(cards.map(async (c): Promise<Asked[]> => {
+      const key = `${c.id}:${c.entryCount ?? 0}`;
+      let at = askedAt.get(key);
+      if (at === undefined) {
+        const his = await getDocs(query(collection(db, ...root(uid), 'cards', c.id, 'entries'), where('by', '==', 'eduardo')));
+        at = his.docs.map((d) => (d.data() as Entry).ts).sort((a, b) => Date.parse(a) - Date.parse(b)).pop() ?? '';
+        // Offline, an empty answer only means the phone does not have it.
+        if (at || !his.metadata.fromCache) askedAt.set(key, at);
+      }
+      return at ? [{ ...c, askedAt: at }] : [];
+    })).then((r) => { if (mine === turn) onCards(r.flat()); }, onError);
+  }, onError);
+  return () => { turn = -1; stop(); };
 }
 
 /**

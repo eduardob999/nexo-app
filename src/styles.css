@@ -68,6 +68,9 @@ section + section .band-title { border-top: 1px solid var(--line); padding-top: 
 .band-title.band-overdue { color: var(--now); }
 .band-title.band-prep { color: var(--prep); }
 .band-title.band-other { color: var(--muted); }
+.band-title.band-news { color: var(--accent); }
+.news .row-main { flex: 1; min-width: 0; color: inherit; } .news .row-title { overflow-wrap: anywhere; } .news .row > .chip-btn { flex: none; }
+.news-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 16px; }
 .band-title.band-today { color: var(--today); }
 .band-title.band-later { color: var(--later); }
 .rows { list-style: none; margin: 0; padding: 0; }

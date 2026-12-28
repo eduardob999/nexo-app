@@ -33,6 +33,9 @@ export function isNewCard(card: Card): boolean {
   return isNew(card, load());
 }
 
+/** When he last opened or dismissed each card on this device. */
+export const seenTimes = (): Record<string, string> => load().seen;
+
 export function markSeen(cardId: string): void {
   const s = load();
   s.seen[cardId] = new Date().toISOString();

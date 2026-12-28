@@ -14,7 +14,9 @@ import { clipsAt } from './nowclips';
 import { useFold } from './useFold';
 import { StudyBlock } from './eco/Study';
 import { Clipboard } from './Clipboard';
-import { isNewCard } from './seen';
+import { News } from './News';
+import { newsOf, type Asked } from './news';
+import { isNewCard, markSeen, seenTimes } from './seen';
 import { untilLabel } from './sleep';
 import { FindButton } from './find/FindButton';
 import { useSwipe } from './ui/swipe';
@@ -69,6 +71,8 @@ interface Props {
   onWake?: () => void;
   /** His cards finished today, for the count at the top. */
   watchDone?: ((on: (cards: Card[]) => void) => () => void) | undefined;
+  /** Cards he wrote on that Nexo has answered in the last two days, closed ones included, for News. */
+  watchAnswered?: ((on: (cards: Asked[]) => void) => () => void) | undefined;
   /** Live files of a card: the picture lives there. For the Clipboard. */
   watchPics?: ((cardId: string, on: (f: CardFile[]) => void) => () => void) | undefined;
   lane?: 'you' | 'nexo';
@@ -357,7 +361,7 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
   return cards.find((c) => c.type === 'HOLIDAY' && (c.due ?? '').slice(0, 10) === k);
 }
 
-export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, onBring, depart, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone }: Props) {
+export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, onBring, depart, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone, watchAnswered }: Props) {
   const you = lane === 'you';
   const unread = notRead(cards, fromCache);
   // A trip's panel stays up through the trip even after he replies on it and it becomes Nexo's move (nmxvituy9jtc).
@@ -370,7 +374,11 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
   const trip = leadTrip ?? running;
   // What the Now panel shows is taken out of the lists below, so nothing is on the screen twice.
   const all = sortQueue(board.filter((c) => c.id !== trip?.id), now);
-  const mine = all.filter((c) => c.id !== leadCard?.id);
+  const [answered, setAnswered] = useState<Asked[]>([]);
+  const [seen, setSeen] = useState(seenTimes);
+  const news = you ? newsOf(cards, answered, seen, now).filter((c) => c.id !== leadCard?.id && c.id !== trip?.id) : [];
+  const inNews = new Set(news.map((c) => c.id));
+  const mine = all.filter((c) => c.id !== leadCard?.id && !inNews.has(c.id));
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
   // Alarms sit directly under the title, above the panels, so nothing is above them: a mail from his supervisor
   // (2026-12-06), then whatever is about to start (2026-12-10).
@@ -396,6 +404,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
   const waits = you ? waitSummary(cards, now.getTime()) : null;
   const day = dateKey(now);
   useEffect(() => (you && watchDone ? watchDone(setFinished) : undefined), [you, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (you && watchAnswered ? watchAnswered(setAnswered) : undefined), [you, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const today = dayCount(trip && !board.includes(trip) ? [...board, trip] : board, finished, now);
   const stamp = now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
   const holiday = lane === 'you' ? todayHoliday(cards, now) : undefined;
@@ -483,6 +492,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
           <Suspense fallback={null}><DayAhead cards={cards} info={info} now={now} /></Suspense>
         </TodayStrip>
       ) : null}
+      <News items={news} now={now} onSeen={(cs) => { cs.forEach((c) => markSeen(c.id)); setSeen(seenTimes()); }} />
       {you && !unread ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
       {you && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}
       {you ? <StudyBlock cards={cards} /> : null}

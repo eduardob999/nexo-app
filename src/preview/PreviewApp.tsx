@@ -504,6 +504,15 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const bare: Card = { ...(FIXTURES[3] as Card) };
     return <Thread card={bare} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} />;
   }
+  if (which === 'news' || which === 'news-one') {
+    const at = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
+    const say = (h: number, text: string) => ({ by: 'nexo', text, ts: at(h) });
+    const ended = (id: string, h: number, title: string, text: string) => ({ id, status: 'done' as const, for: 'you', type: 'INFO', title, last: say(h, text), askedAt: at(h + 1) });
+    const cs: Card[] = [...FIXTURES, { id: 'nw1', status: 'open', for: 'you', type: 'INFO', title: 'Library closes early this week', last: say(3, 'It closes at 17:00 until Friday. Nothing needed from you.') }];
+    const answers = [ended('nw2', 1, 'Chore stats now show time', 'Built and live. The minutes are next to each count, per person and per week.'),
+      ended('nw3', 20, '¥267 added to the shared list', 'Added. The list now stands at ¥1,419.'), ended('nw4', 26, 'Parcel received', 'Noted on the order card, and the reminder is gone.'), ended('nw5', 40, 'Shift on Sunday confirmed', 'On the calendar, 09:00 to 12:00.')];
+    return (<><Today cards={which === 'news' ? cs : FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} info={INFO} watchAnswered={(on) => { on(which === 'news' ? answers : answers.slice(0, 1)); return () => {}; }} /><TabBar current="today" draftCount={0} /></>);
+  }
   if (which === 'join') {
     const cs: Card[] = [...FIXTURES, { id: 'hl', status: 'open', for: 'you', type: 'HOLIDAY', lab: 'confirm', title: 'University break: November Festival', due: '2026-11-02', dueEnd: '2026-11-04' }];
     return (<><Today cards={cs} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onJoin={() => {}} onQuickReply={(c, t) => { console.log(`quick ${c.id}: ${t}`); }} onCallNexo={() => {}} withDraft={new Set(['b'])} info={INFO} /><TabBar current="today" draftCount={0} /></>);
