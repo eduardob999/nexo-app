@@ -10,7 +10,7 @@ import type { CardFile } from '../../types';
 export type ItemStatus = 'open' | 'answered' | 'checking' | 'ok' | 'wrong' | 'hint';
 
 export type ItemKind = 'text' | 'choice' | 'reorder';
-export interface Question { n: string; prompt: string; type?: ItemKind | undefined; options?: string[] | undefined }
+export interface Question { n: string; prompt: string; type?: ItemKind | undefined; options?: string[] | undefined; grammar?: string | undefined }
 
 export interface ChatMsg { id: string; by: 'you' | 'tutor'; text: string; ts: string; n?: string; deep?: boolean }
 
@@ -28,6 +28,8 @@ export interface HomeworkItem {
   /** `text` (he writes it), `choice` (he picks one of `options`) or `reorder` (`options` are the pieces to put in order, he writes the sentence). */
   type?: ItemKind;
   options?: string[];
+  /** The grammar pattern the question practises, as printed. The checker requires it in his sentence. */
+  grammar?: string;
   /** His answer, exactly as typed. Never written by the checker. */
   answer: string;
   status: ItemStatus;
@@ -81,7 +83,7 @@ export function newSet(title: string, now: Date, due?: string): HomeworkSet {
 }
 
 /** Add or replace a question. Returns the new set, or the same set when the key is not usable. */
-export function putItem(set: HomeworkSet, n: string, prompt: string, now: Date, extra: { type?: ItemKind | undefined; options?: string[] | undefined } = {}): HomeworkSet {
+export function putItem(set: HomeworkSet, n: string, prompt: string, now: Date, extra: { type?: ItemKind | undefined; options?: string[] | undefined; grammar?: string | undefined } = {}): HomeworkSet {
   const key = n.trim();
   if (!ITEM_KEY.test(key)) return set;
   const old = set.items[key];
@@ -90,6 +92,7 @@ export function putItem(set: HomeworkSet, n: string, prompt: string, now: Date, 
   if (extra.type && extra.type !== 'text') item.type = extra.type;
   const opts = (extra.options ?? []).map((o) => o.trim()).filter(Boolean);
   if (opts.length) item.options = opts;
+  if (extra.grammar?.trim()) item.grammar = extra.grammar.trim();
   return { ...set, items: { ...set.items, [key]: item }, updatedAt: item.updatedAt as string };
 }
 
@@ -167,7 +170,8 @@ export function cleanProposal(list: Question[]): Question[] {
     seen.add(n);
     const options = (q.options ?? []).map((o) => o.trim()).filter(Boolean);
     const type: ItemKind = q.type === 'choice' && options.length < 2 ? 'text' : (q.type ?? 'text');
-    out.push({ n, prompt, ...(type !== 'text' ? { type } : {}), ...(type !== 'text' && options.length ? { options } : {}) });
+    const grammar = q.grammar?.trim();
+    out.push({ n, prompt, ...(type !== 'text' ? { type } : {}), ...(type !== 'text' && options.length ? { options } : {}), ...(grammar ? { grammar } : {}) });
   }
   return out;
 }

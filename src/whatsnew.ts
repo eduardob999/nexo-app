@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-28T21:25', area: 'fude', title: 'Homework checks require the lesson’s grammar', text: 'Sets read from photos now keep each question’s pattern, and a sentence without it is not marked correct.', href: '#/homework' },
   { at: '2026-12-28T21:00', area: 'nexo', title: 'News at the top of Today', text: 'What Nexo did with your requests, and notices, for two days. Press Seen, or open one, and it leaves.', top: true },
   { at: '2026-12-28T17:10', area: 'kaji', title: 'Rate several chores at once', text: 'On the rating sheet, add the other chores done in that time. They share it, and each gets its own rating.', href: '#/kaji', top: true },
   { at: '2026-12-28T12:25', area: 'fude', title: 'Fude: a final check you can talk to', text: 'In Submit. It reads the exact text against the assignment, the lecture and your notes, and says if you can submit.', href: '#/homework', top: true },

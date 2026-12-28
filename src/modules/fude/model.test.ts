@@ -39,6 +39,12 @@ describe('homework model', () => {
     const out = applyCheck(s, { n: '2', forAnswer: '学校', verdict: 'wrong', explain: 'Needs a particle.' }, T2);
     expect(out.items['2']?.answer).toBe('学校');
   });
+  it('keeps the grammar pattern from the proposal to the item', () => {
+    const [q] = cleanProposal([{ n: '1', prompt: 'x', grammar: ' ～さえ ' }]);
+    expect(q?.grammar).toBe('～さえ');
+    expect(putItem(base(), '1', 'x', T1, { grammar: q?.grammar }).items['1']?.grammar).toBe('～さえ');
+    expect(cleanProposal([{ n: '1', prompt: 'x' }])[0]).not.toHaveProperty('grammar');
+  });
   it('counts progress', () => {
     const s = setAnswer(base(), '1', 'x', T1);
     expect(progress(s)).toEqual({ total: 2, answered: 1, ok: 0, open: 1 });

@@ -84,7 +84,7 @@ export function watchThumbs(uid: string, setId: string, on: (thumbs: Record<stri
 /** The confirmed questions, written one field path per question so nothing else in the set is touched. */
 export function saveItems(uid: string, set: HomeworkSet, questions: Question[], now: Date): Promise<void> {
   let next = set;
-  for (const q of questions) next = putItem(next, q.n, q.prompt, now, { type: q.type, options: q.options });
+  for (const q of questions) next = putItem(next, q.n, q.prompt, now, { type: q.type, options: q.options, grammar: q.grammar });
   const args: unknown[] = [];
   for (const q of questions) {
     const it = next.items[q.n.trim()];
