@@ -28,17 +28,21 @@ function scoped(path) {
 
 const INDEX_URL = scoped('index.html');
 
+const INSTALL_URL = scoped('install.html');
+const INSTALL_WAIT = 3000;
+
 /**
- * Three pages share this worker: Nexo (index.html), Fude on its own (fude.html) and the Android install page (install.html). Each navigation is stored and
- * answered offline under its own page. Before, every navigation was stored as index.html, so after opening Fude once
- * Nexo opened offline as Fude.
+ * Three pages share this worker: Nexo (index.html), Fude on its own (fude.html) and the Android install page
+ * (install.html). Each is saved and answered under its own name. Any other address in the scope is not a page of the
+ * app and goes to the network ('' here).
  */
-const OTHER_PAGES = [scoped('fude.html'), scoped('install.html')];
 function pageKey(request) {
   const url = new URL(request.url);
   url.search = '';
   url.hash = '';
-  return OTHER_PAGES.includes(url.toString()) ? url.toString() : INDEX_URL;
+  const at = url.toString();
+  if (at === SCOPE) return INDEX_URL;
+  return [INDEX_URL, scoped('fude.html'), INSTALL_URL].includes(at) ? at : '';
 }
 
 /**
@@ -73,42 +77,58 @@ async function stored(request) {
 
 /** Which contents a stored copy holds, for files whose name does not say. */
 const HASH_HEADER = 'X-Content-Hash';
+/** In a cache from the start of its install to the end, so a half-filled one is never taken for a version of the app. */
+const UNFINISHED = scoped('__unfinished');
 
 /**
- * The copy an earlier version stored, when it is the same file: a name under assets/ never changes its contents, and any
+ * The copy already on the phone, when it is the same file: a name under assets/ never changes its contents, and any
  * other file is compared by hash. Otherwise nothing, and it is downloaded.
  */
-async function alreadyHere(url, hash) {
-  const old = await caches.match(url);
-  return old && (!hash || old.headers.get(HASH_HEADER) === hash) ? old : null;
+async function alreadyHere(path, url, hash) {
+  const old = await stored(url);
+  return old && (path.startsWith('assets/') || old.headers.get(HASH_HEADER) === hash) ? old : null;
+}
+
+/** The first characters of the SHA-256, as vite.config.ts writes them in the manifest. */
+async function digest(bytes) {
+  const all = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(all.slice(0, 5), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** One file, checked against the manifest: a page from another version, or an error page sent as a file, is refused. */
+async function download(path, url, hash) {
+  const response = await fetch(new Request(url, { cache: 'reload' }));
+  if (!response.ok) throw new Error(`${response.status} for ${path}`);
+  const bytes = await response.arrayBuffer();
+  if (hash && (await digest(bytes)) !== hash) throw new Error(`other contents for ${path}`);
+  return forCache(new Response(bytes, { headers: response.headers }), hash);
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
+      await cache.put(UNFINISHED, new Response(''));
 
-      // Added one at a time rather than with addAll: a single missing file
-      // would otherwise abort the whole install and leave the app with no
-      // worker at all, which is worse than an incomplete cache.
-      // `cache.add` would store the response as it arrived, headers and all;
-      // see `forCache` for why that is not safe.
+      // All or nothing. The page and its files are one set, and a version with a file missing opens blank offline, so
+      // one failure fails the install: the version in use stays, and the page asks again (registerServiceWorker.ts).
+      // allSettled, so what did arrive is kept and the next try downloads only the rest.
       const results = await Promise.allSettled(
         BUILD_MANIFEST.precache.map(async (path) => {
           const url = scoped(path);
           const hash = BUILD_MANIFEST.hashes[path];
-          const kept = await alreadyHere(url, hash);
-          if (kept) { await cache.put(url, kept); return; }
-          const response = await fetch(new Request(url, { cache: 'reload' }));
-          if (!response.ok) throw new Error(`${response.status} for ${path}`);
-          await cache.put(url, await forCache(response, hash));
+          const kept = await alreadyHere(path, url, hash);
+          await cache.put(url, kept ?? (await download(path, url, hash)));
         }),
       );
-
       const failed = results.filter((result) => result.status === 'rejected');
-      if (failed.length > 0) {
-        console.warn(`[sw] ${failed.length} shell asset(s) failed to precache.`, failed);
-      }
+      if (failed.length > 0) throw new Error(`[sw] ${failed.length} file(s) missing, first: ${failed[0].reason}`);
+
+      // Read back by name: another worker's clean-up may have removed this cache while it was being filled.
+      const now = await caches.open(CACHE_NAME);
+      const here = new Set((await now.keys()).map((r) => r.url));
+      if (BUILD_MANIFEST.precache.some((path) => !here.has(scoped(path)))) throw new Error('[sw] the saved files went away');
+      await now.delete(UNFINISHED);
 
       // Deliberately *not* skipWaiting() here.
       //
@@ -127,15 +147,15 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const names = await caches.keys();
+      const whole = [];
+      for (const name of await caches.keys()) {
+        if (!name.startsWith('nexo-shell-') || name === CACHE_NAME) continue;
+        if (await (await caches.open(name)).match(UNFINISHED)) await caches.delete(name);
+        else whole.push(name);
+      }
       // A page opened before the update still asks for its own files, which the site no longer has, so the two versions
       // before this one stay. Deleting them at once broke Chat on a phone that was open during an update (25 Dec 2026).
-      await Promise.all(
-        names
-          .filter((name) => name.startsWith('nexo-shell-') && name !== CACHE_NAME)
-          .slice(0, -2)
-          .map((name) => caches.delete(name)),
-      );
+      await Promise.all(whole.slice(0, -2).map((name) => caches.delete(name)));
 
       await self.clients.claim();
     })(),
@@ -168,29 +188,28 @@ self.addEventListener('fetch', (event) => {
 });
 
 /**
- * Network-first for page loads, falling back to the cached shell.
+ * A page load is answered from this version's saved copy, at once, whatever the signal. On a weak connection the app
+ * used to stay blank for as long as the server was slow, with everything it needed already on the phone.
  *
- * The SPA has a single HTML entry point, so any navigation that cannot reach
- * the network can still be answered with index.html and routed client-side.
+ * The page is never saved from a navigation: only an install saves it, together with every file it names. A newer
+ * version is found by the update check the page makes when it opens, and shows after Update.
+ *
+ * The Android install page states a version and needs a connection anyway, so it asks the network first, for a moment.
  */
 async function handleNavigation(event) {
-  const request = event.request;
+  const { request } = event;
+  const key = pageKey(request);
+  const saved = key && (await (await caches.open(CACHE_NAME)).match(key));
+
+  if (saved && key !== INSTALL_URL) return saved;
 
   try {
-    const response = await fetch(request);
-
-    if (response.ok) {
-      // Stored from a clone, so the response being returned keeps its own body,
-      // and held open with waitUntil: the browser is free to stop the worker as
-      // soon as respondWith settles, and a fire-and-forget put is a cache entry
-      // that sometimes exists. That matters more since `forCache` started
-      // reading the whole body before writing it.
-      event.waitUntil(store(pageKey(request), response.clone()));
-    }
-
-    return response;
+    const fromNet = fetch(request);
+    if (!saved) return await fromNet;
+    const slow = new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), INSTALL_WAIT));
+    return await Promise.race([fromNet, slow]);
   } catch {
-    const cached = await stored(pageKey(request));
+    const cached = saved || (await stored(key || INDEX_URL));
 
     if (cached) return cached;
 

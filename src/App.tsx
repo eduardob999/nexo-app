@@ -37,6 +37,7 @@ import { ToastHost } from './Toast';
 import { Sky } from './sky/Sky';
 import { useSky } from './sky/useSky';
 import { UpdateBar } from './UpdateBar';
+import { reloadToNewest } from './pwa/registerServiceWorker';
 import { flash } from './toast';
 import { tomorrowDue } from './overdue';
 import { queueSend } from './quicksend';
@@ -69,7 +70,7 @@ function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): Co
       let tried = true;
       try { tried = sessionStorage.getItem('nexo:chunk-reload') === '1'; sessionStorage.setItem('nexo:chunk-reload', '1'); } catch { /* ignore */ }
       if (tried || !navigator.onLine) throw e;
-      window.location.reload();
+      void reloadToNewest();
       return new Promise<never>(() => {});   // the page is on its way out, so no crash screen in between
     }
   });
@@ -704,6 +705,6 @@ export function App() {
   // The owner's phone remembers that it is his, so he is never held here; on a new phone he can open it empty.
   if (uid && offline && role !== 'owner' && !anyway) return <FirstTime onAnyway={role === 'guest' ? undefined : () => setChose(uid)} />;
   if (uid && !(offline && anyway) && role === 'unknown') return <main className="screen"><p className="empty">…</p></main>;
-  if (uid && role === 'guest') return <Suspense fallback={<Loading />}><GuestApp uid={uid} /></Suspense>;
+  if (uid && role === 'guest') return <><UpdateBar /><Suspense fallback={<Loading />}><GuestApp uid={uid} /></Suspense></>;
   return <OwnerApp key={person.current.n} />;
 }

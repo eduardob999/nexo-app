@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { onServiceWorkerUpdate } from './pwa/registerServiceWorker';
+import { justOpened, onServiceWorkerUpdate } from './pwa/registerServiceWorker';
 
 /**
  * Tells him a new version is ready, and applies it for him when the app has only just opened and he is not
@@ -9,8 +9,7 @@ import { onServiceWorkerUpdate } from './pwa/registerServiceWorker';
 export function UpdateBar() {
   const [apply, setApply] = useState<(() => void) | null>(null);
   useEffect(() => onServiceWorkerUpdate((fn) => {
-    const typing = document.activeElement?.matches('input, textarea') ?? false;
-    if (performance.now() < 15_000 && !typing) fn();      // just launched, nothing to lose
+    if (justOpened()) fn();
     else setApply(() => fn);
   }), []);
   if (!apply) return null;

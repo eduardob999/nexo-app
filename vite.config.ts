@@ -58,10 +58,12 @@ function serviceWorkerManifest(): Plugin {
       }
 
       const precache = [...SHELL_ASSETS, ...bundledAssets].sort();
-      // Files under assets/ have their contents in their name. The rest get a hash of theirs, so a change to one of them is
-      // a new version too, and an update downloads only what changed.
-      const hashes = Object.fromEntries(precache.filter((p) => !p.startsWith('assets/') && existsSync(resolve(outDir, p)))
-        .map((p) => [p, createHash('sha256').update(readFileSync(resolve(outDir, p))).digest('hex').slice(0, 10)]));
+      // The worker refuses to install a set with a file missing, so a name that is not in the build would stop every update.
+      const missing = precache.filter((p) => !existsSync(resolve(outDir, p)));
+      if (missing.length) this.error(`service worker: not in the build: ${missing.join(', ')}`);
+      // The worker checks every download against these, so a page of one version is never saved with files of another. Names
+      // under assets/ already say what they hold; for the rest the hash also tells whether the saved copy is the same.
+      const hashes = Object.fromEntries(precache.map((p) => [p, createHash('sha256').update(readFileSync(resolve(outDir, p))).digest('hex').slice(0, 10)]));
       const version = createHash('sha256').update(JSON.stringify([precache, hashes])).digest('hex').slice(0, 12);
       const manifest = JSON.stringify({ version, precache, hashes });
 

@@ -8,7 +8,7 @@ import { noteFault, watchFaults } from './eco/faults';
 import { captureInstallPrompt } from './install';
 import { noteAndroidApp } from './androidapp';
 import { ensureBaseline } from './seen';
-import { registerServiceWorker } from './pwa/registerServiceWorker';
+import { registerServiceWorker, reloadToNewest } from './pwa/registerServiceWorker';
 import { startQuick } from './quick';
 import { watchKeyboard } from './viewport';
 import '@fontsource/instrument-sans/latin-400.css';
@@ -51,7 +51,7 @@ class Guard extends Component<{ children: ReactNode }, { error: Error | null }> 
     return (
       <main className="screen center">
         <p className="notice"><strong>{plainFailure(this.state.error.message)}</strong><br />Your cards, replies and any photos waiting to upload are safe on this phone.</p>
-        <button type="button" className="chip-btn" onClick={() => { window.location.hash = '#/'; window.location.reload(); }}>Reload</button>
+        <button type="button" className="chip-btn" onClick={() => { window.location.hash = '#/'; void reloadToNewest(); }}>Reload</button>
         <details className="fail-details"><summary>Details</summary><code>{this.state.error.message}</code></details>
       </main>
     );
