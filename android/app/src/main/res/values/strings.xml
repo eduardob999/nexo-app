@@ -24,12 +24,7 @@
     <string name="alarm_try">Ready when you are</string><string name="alarm_try_line">A test. It ends in 15 seconds.</string>
     <string name="close">Close</string>
     <string name="lang_en" translatable="false">EN</string><string name="lang_es" translatable="false">ES</string><string name="lang_ja" translatable="false">日本語</string>
-    <string name="listen">Speak</string><string name="alarms">Alarms</string>
-    <string name="say_listening">Listening…</string><string name="say_hint">Say \u201Cwake me up at 7\u201D, or a note for Nexo.</string>
-    <string name="say_nothing">I heard nothing</string><string name="say_failed">Listening did not work</string><string name="say_no_mic">Allow the microphone to speak</string>
-    <string name="say_no_service">This phone has no speech recognition</string><string name="say_language">That language is not on this phone yet</string>
-    <string name="say_set">Alarm set for %1$s</string><string name="say_no_clock">No clock app took the alarm. It is NOT set.</string>
-    <string name="say_heard">Heard: %1$s</string>
+    <string name="reminders">Reminders you asked for</string>
     <string name="web">Browser</string><string name="step_web">Browser that Nexo can use with you</string><string name="open">Open</string>
     <string name="web_hint">Address or search</string><string name="web_empty">Type an address above, or what to look for.</string><string name="web_unsafe">Not secure</string>
     <string name="web_back">Back</string><string name="web_forward">Forward</string><string name="web_reload">Reload</string><string name="web_stop">Stop loading</string>

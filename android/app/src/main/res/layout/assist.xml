@@ -1,21 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/shade">
-    <View android:id="@+id/outside" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/close"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/sheet" android:fitsSystemWindows="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp" android:background="@drawable/panel">
-            <TextView android:id="@+id/status" style="@style/Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"/>
-            <TextView android:id="@+id/heard" style="@style/Line" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"/>
-            <LinearLayout android:id="@+id/choices" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:visibility="gone"><TextView android:id="@+id/first" style="@style/Pill.Main" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="10dp"/><TextView android:id="@+id/second" style="@style/Pill.Main" android:layout_width="0dp" android:layout_weight="1"/></LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
-                <TextView android:id="@+id/en" style="@style/Pill" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:text="@string/lang_en"/>
-                <TextView android:id="@+id/es" style="@style/Pill" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:text="@string/lang_es"/>
-                <TextView android:id="@+id/ja" style="@style/Pill" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:text="@string/lang_ja"/>
-                <TextView android:id="@+id/again" style="@style/Pill.Main" android:layout_width="0dp" android:layout_weight="1.4" android:text="@string/listen"/>
-            </LinearLayout>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/all" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/shade">
+    <View android:id="@+id/outside" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="48dp" android:importantForAccessibility="no"/>
+    <LinearLayout android:id="@+id/sheet" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="40dp" android:orientation="vertical" android:background="@drawable/sheet" android:paddingHorizontal="16dp" android:paddingTop="8dp" android:clickable="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <TextView android:id="@+id/phase" style="@style/Line" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="15sp" android:maxLines="2"/>
+            <TextView android:id="@+id/language" style="@style/Pill" android:layout_width="wrap_content" android:minWidth="52dp" android:paddingHorizontal="12dp" android:layout_marginStart="8dp"/>
+            <ImageButton android:id="@+id/voice" style="@style/Round" android:layout_marginStart="4dp" android:src="@drawable/say_voice"/>
+            <ImageButton android:id="@+id/close" style="@style/Round" android:src="@drawable/web_close"/>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"><TextView android:id="@+id/chat" style="@style/Tile.Main" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="10dp" android:text="@string/live_chat"/><TextView android:id="@+id/voice" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1"  android:text="@string/voice_note"/></LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"><TextView android:id="@+id/card" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="10dp" android:text="@string/new_card"/><TextView android:id="@+id/today" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1"  android:text="@string/today"/></LinearLayout>
-        <FrameLayout android:id="@+id/timer" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="150dp" android:layout_marginVertical="14dp"/>
-    </LinearLayout></LinearLayout>
+        <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fadeScrollbars="false" android:clipToPadding="false">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <LinearLayout android:id="@+id/start" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="8dp">
+                    <TextView android:id="@+id/greeting" style="@style/Claim" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                    <TextView android:id="@+id/examples" style="@style/Line" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textSize="16sp"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+                <TextView android:id="@+id/live" style="@style/Claim" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:visibility="gone"/>
+                <LinearLayout android:id="@+id/choices" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+                <LinearLayout android:id="@+id/more" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"><TextView android:id="@+id/chat" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="10dp" android:text="@string/live_chat"/><TextView android:id="@+id/note" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1" android:text="@string/voice_note"/></LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"><TextView android:id="@+id/card" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="10dp" android:text="@string/new_card"/><TextView android:id="@+id/today" style="@style/Tile" android:layout_width="0dp" android:layout_weight="1" android:text="@string/today"/></LinearLayout>
+                    <FrameLayout android:id="@+id/timer" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="150dp" android:layout_marginTop="12dp"/>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingVertical="12dp">
+            <ImageButton android:id="@+id/keys" style="@style/Round" android:layout_width="56dp" android:layout_height="56dp" android:background="@drawable/pill" android:src="@drawable/say_keys"/>
+            <EditText android:id="@+id/type" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="56dp" android:maxLines="4" android:paddingHorizontal="18dp" android:paddingVertical="12dp" android:background="@drawable/field" android:textSize="17sp" android:textColor="@color/ink" android:textColorHint="@color/soft" android:inputType="textCapSentences|textMultiLine|textAutoCorrect" android:imeOptions="actionSend" android:visibility="gone"/>
+            <View android:id="@+id/gap1" android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+            <ImageButton android:id="@+id/mic" android:layout_width="76dp" android:layout_height="76dp" android:background="@drawable/mic_back" android:src="@drawable/say_mic" android:tint="@color/on" android:scaleType="center" android:layout_marginHorizontal="8dp"/>
+            <View android:id="@+id/gap2" android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+            <View android:id="@+id/even" android:layout_width="56dp" android:layout_height="56dp"/>
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

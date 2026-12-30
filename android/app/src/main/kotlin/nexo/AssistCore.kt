@@ -12,8 +12,9 @@ sealed interface Act {
     data class Open(val app: String) : Act
     data class Nav(val to: String) : Act
     data class Search(val q: String, val video: Boolean = false) : Act
-    data class Call(val to: String) : Act
-    data class Message(val to: String, val text: String, val via: String? = null) : Act
+    /** `number` once the phone knows which one. */
+    data class Call(val to: String, val number: String? = null) : Act
+    data class Message(val to: String, val text: String, val via: String? = null, val number: String? = null) : Act
     data class Mail(val to: String, val subject: String, val body: String) : Act
     data class Torch(val on: Boolean) : Act
     data class Volume(val set: Int? = null, val step: Int = 0) : Act

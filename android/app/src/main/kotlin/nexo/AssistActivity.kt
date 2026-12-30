@@ -1,207 +1,486 @@
 package nexo
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.AlarmClock
+import android.provider.ContactsContract
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
+import android.text.util.Linkify
+import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val LANGUAGES = listOf(R.id.en to "en-US", R.id.es to "es-ES", R.id.ja to "ja-JP")
 private const val MIC = 2
+private const val PEOPLE = 3
+private const val NOTIFY = 4
+private const val WHO = 5
+
+/** The conversation, kept for ten minutes after the sheet closes so that "and tomorrow?" still makes sense. Never written to disk. */
+private object Talk {
+    class Row(val mine: Boolean, var text: String)
+    var session = ""; var turn = 0; var at = 0L
+    val rows = ArrayList<Row>()
+    /** What the phone did by itself since the PC was last asked. */
+    val local = ArrayList<Pair<String, String>>()
+    var last: Act? = null
+    fun open() {
+        if (session.isEmpty() || System.currentTimeMillis() - at > Turns.SESSION) { session = Turns.id(System.currentTimeMillis()); turn = 0; rows.clear(); local.clear(); last = null }
+        at = System.currentTimeMillis()
+    }
+}
 
 /**
- * What a long press of the side button opens: a sheet over whatever is on screen, already listening.
- * An alarm is set here on the phone (AlarmCore); anything else goes to a new card with the words in it.
+ * What a long press of the side button opens: a conversation over whatever is on screen, already listening. What the phone can do it does
+ * at once (AssistCore, Hands). The rest goes to Nexo on the PC (Line), whose answer is spoken as it arrives. A tap interrupts.
  */
-class AssistActivity : Activity() {
-    private var ears: SpeechRecognizer? = null
-    private var pending: AlarmCore.Pending? = null
-    private var listenOnResume = false
-    private var asking = false
+class AssistActivity : Activity(), Ears.On, Line.On {
+    private enum class Phase { IDLE, LISTENING, THINKING, SPEAKING }
+    private val hand = Handler(Looper.getMainLooper())
+    private lateinit var ears: Ears
+    private lateinit var mouth: Mouth
+    private lateinit var line: Line
+    private lateinit var hands: Hands
+    private lateinit var focus: Focus
+    private var phase = Phase.IDLE
+    private var pending: Pending? = null
+    private var chores = false
+    private var typed = false
+    /** What follows when the voice is done. */
+    private var next: (() -> Unit)? = null
+    /** Another screen of ours or Android's is on top for a moment, and the conversation goes on after it. */
+    private var away = false
+    private var start = false
+    private var brief = false
+    private var turn: Reading? = null
+    private var retry: (() -> Unit)? = null
+    private val script = ArrayDeque<String>()
+
+    private class Reading(val words: List<String>, val lang: Lang) { val reader = Turns.Reader(); var row: Talk.Row? = null; var said = false; var acts = emptyList<Act>(); var over = false; var ask = false }
+
+    private fun <T : View> v(id: Int): T = findViewById(id)
+    private fun prefs() = getSharedPreferences("sheet", MODE_PRIVATE)
+    private var lang: Lang
+        get() = Lang.of(prefs().getString("speech", null)) ?: Lang.of(Locale.getDefault().language) ?: Lang.EN
+        set(l) = prefs().edit().putString("speech", l.tag).apply()
+    private val locked get() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    /** TalkBack reads the screen itself. Two voices at once help nobody. */
+    private val talkBack get() = getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+    private val aloud get() = prefs().getBoolean("aloud", true) && (!focus.hushed || prefs().getBoolean("aloudOnSilent", false)) && !talkBack
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        setShowWhenLocked(true)
         setContentView(R.layout.assist)
         window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-        findViewById<View>(R.id.outside).setOnClickListener { finish() }
-        fun go(id: Int, path: String) = findViewById<View>(id).setOnClickListener { startActivity(page(this, path)); finish() }
-        go(R.id.chat, "#/chat"); go(R.id.voice, "?add=voice"); go(R.id.card, "?add=1"); go(R.id.today, "")
-        for ((id, tag) in LANGUAGES) findViewById<View>(id).setOnClickListener { prefs().edit().putString("speech", tag).apply(); marks(); listen() }
-        findViewById<View>(R.id.again).setOnClickListener { listen() }
-        marks()
-        say(getString(R.string.say_hint))
-        listenOnResume = b == null
+        ears = Ears(this, this); line = Line(this); hands = Hands(this); focus = Focus(this)
+        mouth = Mouth(this, { spoken() }, { status(lang.noVoice()) })
+        v<View>(R.id.sheet).setOnApplyWindowInsetsListener { s, w ->
+            val i = w.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
+            s.setPadding(px(16) + i.left, px(8), px(16) + i.right, i.bottom); w
+        }
+        v<View>(R.id.outside).setOnClickListener { finish() }
+        v<View>(R.id.close).setOnClickListener { finish() }
+        fun go(id: Int, path: String) = v<View>(id).setOnClickListener { free { startActivity(page(this, path)); finish() } }
+        go(R.id.chat, "#/chat"); go(R.id.note, "?add=voice"); go(R.id.card, "?add=1"); go(R.id.today, "")
+        v<View>(R.id.language).setOnClickListener { lang = Lang.entries[(lang.ordinal + 1) % 3]; words(); if (!typed) listen() }
+        v<View>(R.id.voice).setOnClickListener {
+            val on = aloud
+            prefs().edit().putBoolean("aloud", !on || focus.hushed).putBoolean("aloudOnSilent", if (focus.hushed) !on else prefs().getBoolean("aloudOnSilent", false)).apply()
+            if (on && mouth.busy) { mouth.stop(); spoken() }
+            words()
+        }
+        v<View>(R.id.mic).setOnClickListener { press() }
+        for (id in listOf(R.id.rows, R.id.start)) v<View>(id).setOnClickListener { if (phase == Phase.SPEAKING) press() }
+        v<View>(R.id.keys).setOnClickListener { if (typed) { typing(false); listen() } else typing(true) }
+        v<EditText>(R.id.type).setOnEditorActionListener { _, a, _ -> if (a == EditorInfo.IME_ACTION_SEND) { send(); true } else false }
+        Talk.open()
+        if (locked) v<View>(R.id.more).visibility = View.GONE else { Talk.rows.forEach(::draw); if (Talk.rows.isNotEmpty()) begun() }
+        words(); phase(Phase.IDLE)
+        start = b == null
+        if (!locked && start) line.hello(Talk.session)
+        if (!locked) show()
+        script(intent)
     }
     /** A second long press while the sheet is up starts again. */
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); pending = null; listenOnResume = true }
-    override fun onResume() {
-        super.onResume(); show(false); show(true)
-        if (!listenOnResume) return
-        listenOnResume = false
-        // Test builds only: the virtual phone cannot hear, so the words come with the intent.
-        val typed = if (BuildConfig.EMU) intent.getStringExtra("said") else null
-        if (typed != null) typed.split('|').forEach { heard(listOf(it)) } else listen()
-    }
-    override fun onPause() { super.onPause(); hush() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); quiet(); pending = null; choices(emptyList()); start = true; script(i) }
+    /** Test builds only: the virtual phone cannot hear, so the words come with the intent. '|' parts turns, '~' parts readings of one. */
+    private fun script(i: Intent) { script.clear(); if (BuildConfig.EMU) i.getStringExtra("said")?.split('|')?.let { script += it } }
 
-    private fun prefs() = getSharedPreferences("sheet", MODE_PRIVATE)
-    private fun language() = prefs().getString("speech", null)
-        ?: LANGUAGES.map { it.second }.firstOrNull { it.startsWith(Locale.getDefault().language) } ?: "en-US"
-    private fun marks() {
-        for ((id, tag) in LANGUAGES) findViewById<TextView>(id).run {
-            val on = tag == language()
-            isSelected = on
-            setBackgroundResource(if (on) R.drawable.tile_main else R.drawable.tile)
-            setTextColor(getColor(if (on) R.color.on else R.color.ink))
+    override fun onResume() {
+        super.onResume()
+        away = false
+        if (start) { start = false; if (typed) typing(false); listen() }
+    }
+    override fun onStop() { super.onStop(); if (!away && !isChangingConfigurations) finish() }
+    override fun onDestroy() { hand.removeCallbacksAndMessages(null); ears.stop(); mouth.close(); line.stop(); focus.give(); super.onDestroy() }
+    override fun onUserInteraction() { hand.removeCallbacks(leave) }
+    private val leave = Runnable { finish() }
+
+    // ---- what is on screen
+    private fun px(d: Int) = (d * resources.displayMetrics.density).toInt()
+    private fun words() {
+        v<TextView>(R.id.greeting).text = lang.greeting(); v<TextView>(R.id.examples).text = lang.examples()
+        v<TextView>(R.id.language).run { text = lang.code(); contentDescription = lang.changeLanguage() }
+        v<ImageButton>(R.id.voice).run { val on = aloud; setImageResource(if (on) R.drawable.say_voice else R.drawable.say_mute); contentDescription = if (on) lang.voiceOn() else lang.voiceOff() }
+        v<View>(R.id.close).contentDescription = lang.close()
+        v<ImageButton>(R.id.keys).run { setImageResource(if (typed) R.drawable.say_mic else R.drawable.say_keys); contentDescription = if (typed) lang.tapToSpeak() else lang.keyboard() }
+        v<EditText>(R.id.type).hint = lang.typeHere()
+        v<TextView>(R.id.chat).text = lang.t("Live chat", "Chat en vivo", "チャット"); v<TextView>(R.id.note).text = lang.t("Voice note", "Nota de voz", "音声メモ")
+        v<TextView>(R.id.card).text = lang.t("New card", "Nueva tarjeta", "新しいカード"); v<TextView>(R.id.today).text = lang.t("Today", "Hoy", "今日")
+        phase(phase)
+    }
+    private fun status(text: String) { v<TextView>(R.id.phase).text = text }
+    private fun phase(p: Phase, text: String? = null) {
+        phase = p
+        status(text ?: when (p) { Phase.LISTENING -> lang.listening(); Phase.THINKING -> lang.thinking(); Phase.SPEAKING -> if (aloud) lang.speaking() else ""; Phase.IDLE -> if (typed) "" else lang.tapToSpeak() })
+        v<ImageButton>(R.id.mic).run {
+            scaleX = 1f; scaleY = 1f
+            setImageResource(if (p == Phase.THINKING || p == Phase.SPEAKING) R.drawable.say_stop else if (typed) R.drawable.say_send else R.drawable.say_mic)
+            contentDescription = when (p) { Phase.THINKING -> lang.stopHere(); Phase.SPEAKING -> lang.speaking(); Phase.LISTENING -> lang.stopHere(); Phase.IDLE -> if (typed) lang.send() else lang.tapToSpeak() }
+        }
+        if (p == Phase.IDLE) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    private fun begun() { v<View>(R.id.start).visibility = View.GONE; v<View>(R.id.more).visibility = View.GONE }
+    private val views = HashMap<Talk.Row, TextView>()
+    private fun draw(r: Talk.Row) {
+        val t = TextView(this)
+        t.text = r.text; t.setTextColor(getColor(R.color.ink)); t.textSize = if (r.mine) 17f else 21f
+        val side = LinearLayout.LayoutParams(if (r.mine) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        if (r.mine) { side.gravity = Gravity.END; side.marginStart = px(48); t.setBackgroundResource(R.drawable.said); t.setPadding(px(14), px(8), px(14), px(8)) }
+        else { t.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; t.setLineSpacing(0f, 1.12f) }
+        side.topMargin = px(12)
+        views[r] = t
+        v<LinearLayout>(R.id.rows).addView(t, side)
+        down()
+    }
+    private fun row(mine: Boolean, text: String): Talk.Row { begun(); val r = Talk.Row(mine, text); Talk.rows += r; draw(r); return r }
+    private fun rewrite(r: Talk.Row, text: String, links: Boolean = false) {
+        r.text = text
+        views[r]?.run { this.text = text; if (links) { setLinkTextColor(getColor(R.color.accent)); Linkify.addLinks(this, Linkify.WEB_URLS) } }
+        down()
+    }
+    private fun down() { val s = v<ScrollView>(R.id.scroll); s.post { s.smoothScrollTo(0, s.getChildAt(0).height) } }
+    private fun live(text: String?) { v<TextView>(R.id.live).run { this.text = text; visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE }; if (!text.isNullOrEmpty()) { v<View>(R.id.start).visibility = View.GONE; down() } }
+    private fun choices(of: List<Pair<String, () -> Unit>>) {
+        val box = v<LinearLayout>(R.id.choices); box.removeAllViews()
+        of.forEachIndexed { i, (text, go) ->
+            val t = layoutInflater.inflate(R.layout.choice, box, false) as TextView
+            t.text = text; t.setBackgroundResource(if (i == 0 || of.size == 2) R.drawable.pill_main else R.drawable.pill); t.setTextColor(getColor(if (i == 0 || of.size == 2) R.color.on else R.color.ink))
+            t.setOnClickListener { quiet(); choices(emptyList()); go() }
+            box.addView(t)
+        }
+        if (of.isNotEmpty()) down()
+    }
+
+    // ---- turns of the conversation
+    private fun quiet() { hand.removeCallbacks(leave); next = null; ears.stop(); mouth.stop(); turn = null; line.stop(); live(null) }
+    private fun press() {
+        when (phase) {
+            Phase.LISTENING -> ears.enough()
+            Phase.SPEAKING, Phase.THINKING -> { quiet(); if (typed) phase(Phase.IDLE) else listen() }
+            Phase.IDLE -> if (typed) send() else listen()
         }
     }
-
-    private fun status(text: String, under: String = "") {
-        findViewById<TextView>(R.id.status).text = text
-        findViewById<TextView>(R.id.heard).run { this.text = under; visibility = if (under.isEmpty()) View.GONE else View.VISIBLE }
+    private fun typing(on: Boolean) {
+        typed = on
+        if (on) { quiet(); phase(Phase.IDLE) }
+        for (id in listOf(R.id.gap1, R.id.gap2, R.id.even)) v<View>(id).visibility = if (on) View.GONE else View.VISIBLE
+        v<View>(R.id.mic).layoutParams = v<View>(R.id.mic).layoutParams.apply { width = px(if (on) 56 else 76); height = width }
+        val e = v<EditText>(R.id.type); e.visibility = if (on) View.VISIBLE else View.GONE
+        (e.layoutParams as LinearLayout.LayoutParams).marginStart = px(8)
+        val keys = getSystemService(InputMethodManager::class.java)
+        if (on) { e.requestFocus(); e.post { keys.showSoftInput(e, 0) } } else keys.hideSoftInputFromWindow(e.windowToken, 0)
+        words()
     }
-    private fun say(under: String) = status(getString(R.string.listen), under)
-
-    private fun hush() { ears?.run { cancel(); destroy() }; ears = null }
+    private fun send() { val e = v<EditText>(R.id.type); val s = e.text.toString().trim(); if (s.isEmpty()) return; e.text.clear(); quiet(); turn(listOf(s), null) }
 
     private fun listen() {
-        hush()
-        findViewById<View>(R.id.choices).visibility = View.GONE
-        button(R.string.listen) { listen() }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            status(getString(R.string.say_no_mic))
-            button(R.string.allow) {
-                // Once Android stops asking, only its settings page can allow it.
-                if (prefs().getBoolean("asked", false) && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-                else ask()
-            }
-            if (!prefs().getBoolean("asked", false)) ask()
-            return
-        }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { status(getString(R.string.say_no_service)); return }
-        val r = SpeechRecognizer.createSpeechRecognizer(this)
-        ears = r
-        r.setRecognitionListener(object : RecognitionListener {
-            override fun onResults(b: Bundle) {
-                if (ears !== r) return
-                val all = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.isNotBlank() }
-                hush()
-                if (all.isEmpty()) status(getString(R.string.say_nothing), getString(R.string.say_hint)) else heard(all)
-            }
-            override fun onPartialResults(b: Bundle) {
-                if (ears === r) b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { status(getString(R.string.say_listening), it) }
-            }
-            override fun onError(e: Int) {
-                if (ears !== r) return
-                hush()
-                status(getString(when (e) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.say_nothing
-                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> R.string.say_language
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.say_no_mic
-                    else -> R.string.say_failed
-                }), getString(R.string.say_hint))
-            }
-            override fun onReadyForSpeech(p: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(v: Float) {}
-            override fun onBufferReceived(b: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onEvent(t: Int, p: Bundle?) {}
-        })
-        val tag = language()
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-        // Android 14 can follow him into one of the other two.
-        if (Build.VERSION.SDK_INT >= 34) {
-            val all = ArrayList(LANGUAGES.map { it.second })
-            i.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
-                .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, all)
-                .putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
-                .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, all)
-        }
-        status(getString(R.string.say_listening), getString(R.string.say_hint))
-        r.startListening(i)
+        quiet()
+        if (typed) { phase(Phase.IDLE); return }
+        script.removeFirstOrNull()?.let { s -> phase(Phase.LISTENING); live(s.substringBefore('~')); hand.postDelayed({ live(null); turn(s.split('~'), null) }, 700); return }
+        if (BuildConfig.EMU && intent.hasExtra("said")) { nothing(); return }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { microphone(); return }
+        focus.take()
+        phase(Phase.LISTENING)
+        ears.start(lang)
+    }
+    private fun microphone() {
+        phase(Phase.IDLE, lang.needMic())
+        fun ask() { away = true; prefs().edit().putBoolean("asked", true).apply(); requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC) }
+        if (!prefs().getBoolean("asked", false)) { ask(); return }
+        choices(listOf(lang.allow() to {
+            // Once Android stops asking, only its settings page can allow it.
+            if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) else ask()
+        }))
     }
 
-    private fun ask() {
-        if (asking) return
-        asking = true
-        prefs().edit().putBoolean("asked", true).apply()
-        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC)
+    // ---- Ears.On
+    override fun part(text: String) = live(text)
+    override fun loud(level: Float) { v<View>(R.id.mic).run { val s = 1f + level * .22f; scaleX = s; scaleY = s } }
+    override fun heard(all: List<String>, lang: Lang?) { live(null); turn(all, lang) }
+    override fun nothing() {
+        live(null); focus.give()
+        val first = Talk.rows.isEmpty()
+        phase(Phase.IDLE, if (first) lang.heardNothing() else lang.tapToSpeak())
+        // After a finished order and a silence it goes away by itself. An answer he may still be reading stays.
+        if (brief && pending == null) hand.postDelayed(leave, 6_000)
+    }
+    override fun failed(why: Ears.Why) {
+        live(null); focus.give()
+        phase(Phase.IDLE, when (why) { Ears.Why.NO_SERVICE -> lang.noSpeech(); Ears.Why.NO_MIC -> lang.needMic(); Ears.Why.LANGUAGE -> lang.noLanguage(); Ears.Why.NETWORK -> lang.noNet(); Ears.Why.OTHER -> lang.noHearing() })
+    }
+
+    private fun turn(all: List<String>, detected: Lang?) {
+        hand.removeCallbacks(leave); choices(emptyList()); Talk.at = System.currentTimeMillis()
+        val l = tongue(all.first(), detected ?: lang)
+        row(true, all.first())
+        val p = pending; pending = null
+        val out = AssistCore.hear(all, Ctx(LocalDateTime.now(), l, chores, focus.music, Talk.last), p)
+        done(all, l, out)
+    }
+    private fun done(all: List<String>, l: Lang, out: Out) {
+        when (out) {
+            is Out.Do -> act(out.act, l, all, out.fix)
+            is Out.Ask -> { pending = out.pending; say(out.say, l, all.first(), options(out.choices, l, all)) }
+            is Out.Tell -> say(out.say, l, all.first())
+            is Out.Local -> own(out.what, l, all)
+            is Out.Keep -> free { card(out.words) }
+            Out.Stop -> { Talk.rows.removeLastOrNull(); finish() }
+            Out.Other -> if (locked) unlock(l) { ask(all, l) } else ask(all, l)
+        }
+    }
+    private fun options(of: List<Choice>, l: Lang, all: List<String>) = of.map { c -> c.label to { pending = null; act(c.act, l, all) } }
+    private fun card(words: String) { startActivity(page(this, "?add=1#say=" + Uri.encode(words))); finish() }
+
+    /** Says and shows a short line, then listens again. */
+    private fun say(text: String, l: Lang, asked: String? = null, options: List<Pair<String, () -> Unit>> = emptyList(), then: (() -> Unit)? = null) {
+        row(false, text)
+        if (asked != null) Talk.local += asked to text
+        choices(options)
+        brief = options.isEmpty()
+        speak(text, l, then ?: { listen() })
+    }
+    private fun speak(text: String, l: Lang, then: () -> Unit) {
+        next = then
+        phase(Phase.SPEAKING)
+        if (aloud && !typed) { focus.take(); mouth.say(l.spoken(text), l) }
+        else { if (Talk.rows.count { !it.mine } == 1 && focus.hushed && !typed && !talkBack) status(lang.silentPhone()); hand.postDelayed({ if (next === then) spoken() }, if (talkBack) 0 else 900) }
+    }
+    /** The voice has nothing left. The recogniser would hear the last echo, so it starts a moment later. */
+    private fun spoken() {
+        val t = turn
+        if (t != null && !t.over) { if (phase == Phase.SPEAKING && !line.busy) phase(Phase.IDLE); return }
+        val n = next ?: return
+        next = null
+        if (talkBack || typed) { phase(Phase.IDLE); if (n !== again) n() ; return }
+        hand.postDelayed({ if (!isFinishing && phase == Phase.SPEAKING) n() }, 250)
+    }
+    private val again: () -> Unit = { listen() }
+
+    // ---- doing
+    private fun act(x: Act, l: Lang, all: List<String>, fix: Boolean = false, last: Boolean = true) {
+        if (locked && !Turns.lockSafe(x)) { unlock(l) { act(x, l, all, fix) }; return }
+        // Music that was lowered for us would take the order late, or not at all.
+        if (x is Act.Media) focus.give()
+        val old = Talk.last
+        if (fix && old is Act.Remind) Remind.rows(this).lastOrNull { it.at == old.at && it.text == old.text }?.let { Remind.remove(this, it.id) }
+        if (fix && old is Act.Alarm) Remind.rows(this).lastOrNull { it.at == old.at && it.alarm }?.let { Remind.remove(this, it.id) }
+        when (val d = hands.run(x, l)) {
+            is Hands.Done.Said -> {
+                if (d.ok) Talk.last = x
+                val left = if (fix && old is Act.Alarm && old.at < LocalDateTime.now().plusHours(24)) " " + l.oldOne(clockOf(old.at)) else ""
+                val see = listOf(l.alarms() to { free { runCatching { startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }; finish() } })
+                say(d.text + left, l, all.first(), if (left.isNotEmpty() || x is Act.Alarm && !d.ok) see else emptyList())
+                brief = d.ok && left.isEmpty()
+                if (d.clock && x is Act.Alarm && x.days.isEmpty()) hand.postDelayed({
+                    val n = hands.nextAlarm()
+                    if (!isFinishing && (n == null || n > x.at.plusMinutes(1))) { row(false, l.unsure()); choices(see); brief = false; hand.removeCallbacks(leave) }
+                }, 2500)
+            }
+            is Hands.Done.Go -> {
+                focus.give()
+                Talk.last = x; Talk.local += all.first() to d.text
+                if (d.any.any { i -> runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }) { Talk.rows += Talk.Row(false, d.text); finish() }
+                else say(d.none, l, all.first())
+            }
+            is Hands.Done.Which -> { pending = Pending.Pick(d.of); say(d.say, l, all.first(), options(d.of, l, all)) }
+            is Hands.Done.Allow -> {
+                away = true; retry = { act(x, l, all, fix) }
+                if (d.permission == Manifest.permission.READ_CONTACTS) hands.askedPeople = true
+                requestPermissions(arrayOf(d.permission), if (d.permission == Manifest.permission.READ_CONTACTS) PEOPLE else NOTIFY)
+            }
+            is Hands.Done.Pick -> say(l.pickWho(d.name), l, null, listOf(l.t("Pick from contacts", "Elegir en contactos", "連絡先から選ぶ") to { pick(d, l, all) }))
+        }
+    }
+    private var who: ((String) -> Unit)? = null
+    private fun pick(d: Hands.Done.Pick, l: Lang, all: List<String>) {
+        away = true
+        who = { n -> hands.remember(d.name, n); act(d.then(n), l, all) }
+        if (runCatching { startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), WHO) }.isFailure) { away = false; say(l.t("This phone has no contacts app.", "Este teléfono no tiene una app de contactos.", "連絡先アプリがありません。"), l) }
+    }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(code: Int, r: Int, i: Intent?) {
+        if (code != WHO) return
+        val n = i?.data?.takeIf { r == RESULT_OK }?.let { u -> runCatching { contentResolver.query(u, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() }
+        if (n != null) who?.invoke(n) else listen()
+        who = null
     }
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
-        asking = false
-        if (r.firstOrNull() == PackageManager.PERMISSION_GRANTED) listenOnResume = true
-    }
-
-    private fun button(text: Int, go: () -> Unit) = findViewById<TextView>(R.id.again).run { setText(text); setOnClickListener { go() } }
-
-    private fun heard(all: List<String>) {
-        val words = all.first()
-        val now = LocalDateTime.now()
-        val under = getString(R.string.say_heard, words)
-        findViewById<View>(R.id.choices).visibility = View.GONE
-        when (val h = AlarmCore.hearAll(all, now, pending)) {
-            is AlarmCore.Heard.Ring -> ring(h.at, under)
-            is AlarmCore.Heard.No -> { pending = null; status(h.why, under) }
-            is AlarmCore.Heard.Ask -> {
-                pending = h.pending
-                status(h.why, under)
-                if (h.choices.size == 2) {
-                    findViewById<View>(R.id.choices).visibility = View.VISIBLE
-                    listOf(R.id.first, R.id.second).zip(h.choices).forEach { (id, at) ->
-                        findViewById<TextView>(id).run { text = at.format(DateTimeFormatter.ofPattern("HH:mm")); setOnClickListener { hush(); ring(at, under) } }
-                    }
-                }
-                // Listens for the answer by itself; test builds get it from the intent.
-                if (!(BuildConfig.EMU && intent.hasExtra("said"))) window.decorView.postDelayed({ if (!isFinishing && hasWindowFocus() && pending != null && ears == null) { listen(); status(h.why, under) } }, 600)
-            }
-            AlarmCore.Heard.Other -> { startActivity(page(this, "?add=1#say=" + Uri.encode(words))); finish() }
+        away = false
+        val yes = r.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        val again = retry; retry = null
+        when (code) {
+            MIC -> if (yes) listen() else microphone()
+            // Without contacts it goes on all the same: he points the person out.
+            PEOPLE -> again?.invoke()
+            NOTIFY -> if (yes) again?.invoke() else say(lang.refused(false), lang)
         }
     }
 
-    private fun ring(at: LocalDateTime, under: String) {
-        pending = null
-        findViewById<View>(R.id.choices).visibility = View.GONE
-        // A time picked long after it was offered may have gone by, and the clock would take it for the next day.
-        val now = LocalDateTime.now()
-        if (!at.isAfter(now)) { status(getString(R.string.say_failed), under); return }
-        val set = Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, at.hour).putExtra(AlarmClock.EXTRA_MINUTES, at.minute)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, "Nexo").putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-        if (runCatching { startActivity(set) }.isFailure) { status(getString(R.string.say_no_clock), under); return }
-        status(getString(R.string.say_set, AlarmCore.say(at, now)), under)
-        button(R.string.alarms) { runCatching { startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }; finish() }
+    /** Runs it once he has unlocked the phone, or at once when it is not locked. */
+    private fun free(go: () -> Unit) { if (locked) unlock(lang, go) else go() }
+    private fun unlock(l: Lang, go: () -> Unit) {
+        phase(Phase.IDLE, l.unlock())
+        away = true
+        getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() { away = false; go() }
+            override fun onDismissCancelled() { away = false; say(l.unlock(), l) }
+            override fun onDismissError() { away = false; say(l.unlock(), l) }
+        })
     }
 
+    // ---- what this phone knows by itself
+    private fun own(o: Own, l: Lang, all: List<String>) {
+        if (locked && !Turns.lockSafe(o)) { unlock(l) { own(o, l, all) }; return }
+        val now = LocalDateTime.now(); val asked = all.first()
+        when (o) {
+            Own.TIME -> say(l.time(now), l, asked); Own.DATE -> say(l.date(now), l, asked); Own.BATTERY -> say(l.battery(hands.battery()), l, asked)
+            Own.ALARM -> say(l.nextAlarm(hands.nextAlarm(), now), l, asked)
+            Own.REMINDERS -> {
+                val rows = Remind.rows(this)
+                if (rows.isEmpty()) say(l.noReminders(), l, asked)
+                else say(rows.take(5).joinToString("\n") { r -> "${l.moment(r.at, now).replaceFirstChar(Char::uppercase)}: ${r.text.ifEmpty { l.t("alarm", "alarma", "アラーム") }}." }, l, asked,
+                    rows.take(4).map { r -> l.removeIt(r.text.ifEmpty { clockOf(r.at) }) to { Remind.remove(this, r.id); say(l.removed(r.text.ifEmpty { clockOf(r.at) }), l, asked) } })
+            }
+            Own.UNDO -> {
+                val r = Remind.rows(this).maxByOrNull { it.id }
+                when (Talk.last) {
+                    is Act.Timer -> act(Act.Timers, l, all)
+                    is Act.Alarm -> if (r?.alarm == true) { Remind.remove(this, r.id); say(l.removed(l.moment(r.at, now)), l, asked) } else act(Act.Alarms, l, all)
+                    else -> if (r == null) say(l.nothingToUndo(), l, asked) else { Remind.remove(this, r.id); say(l.removed(r.text.ifEmpty { l.moment(r.at, now) }), l, asked) }
+                }
+            }
+            Own.NEXT -> later(l, { Store.next(true) }) { rows -> say(if (Store.uid == null) l.nobody(Line.Why.SIGNED_OUT) else if (rows.isEmpty()) l.nothingNext() else l.nextIs(rows), l, asked) }
+            else -> later(l, { chore(o) }) { (text, page) -> if (page) { say(text(l), l, asked, listOf(l.t("Open Kaji", "Abrir Kaji", "Kajiを開く") to { startActivity(page(this, "#/kaji")); finish() })) } else say(text(l), l, asked) }
+        }
+    }
+    private fun <T> later(l: Lang, get: suspend () -> T, then: (T) -> Unit) {
+        phase(Phase.THINKING, l.t("One moment", "Un momento", "少々お待ちください"))
+        scope.launch { val x = get(); withContext(Dispatchers.Main) { if (!isFinishing && phase == Phase.THINKING) then(x) } }
+    }
+    private suspend fun chore(o: Own): Pair<(Lang) -> String, Boolean> {
+        val c = applicationContext
+        val s = Store.screen(c, true)
+        if (s is Screen.SignedOut) return Pair({ l -> l.nobody(Line.Why.SIGNED_OUT) }, false)
+        val run = s as? Screen.Running
+        val name = run?.name ?: (s as? Screen.Idle)?.name.orEmpty()
+        val what = when (o) { Own.KAJI_START -> START; Own.KAJI_PAUSE -> PAUSE; Own.KAJI_RESUME -> RESUME; else -> DONE }
+        if (if (what == START) run != null || (s as Screen.Idle).next == null else run == null) return Pair({ l -> if (what == START && run != null) l.kaji(Own.KAJI_RESUME, name) else l.kajiNone(o) }, false)
+        // Done with a chore that has to be asked about first is finished in Kaji.
+        if (what == DONE && run?.here == false || !Store.act(c, what, run?.run?.id)) return Pair({ l -> l.kajiOpen() }, true)
+        chores = what != DONE
+        Show.all(c, false); Sync.now(c)
+        return Pair({ l -> l.kaji(o, name) }, false)
+    }
+
+    // ---- Nexo on the PC
+    private fun ask(all: List<String>, l: Lang) {
+        val t = Reading(all, l); turn = t
+        brief = false
+        phase(Phase.THINKING)
+        Talk.turn++
+        val local = Talk.local.toList(); Talk.local.clear()
+        line.ask(Talk.session, Talk.turn, all, l, local, this)
+    }
+    override fun reply(r: Turns.Reply) {
+        val t = turn ?: return
+        t.over = r.over; t.ask = r.ask
+        Talk.at = System.currentTimeMillis()
+        val text = r.say.trim()
+        if (text.isNotEmpty()) (t.row ?: row(false, text).also { t.row = it }).let { rewrite(it, text) }
+        val new = t.reader.next(r.say, r.over)
+        if (new.isNotEmpty() && aloud && !typed) { t.said = true; phase(Phase.SPEAKING); focus.take(); new.forEach { mouth.say(t.lang.spoken(it), t.lang) } }
+        // A wait is on screen only: a voice that says "searching" delays the answer.
+        if (!r.over) { if (r.note.isNotEmpty() && !mouth.busy) phase(Phase.THINKING, r.note) else if (!t.said) phase(Phase.THINKING); return }
+        if (r.show.isNotBlank() && r.show.trim() != text) rewrite(t.row ?: row(false, "").also { t.row = it }, listOf(text, plain(r.show)).filter { it.isNotEmpty() }.joinToString("\n\n"), true)
+        val acts = Turns.acts(r.acts, LocalDateTime.now())
+        val leaving = acts.filter(Turns::leaves)
+        val asked = t.words.first()
+        val card = r.cardId?.let { id -> listOf(t.lang.openCard() to { startActivity(page(this, "#/card/$id")); finish() }) }.orEmpty()
+        // More than one that opens another screen: he picks, since only one can be on top.
+        choices((if (leaving.size > 1) leaving.map { a -> t.lang.label(a, LocalDateTime.now()) to { act(a, t.lang, t.words) } } else emptyList()) + card)
+        val silent = acts - leaving.toSet()
+        val then: () -> Unit = { when { silent.isNotEmpty() -> several(silent, t.lang, asked, leaving.singleOrNull()); leaving.size == 1 -> act(leaving[0], t.lang, t.words); else -> listen() } }
+        turn = null
+        if (!t.said || !mouth.busy) { next = then; phase(Phase.SPEAKING); hand.postDelayed({ if (next === then) spoken() }, if (t.said) 0 else 600) } else next = then
+        if (typed) { next = null; phase(Phase.IDLE); if (acts.isNotEmpty() && leaving.size < 2) then() }
+    }
+    /** Alarms and the like the PC understood. Each is said as the phone did it, since the phone is the one that knows. */
+    private fun several(of: List<Act>, l: Lang, asked: String, after: Act?) {
+        val said = of.map { a -> hands.run(a, l) to a }
+        said.lastOrNull { (it.first as? Hands.Done.Said)?.ok == true }?.let { Talk.last = it.second }
+        said.firstOrNull { it.first is Hands.Done.Allow }?.let { act(it.second, l, listOf(asked)); return }
+        val text = said.mapNotNull { (it.first as? Hands.Done.Said)?.text }.joinToString(if (l == Lang.JA) "" else " ")
+        say(text, l, asked, then = after?.let { a -> { act(a, l, listOf(asked)) } })
+    }
+    private fun plain(md: String) = md.trim().replace(Regex("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)"), "$1 $2").replace(Regex("(?m)^#{1,6} +"), "").replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1").replace(Regex("(?m)^[*-] +"), "• ").replace("`", "")
+
+    override fun nobody(why: Line.Why) {
+        val t = turn ?: return
+        turn = null
+        val words = t.words.first(); val l = t.lang
+        // The next question starts where this one was: the PC never saw it.
+        if (why != Line.Why.STUCK) Talk.turn--
+        if (why == Line.Why.STUCK && t.row != null) { say(l.nobody(why), l); return }
+        later(l, { if (TODAY.containsMatchIn(Marked(words).text)) Store.next(false) else emptyList() }) { rows ->
+            if (rows.isNotEmpty()) { say("${l.nobody(why)} ${l.fromPhone()} ${l.nextIs(rows)}", l); return@later }
+            pending = Pending.Keep(words)
+            say("${l.nobody(why)} ${l.keepIt()}", l, null, listOfNotNull(l.keep() to { card(words) }, l.again() to { pending = null; ask(t.words, l) }, (l.settings() to { startActivity(Intent(this, SetupActivity::class.java)); finish() }).takeIf { why == Line.Why.SIGNED_OUT }))
+        }
+    }
+    private val TODAY = Regex("\\b(?:what do i have|what's on|my day|que tengo|mi dia)\\b|(?:今日|明日)の予定")
+
     /** The same view as the widget, so the timer is handled in one place. */
-    private fun show(server: Boolean) {
-        scope.launch {
+    @SuppressLint("MissingInflatedId")
+    private fun show() {
+        for (server in listOf(false, true)) scope.launch {
             val s = Store.screen(this@AssistActivity, server)
             withContext(Dispatchers.Main) {
                 if (isDestroyed) return@withContext
-                val box = findViewById<FrameLayout>(R.id.timer)
+                chores = s is Screen.Running
+                val box = v<FrameLayout>(R.id.timer)
                 box.removeAllViews()
                 box.addView(Show.timer(this@AssistActivity, s).apply(applicationContext, box))
             }

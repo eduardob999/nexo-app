@@ -5,8 +5,19 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Reminders and alarms at their minute, also after a restart. The second one is for Android 12, where the first does not exist. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Asked the first time he names someone to call or write to. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="smsto" /></intent>
+        <package android:name="com.whatsapp" />
+        <package android:name="jp.naver.line.android" />
         <package android:name="com.android.chrome" />
         <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
     </queries>
@@ -37,7 +48,7 @@
             <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://eduardob999.github.io/nexo-app/" />
         </activity>
         <activity android:name=".GoActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:taskAffinity="" android:excludeFromRecents="true" />
-        <activity android:name=".AssistActivity" android:exported="true" android:theme="@style/Sheet" android:label="Nexo" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity="">
+        <activity android:name=".AssistActivity" android:exported="true" android:theme="@style/Sheet" android:label="Nexo" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity="" android:windowSoftInputMode="adjustResize|stateHidden" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
             <intent-filter><action android:name="android.intent.action.ASSIST" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
         </activity>
         <activity android:name=".WebActivity" android:exported="true" android:theme="@style/Web" android:label="@string/web" android:launchMode="singleTask" android:taskAffinity="nexo.web" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|touchscreen">
@@ -45,6 +56,10 @@
         </activity>
         <receiver android:name=".TimerActions" android:exported="false" />
         <receiver android:name=".AlarmStop" android:exported="false" />
+        <receiver android:name=".RemindAt" android:exported="false" />
+        <receiver android:name=".RemindAgain" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /><action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" /></intent-filter>
+        </receiver>
         <receiver android:name=".TimerWidget" android:exported="false" android:label="Chore timer">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_timer" />

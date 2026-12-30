@@ -27,6 +27,7 @@ class App : Application() {
             NotificationChannel(CHANNEL, getString(R.string.timer), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         Alarm.channel(this)
         Notes.channels(this)
+        Remind.channel(this)
         Sync.every(this)
     }
 }
