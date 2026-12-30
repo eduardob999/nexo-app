@@ -77,7 +77,7 @@ function EditableList({ lang, title, about, items, onSave }: { lang: Lang; title
 }
 
 export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
-  const { hid, me, members, log, tasks, estimates, settings, now } = data;
+  const { hid, me, members, log, tasks, estimates, settings, presence, now } = data;
   const [saved, setSaved] = useState<Award[] | null>(null);
   const [lists, setLists] = useState<AwardLists>({});
   const [drawing, setDrawing] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function AwardsScreen({ data, lang }: { data: KajiData; lang: Lang }) {
   const week = weekStart(now);
   // `week` stands in for `now`: only a new week changes which periods are finished
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const periods = useMemo(() => finishedPeriods({ log, tasks, estimates, members, settings, now }), [log, tasks, estimates, members, settings, week]);
+  const periods = useMemo(() => finishedPeriods({ log, tasks, estimates, members, settings, presence, now }), [log, tasks, estimates, members, settings, presence, week]);
   const rows = withAwards(periods, saved ?? []);
   const run = (w: Promise<void>) => { setFailed(false); w.catch(() => setFailed(true)); };
   const put = (p: Period, x: Partial<Award>) => { if (p.winner) run(saveAward(hid, { ...x, id: p.id, kind: p.kind, start: p.start, winner: p.winner })); };

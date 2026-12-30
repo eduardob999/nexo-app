@@ -1,6 +1,7 @@
-import { collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, getDocsFromServer, increment, limit as limitTo, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, type WriteBatch, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import type { Award, AwardLists } from './awards';
+import { AWAY_LOG, type AwaySpan } from './home';
 import type { HouseholdDoc } from './household';
 import { SEED } from './catalog';
 import type { FoodDoc, Place } from './food';
@@ -8,7 +9,7 @@ import type { LedgerEntry } from './ledger';
 import type { Interval, LogEvent, Member, PlannedItem, Settings, SwapRecord, TaskType } from './model';
 import { DEFAULT_SETTINGS } from './model';
 import { PLAN_VERSION } from './planner';
-import { DAY, dayStart } from './time';
+import { DAY, dayKey, dayStart } from './time';
 
 /** Everything Kaji keeps lives in `households/{hid}`, a space the people who live together share. Rules: members only. */
 const house = (hid: string) => doc(db, 'households', hid);
@@ -25,7 +26,7 @@ export interface PlanDoc { items: PlannedItem[]; at: number; by: string; v?: num
 export interface BusyDoc { events: Record<string, Interval[]>; at: number }
 export interface SurveyDoc { answers: Record<string, number>; at: number }
 /** Also the Go out / Back home press (home.ts Presence): `out`, `home` and `at` beside `until`. The rules already let members write any field here. */
-export interface AwayDoc { until: number; out?: boolean; home?: boolean; at?: number }
+export interface AwayDoc { until: number; out?: boolean; home?: boolean; at?: number; spans?: Record<string, AwaySpan> }
 
 /** Security rules read the household a moment after it is written, so a write or read made at once can be refused for a split second.
  * Found by testing the live rules with throwaway users: same call, 1.5 seconds later, allowed. Retry only that error. */
@@ -198,10 +199,28 @@ export function watchNotToday(hid: string, on: (n: NotToday[]) => void): () => v
 }
 export const addNotToday = (hid: string, uid: string, taskId: string, day: string) =>
   setDoc(doc(sub(hid, 'requests'), `nt-${uid}-${taskId}-${day}`), { kind: 'notToday', uid, taskId, day, at: Date.now() });
-export const setAway = (hid: string, uid: string, until: number) => setDoc(doc(sub(hid, 'away'), uid), { until });
-export const clearAway = (hid: string, uid: string) => deleteDoc(doc(sub(hid, 'away'), uid));
+/** Away until then, and the stretch itself, which stays when it is over (home.ts AWAY_LOG). `open`: the stretch already running, made longer or shorter. */
+export function setAway(hid: string, uid: string, until: number, open?: [string, AwaySpan]): Promise<void> {
+  const now = Date.now(), [id, from] = open ? [open[0], open[1].from] : [`${uid}-${now}`, now];
+  const batch = writeBatch(db);
+  batch.set(doc(sub(hid, 'away'), uid), { until });
+  batch.set(doc(sub(hid, 'away'), AWAY_LOG), { spans: { [id]: { uid, from, to: until } } }, { merge: true });
+  return batch.commit();
+}
+const endSpan = (batch: WriteBatch, hid: string, open: [string, AwaySpan] | undefined) => { if (open) batch.set(doc(sub(hid, 'away'), AWAY_LOG), { spans: { [open[0]]: { ...open[1], to: Date.now() } } }, { merge: true }); };
+export function clearAway(hid: string, uid: string, open?: [string, AwaySpan]): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(sub(hid, 'away'), uid));
+  endSpan(batch, hid, open);
+  return batch.commit();
+}
 /** Go out or Back home, for either person: whoever is at the phone can press it for the other too. */
-export const setPresence = (hid: string, uid: string, p: AwayDoc) => setDoc(doc(sub(hid, 'away'), uid), clean(p));
+export function setPresence(hid: string, uid: string, p: AwayDoc, open?: [string, AwaySpan]): Promise<void> {
+  const batch = writeBatch(db);
+  batch.set(doc(sub(hid, 'away'), uid), clean(p));
+  if (p.home) endSpan(batch, hid, open);
+  return batch.commit();
+}
 
 export async function householdExists(hid: string): Promise<boolean> {
   try { return (await getDoc(house(hid))).exists(); } catch { return false; }
@@ -215,6 +234,19 @@ export function watchAwards(hid: string, on: (a: Award[]) => void): () => void {
 export const saveAward = (hid: string, a: Pick<Award, 'id' | 'kind' | 'start' | 'winner'> & Partial<Award>): Promise<void> => setDoc(doc(sub(hid, 'settings'), a.id), clean(a), { merge: true });
 export const watchAwardLists = (hid: string, on: (x: AwardLists) => void) => watchDoc<AwardLists>(doc(sub(hid, 'settings'), 'awards'), (x) => on(x ?? {}));
 export const saveAwardLists = (hid: string, x: AwardLists): Promise<void> => setDoc(doc(sub(hid, 'settings'), 'awards'), clean(x), { merge: true });
+
+/**
+ * The last season's total, written down once while its chores can still be read, so it does not shrink as they leave the phone. Its own
+ * reading of the season's log, from the server, because a phone's copy may be short. Costs one read, and the season's log once per household.
+ */
+export async function closeSeason(hid: string, start: number, end: number, add: (log: LogEvent[]) => Record<string, number>): Promise<void> {
+  const ref = doc(sub(hid, 'settings'), 'awards'), key = dayKey(start);
+  const saved = (await getDocFromServer(ref)).data() as AwardLists | undefined;
+  if (saved?.seasons?.[key]) return;
+  const log = (await getDocsFromServer(query(sub(hid, 'log'), where('at', '>=', start), where('at', '<', end)))).docs.map((d) => d.data() as LogEvent);
+  const totals = add(log);
+  if (Object.values(totals).some((v) => v > 0)) await setDoc(ref, { seasons: { [key]: totals } }, { merge: true });
+}
 
 // ---- shared lists (shopping, trips, anything the two of them keep together). One document per item, so two people editing at once never overwrite each other.
 export interface KList { id: string; title: string; at: number; by: string }

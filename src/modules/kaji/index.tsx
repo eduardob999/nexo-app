@@ -8,7 +8,9 @@ import { estimateFor } from './adapt';
 import { suggestFor } from './board';
 import { currentTasks, secondOf } from './catalog';
 import { AwardsScreen } from './AwardsScreen';
-import { type Award, restDaysOf } from './awards';
+import { type Award, inReach, restDaysOf } from './awards';
+import { seasonTotals } from './burden';
+import { seasonOf } from './cycles';
 import { BalanceScreen } from './BalanceScreen';
 import { ChoresScreen } from './ChoresScreen';
 import type { FoodDoc } from './food';
@@ -28,8 +30,8 @@ import './nav.css';
 import type { SharedNight } from './sharedsleep';
 import { useSharedSleep } from './useSharedSleep';
 import { Setup } from './Setup';
-import { backHome, goOut, type Presence } from './home';
-import { watchAwards, addNotToday, clearAway, createHousehold, invite, join, logEvent, members as membersOf, rateEvent, sendAsk, undoLog, restoreLog, saveSettings, saveSurvey, changePlan, replan, saveTask, setAway, setPresence,
+import { backHome, goOut, openSpan, type Presence } from './home';
+import { watchAwards, closeSeason, addNotToday, clearAway, createHousehold, invite, join, logEvent, members as membersOf, rateEvent, sendAsk, undoLog, restoreLog, saveSettings, saveSurvey, changePlan, replan, saveTask, setAway, setPresence,
   watchAwayDocs, watchBusy, watchHousehold, watchLog, watchMyHousehold, watchNotToday, watchPlan, watchFood, adjustPortions, saveDish, saveReserve, watchSettings, watchSurvey, watchSwaps, watchTasks,
   type BusyDoc, type HouseholdDoc, type NotToday, type PlanDoc, type Swap } from './store';
 import { dayKey, MIN } from './time';
@@ -120,6 +122,8 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   const [awayDocs, setAwayDocs] = useState<Record<string, Presence>>({});
   // the planner's away-until map and the Go out / Back home presses come from the same documents
   const away = useMemo(() => Object.fromEntries(Object.entries(awayDocs).map(([u, d]) => [u, d.until ?? 0])), [awayDocs]);
+  const spans = useRef(awayDocs);
+  spans.current = awayDocs;
   const [busy, setBusy] = useState<BusyDoc | null>(null);
   const [planDoc, setPlanDoc] = useState<PlanDoc | null>(null);
   const [planFresh, setPlanFresh] = useState(false);
@@ -149,6 +153,21 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
     });
   }, [hid, house, uid, tasks, storedTasks]);
   const estimates = useMemo(() => Object.fromEntries(tasks.map((x) => [x.id, estimateFor(x, log, survey, members)])), [tasks, log, survey, members]);
+  // A season that has ended is added up once, twenty seconds after opening so everything it is worked out from is here.
+  const counted = useRef({ tasks, estimates, members, settings });
+  counted.current = { tasks, estimates, members, settings };
+  const last = seasonOf(seasonOf(slot * 5 * MIN).start - 1);
+  const [lastStart, lastEnd, loaded] = [last.start, last.end, tasks.length > 0 && members.length > 0];
+  useEffect(() => {
+    if (!hid || !loaded || !inReach(lastStart, Date.now())) return undefined;
+    const key = `kaji-season-${hid}-${lastStart}`;
+    try { if (localStorage.getItem(key)) return undefined; } catch { /* storage blocked: asked again next time */ }
+    const i = window.setTimeout(() => {
+      closeSeason(hid, lastStart, lastEnd, (l) => { const c = counted.current; return seasonTotals(l, c.tasks, c.estimates, c.members, lastStart, c.settings); })
+        .then(() => { try { localStorage.setItem(key, '1'); } catch { /* as above */ } }, (e: unknown) => console.warn('[kaji season]', e));
+    }, 20_000);
+    return () => window.clearTimeout(i);
+  }, [hid, loaded, lastStart, lastEnd]);
   const existing = useRef<PlannedItem[]>([]);
   // Moves made here that the server does not have yet, on top of its plan.
   const [moves, setMoves] = useState<Move[]>([]);
@@ -231,8 +250,8 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       saveTask: async (task, before) => saveTask(hid, uid, task, before),
       saveSettings: async ({ restDays: _days, ...s }) => saveSettings(hid, uid, s, stored),
       saveSurvey: async (a) => saveSurvey(hid, uid, a),
-      setAway: async (until) => (until === null ? clearAway(hid, uid) : setAway(hid, uid, until)),
-      setPresence: async (who, out) => { await kept(setPresence(hid, who, out ? goOut(Date.now(), settings) : backHome(Date.now()))); },
+      setAway: async (until) => (until === null ? clearAway(hid, uid, openSpan(spans.current, uid, Date.now())) : setAway(hid, uid, until, openSpan(spans.current, uid, Date.now()))),
+      setPresence: async (who, out) => { await kept(setPresence(hid, who, out ? goOut(Date.now(), settings) : backHome(Date.now()), openSpan(spans.current, who, Date.now()))); },
       invite: async (email) => invite(hid, email, uid),
       foodAdjust: async (dishId, place, delta, current) => adjustPortions(hid, dishId, place, delta, current),
       foodSave: async (dishId, patch) => saveDish(hid, dishId, patch),

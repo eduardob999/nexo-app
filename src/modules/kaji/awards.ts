@@ -1,5 +1,6 @@
 import { balance } from './burden';
 import { SEASON_WEEKS, seasonOf, WEEK, weekStart } from './cycles';
+import { awayDays } from './home';
 import type { KajiData } from './ui';
 import { DAY, dayKey } from './time';
 
@@ -12,10 +13,12 @@ export interface Award { id: string; kind: 'week' | 'season'; start: number; win
   medal?: string; medalBy?: string; medalAt?: number; prize?: string; prizeAt?: number; usedAt?: number | null }
 /** One finished period. `winner` is null when it was even. */
 export interface Period { id: string; kind: 'week' | 'season'; start: number; end: number; season: number; week?: number; winner: string | null; gap: number }
-export interface AwardLists { prizes?: string[]; rules?: string[] }
+export interface AwardLists { prizes?: string[]; rules?: string[]; /** Tama per person of each closed season, by its first day, saved once (store.ts closeSeason). */ seasons?: Record<string, Record<string, number>> }
 
 /** The log on screen holds 120 days (store.ts watchLog); one day less, so a period half outside it is never judged on half its chores. */
 const LOG_DAYS = 119;
+/** Whether everything since `start` is still in the log on screen. */
+export const inReach = (start: number, now: number): boolean => start >= now - LOG_DAYS * DAY;
 const WEEKS_SHOWN = 12;
 
 export const REST_PRIZE = 'A day with no chores';
@@ -45,11 +48,11 @@ export const DEFAULT_RULES = [
   'Anything you did can be logged afterwards, planned or not.',
 ];
 
-type Src = Pick<KajiData, 'log' | 'tasks' | 'estimates' | 'members' | 'settings' | 'now'>;
+type Src = Pick<KajiData, 'log' | 'tasks' | 'estimates' | 'members' | 'settings' | 'now'> & Partial<Pick<KajiData, 'presence'>>;
 
 /** Every member's gap for the week starting at `ws`, or null when nothing was done in it. */
 function weekGaps(d: Src, ws: number): Record<string, number> | null {
-  const b = balance(d.log, d.tasks, d.estimates, d.members, ws + WEEK - 1, d.settings);
+  const b = balance(d.log, d.tasks, d.estimates, d.members, ws + WEEK - 1, d.settings, awayDays(d.presence, d.members.map((m) => m.uid), d.now));
   return b.total > 0 ? b.weekDiff : null;
 }
 function best(gaps: Record<string, number>): { winner: string | null; gap: number } {

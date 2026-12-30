@@ -1,5 +1,10 @@
+import { useEffect, useState } from 'react';
+import { type AwardLists, inReach } from './awards';
 import { balance, seasonTotals } from './burden';
-import { WEEK } from './cycles';
+import { seasonOf, WEEK } from './cycles';
+import { awayDays } from './home';
+import { watchAwardLists } from './store';
+import { dayKey } from './time';
 import { askRates, dataQuestions, drifted, maturity } from './adapt';
 import { t } from './i18n';
 import type { Lang } from './model';
@@ -33,10 +38,14 @@ function Abacus({ rows }: { rows: { name: string; color: string; burden: number;
 }
 
 export function BalanceScreen({ data, lang }: { data: KajiData; lang: Lang }) {
-  const away = Object.fromEntries(data.members.map((m) => [m.uid, Math.max(0, Math.min(7, Math.ceil(((data.away[m.uid] ?? 0) - data.now) / 86_400_000)))]));
-  const b = balance(data.log, data.tasks, data.estimates, data.members, data.now, data.settings, away);
+  const b = balance(data.log, data.tasks, data.estimates, data.members, data.now, data.settings, awayDays(data.presence, data.members.map((m) => m.uid), data.now));
   const cy = b.cycle;
-  const prevTotals = seasonTotals(data.log, data.tasks, data.estimates, data.members, cy.seasonStart - 1, data.settings);
+  // Last season is added up while all of it is on the phone, and read from what was saved when it closed after that.
+  const prev = seasonOf(cy.seasonStart - 1);
+  const here = inReach(prev.start, data.now);
+  const [closed, setClosed] = useState<AwardLists['seasons']>(undefined);
+  useEffect(() => (here ? undefined : watchAwardLists(data.hid, (x) => setClosed(x.seasons))), [here, data.hid]);
+  const prevTotals = here ? seasonTotals(data.log, data.tasks, data.estimates, data.members, prev.start, data.settings) : closed?.[dayKey(prev.start)] ?? {};
   const prevSum = Object.values(prevTotals).reduce((a, v) => a + v, 0);
   const seasonNow = data.members.map((m) => ({ m, v: b.cycle.seasonRaw[m.uid] ?? 0 }));
   const rows = data.members.map((m, i) => ({ name: m.name, color: memberColor(i), burden: b.perUid[m.uid]?.burden ?? 0, share: b.target[m.uid] ?? 0 }));

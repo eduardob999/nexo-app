@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, type Interval, type Member, type Settings } from './model';
-import { atHm, dayStart, JST } from './time';
+import { atHm, DAY, dayStart, JST } from './time';
+import { WEEK } from './cycles';
 
 /**
  * Who is at home, and which meals are eaten there. His request, 2026-11-21: "Kaji should know when we are in home and when we go out too
@@ -12,7 +13,37 @@ import { atHm, dayStart, JST } from './time';
  * One person's last press, stored in `households/{hid}/away/{uid}` next to the older "I am out until" (which has only `until`).
  * Go out: `{ until: at + outDefaultMin, out: true, at }`. Back home: `{ until: 0, home: true, at }`.
  */
-export interface Presence { until: number; out?: boolean; home?: boolean; at?: number }
+export interface Presence { until: number; out?: boolean; home?: boolean; at?: number; /** Only in the document AWAY_LOG. */ spans?: Record<string, AwaySpan> }
+
+/**
+ * Every stretch someone was away, kept after it is over, so the weeks it touches are never counted as if they had been home. One document
+ * beside the presses (its id is no one's uid, so an older app and the planner's away-until map read it as nobody).
+ */
+export const AWAY_LOG = 'periods';
+export interface AwaySpan { uid: string; from: number; to: number }
+export type Presences = Record<string, Presence>;
+
+/** The stretch this person is in now. */
+export function openSpan(all: Presences | undefined, uid: string, now: number): [string, AwaySpan] | undefined {
+  return Object.entries(all?.[AWAY_LOG]?.spans ?? {}).find(([, x]) => x.uid === uid && x.from <= now && x.to > now);
+}
+
+/** Days away per person in the week that starts at the given Monday, both the days gone by and those still to come. */
+export function awayDays(all: Presences | undefined, uids: string[], now: number): (weekStart: number) => Record<string, number> {
+  const spans = Object.fromEntries(uids.map((uid) => {
+    const p = all?.[uid];
+    const list = Object.values(all?.[AWAY_LOG]?.spans ?? {}).filter((x) => x.uid === uid)
+      // Ended early on a phone that only took the "away until" off.
+      .map((x) => (x.to > now && (!p || p.home) ? { ...x, to: Math.min(x.to, p?.at ?? now) } : x));
+    if (p && !p.out && p.until > now) list.push({ uid, from: p.at ?? now, to: p.until });
+    return [uid, list.sort((a, b) => a.from - b.from)];
+  }));
+  return (ws) => Object.fromEntries(uids.map((uid) => {
+    let ms = 0, upTo = ws;
+    for (const x of spans[uid] ?? []) { const a = Math.max(x.from, upTo), b = Math.min(x.to, ws + WEEK); if (b > a) { ms += b - a; upTo = b; } }
+    return [uid, ms / DAY];
+  }));
+}
 
 const HOME = /^home$/i;
 export const MEAL_KEYS = ['breakfast', 'lunch', 'dinner'] as const;

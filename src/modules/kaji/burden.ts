@@ -63,11 +63,11 @@ function dislikeOf(ev: LogEvent, uid: string, est: Estimate | undefined): number
 /**
  * Weekly balance (Monday to Sunday, JST) nested in 13-week seasons (cycles.ts). The score and the target start from zero each week;
  * half of the gap carries into the next, so `diff` is this week's gap plus that carry. At a season's start the carry is zero.
- * `awayDays` shrinks a person's target for days they could not do anything, so time away is not a debt. Credit is the burden saved for
+ * `awayDays` shrinks a person's target for days they could not do anything, so time away is not a debt: per week (home.ts), or for this week only. Credit is the burden saved for
  * the other person by doing a chore they mind more.
  */
 export function balance(log: LogEvent[], tasks: TaskType[], estimates: Record<string, Estimate>, members: Member[], now: number,
-  s: Settings, awayDays: Record<string, number> = {}): Balance {
+  s: Settings, awayDays: Record<string, number> | ((weekStart: number) => Record<string, number>) = {}): Balance {
   const season = seasonOf(now);
   const starts = weekStartsThrough(now);
   const inSeason = log.filter((e) => e.at >= season.start && e.at <= now);
@@ -76,7 +76,7 @@ export function balance(log: LogEvent[], tasks: TaskType[], estimates: Record<st
   let cur: WeekBalance | undefined;
   for (const ws of starts) {
     const last = ws === season.weekStart;
-    const wb = weekBalance(inSeason, tasks, estimates, members, now, s, ws, ws + WEEK, last ? awayDays : {});
+    const wb = weekBalance(inSeason, tasks, estimates, members, now, s, ws, ws + WEEK, typeof awayDays === 'function' ? awayDays(ws) : last ? awayDays : {});
     for (const m of members) seasonRaw[m.uid] = (seasonRaw[m.uid] ?? 0) + (wb.perUid[m.uid]?.burden ?? 0);
     if (last) { cur = wb; break; }
     for (const m of members) pos[m.uid] = carryPosition(pos[m.uid] ?? 0, wb.diff[m.uid] ?? 0);

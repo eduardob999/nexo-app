@@ -1,7 +1,7 @@
 import { balance, burdenOf, weightOf } from './burden';
 import { DEFAULT_SETTINGS, type Estimate, type Interval, type LogEvent, type Member, type PlannedItem, type Settings, type SwapRecord, type TaskType } from './model';
 import { hoursTerm, usualHours } from './hours';
-import { afterBackHome, mealsAtHome, outIntervals, type Presence } from './home';
+import { awayDays, afterBackHome, mealsAtHome, outIntervals, type Presence } from './home';
 import { applyLearned, dismissedAt, skipsFromLog } from './reschedule';
 import { ADAPT_AFTER_DAYS, cadence, countsFor, dailyBudget, habit, isFlex, logSince, urgency } from './adaptive';
 import { atHm, dayKey, dayStart, DAY, hm, JST, MIN, overlaps, weekday } from './time';
@@ -120,7 +120,7 @@ export function plan(input: PlanInput): PlanOutput {
     !(blocked[uid] ?? []).some((b) => overlaps(start, end, b.start, b.end)) && !placed.some((p) => p.uid === uid && overlaps(start, end, p.start, p.end));
 
   // ---- load so far: burden already done in the window, plus what is planned in this run
-  const bal = balance(log, tasks, estimates, members, now, s);
+  const bal = balance(log, tasks, estimates, members, now, s, awayDays(input.presence, members.map((m) => m.uid), now));
   // karma is work owed, so it counts against what a person has done (karma.ts)
   const load: Record<string, number> = Object.fromEntries(uids.map((u) => [u, (bal.perUid[u]?.burden ?? 0) - (bal.perUid[u]?.karma ?? 0) + (bal.carry[u] ?? 0)]));
   const dayLoad: Record<string, number> = {};
@@ -561,7 +561,7 @@ export function planBreaks(input: PlanInput): string[] {
       if ((mealsAtHome(e.start, members, input.busy, input.presence, s, tz)[meal]?.home.length ?? 1) === 0) out.add('meal');
     }
   }
-  const bal = balance(log, tasks, estimates, members, now, s);
+  const bal = balance(log, tasks, estimates, members, now, s, awayDays(input.presence, members.map((m) => m.uid), now));
   const load = Object.fromEntries(members.map((m) => [m.uid, (bal.perUid[m.uid]?.burden ?? 0) - (bal.perUid[m.uid]?.karma ?? 0) + (bal.carry[m.uid] ?? 0)]));
   const dislikeOf = (t: TaskType, uid: string) => estimates[t.id]?.dislike[uid] ?? 3;
   if (overloadedBy(load, input.existing.filter((e) => e.end > now), tById, (t) => weightOf(t, estimates[t.id]), dislikeOf, bal.target, s).size) out.add('balance');
