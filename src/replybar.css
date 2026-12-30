@@ -36,3 +36,16 @@
   .reply-bar .ask-send { position: sticky; right: 0; opacity: 1; }
   .reply-bar .ask-send:disabled { display: none; }
 }
+
+/* A card opens on what was said last, under its title. */
+.latest { margin: 12px 8px 0; padding: 12px 14px 0; display: grid; gap: 4px; border: 1px solid var(--edge); border-radius: 16px; background: var(--surface); }
+.latest.you { background: var(--assign-tint); border-color: transparent; }
+.latest-text { font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; padding-bottom: 12px; }
+.latest-text:not(.open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; padding: 0; margin-bottom: 12px; }
+.latest.short .latest-text:not(.open) { -webkit-line-clamp: 3; }
+.latest-text a { color: var(--accent); }
+.latest-foot { display: flex; gap: 8px; margin-top: -12px; }
+.latest-foot button { min-height: 44px; min-width: 44px; text-align: left; padding: 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--sans); }
+.latest-foot .mut { color: var(--muted); }
+.bubbles .older { display: grid; justify-items: center; }
+.props li.said-head { min-height: 0; padding: 10px 0 6px; font-size: 13px; color: var(--muted); }

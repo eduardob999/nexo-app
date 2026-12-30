@@ -26,4 +26,16 @@ describe('a trip and Ready', () => {
     expect(later).toContain('>Finished</button>');
     expect(later).not.toContain('>Ready</button>');
   });
+  it('counts only what the bring list shows', () => {
+    const packed = { ...trip, bring: [{ t: 'Signed form', got: true }, { t: 'Laptop', got: true }, { t: 'Phone' }, { t: 'Wallet' }] };
+    const soon: Card = { id: 'c', title: 'Lecture', status: 'open', for: 'you', type: 'CLASS', due: '2026-12-24T09:05:00+09:00' };
+    const html = renderToStaticMarkup(<Today cards={[packed, soon]} now={new Date('2026-12-24T09:00:00+09:00')} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} />);
+    expect(html).toContain('Bring 2 of 2');
+  });
+  it('puts one tap to tomorrow on an overdue task and not on a class', () => {
+    const old = (id: string, type: string): Card => ({ id, title: id, status: 'open', for: 'you', type, due: '2026-12-22' });
+    const html = renderToStaticMarkup(<Today cards={[old('tape', 'TASK'), old('book', 'TASK'), old('seminar', 'CLASS')]} now={new Date('2026-12-24T09:00:00+09:00')} fromCache={false} onDone={() => {}} onLater={() => {}} onTomorrow={() => {}} onCallNexo={() => {}} />);
+    expect(html).toContain('Move to tomorrow: tape');
+    expect(html).not.toContain('Move to tomorrow: seminar');
+  });
 });

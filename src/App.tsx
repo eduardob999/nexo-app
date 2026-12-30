@@ -38,6 +38,7 @@ import { Sky } from './sky/Sky';
 import { useSky } from './sky/useSky';
 import { UpdateBar } from './UpdateBar';
 import { flash } from './toast';
+import { tomorrowDue } from './overdue';
 import { queueSend } from './quicksend';
 import { uploadFailText } from './addfiles';
 import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
@@ -451,6 +452,11 @@ function OwnerApp() {
     void moveCard(user.uid, c, due);
     flash(`Moved to ${whenText(due)}`, 'ok', old ? { label: 'Undo', run: () => { void moveCard(user.uid, c, old); flash('Moved back'); } } : undefined);
   };
+  const tomorrow = (cs: Card[]) => {
+    const now = new Date();
+    cs.forEach((c) => { void moveCard(user.uid, c, tomorrowDue(c, now)); });
+    flash(cs.length > 1 ? `${cs.length} cards moved to tomorrow` : 'Moved to tomorrow', 'ok', { label: 'Undo', run: () => { cs.forEach((c) => { if (c.due) void moveCard(user.uid, c, c.due); }); flash('Moved back'); } });
+  };
   // A suggested reply tapped from the list goes through addEntry, the same path as a reply typed in the card, after a
   // short wait so Undo can still take it back (quicksend.ts).
   const quickReply = (c: Card, t: string) => {
@@ -612,7 +618,7 @@ function OwnerApp() {
           }}
           onRecordWake={(d, r) => { void recordWake(user.uid, d, r); }} onAnswerWake={(d, r, f, p) => { void answerWake(user.uid, d, r, f, p); flash('Thanks, noted'); }}
           relays={relays} answeredRelays={answeredRelays} onAnswerRelay={(r, t) => { void answerRelay(user.uid, r, t); }} onCloseRelay={(r) => { void closeRelay(user.uid, r); }}
-          watchSaid={(id, on) => watchEntries(user.uid, id, on, () => {})} onDone={done} onLater={setMoving} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
+          watchSaid={(id, on) => watchEntries(user.uid, id, on, () => {})} onDone={done} onLater={setMoving} onTomorrow={tomorrow} onReady={ready} onDiscard={discard} onQuickReply={quickReply} onJoin={(cs) => { const block = joinBlock(cs, (id) => pendingDraftsOf(id, drafts), drafts); if (block) { flash(block, 'warn'); return; } void joinCards(user.uid, cs).then(() => flash(`Joined ${cs.length} cards`)); }} onCallNexo={(mail) => { void callNexo(user.uid); if (mail) void requestMailCheck(user.uid); flash(mail ? 'Nexo called, mail check included' : 'Nexo called'); }} onWake={() => { void setSleep(user.uid, null); }} />
       )}
       </Suspense>
   );

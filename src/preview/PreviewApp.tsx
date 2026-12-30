@@ -500,6 +500,12 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const facts: Card = { ...card, keyFacts: [{ label: 'Amount', value: '¥120,000' }, { label: 'Account (普通)', value: '1234567' }, { label: 'Payee', value: '(株)サンプル不動産' }, { label: 'Deadline', value: 'Fri 25 Dec' }, { label: 'Join', value: 'https://kyoto-u-edu.zoom.us/j/00000000000?pwd=example' }] };
     return <Thread card={facts} entries={ENTRIES} drafts={DRAFTS.map((d) => d.id === 'd1' ? { ...d, linkedNote: card.id, revisedAt: '2026-11-02T09:10:00+09:00' } : d)} now={NOW} onBack={() => {}} onReply={() => {}} onDelete={() => {}} onRemoveItem={() => {}} onCallNexo={() => {}} onDone={() => {}} />;
   }
+  if (which.startsWith('thread-long')) {
+    const said = ['Can you find which counter takes it?', 'The one on the first floor, open until 17:00.', 'And the form?', 'It is on the shelf by the door. I filled a copy.', 'Do they take cards?', 'Only cash.', 'Ok', 'I moved the visit to Thursday.', 'Is Friday possible?', 'Yes, Friday until 16:00.', 'Then Friday', 'Moved to Friday.', 'What do I say there?'];
+    const es: Entry[] = [...said, 'Say that you come to pay the registration and hand over the form.\n\nThe amount is ¥18,104, in cash. Phone 075-000-1234 if you are late.\nAddress: 1-2-3 Sample Street, Hillside\n\nThey give a stamped copy. Keep it, because the lab office asks for it in January, and a second copy costs a new visit.'].map((text, i) => ({ id: `m${i}`, by: i % 2 ? 'nexo' : 'eduardo', ts: `2026-10-${17 + i}T10:12:00+09:00`, text }));
+    const lc: Card = { id: 'long', status: 'open', for: 'you', type: 'TASK', title: 'Pay the registration at the counter, Friday before 16:00', due: '2026-11-06T15:00:00+09:00', place: 'Building 3', items: [{ id: 'a', text: 'Take the form', done: false }, { id: 'b', text: 'Take cash', done: true }] };
+    return <Thread card={lc} entries={which === 'thread-long-one' ? es.slice(-1) : es} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} onMove={() => {}} onDone={() => {}} onDelete={() => {}} />;
+  }
   if (which === 'thread-call-closed') return <LiveCallPreview card={card} closed />;
   if (which === 'thread-call') {
     // nmxo90hic4u9: a live in-card call, driven here by a stand-in for the responder on his PC.

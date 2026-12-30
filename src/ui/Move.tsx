@@ -2,7 +2,7 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import { placeScroll, takeMove } from '../nav';
 
 /** What stays put while a screen arrives: the header with Back, and everything pinned to the bottom. */
-const PINNED = '.thread-top, .reply-bar, .to-latest';
+const PINNED = '.thread-top, .reply-bar';
 
 /**
  * The new screen is on the page at once and slides in a little. The browser's own view transitions did this until

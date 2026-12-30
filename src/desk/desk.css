@@ -32,7 +32,6 @@
 [data-desk] .web { bottom: 0; }
 [data-desk] .toasts { left: calc(var(--main-l) + (100vw - var(--main-l)) / 2); bottom: 24px; }
 [data-desk='2'] .toasts { left: calc(var(--side-w) + var(--list-w) / 2); }
-[data-desk] .thread .to-latest { left: calc(var(--main-l) + (100vw - var(--main-l)) / 2); }
 [data-desk] :is(.tabs, .fab, .find-btn) { display: none; }
 .desk-empty { min-height: 100dvh; display: grid; place-content: center; gap: 4px; text-align: center; color: var(--muted); font-size: 15px; } .desk-empty p { margin: 0; } .desk-empty b { color: var(--ink); font-size: 17px; }
 .keys-box { padding: 4px 24px 24px; display: grid; gap: 16px; } .keys-title { margin: 0; font-size: 20px; } .keys { margin: 0; display: grid; gap: 10px; } .keys div { display: grid; grid-template-columns: 84px 1fr; align-items: baseline; } .keys dd { margin: 0; font-size: 15px; }

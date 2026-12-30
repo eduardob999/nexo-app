@@ -4,6 +4,7 @@ import { TabBar } from '../TabBar';
 import { Today } from '../Today';
 import type { DepartStore } from '../Depart';
 import { withLate, type DepartDoc, type LateRoute } from '../departure';
+import { tomorrowDue } from '../overdue';
 import type { Card, Relay } from '../types';
 
 /** Today at one moment each: `now-trip`, `now-going`, `now-event`, `now-assign`, `now-alarm`, `now-overdue`, `now-calm`, `now-todo`, `now-empty`. All invented. */
@@ -30,6 +31,8 @@ const group = c('g', 'Group meeting', { type: 'MEETING', due: on('16:00'), dueEn
 const shop = c('s', 'Buy a bicycle light', { due: on('19:00'), place: 'Station mall' });
 const any = c('n', 'Send Mia the commuter pass steps', { due: '2026-11-05' });
 const ahead = c('w', 'Ward office, residence form', { due: on('11:00', '2026-11-07'), bring: [{ t: 'Residence card' }] });
+const behind = [c('o1', 'Return the library book about crystal growth', { due: '2026-11-03' }), c('o2', 'Buy tape', { due: on('18:00', '2026-11-04'), entryCount: 2, last: { by: 'nexo', text: 'The shop closes at 20:00.', ts: on('09:00') } }), c('o3', 'Seminar', { type: 'CLASS', due: on('13:00', '2026-11-04') })];
+const asks = [c('q1', 'Where to pay the bill', { type: 'QUESTION', ask: 'Where will you pay it?', askOptions: { mode: 'single', options: ['Post office', 'Convenience store'] }, last: { by: 'nexo', text: 'Both take it until Friday.', ts: on('09:00') } }), c('q2', 'Lab tour days', { type: 'QUESTION', ask: 'Which days can you do the lab tour?', askOptions: { mode: 'multi', options: ['Mon', 'Tue', 'Wed afternoon'] }, last: { by: 'nexo', text: 'They have three days free.', ts: on('09:00') } })];
 const news = c('i', 'Lab cleaning day', { type: 'INFO', due: '2026-11-05' });
 
 const STATES: Record<string, [string, Card[]]> = {
@@ -44,6 +47,8 @@ const STATES: Record<string, [string, Card[]]> = {
   tripday: ['09:00', [trip, lecture, report, shop]],
   alarm: ['12:30', [mail, later, shop, any]],
   overdue: ['12:30', [rent, later, shop, any]],
+  late2: ['12:30', [later, ...behind, shop, any]],
+  asks: ['12:30', asks],
   calm: ['12:30', [group, later, shop, any, ahead, news]],
   todo: ['20:30', [any, later, ahead]],
   empty: ['10:00', [ahead]],
@@ -89,7 +94,7 @@ export function NowPreview({ which }: { which: string }) {
   const [store] = useState(() => depart(which, (x, o) => patch(x.id, (y) => ({ ...y, plan: { ...y.plan, out: { ...y.plan?.out, options: withLate(y.plan?.out, o), selected: o.id as string, dueArrive: '13:52' } } }))));
   return (
     <>
-      <Today depart={store} key={done.length} cards={cards} now={new Date(on(hm))} fromCache={false} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onQuickReply={() => {}} onJoin={() => {}} onFude={() => {}} onCallNexo={() => {}}
+      <Today depart={store} key={done.length} cards={cards} now={new Date(on(hm))} fromCache={false} onLater={() => {}} onTomorrow={(cs) => cs.forEach((x) => patch(x.id, (y) => ({ ...y, due: tomorrowDue(y, new Date(on(hm))) })))} onReady={() => {}} onDiscard={() => {}} onQuickReply={() => {}} onJoin={() => {}} onFude={() => {}} onCallNexo={() => {}}
         info={which === 'nothing' ? null : info(which !== 'empty')} relays={which === 'assign' ? [relay] : []} waiting={which === 'event' ? 3 : 0}
         watchDone={(put) => { put(which === 'nothing' ? [] : done); return () => {}; }}
         onDone={(x) => { setCards((l) => l.filter((y) => y.id !== x.id)); setDone((l) => [...l, { ...x, status: 'done', doneAt: on(hm) }]); }}

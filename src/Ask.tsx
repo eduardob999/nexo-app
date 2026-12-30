@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ASK_SUGGESTIONS, MODES, citationParts, exportText, isRunning, splitAnswer, tookText, waitingNote, type Ask as AskItem, type AskMode, type AskSource } from './asklogic';
+import { onEnterSend } from './enterkey';
 import { usePersisted } from './persist';
+import { withChip } from './typed';
 
 interface Props {
   asks: AskItem[];
@@ -100,7 +102,7 @@ export function Ask({ asks, openId, onAsk, onOpen, onDelete, flash }: Props) {
         <label className="sr" htmlFor="askq">Your question</label>
         <textarea id="askq" className="ask-input" rows={3} placeholder="Ask anything. Nexo searches the web, and papers when the question needs them."
           value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }} />
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } else onEnterSend(e, send); }} />
         <div className="ask-controls">
           <div className="seg" role="group" aria-label="How deep">
             {MODES.map((m) => (
@@ -128,7 +130,7 @@ export function Ask({ asks, openId, onAsk, onOpen, onDelete, flash }: Props) {
       {current?.status === 'error' ? <p className="ask-warn" role="status">That search failed: {current.error ?? 'unknown error'}</p> : null}
       {current && current.status === 'done'
         ? <Answer a={current} flash={flash} onDelete={() => { onDelete(current.id); onOpen(undefined); }}
-            onFollow={(q) => { setText(q); setFollowOf(current); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+            onFollow={(q) => { setText(withChip(text, q, current.followups)); setFollowOf(current); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
         : null}
 
       {asks.length > 1 ? (

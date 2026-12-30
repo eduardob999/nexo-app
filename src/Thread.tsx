@@ -5,7 +5,7 @@ import { storedDraft, usePersisted } from './persist';
 import { markSeen } from './seen';
 import type { Card, CardCall, CardFile, Draft, Entry } from './types';
 import { stamp } from './stamp';
-import { calendarLabel, cardTags, holidayLine, onMap, placeLabel, placeUrl, priorityLabel, tagKey } from './cardmeta';
+import { calendarLabel, cardTags, holidayLine, keyFacts, onMap, placeLabel, placeUrl, priorityLabel, tagKey } from './cardmeta';
 import { Checklists } from './Checklists';
 import { Linkified } from './Linkified';
 import { Depart } from './Depart';
@@ -13,7 +13,7 @@ import { TripTicket } from './TripTicket';
 import { TripWalk } from './TripWalk';
 import { cardContacts } from './contacts';
 import { ContactChips } from './ContactChips';
-import { KeyFactRows } from './KeyFacts';
+import { FactRows, KeyFactRows } from './KeyFacts';
 import { draftChangedAt, liveDrafts } from './livedraft';
 import { dueText, isEasyToMiss } from './urgency';
 import { ConfirmButton } from './ConfirmButton';
@@ -21,7 +21,11 @@ import { connectDrive, driveReady } from './drive';
 import { readClipboard } from './clipboard';
 import { callReopens, callWouldAnswer, hasResponse, liveView, waitView } from './callfor';
 import { suggestedReplies } from './suggest';
-import { askChoices, choiceText, toggleChoice } from './askoptions';
+import { askChoices } from './askoptions';
+import { AskOptions } from './AskOptions';
+import { factsFromLast } from './messagefacts';
+import { foldCount, latestEntry } from './threadview';
+import { pasteOnto, withChip } from './typed';
 
 interface Props {
   card: Card;
@@ -104,9 +108,12 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
   // Progressive disclosure: the date, place and contacts stay in view; the settings he rarely changes sit behind one tap.
   const [details, setDetailsState] = useState(readDetails);
   const setDetails = (v: boolean) => { setDetailsState(v); try { window.localStorage.setItem(DETAILS_KEY, v ? '1' : '0'); } catch { /* storage blocked */ } };
-  // A long card pushes the newest message under the reply bar; a pill takes him there in one tap.
   const bubblesRef = useRef<HTMLOListElement>(null);
-  const [latestHidden, setLatestHidden] = useState(false);
+  // Which message the thread starts at is settled when the card opens, so nothing folds away while he reads or writes.
+  const [unfolded, setUnfolded] = useState(false);
+  const firstShown = useRef<string | null>(null);
+  if (firstShown.current === null && entries.length > 0) firstShown.current = entries[foldCount(card, entries)]!.id;
+  const older = unfolded ? 0 : Math.max(0, Math.min(foldCount(card, entries), entries.findIndex((e) => e.id === firstShown.current)));
   const [drive, setDrive] = useState(driveReady());
   const [busy, setBusy] = useState('');
   const [text, setText] = usePersisted(`reply-${card.id}`);
@@ -143,23 +150,12 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
     return () => cancelAnimationFrame(id);
   }, [liveKey, entries.length]);
   useEffect(() => { markSeen(card.id); }, [card.id, entries.length]);
-  useEffect(() => {
-    const check = () => {
-      const last = bubblesRef.current?.lastElementChild; const bar = barRef.current;
-      if (!last || !bar) { setLatestHidden(false); return; }
-      setLatestHidden(last.getBoundingClientRect().top > bar.getBoundingClientRect().top - 24);
-    };
-    check();
-    const late = window.setTimeout(check, 400);
-    window.addEventListener('scroll', check, { passive: true });
-    window.addEventListener('resize', check);
-    return () => { window.clearTimeout(late); window.removeEventListener('scroll', check); window.removeEventListener('resize', check); };
-  }, [entries.length, liveKey, details]);
-  const toLatest = () => {
-    const last = bubblesRef.current?.lastElementChild;
-    if (!last) return;
-    // The start of the newest message just under the sticky header, so a long answer is read from its first line.
-    window.scrollTo({ top: Math.max(0, last.getBoundingClientRect().top + window.scrollY - 72), behavior: 'smooth' });
+  const newest = latestEntry(card, entries);
+  // A single message is whole under the title, so the thread below would only repeat it.
+  const onlyOne = !!newest && entries.length === 1 && !live;
+  const toThread = () => {
+    const el = bubblesRef.current;
+    if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 72), behavior: 'smooth' });
   };
   const mine = drafts.filter((d) => d.linkedNote === card.id);
   const pick = (list: FileList | File[] | null) => {
@@ -180,11 +176,11 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
     }, (e: unknown) => { setBusy(e instanceof Error ? e.message : 'Upload failed'); setDrive(driveReady()); });
   };
   const pasteButton = () => {
-    void readClipboard().then(({ files, text: t }) => {
+    void pasteOnto(readClipboard(), () => latest.current).then(({ files, text: t }) => {
       if (files.length > 0 && onAttach) {
         if (!drive) { setAttaching(true); setBusy('Connect Google Drive, then paste again'); return; }
         pick(files);
-      } else if (t) setText(text ? `${text}\n${t}` : t);
+      } else if (t !== null) setText(t);
       else setHint('The clipboard is empty or not readable. Long press the box to paste.');
     });
   };
@@ -201,9 +197,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
   const inChat = new Set(entries.flatMap((e) => filesIn(e.text).map((f) => f.id)));
   // Options under the question: a tap goes through onReply, the same path as a typed reply, and typing stays possible.
   const choices = askChoices(card);
-  const [picked, setPicked] = useState<string[]>([]);
-  useEffect(() => { setPicked([]); }, [card.id, card.ask]);
-  const sendChoice = (t: string) => { if (!t) return; onReply(t); setPicked([]); };
+  const said = keyFacts(card).length > 0 ? [] : factsFromLast(card, entries);
   const send = () => {
     const t = text.trim();
     if (!t) return;
@@ -221,17 +215,19 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
       </header>
       <h1 className="thread-title">{card.title ?? card.id}</h1>
       {holidayLine(card, now) ? <p className="row-hol thread-hol">{holidayLine(card, now)}</p> : null}
+      {newest ? <Latest key={newest.id} entry={newest} count={entries.length} short={!!card.plan} onThread={toThread} /> : null}
       {widget}
       {card.status === 'done' ? (
         <div className="done-note"><span>Done{card.doneAt ? ` ${stamp(card.doneAt)}` : ''}.</span>{onReopen ? <button className="chip-btn small" onClick={onReopen}>Reopen</button> : null}</div>
       ) : null}
       <ul className="props">
         <KeyFactRows card={card} />
+        {said.length > 0 ? <><li className="said-head">From the message</li><FactRows facts={said} /></> : null}
         {onMove && card.status !== 'done' ? (
           <li className="props-more"><button type="button" className="props-toggle" onClick={onMove} aria-label={`${dueText(card, now)}, move to another day`}><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" /><span className="props-sum">{dueText(card, now)}</span><span className="mut props-caret">Move</span></button></li>
         ) : <li><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4" /><span>{dueText(card, now)}</span></li>}
         {card.place && !/^anywhere$/i.test(card.place.trim()) ? <li><Icon d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />{placeLabel(card) && onMap(card.place) ? <a href={placeUrl(card.place)} target="_blank" rel="noreferrer">{card.place} <span className="mut">open in Maps</span></a> : <span>{card.place}</span>}</li> : null}
-        {(() => { const cs = cardContacts(card, entries); return cs.length ? <li className="props-contacts"><Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /><ContactChips items={cs} files={card.files} /></li> : null; })()}
+        {(() => { const cs = cardContacts(card, entries).filter((c) => !said.some((f) => f.value === c.text)); return cs.length ? <li className="props-contacts"><Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /><ContactChips items={cs} files={card.files} /></li> : null; })()}
         {calendarLabel(card) ? <li><Icon d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M9 15l2 2 4-4" /><span>{calendarLabel(card)}</span></li> : null}
         <li className="props-more">
           <button type="button" className="props-toggle" aria-expanded={details} aria-controls="props-details" onClick={() => setDetails(!details)}>
@@ -282,7 +278,8 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
       <TripWalk card={card} now={now} />
 
       <ol className="bubbles" ref={bubblesRef}>
-        {entries.map((e) => {
+        {older > 0 ? <li className="older"><button type="button" className="chip-btn" onClick={() => setUnfolded(true)}>{older} earlier messages</button></li> : null}
+        {(onlyOne && filesIn(entries[0]!.text).length === 0 ? [] : entries.slice(older)).map((e) => {
           const you = e.by === 'eduardo';
           return (
             <li key={e.id} className={`bubble-wrap ${you ? 'you' : 'nexo'}`}>
@@ -340,22 +337,12 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
       {next ? <button type="button" className="next-card" onClick={next.go}><small>Next</small><span>{next.title}</span><i aria-hidden="true">›</i></button> : null}
       {onDelete ? <div className="thread-foot"><ConfirmButton label="Delete card" armedLabel="Tap again to delete" className="chip-btn small" onConfirm={onDelete} /></div> : null}
 
-      {latestHidden ? <button type="button" className="to-latest" onClick={toLatest}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>Latest message</button> : null}
-
       <div className="reply-bar" ref={barRef}>
         <div className="reply-upper">
         {card.ask && card.status !== 'done' ? (
           <aside className="ask-block" aria-label="What Nexo needs from you">
             <AskText text={card.ask} />
-            {choices ? (
-              <div className="ask-options" role="group" aria-label={choices.mode === 'multi' ? 'Choose any that apply' : 'Choose one'}>
-                {choices.options.map((o) => choices.mode === 'multi'
-                  ? <button key={o} type="button" className={`ask-opt${picked.includes(o) ? ' on' : ''}`} aria-pressed={picked.includes(o)} onClick={() => setPicked(toggleChoice(picked, o))}>{o}</button>
-                  : <button key={o} type="button" className="ask-opt" onClick={() => sendChoice(o)}>{o}</button>)}
-                {choices.mode === 'multi' ? <button type="button" className="ask-send" disabled={picked.length === 0} onClick={() => sendChoice(choiceText(choices.options, picked))}>Send{picked.length ? ` (${picked.length})` : ''}</button> : null}
-              </div>
-            ) : null}
+            <AskOptions card={card} onSend={onReply} />
           </aside>
         ) : null}
         {hint ? <p className="call-hint" role="status">{hint}</p> : null}
@@ -374,8 +361,8 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
         ) : null}
         {choices || card.status === 'done' ? null : <div className="qchips" role="group" aria-label="Quick replies">
           {/* The same context-based options as the list row (suggest.ts); the generic five only when there are none. */}
-          {(() => { const qs = suggestedReplies(card); return qs.length > 0 ? qs : GENERIC_REPLIES; })().map((q) => (
-            <button key={q} type="button" className="qchip" onClick={() => setText(q)}>{q}</button>
+          {(() => { const qs = suggestedReplies(card); return qs.length > 0 ? qs : GENERIC_REPLIES; })().map((q, _i, qs) => (
+            <button key={q} type="button" className="qchip" onClick={() => setText(withChip(text, q, qs))}>{q}</button>
           ))}
         </div>}
         </div>
@@ -405,9 +392,9 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
   );
 }
 
-/** What Nexo asks, in two lines; the rest one tap away when it is longer. */
-function AskText({ text }: { text: string }) {
-  const ref = useRef<HTMLParagraphElement | null>(null);
+/** Whether a text cut by CSS has more to show, and whether he opened it. */
+function useClamp<T extends HTMLElement>(text: string) {
+  const ref = useRef<T | null>(null);
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   useEffect(() => {
@@ -418,10 +405,35 @@ function AskText({ text }: { text: string }) {
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, [text, open]);
+  return { ref, open, setOpen, long };
+}
+
+/** What Nexo asks, in two lines; the rest one tap away when it is longer. */
+function AskText({ text }: { text: string }) {
+  const { ref, open, setOpen, long } = useClamp<HTMLParagraphElement>(text);
   return (
     <div className={`ask-text${open ? ' open' : ''}`}>
       <p ref={ref}><b>Nexo asks</b> <Linkified text={text} /></p>
       {long || open ? <button type="button" className="ask-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Less' : 'More'}</button> : null}
     </div>
+  );
+}
+
+/** The newest message under the title, cut to a few lines with the rest one tap away, so a card opens on what was said last. */
+function Latest({ entry, count, short, onThread }: { entry: Entry; count: number; short: boolean; onThread: () => void }) {
+  const you = entry.by === 'eduardo';
+  const { ref, open, setOpen, long } = useClamp<HTMLDivElement>(entry.text);
+  return (
+    <section className={`latest${you ? ' you' : ''}${short ? ' short' : ''}`} aria-label="Latest message">
+      <span className="who">{you ? 'YOU' : 'NEXO'} · <span className="mono">{stamp(entry.ts)}</span></span>
+      <div ref={ref} className={`latest-text${open ? ' open' : ''}`}><Linkified text={entry.text} /></div>
+      {!you && count === 1 && Array.isArray(entry.tools) && entry.tools.length ? <span className="tool-tags" aria-label="Tools used">{entry.tools.map((t) => <span key={t} className="tool-tag">{t}</span>)}</span> : null}
+      {long || open || count > 1 ? (
+        <div className="latest-foot">
+          {long || open ? <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Less' : 'More'}</button> : null}
+          {count > 1 ? <button type="button" className="mut" onClick={onThread}>All {count} messages</button> : null}
+        </div>
+      ) : null}
+    </section>
   );
 }

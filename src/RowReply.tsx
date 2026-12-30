@@ -1,7 +1,25 @@
 import { useEffect, useState } from 'react';
+import { AskOptions } from './AskOptions';
+import { askChoices } from './askoptions';
+import { onEnterSend } from './enterkey';
 import { Linkified } from './Linkified';
 import { usePersisted } from './persist';
+import { suggestedReplies } from './suggest';
 import type { Card, Entry } from './types';
+
+/**
+ * Answers one tap away on an open row, so the card need not be opened (tc-trip-dojo-1219): the options Nexo attached to
+ * its question, and only without those the ones guessed from the card.
+ */
+export function RowAnswers({ card, onSend }: { card: Card; onSend: (text: string) => void }) {
+  if (askChoices(card)) return <AskOptions card={card} onSend={onSend} />;
+  const qs = suggestedReplies(card);
+  return qs.length > 0 ? (
+    <div className="row-replies" role="group" aria-label="Suggested replies">
+      {qs.map((q) => <button key={q} type="button" className="qchip" onClick={() => onSend(q)}>{q}</button>)}
+    </div>
+  ) : null;
+}
 
 /** A reply typed on the row itself. It shares its unsent text with the card, so what he starts here is there when he opens it. */
 export function RowReply({ id, title, onSend }: { id: string; title: string; onSend: (text: string) => void }) {
@@ -12,7 +30,7 @@ export function RowReply({ id, title, onSend }: { id: string; title: string; onS
       <label className="sr" htmlFor={`rr-${id}`}>Reply on {title}</label>
       <textarea id={`rr-${id}`} rows={Math.min(6, Math.max(1, text.split('\n').length, Math.ceil(text.length / 32)))} placeholder="Reply" value={text} autoCorrect="off"
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } else onEnterSend(e, send); }} />
       <button type="submit" className="send small" aria-label="Send reply" disabled={!text.trim()}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </button>

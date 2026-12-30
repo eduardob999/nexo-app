@@ -1,7 +1,7 @@
 import type React from 'react';
 import { onEnterSend } from './enterkey';
 import { Sheet } from './ui/Sheet';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { connectDrive, driveReady, warmDrive } from './drive';
 import { addPicked, removePicked } from './addfiles';
 import { usePersisted } from './persist';
@@ -11,6 +11,7 @@ import type { Token } from './parse';
 import type { Card } from './types';
 import { checklistLines } from './checklistlines';
 import { readClipboard } from './clipboard';
+import { pasteOnto } from './typed';
 import { MicButton } from './voice/MicButton';
 import type { Take } from './voice/recorder';
 import type { VoiceSet } from './voice/store';
@@ -51,6 +52,8 @@ const NONE: Card[] = [];
 
 export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', day, cards = NONE, onVoice, fix }: Props) {
   const [text, setText] = usePersisted(fix ? 'voice-fix' : 'add');
+  const latest = useRef(text);
+  latest.current = text;
   const { rec, state: voice } = useVoice();
   const [held, setHeld] = useState({ held: false, letGo: false });
   useEffect(() => { if (fix) setText(fix.text); else if (initialText && text.trim() !== initialText.trim()) setText(text.trim() ? `${text.trimEnd()}\n${initialText}` : initialText); // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,7 +130,7 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', 
           </ul>
         ) : null}
         {fix ? null : <div className="draft-more">
-          <button type="button" className="chip-btn small" onClick={() => { void readClipboard().then(({ files: fs, text: t }) => { if (fs.length) { pick(fs); if (!drive) setMsg('Connect Google Drive to upload these'); } else if (t) setText(text ? `${text} ${t}` : t); else setMsg('The clipboard is empty or not readable'); }); }}>Paste</button>
+          <button type="button" className="chip-btn small" onClick={() => { void pasteOnto(readClipboard(), () => latest.current, ' ').then(({ files: fs, text: t }) => { if (fs.length) { pick(fs); if (!drive) setMsg('Connect Google Drive to upload these'); } else if (t !== null) setText(t); else setMsg('The clipboard is empty or not readable'); }); }}>Paste</button>
           <button type="button" className="chip-btn small" aria-pressed={listOn} onClick={() => setListOn(!listOn)}>Checklist</button>
           {drive ? (
             <>

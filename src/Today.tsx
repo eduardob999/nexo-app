@@ -1,5 +1,6 @@
 import { oneLine } from './linkify';
-import { RowReply, RowSaid } from './RowReply';
+import { canMoveTomorrow } from './overdue';
+import { RowAnswers, RowReply, RowSaid } from './RowReply';
 import { waitOf, waitSummary } from './callfor';
 import { CardsComing, notRead } from './CardsComing';
 import { DISCARD_REASONS, tickItem } from './cards.ts';
@@ -29,7 +30,6 @@ import { cardContacts } from './contacts';
 import { ContactChips } from './ContactChips';
 import { assignmentHeat } from './assignment';
 import { WakeSuggestion } from './WakeSuggestion';
-import { suggestedReplies } from './suggest';
 import type { SleepPlan, SleepRec } from './sleepmodel';
 import type { WakeDoc, WakeFeedback, WakePrefs, WakeRecord } from './alarm';
 import { Relays } from './Relays';
@@ -54,6 +54,8 @@ interface Props {
   onFude?: ((card: Card) => void) | undefined;
   onDone: (card: Card) => void;
   onLater: (card: Card) => void;
+  /** Cards from an earlier day to tomorrow, in one tap with an undo. */
+  onTomorrow?: ((cards: Card[]) => void) | undefined;
   onReady?: ((card: Card) => void) | undefined;
   onDiscard?: ((card: Card, reason: string) => void) | undefined;
   /** Send a suggested reply from the list, without opening the card (tc-trip-dojo-1219). */
@@ -213,11 +215,13 @@ function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring,
       <button type="button" className="chip-btn" onClick={() => onDone(card)}>Trip finished</button>
     </div>
   );
-  const bring = carried(items).length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null;
+  // What he always carries is on neither the list nor its count.
+  const shown = carried(items);
+  const bring = shown.length ? <div className="ticket"><BringList items={items} label={card.bringAs || 'Bring'} onTick={onBring ? (i, g) => onBring(card, i, g) : undefined} /></div> : null;
   // While something else is the thing of the moment the trip is only its times, with the rest one tap down. A trip that
   // is over and still open keeps its button in sight, since that is all it waits for.
   const full = lead || phase === 'open';
-  const packed = `${card.bringAs || 'Bring'} ${items.filter((b) => b.got).length} of ${items.length}`;
+  const packed = `${card.bringAs || 'Bring'} ${shown.filter((b) => b.got).length} of ${shown.length}`;
   // One from an earlier day waits for one tap and nothing else, so it is two lines. Its routes and list stay on the card.
   if (!lead && tripDay(card, now) !== 'Trip today') return (
     <section className="trip-alarm ta-over" aria-label={tripDay(card, now)}>
@@ -246,7 +250,7 @@ function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring,
       {lead ? bring : null}
       <ContactChips items={cardContacts(card)} />
       <details className="ta-more" {...fold}>
-        <summary>{[lead || !items.length ? '' : packed, card.plan ? 'Routes and what to know' : ''].filter(Boolean).join(', ') || 'More'}</summary>
+        <summary>{[lead || !shown.length ? '' : packed, card.plan ? 'Routes and what to know' : ''].filter(Boolean).join(', ') || 'More'}</summary>
         {full ? null : actions}
         {lead ? null : bring}
         {card.plan ? <TripTicket plan={card.plan} due={card.due} id={card.id} cards={cards} {...(onSelect ? { onSelect: (side: 'out' | 'back', id: string | null) => onSelect(card, side, id) } : {})} /> : null}
@@ -271,7 +275,7 @@ function DayRail({ done, left }: { done: number; left: number }) {
   return <div className="day-rail" aria-hidden="true"><i style={{ width: `${(100 * done) / (done + left)}%` }} /></div>;
 }
 
-function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard, onQuickReply, hasDraft, closeable = false, pick = NOPICK, lead = false }: { watchSaid?: Props['watchSaid']; onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; onReady?: Props['onReady']; onDiscard?: Props['onDiscard']; onQuickReply?: Props['onQuickReply']; hasDraft: boolean; closeable?: boolean; pick?: PickProps; /** The row inside the Now panel, whose line above it already says the time left. */ lead?: boolean }) {
+function Row({ watchSaid, onFude, card, now, onDone, onLater, onTomorrow, onReady, onDiscard, onQuickReply, hasDraft, closeable = false, pick = NOPICK, lead = false }: { watchSaid?: Props['watchSaid']; onFude?: ((card: Card) => void) | undefined; card: Card; now: Date; onDone: Props['onDone']; onLater: Props['onLater']; onTomorrow?: Props['onTomorrow']; onReady?: Props['onReady']; onDiscard?: Props['onDiscard']; onQuickReply?: Props['onQuickReply']; hasDraft: boolean; closeable?: boolean; pick?: PickProps; /** The row inside the Now panel, whose line above it already says the time left. */ lead?: boolean }) {
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState(false);
   const wait = waitOf(card, now.getTime());
@@ -286,6 +290,7 @@ function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard
   // Right marks it done (Done asks first when a draft is unsent, so the row stays), left picks another day.
   const swipe = useSwipe({ onRight: () => onDone(card), onLeft: () => onLater(card), leaves: !hasDraft, off: pick.selecting });
   const approaching = !!heat && (heat.level === 'soon' || heat.level === 'critical' || heat.level === 'overdue');
+  const tomorrow = onTomorrow && !pick.selecting && canMoveTomorrow(card, now) ? <button type="button" className="chip-btn to-tomorrow" aria-label={`Move to tomorrow: ${title}`} onClick={() => onTomorrow([card])}>Tomorrow</button> : null;
   return (
     <li {...swipe} data-card={card.id} className={`row swipes band-${band}${ringClass(card)}${heat ? ` heat-${heat.level}` : ''}${approaching ? ' approaching' : ''}${isNewCard(card) ? ' is-new' : ''}${pick.picked ? ' picked' : ''}`}>
       <SwipeHints />
@@ -319,22 +324,14 @@ function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard
         {placeLabel(card) && !onMap(placeLabel(card) as string) ? <span className="pin"><PinIcon />{placeLabel(card)}</span> : null}
         {placeLabel(card) && onMap(placeLabel(card) as string) && placeLabel(card) !== link ? <a className="pin pin-link" href={placeUrl(placeLabel(card) as string)} target="_blank" rel="noreferrer" aria-label={`Open ${placeLabel(card)} in Google Maps`}><PinIcon />{placeLabel(card)}</a> : null}
         {open ? <ContactChips items={cardContacts(card)} /> : null}
+        {lead && tomorrow ? <div className="row-actions">{tomorrow}</div> : null}
         {closeable ? (
           <div className="row-actions">
             <span className="mut">Nothing is owed on this.</span>
             <button className="chip-btn" onClick={() => onDone(card)}>Mark done</button>
           </div>
         ) : null}
-        {/* "context based suggested responses to cards that appear upon clicking the card but without having to open the
-            card" (tc-trip-dojo-1219). The first tap already expands the row; Open below stays the way into the card. */}
-        {open && onQuickReply ? (() => {
-          const qs = suggestedReplies(card);
-          return qs.length > 0 ? (
-            <div className="row-replies" role="group" aria-label="Suggested replies">
-              {qs.map((q) => <button key={q} type="button" className="qchip" onClick={() => { setOpen(false); onQuickReply(card, q); }}>{q}</button>)}
-            </div>
-          ) : null;
-        })() : null}
+        {open && onQuickReply ? <RowAnswers card={card} onSend={(t) => { setOpen(false); onQuickReply(card, t); }} /> : null}
         {open && onQuickReply ? <RowReply id={card.id} title={title} onSend={(t) => { setOpen(false); onQuickReply(card, t); }} /> : null}
         {open ? (
           <div className="row-actions">
@@ -351,8 +348,14 @@ function Row({ watchSaid, onFude, card, now, onDone, onLater, onReady, onDiscard
           </div>
         ) : null}
       </div>
+      {lead ? null : tomorrow}
     </li>
   );
+}
+
+/** One button for the whole group, once there are two that can move. */
+function AllTomorrow({ cards, onTomorrow }: { cards: Card[]; onTomorrow: (cards: Card[]) => void }) {
+  return cards.length > 1 ? <button type="button" className="chip-btn small all-tomorrow" onClick={() => onTomorrow(cards)}>Move all to tomorrow</button> : null;
 }
 
 const dateKey = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -361,7 +364,7 @@ function todayHoliday(cards: Card[], now: Date): Card | undefined {
   return cards.find((c) => c.type === 'HOLIDAY' && (c.due ?? '').slice(0, 10) === k);
 }
 
-export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, onBring, depart, onItem = saveItem, onDone, onLater, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone, watchAnswered }: Props) {
+export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, onBring, depart, onItem = saveItem, onDone, onLater, onTomorrow, onReady, onDiscard, onQuickReply, onJoin, onCallNexo, onWake = () => {}, lane = 'you', withDraft, waiting = 0, nexo, info, relays = [], answeredRelays = [], onAnswerRelay = () => {}, onCloseRelay = () => {}, wake, onRecordWake, onAnswerWake, sleep, sleepActions, rest, onRateRest, watchPics, watchDone, watchAnswered }: Props) {
   const you = lane === 'you';
   const unread = notRead(cards, fromCache);
   // A trip's panel stays up through the trip even after he replies on it and it becomes Nexo's move (nmxvituy9jtc).
@@ -412,7 +415,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
   const [picks, setPicks] = useState<string[]>([]);
   const togglePick = (c: Card) => setPicks((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id]));
   const pickFor = (c: Card): PickProps => ({ selecting, picked: picks.includes(c.id), onPick: togglePick });
-  const row = (c: Card, more: { lead?: boolean; closeable?: boolean } = {}) => <Row key={c.id} watchSaid={watchSaid} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} {...more} />;
+  const row = (c: Card, more: { lead?: boolean; closeable?: boolean } = {}) => <Row key={c.id} watchSaid={watchSaid} onFude={onFude} card={c} now={now} onDone={onDone} onLater={onLater} onTomorrow={you ? onTomorrow : undefined} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} pick={pickFor(c)} {...more} />;
   const stopSelecting = () => { setSelecting(false); setPicks([]); };
   const hidden = you ? mine.filter((c) => bandOf(c, now) === 'other').length : 0;
 
@@ -512,7 +515,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
         <div className="panel">
           {groups.map((g) => (
             <section key={g.key}>
-              <h2 className={`band-title band-${g.key === 'later-prep' ? 'other' : g.band}`}>{g.label} <span>{g.items.length}</span></h2>
+              <h2 className={`band-title band-${g.key === 'later-prep' ? 'other' : g.band}`}>{g.label} <span>{g.items.length}</span>{g.band === 'overdue' && onTomorrow && !selecting ? <AllTomorrow cards={g.items.filter((c) => canMoveTomorrow(c, now))} onTomorrow={onTomorrow} /> : null}</h2>
               <ul className="rows">
                 {g.items.map((c) => row(c))}
               </ul>

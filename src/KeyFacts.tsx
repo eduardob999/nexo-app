@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { isAddress, keyFacts, placeUrl, type KeyFact } from './cardmeta';
+import { telHref } from './contacts';
 import { flash } from './toast';
 import type { Card } from './types';
 
@@ -38,13 +39,16 @@ export function KeyFactRows({ card }: { card: Card }) {
   );
 }
 
+/** A phone number is called as often as it is copied. */
+const callable = (f: KeyFact): boolean => /^(phone|tel|電話)/i.test(f.label) && /^\+?[\d\s()（）-]{9,20}$/.test(f.value);
+
 /** The rows alone, for the open card and for the Clipboard on Today. */
 export function FactRows({ facts }: { facts: KeyFact[] }) {
   return (
     <>
       {facts.map((f, i) => (
         <li key={`${i}-${f.label}`} className="keyfact">
-          <span className="keyfact-label">{f.label}{isAddress(f) ? <a className="keyfact-map" href={placeUrl(f.value)} target="_blank" rel="noreferrer" aria-label={`Open ${f.value} in Google Maps`}>Map</a> : null}</span>
+          <span className="keyfact-label">{f.label}{isAddress(f) ? <a className="keyfact-map" href={placeUrl(f.value)} target="_blank" rel="noreferrer" aria-label={`Open ${f.value} in Google Maps`}>Map</a> : null}{callable(f) ? <a className="keyfact-map" href={telHref(f.value)} aria-label={`Call ${f.value}`}>Call</a> : null}</span>
           {/^https?:\/\//.test(f.value) ? (
             // A join link or a form: opening it is the point, so it is a link, with the copy beside it for a desktop.
             <span className="keyfact-value plain">
