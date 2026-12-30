@@ -22,8 +22,6 @@
     <string name="sign_out">Sign out</string><string name="sign_in_failed">Sign-in did not work: %1$s</string>
     <string name="alarm">Alarm before a timed step</string><string name="step_alarm">Alarm, heard on silent too</string><string name="try_it">Try it</string><string name="stop">Stop</string>
     <string name="alarm_try">Ready when you are</string><string name="alarm_try_line">A test. It ends in 15 seconds.</string>
-    <string name="close">Close</string>
-    <string name="lang_en" translatable="false">EN</string><string name="lang_es" translatable="false">ES</string><string name="lang_ja" translatable="false">日本語</string>
     <string name="reminders">Reminders you asked for</string>
     <string name="web">Browser</string><string name="step_web">Browser that Nexo can use with you</string><string name="open">Open</string>
     <string name="web_hint">Address or search</string><string name="web_empty">Type an address above, or what to look for.</string><string name="web_unsafe">Not secure</string>

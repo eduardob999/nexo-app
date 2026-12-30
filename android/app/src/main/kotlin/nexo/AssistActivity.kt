@@ -129,7 +129,9 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         v<View>(R.id.redo).setOnClickListener { redo() }
         for (id in listOf(R.id.rows, R.id.start)) v<View>(id).setOnClickListener { if (phase == Phase.SPEAKING) press() }
         v<View>(R.id.keys).setOnClickListener { if (typed) { typing(false); listen() } else typing(true) }
-        v<EditText>(R.id.type).setOnEditorActionListener { _, a, _ -> if (a == EditorInfo.IME_ACTION_SEND) { send(); true } else false }
+        // Enter sends, and long words still wrap: the many-lines input type would turn the key into a new line.
+        v<EditText>(R.id.type).run { setRawInputType(android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) }
+        v<EditText>(R.id.type).setOnEditorActionListener { _, a, e -> if (a == EditorInfo.IME_ACTION_SEND || e?.keyCode == android.view.KeyEvent.KEYCODE_ENTER && e.action == android.view.KeyEvent.ACTION_DOWN) { send(); true } else false }
         Talk.open()
         if (locked) v<View>(R.id.more).visibility = View.GONE else { while (Talk.rows.size > 2) Talk.rows.removeAt(0); Talk.rows.forEach(::draw); if (Talk.rows.isNotEmpty()) begun() }
         words(); phase(Phase.IDLE)

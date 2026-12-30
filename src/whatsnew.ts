@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-31T06:09', area: 'android', title: 'Talk to Nexo with the side button', text: 'Update the app to 1.7 and ask anything, or say “wake me up at 7”. The time shows large first, and “no, 9:10” corrects it.', href: 'https://eduardob999.github.io/nexo-app/install.html', top: true },
   { at: '2026-12-31T00:43', area: 'nexo', title: 'Overdue tasks to tomorrow in one tap', text: 'Press Tomorrow on a task, or Move all to tomorrow, with Undo. Trips, classes, meetings and assignments stay.', href: '#/', top: true },
   { at: '2026-12-31T00:43', area: 'nexo', title: 'Cards open on the latest message', text: 'It is under the title, and older messages of a long card fold. Amounts, codes and phone numbers in it can be copied.' },
   { at: '2026-12-28T23:04', area: 'nexo', title: 'Chat: paste pictures, no cut-off replies', text: 'Paste or drop an image into the chat. The last reply stays fully above the message box.', href: '#/chat' },

@@ -1,7 +1,7 @@
 import { INSTALL_PAGE } from './phoneweb';
 
 /** The Android app (android/): the same Nexo, plus widgets, alarms and the phone's own notifications. */
-export const ANDROID_LATEST = 6;
+export const ANDROID_LATEST = 7;
 /** Its settings screen on the phone. Without the app, its install page opens. */
 export const ANDROID_SETUP = `intent://setup#Intent;scheme=nexo;package=io.github.eduardob999.nexo;S.browser_fallback_url=${encodeURIComponent(INSTALL_PAGE)};end`;
 const KEY = 'nexo-android-code';

@@ -8,8 +8,7 @@ sign-in, offline data and pages, and a web release reaches it without an update 
 What the app adds, all listed on its "Phone settings" screen (`SetupActivity`, `nexo://setup`):
 
 - the Kaji chore timer in the notification bar and as a widget, a "Next up" widget, and one with New card, Voice and Today
-- a sheet for the side button that listens at once: an alarm is set in the clock app (`AlarmCore.kt`, English, Spanish and
-  Japanese, only the next occurrence of a time), anything else opens a new card with the words (`?add=1#say=`)
+- a voice assistant on the side button (`AssistActivity`), described below
 - long-press shortcuts on the icon
 - Nexo's notifications (`Notes.kt`), sent by the PC to the app instead of to the web copy once the phone allows them
 - an alarm that rings on silent, when the PC sends `alarm: ring`
@@ -25,6 +24,23 @@ button to stop it, and the menu has a switch. Commands and answers pass through 
 `users/{uid}/phoneweb`, removed when the screen closes. Nexo gets no field's value, cannot fill passwords, codes or cards, and a
 press that pays, moves money or deletes waits for Allow. Google's sign-in opens in Chrome, since Google refuses it inside an app.
 Plain http pages open, marked Not secure.
+
+The assistant is the phone's ASSIST activity. It listens at once, shows and speaks the answer, and listens again.
+
+- `AssistCore.kt` turns the words into an act, in English, Spanish and Japanese, or passes them on when unsure. `AlarmCore.kt`
+  and `When.kt` read the times. When the recogniser's readings disagree on a time, it asks. `AssistCoreTest` is the sentence table.
+- An alarm, timer or reminder is first shown large, with steps, "Say it again" and Cancel. It is set after three seconds or on a
+  tap, and "no, 9:10" corrects it. With a screen reader it waits for the tap.
+- `Hands.kt` does the acts through public intents: clock app, calendar form, dialer, message and mail composers, maps, search,
+  apps, torch, volume, music. Nothing is sent and nobody is called without his tap. `Remind.kt` keeps reminders on the phone,
+  and rings alarms more than a day ahead, since the clock app takes only the next 24 hours.
+- Everything else is one document, `users/{uid}/assist/{id}` (`Turns.kt`, `Line.kt`), answered by the PC while the phone listens
+  to that one document: one read per change, no polling. After six seconds without an answer the words can be kept as a card.
+- Behind the lock only alarms, timers, reminders, the torch and the like work. The rest asks to unlock.
+- Permissions asked when first needed: microphone, contacts (to find a number). Reminders use exact alarms.
+- The voice, its recogniser and the text-to-speech engine are the phone's own. The icons are drawn here.
+- To try it on a virtual phone: `python3 fakepc.py` answers in the local emulators, and `--es said 'a|b'` on the activity stands
+  in for the microphone in `-Pemu=true` builds (`|` between turns, `~` between readings of one turn).
 
 Install: <https://eduardob999.github.io/nexo-app/install.html>, which has the download and the steps (`install.html`).
 
