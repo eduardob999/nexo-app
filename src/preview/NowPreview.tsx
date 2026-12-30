@@ -96,7 +96,7 @@ export function NowPreview({ which }: { which: string }) {
     <>
       <Today depart={store} key={done.length} cards={cards} now={new Date(on(hm))} fromCache={false} onLater={() => {}} onTomorrow={(cs) => cs.forEach((x) => patch(x.id, (y) => ({ ...y, due: tomorrowDue(y, new Date(on(hm))) })))} onReady={() => {}} onDiscard={() => {}} onQuickReply={() => {}} onJoin={() => {}} onFude={() => {}} onCallNexo={() => {}}
         info={which === 'nothing' ? null : info(which !== 'empty')} relays={which === 'assign' ? [relay] : []} waiting={which === 'event' ? 3 : 0}
-        watchDone={(put) => { put(which === 'nothing' ? [] : done); return () => {}; }}
+        finished={which === 'nothing' ? [] : done}
         onDone={(x) => { setCards((l) => l.filter((y) => y.id !== x.id)); setDone((l) => [...l, { ...x, status: 'done', doneAt: on(hm) }]); }}
         onBring={(x, i, got) => patch(x.id, (y) => ({ ...y, bring: (y.bring ?? []).map((b, k) => (k === i ? { ...b, got } : b)) }))}
         onTripSelect={(x, side, id) => patch(x.id, (y) => ({ ...y, plan: { ...y.plan, [side]: { ...y.plan?.[side], ...(id ? { selected: id } : {}) } } }))} />

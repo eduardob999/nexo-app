@@ -2,9 +2,9 @@ import type { Card } from './types';
 
 const KEY = 'nexo-seen';
 
-interface Store { baseline: string; seen: Record<string, string> }
+export interface Store { baseline: string; seen: Record<string, string> }
 
-function load(): Store {
+export function seenStore(): Store {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw) return JSON.parse(raw) as Store;
@@ -30,16 +30,20 @@ export function isNew(card: Card, store: Store): boolean {
 }
 
 export function isNewCard(card: Card): boolean {
-  return isNew(card, load());
+  return isNew(card, seenStore());
 }
 
 /** When he last opened or dismissed each card on this device. */
-export const seenTimes = (): Record<string, string> => load().seen;
+export const seenTimes = (): Record<string, string> => seenStore().seen;
+
+/** Fired when a card was opened or dismissed, for a list that stays on screen beside it. */
+export const SEEN_EVENT = 'nexo:seen';
 
 export function markSeen(cardId: string): void {
-  const s = load();
+  const s = seenStore();
   s.seen[cardId] = new Date().toISOString();
   save(s);
+  window.dispatchEvent(new Event(SEEN_EVENT));
 }
 
 /** Make sure a baseline exists, so a first run does not mark the whole board new. */

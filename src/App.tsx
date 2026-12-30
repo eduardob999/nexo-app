@@ -1,7 +1,7 @@
 declare const __APP_VERSION__: string | undefined;
 import { CardsComing, notRead } from './CardsComing';
 import { WebAsk } from './WebAsk';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import type { NewCard } from './addmodel';
 import type { WakeDoc } from './alarm';
@@ -10,8 +10,8 @@ import { warmDrive } from './drive';
 import { queueFiles } from './pending';
 import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
-import { OutboxLine } from './OutboxLine';
-import type { OutboxInfo } from './outbox';
+import { SyncLine, syncStore } from './SyncLine';
+import { keepSame, steady, useMinute } from './steady';
 import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchAnswered, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
 import { dayStart, doneCutoff } from './shelf';
 import { refreshPush } from './push';
@@ -44,7 +44,8 @@ import { queueSend } from './quicksend';
 import { uploadFailText } from './addfiles';
 import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
-import { Today } from './Today';
+import { Today as TodayScreen } from './Today';
+import type { Asked } from './news';
 import type { Card, CardCall, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
 import { useRoute, type Route } from './useHash';
 import { VOICE_EVENT, voiceOpen as voiceFlag } from './voice/flag';
@@ -75,6 +76,8 @@ function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): Co
     }
   });
 }
+/** Drawn again when a card, the minute or something else it shows changes, and not when a sheet opens over it. */
+const Today = steady(TodayScreen);
 /** Loaded while Today is idle (below), so a tap on + does not wait for it. */
 const loadAddSheet = () => import('./AddSheet').then((m) => m.AddSheet);
 const AddSheet = lazyScreen(loadAddSheet);
@@ -221,11 +224,11 @@ function OwnerApp() {
   const [closedRelays, setClosedRelays] = useState<Relay[]>([]);
   const [resources, setResources] = useState<Resource[]>([]);
   const [memos, setMemos] = useState<Memo[]>([]);
-  const [syncAt, setSyncAt] = useState<number | null | undefined>(undefined);
-  /** True while the heartbeat shown is the copy saved on the phone; `since` is when the app started waiting. */
-  const [outbox, setOutbox] = useState<OutboxInfo | null>(null);
-  const [syncCache, setSyncCache] = useState<{ cache: boolean; since: number }>({ cache: true, since: Date.now() });
-  const [clock, setClock] = useState(() => Date.now());
+  const [sync] = useState(syncStore);
+  /** His cards finished today, and his requests Nexo answered lately: kept here, so going back to Today draws it once. */
+  const [finished, setFinished] = useState<Card[]>([]);
+  const [answered, setAnswered] = useState<Asked[]>([]);
+  const minute = useMinute();
   const route = useRoute();
   const wide = useWide();
   /** At a computer: the list a card opened from stays beside it. */
@@ -275,7 +278,7 @@ function OwnerApp() {
   useEffect(() => {
     if (!user) return undefined;
     (window as unknown as { __nexoDiag?: string }).__nexoDiag = `${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '?'} uid …${user.uid.slice(-4)}`;
-    return watchOpenCards(user.uid, (c, cache) => { setCards(c); setFromCache(cache); }, (e) => { (window as unknown as { __nexoDiag?: string }).__nexoDiag += ` ${e.message}`; setError(e.message); });
+    return watchOpenCards(user.uid, (c, cache) => { setCards((old) => keepSame(old, c)); setFromCache(cache); }, (e) => { (window as unknown as { __nexoDiag?: string }).__nexoDiag += ` ${e.message}`; setError(e.message); });
   }, [user]);
 
   // The installed icon shows how many cards need him today (research 2026-12-17: badge the due count).
@@ -284,7 +287,7 @@ function OwnerApp() {
 
   useEffect(() => {
     if (!user) return undefined;
-    return watchDrafts(user.uid, setDrafts, (e) => setError(e.message));
+    return watchDrafts(user.uid, (d) => setDrafts((old) => keepSame(old, d)), (e) => setError(e.message));
   }, [user]);
 
   useEffect(() => {
@@ -329,14 +332,11 @@ function OwnerApp() {
     if (!user) return undefined;
     const cacheRef = { cache: true, since: Date.now() };
     const stop = watchSync(user.uid, (ms, cache, box) => {
-      setSyncAt(ms);
-      setOutbox(box ?? null);
       if (cache !== cacheRef.cache) cacheRef.since = Date.now();
       cacheRef.cache = cache;
-      setSyncCache({ cache, since: cacheRef.since });
+      sync.set({ at: ms, outbox: box ?? null, cache, since: cacheRef.since });
     });
     const stopNexo = watchNexo(user.uid, setNexo);
-    const tick = window.setInterval(() => setClock(Date.now()), 5_000);
     // Coming back to the app, or the network returning, can leave the live listener on the saved copy.
     // If the server has not answered within a few seconds, reopen the connection instead of waiting for a reload.
     let kick: number | undefined;
@@ -344,7 +344,7 @@ function OwnerApp() {
       if (document.visibilityState === 'hidden') return;
       cacheRef.cache = true;
       cacheRef.since = Date.now();
-      setSyncCache({ cache: true, since: cacheRef.since });
+      sync.set({ cache: true, since: cacheRef.since });
       window.clearTimeout(kick);
       // Keep trying while on screen, so a window left open cannot stay stale; each wait is longer than the last.
       let tries = 0;
@@ -362,8 +362,8 @@ function OwnerApp() {
     window.addEventListener('online', wake);
     window.addEventListener('nexo:resume', wake);
     wake();
-    return () => { stop(); stopNexo(); window.clearInterval(tick); window.clearTimeout(kick); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); window.removeEventListener('nexo:resume', wake); };
-  }, [user]);
+    return () => { stop(); stopNexo(); window.clearTimeout(kick); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); window.removeEventListener('nexo:resume', wake); };
+  }, [user, sync]);
 
   // Which screens he opens, for the weekly report. An offline write is queued by Firestore.
   useEffect(() => {
@@ -425,6 +425,22 @@ function OwnerApp() {
     const id = revealId(window.location.hash);
     return id ? reveal(id) : undefined;
   }, [route]);
+
+  const withDraft = useMemo(() => new Set(drafts.filter((d) => d.status !== 'sent').map((d) => d.linkedNote ?? '')), [drafts]);
+  // Today's clock: a new time with every change of what it shows and with every minute, and otherwise the same one.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const todayNow = useMemo(() => new Date(), [minute, route, cards, fromCache, drafts, nexo, info, wake, sleep, rest, relays, answeredRelays, finished, answered]);
+  const day = todayNow.toDateString();
+  // From the first time Today is shown, then for as long as the app is open.
+  const shownOnce = useRef(false);
+  if (route.name === 'today' || (wide && route.name === 'card' && lastList.current === 'today')) shownOnce.current = true;
+  const lists = shownOnce.current;
+  useEffect(() => {
+    if (!user || !lists) return undefined;
+    const stops = [watchRecentDoneCards(user.uid, dayStart(new Date()), (c) => setFinished((old) => keepSame(old, c)), (e) => console.warn('[done today]', e)),
+      watchAnswered(user.uid, (c) => setAnswered((old) => keepSame(old, c)), (e) => console.warn('[news]', e))];
+    return () => stops.forEach((s) => s());
+  }, [user, day, lists]);
 
   // No effect closes a Ready card when its time passes any more: that took a trip card off his board at departure
   // (nmxvituy9jtc, 2026-12-20). A Ready card stays until he marks it done himself. For the same reason, marking a draft
@@ -536,14 +552,6 @@ function OwnerApp() {
 
   if (route.name === 'card' && !wide) return shell(<><MoveScreen key={`card:${route.id}`}>{cardScreen}</MoveScreen>{card ? confirmBox : null}</>);
 
-  const withDraft = new Set(drafts.filter((d) => d.status !== 'sent').map((d) => d.linkedNote ?? ''));
-  // The sync service writes a heartbeat every minute. Five minutes without one means changes made here
-  // are saved but not reaching Nexo, and the screen should say so rather than look healthy.
-  // A heartbeat that is only the saved copy is not evidence the sync stopped: give the server 20 seconds to answer
-  // before saying anything, and then say so, since a phone that cannot reach the server really is behind.
-  const syncLate = syncAt !== undefined && (syncCache.cache
-    ? clock - syncCache.since > 20_000
-    : syncAt === null || clock - syncAt > 5 * 60_000);
   const screenOf = (tab: Route['name']) => (
       <Suspense fallback={<Loading />}>
       {COMING[tab] && notRead(cards, fromCache) ? (
@@ -604,7 +612,7 @@ function OwnerApp() {
           onClearEdits={(id) => { void clearDraftEdits(user.uid, id); }}
           onAnswer={(d, t) => { void answerDraft(user.uid, d, t); }} />
       ) : (
-        <Today cards={cards} now={new Date()} fromCache={fromCache} watchDone={(on) => watchRecentDoneCards(user.uid, dayStart(new Date()), on, (e) => console.warn('[done today]', e))} watchAnswered={(on) => watchAnswered(user.uid, on, (e) => console.warn('[news]', e))} watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))} onTripSelect={(c, side, id) => { void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { void tickBring(user.uid, c, i, g); }} onFude={(c) => { void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }} lane={tab === 'nexo' ? 'nexo' : 'you'}
+        <Today cards={cards} now={todayNow} fromCache={fromCache} finished={finished} answered={answered} watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))} onTripSelect={(c, side, id) => { void selectTrip(user.uid, c, side, id); }} onBring={(c, i, g) => { void tickBring(user.uid, c, i, g); }} onFude={(c) => { void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }} lane={tab === 'nexo' ? 'nexo' : 'you'}
           withDraft={withDraft}
           waiting={cards.filter((c) => c.status === 'open' && c.last?.by === 'eduardo').length} nexo={nexo} info={info} wake={wake} sleep={sleep}
           rest={rest} onRateRest={(d, p) => { void rateRest(user.uid, d, p); flash('Rest saved'); }}
@@ -631,7 +639,7 @@ function OwnerApp() {
       {/* Lessons are read, and the hills would run behind the text. */}
       {sky && route.name !== 'course' && !(route.name === 'plans' && route.id) && route.name !== 'practice' ? <Sky state={sky} dark={isDark} mode={settings.sky === 'full' ? 'full' : 'subtle'} quiet={route.name !== 'today'} /> : null}
       {/* A kanji round keeps its answers by itself, and this line would cover its way back. */}
-      {route.name === 'practice' ? null : syncLate ? <p className="sync-warn" role="status">Sync is behind, or you are offline. Changes are saved here and reach Nexo when it catches up.</p> : <OutboxLine info={outbox} now={clock} />}
+      {route.name === 'practice' ? null : <SyncLine store={sync} />}
       {listed ? <MoveScreen key={route.name === 'card' ? `card:${route.id}` : 'none'}>{cardScreen ?? <DeskEmpty n={cards.filter((c) => c.for === (listed === 'nexo' ? 'nexo' : 'you')).length} />}</MoveScreen>
         : <MoveScreen key={screenKey(route)}>{screenOf(route.name)}</MoveScreen>}
       {route.name === 'today' && !wide ? (

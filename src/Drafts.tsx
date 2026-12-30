@@ -489,6 +489,8 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
 
 export function Drafts({ drafts, onMailCheck, nexo, ...on }: Props) {
   const [asked, setAsked] = useState(0);
+  // The button comes back a minute after the press.
+  useEffect(() => { if (!asked) return undefined; const t = window.setTimeout(() => setAsked(0), 60_000); return () => window.clearTimeout(t); }, [asked]);
   const pending = Boolean(nexo?.mailCheckSince) || Date.now() - asked < 60_000;
   const known = knownAddresses(drafts);
   const { ready, needs, waiting, sent } = groupDrafts(drafts, Date.now(), (d) => { const c = on.cards?.find((x) => x.id === d.linkedNote); return sendBy(c?.status === 'done' ? null : c?.due)?.at; });

@@ -2,6 +2,7 @@
  * What the app costs with invented cards the size of the real board: reads per screen, frames drawn while Today is idle,
  * rows drawn again, and how long the usual moves take on a processor four times slower. Build and numbers, no pass or fail.
  *
+ *   MOVES=1 for the last part alone
  *   node scripts/perf-try.mjs [builtDir]     a build made by harness/build.mjs with `profile`, to compare with an older one
  */
 import { mkdtempSync } from 'node:fs';
@@ -26,7 +27,7 @@ const open = async (w, h, extra = {}) => { const c = await b.newContext({ viewpo
 const reset = (p) => p.evaluate(() => { window.__c = { commits: 0, rows: 0, all: 0 }; window.__lt = []; window.__fs.length = 0; });
 const seen = (p) => p.evaluate(() => `${window.__c.commits} commits, ${window.__c.rows} rows drawn, longest task ${Math.max(0, ...window.__lt)} ms`);
 
-{ // reads: a listener on a question asked before is charged for changes only, a new question in full
+if (!process.env.MOVES) { // reads: a listener on a question asked before is charged for changes only, a new question in full
   const { c, p } = await open(390, 844);
   await wait(1500);
   console.log('reads at the start', await p.evaluate(() => { const m = {}; for (const x of window.__fs) if (x.op === 'attach' || x.op === 'get') { const k = x.path.replace(/users\/u1\//, '').replace(/cards\/[^/]+\//, 'cards/*/'); m[k] = (m[k] ?? 0) + x.n; } return JSON.stringify(m); }));
@@ -39,7 +40,7 @@ const seen = (p) => p.evaluate(() => `${window.__c.commits} commits, ${window.__
   console.log('entries asked again after a reload', await p.evaluate(() => window.__fs.filter((x) => x.op === 'get' && x.path.endsWith('/entries')).length));
   await c.close();
 }
-{ // frames while nothing happens
+if (!process.env.MOVES) { // frames while nothing happens
   const { c, p } = await open(390, 844); await wait(15_000);
   await b.startTracing(p, { categories: ['cc', 'viz', 'disabled-by-default-devtools.timeline.frame', 'devtools.timeline'] }); await wait(4000);
   const t = JSON.parse((await b.stopTracing()).toString());
@@ -48,7 +49,7 @@ const seen = (p) => p.evaluate(() => `${window.__c.commits} commits, ${window.__
 }
 { // moves, with the sky still: drawn in software here, it hides everything else
   const { c, p, cdp } = await open(390, 844, { reducedMotion: 'reduce' }); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); await wait(3000);
-  await reset(p); await wait(16_000); console.log('idle 16 s', await seen(p));
+  await reset(p); await wait(process.env.MOVES ? 1000 : 16_000); console.log('idle', await seen(p));
   await reset(p); await p.evaluate(() => window.__touch('users/u1/meta/sync', { lastCycleAt: new Date().toISOString() })); await wait(500); console.log('sync heartbeat', await seen(p));
   await reset(p); await p.evaluate(() => window.__touch('users/u1/cards/c40', { prio: 'high' })); await wait(500); console.log('one card changes', await seen(p));
   const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1];
