@@ -94,7 +94,7 @@ export function choreStats(tasks: TaskType[], log: LogEvent[], now: number, tz =
     const byDow = [0, 0, 0, 0, 0, 0, 0];
     const byPart = DAY_PARTS.map(() => 0);
     for (const e of own) {
-      for (const u of new Set(e.split?.length ? e.split.map((p) => p.uid) : [e.uid])) byUid[u] = (byUid[u] ?? 0) + 1;
+      for (const u of doers(e)) byUid[u] = (byUid[u] ?? 0) + 1;
       const d = local(e.start ?? e.at, tz);
       byDow[d.getUTCDay()]! += 1;
       const h = d.getUTCHours();
@@ -121,6 +121,9 @@ export function choreStats(tasks: TaskType[], log: LogEvent[], now: number, tz =
   return out.sort((a, b) => b.n28 - a.n28 || b.nAll - a.nAll || (a.task.id < b.task.id ? -1 : 1));
 }
 
+/** Who did it: a chore done together counts once for each of them. */
+const doers = (e: LogEvent): Set<string> => new Set(e.split?.length ? e.split.map((p) => p.uid) : [e.uid]);
+
 export interface WeekRow { from: number; byUid: ByUid; total: number }
 export interface WorkWeekRow extends WeekRow { minByUid: ByUid; tamaByUid: ByUid }
 
@@ -136,7 +139,7 @@ export function weekly(log: LogEvent[], members: Member[], now: number, weeks = 
     const tamaByUid: ByUid = {};
     for (const e of log) {
       if (e.kind !== 'done' || e.at < from || e.at >= from + 7 * DAY) continue;
-      byUid[e.uid] = (byUid[e.uid] ?? 0) + 1;
+      for (const u of doers(e)) byUid[u] = (byUid[u] ?? 0) + 1;
       addWork(e, work, minByUid, tamaByUid);
     }
     return { from, byUid, minByUid, tamaByUid, total: Object.values(byUid).reduce((a, b) => a + b, 0) };
@@ -171,7 +174,7 @@ export function seasonWeekly(log: LogEvent[], members: Member[], now: number, tz
     const byUid: Record<string, number> = Object.fromEntries(members.map((m) => [m.uid, 0]));
     for (const e of log) {
       if (e.kind !== 'done' || e.at < from || e.at >= from + WEEK || e.at > now) continue;
-      byUid[e.uid] = (byUid[e.uid] ?? 0) + 1;
+      for (const u of doers(e)) byUid[u] = (byUid[u] ?? 0) + 1;
     }
     return { from, byUid, total: Object.values(byUid).reduce((a, b) => a + b, 0) };
   });

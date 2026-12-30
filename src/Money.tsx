@@ -5,6 +5,7 @@ import type { Have } from './moneyview';
 import { ConfirmButton } from './ConfirmButton';
 import { ReceiptPhotos } from './ReceiptPhotos';
 import type { Alloc, CardFile, Market, Receipt } from './types';
+import './money.css';
 
 interface Props {
   allocations: Alloc[];
@@ -166,7 +167,7 @@ function MarketBlock({ market, onLog, onAddItem, onUndo }: Pick<Props, 'market' 
   const shown = market.items.filter((i) => !q.trim() || i.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <details className="shelf-fold" open>
-      <summary>Market <span className="mut">{market.items.length} items, {market.log.length} logged</span></summary>
+      <summary>Market <span className="mut">{market.items.length} item{market.items.length === 1 ? '' : 's'}, {market.log.length} logged</span></summary>
       <input className="search-input" type="search" placeholder="Find an item" aria-label="Find an item" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="mk-chips">
         {shown.map((i) => (

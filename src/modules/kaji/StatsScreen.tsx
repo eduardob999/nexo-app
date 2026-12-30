@@ -89,7 +89,7 @@ function findingText(f: Finding, lang: Lang, name: (uid: string) => string): str
 
 /** One stacked bar per week, a colour per person: chores, minutes or tama. */
 function WeekChart({ weeks, of, unit, members }: { weeks: WorkWeekRow[]; of: 'byUid' | 'minByUid' | 'tamaByUid'; unit: string; members: KajiData['members'] }) {
-  const date = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(5, 10);
+  const date = (ms: number) => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
   const totals = weeks.map((w) => members.reduce((a, m) => a + (w[of][m.uid] ?? 0), 0));
   const max = Math.max(1, ...totals);
   return (

@@ -297,8 +297,11 @@ export function budgetFor(d: Parameters<typeof wordRange>[0], profile: Pick<Prof
 }
 
 export function localChecks(text: string, range?: { min?: number; max?: number }, notDictated = 0): LocalCheck[] {
+  if (!text.trim()) return [{ key: 'length', label: 'Nothing written yet', ok: false, detail: [] }];
   const words = enWords(text);
-  const dashes = [...text.matchAll(/[^\n]{0,30}(?:—|–|\S[^\S\n]+-[^\S\n])[^\n]{0,30}/g)].map((m) => `…${m[0].trim()}…`);
+  // The dash of a range (10–20 °C, 2019–2021) is not punctuation; as a figure dash it reads the same and is not counted.
+  const ranges = text.replace(/(\d[^\S\n]?)–(?=[^\S\n]?\d)/g, '$1\u2012');
+  const dashes = [...ranges.matchAll(/[^\n]{0,30}(?:—|–|\S[^\S\n]+-[^\S\n])[^\n]{0,30}/g)].map((m) => `…${m[0].trim()}…`);
   const abbr = abbreviations(text).filter((a) => !a.defined).map((a) => `${a.abbr} is not spelled out where it first appears`);
   const rep = repeats(text);
   const lenOk = !range || ((range.min === undefined || words >= range.min) && (range.max === undefined || words <= range.max));

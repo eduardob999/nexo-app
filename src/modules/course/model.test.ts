@@ -110,6 +110,11 @@ describe('the diagnosis', () => {
     const q = diagnoseAgain(p, L[0]!, false, T);
     expect(nextLesson(L, q)?.id).toBe('l01');
     expect(q.days).toEqual(p.days);
+    expect(q.recall).toEqual({});                                     // nothing asked before he reads it
+    expect(changes(p, q).gone).toEqual(['l01r1', 'l01r2']);
+    expect(changes(q, p).gone).toBeUndefined();
+    const since = answer(p, 'l01r2', true, T + 4 * DAY, 'l01');
+    expect(Object.keys(diagnoseAgain(since, L[0]!, false, T).recall)).toEqual(['l01r2']);   // answered since: kept
     expect(diagnosis(L, q)).toMatchObject({ answered: 1, known: 0 });
     expect(diagnoseAgain(q, L[0]!, true, T)).toEqual(p);
   });

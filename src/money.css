@@ -1,0 +1,7 @@
+/* The fields of a set-aside line are pressed with a thumb: 44px tall, and the dashes stay under the words. */
+.al .al-field { min-height: 44px; }
+.al .al-field:is(.al-label, .al-amt, .al-tag) { border-bottom: 0; text-decoration: underline dashed color-mix(in srgb, var(--muted) 55%, transparent) 1px; text-underline-offset: 5px; }
+.al.done .al-field.al-label { text-decoration: line-through; }
+.al .al-edit { min-height: 44px; box-sizing: border-box; }
+.al .al-body { gap: 0; }
+.al-list .al { padding: 6px 0; } .al-list .al > .ring { margin-top: 8px; }

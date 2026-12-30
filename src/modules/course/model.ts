@@ -68,7 +68,7 @@ export function toProgress(raw: unknown): Progress {
   return { v: 1, done: pick(o.done, num), at: pick(o.at, num), recall: pick(o.recall, isMark), days: pick(o.days, isDay), last: num(o.last) ? o.last : null, diag: pick(o.diag, num), skip: o.skip === true };
 }
 
-export interface Changes { done: Record<string, number>; at: Record<string, number>; recall: Record<string, Mark>; days: Record<string, { n: number; l: number }>; last: number | null; diag: Record<string, number>; skip?: boolean }
+export interface Changes { done: Record<string, number>; at: Record<string, number>; recall: Record<string, Mark>; days: Record<string, { n: number; l: number }>; last: number | null; diag: Record<string, number>; skip?: boolean; /** Questions taken out of review. */ gone?: string[] }
 const changed = <T,>(a: Record<string, T>, b: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(b).filter(([k, v]) => a[k] !== v));
 
 /**
@@ -77,7 +77,8 @@ const changed = <T,>(a: Record<string, T>, b: Record<string, T>): Record<string,
  */
 export function changes(from: Progress, to: Progress): Changes {
   const days = Object.entries(changed(from.days, to.days)).map(([k, d]) => [k, { n: d.n - (from.days[k]?.n ?? 0), l: d.l - (from.days[k]?.l ?? 0) }] as const);
-  return { done: changed(from.done, to.done), at: changed(from.at, to.at), recall: changed(from.recall, to.recall), days: Object.fromEntries(days), last: to.last, diag: changed(from.diag, to.diag), ...(from.skip === to.skip ? {} : { skip: to.skip }) };
+  const gone = Object.keys(from.recall).filter((k) => !to.recall[k]);
+  return { ...(gone.length ? { gone } : {}), done: changed(from.done, to.done), at: changed(from.at, to.at), recall: changed(from.recall, to.recall), days: Object.fromEntries(days), last: to.last, diag: changed(from.diag, to.diag), ...(from.skip === to.skip ? {} : { skip: to.skip }) };
 }
 
 /** Not read, and he did not show he knows it. */
@@ -113,11 +114,12 @@ export function diagnose(p: Progress, l: CourseLesson, knew: boolean, now: numbe
   return { ...diagnoseAgain(p, l, knew, now), ...counted(p, now, 1, 0) };
 }
 
-/** The same answer put right after a wrong tap: not counted twice. */
+/** The same answer put right after a wrong tap: not counted twice. The questions the wrong tap sent to review go back out, unless he has answered them since. */
 export function diagnoseAgain(p: Progress, l: CourseLesson, knew: boolean, now: number): Progress {
   const recall = { ...p.recall };
   const asked = probe(l)?.id;
   if (knew) for (const r of l.recall) { const b = r.id === asked ? 2 : 1; recall[r.id] ??= { b, d: inDays(now, GAPS[b]), n: r.id === asked ? 1 : 0, m: 0 }; }
+  else for (const r of l.recall) { const m = recall[r.id], n = r.id === asked ? 1 : 0; if (m && m.b === 1 + n && m.n === n && m.m === 0) delete recall[r.id]; }
   return { ...p, diag: { ...p.diag, [l.id]: knew ? 1 : 0 }, recall };
 }
 

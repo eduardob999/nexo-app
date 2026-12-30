@@ -80,6 +80,14 @@ describe('local checks', () => {
     expect(by.dictated?.label).toBe('1 paragraph still in the draft\'s wording');
     expect(by.repeats?.detail[0]).toBe('2 paragraphs open with “the lecture”');
   });
+  it('ticks nothing before something is written', () => {
+    for (const x of ['', ' \n ']) expect(localChecks(x, { min: 300 }).map((c) => [c.label, c.ok])).toEqual([['Nothing written yet', false]]);
+  });
+  it('does not read a range of numbers as a dash', () => {
+    const dashes = (x: string) => localChecks(x).find((c) => c.key === 'dashes')?.detail.length;
+    expect(dashes('It was kept at 10–20 °C from 2019–2021 and at 5 – 6 bar.')).toBe(0);
+    expect(dashes('It was kept at 10–20 °C – which is cold.')).toBe(1);
+  });
   it('does not read a list as dashes', () => {
     expect(localChecks('Three steps:\n- first\n- second').find((c) => c.key === 'dashes')?.ok).toBe(true);
     expect(localChecks('One thing - then another.').find((c) => c.key === 'dashes')?.ok).toBe(false);

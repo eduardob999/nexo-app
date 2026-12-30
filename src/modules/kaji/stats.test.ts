@@ -49,6 +49,7 @@ describe('time and tama (nmy6mkh9xief)', () => {
     expect(s.minutesByUid28).toEqual({ a: 20, b: 10 });
     expect(s.tamaByUid28).toEqual({ a: 2, b: 1 });
     expect(weekly(log, members, at + 1000, 1, undefined, work)[0]?.tamaByUid).toEqual({ a: 2, b: 1 });
+    expect(weekly(log, members, at + 1000, 1)[0]?.byUid).toEqual({ a: 1, b: 1 });      // as in the chore's own figures
     expect(choreStats(tasks, log, at + 1000, undefined, work)[0]?.minByUid).toEqual({ a: 20, b: 10 });
   });
 });
