@@ -22,6 +22,8 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-31T00:43', area: 'nexo', title: 'Overdue tasks to tomorrow in one tap', text: 'Tomorrow is on each overdue task, and Move all to tomorrow on the group, with Undo. Trips, classes, meetings and assignments stay.', href: '#/', top: true },
+  { at: '2026-12-31T00:43', area: 'nexo', title: 'Cards open on the latest message', text: 'It is under the title, and older messages of a long card fold. Amounts, codes and phone numbers in it can be copied.' },
   { at: '2026-12-28T23:04', area: 'nexo', title: 'Chat: paste pictures, no cut-off replies', text: 'Paste or drop an image into the chat. The last reply stays fully above the message box.', href: '#/chat' },
   { at: '2026-12-28T21:25', area: 'fude', title: 'Homework checks require the lesson’s grammar', text: 'Sets read from photos now keep each question’s pattern, and a sentence without it is not marked correct.', href: '#/homework' },
   { at: '2026-12-28T21:00', area: 'nexo', title: 'News at the top of Today', text: 'What Nexo did with your requests, and notices, for two days. Press Seen, or open one, and it leaves.', top: true },
