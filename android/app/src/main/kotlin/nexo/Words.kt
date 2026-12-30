@@ -188,3 +188,24 @@ fun Lang.kaji(o: Own, name: String) = when (o) {
 }
 fun Lang.kajiNone(o: Own) = if (o == Own.KAJI_START) t("No chores are planned for the rest of today.", "No quedan tareas planeadas para hoy.", "今日の家事はもうありません。") else t("No chore timer is running.", "No hay ningún temporizador de tareas en marcha.", "家事タイマーは動いていません。")
 fun Lang.kajiOpen() = t("Kaji has to ask you something first.", "Kaji tiene que preguntarte algo primero.", "先にKajiで確認が必要です。")
+
+// ---- the time on trial
+fun Lang.kind(a: Act) = when (a) { is Act.Alarm -> t("Alarm", "Alarma", "アラーム"); is Act.Timer -> t("Timer", "Temporizador", "タイマー") + if (a.label.isEmpty()) "" else ": ${a.label}"; is Act.Remind -> t("Reminder: ${a.text}", "Recordatorio: ${a.text}", "リマインダー：${a.text}"); else -> "" }
+fun big(a: Act): String = when (a) { is Act.Alarm -> clockOf(a.at); is Act.Remind -> clockOf(a.at); is Act.Timer -> clock(a.seconds * 1000); else -> "" }
+fun Lang.under(a: Act, now: LocalDateTime): String {
+    fun day(at: LocalDateTime) = listOf(day(at.toLocalDate(), now).replaceFirstChar(Char::uppercase), left(at, now)).filter { it.isNotEmpty() }.joinToString(", ")
+    return when (a) { is Act.Alarm -> if (a.days.isEmpty()) day(a.at) else days(a.days).replaceFirstChar(Char::uppercase); is Act.Remind -> day(a.at); is Act.Timer -> length(a.seconds); else -> "" }
+}
+fun Lang.trial(a: Act, now: LocalDateTime): String = when (a) {
+    is Act.Alarm -> if (a.days.isEmpty()) t("${clockOf(a.at)}, ${day(a.at.toLocalDate(), now)}?", "¿${clockOf(a.at)}, ${day(a.at.toLocalDate(), now)}?", "${day(a.at.toLocalDate(), now)}の${clockOf(a.at)}ですね？") else t("${clockOf(a.at)}, ${days(a.days)}?", "¿${clockOf(a.at)}, ${days(a.days)}?", "${days(a.days)}の${clockOf(a.at)}ですね？")
+    is Act.Remind -> t("${clockOf(a.at)}, ${day(a.at.toLocalDate(), now)}?", "¿${clockOf(a.at)}, ${day(a.at.toLocalDate(), now)}?", "${day(a.at.toLocalDate(), now)}の${clockOf(a.at)}ですね？")
+    is Act.Timer -> t("${length(a.seconds)}?", "¿${length(a.seconds)}?", "${length(a.seconds)}ですね？"); else -> ""
+}
+fun Lang.setIt(left: Int?) = t("Set it", "Poner", "設定する") + if (left == null) "" else " · $left"
+fun Lang.sayAgain() = t("Say it again", "Decirlo otra vez", "言い直す")
+fun Lang.cancel() = t("Cancel", "Cancelar", "キャンセル")
+fun Lang.set() = t("Set.", "Listo.", "設定しました。")
+fun Lang.notSet() = t("Not set.", "No puse nada.", "設定していません。")
+fun Lang.notSetYet() = t("Not set yet. What time?", "Aún no está puesto. ¿Qué hora?", "まだ設定していません。何時ですか？")
+fun Lang.sayNo() = t("Say another time, or tap", "Di otra hora, o toca", "違う場合は言うかタップ")
+fun Lang.step(minutes: Int): String { val n = kotlin.math.abs(minutes); val u = if (n == 60) t("1 hour", "1 hora", "1時間") else t("$n minutes", "$n minutos", "${n}分"); return if (minutes < 0) t("$u earlier", "$u antes", "${u}早く") else t("$u later", "$u después", "${u}遅く") }

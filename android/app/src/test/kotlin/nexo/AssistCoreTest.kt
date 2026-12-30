@@ -15,7 +15,7 @@ class AssistCoreTest {
     private fun line(o: Out): String = when (o) {
         is Out.Do -> (if (o.fix) "fix " else "") + act(o.act)
         is Out.Ask -> "ask" + if (o.choices.isEmpty()) "" else o.choices.joinToString("/", " ") { act(it.act) }
-        is Out.Tell -> "tell"; is Out.Local -> "own ${o.what}"; is Out.Keep -> "keep ${o.words}"; Out.Stop -> "stop"; Out.Other -> "other"
+        is Out.Tell -> "tell"; is Out.Local -> "own ${o.what}"; is Out.Keep -> "keep ${o.words}"; Out.Yes -> "yes"; Out.No -> "no"; Out.Wrong -> "wrong"; Out.Stop -> "stop"; Out.Other -> "other"
     }
     private fun act(a: Act): String = when (a) {
         is Act.Alarm -> "alarm ${d(a.at)}" + if (a.days.isEmpty()) "" else " ${a.days.joinToString("")}"
@@ -210,6 +210,25 @@ class AssistCoreTest {
         check("fix remind 01-04T10:00 Leave", "no, on Monday", "no, el lunes", c = Ctx(now, last = Act.Remind(LocalDateTime.of(2027, 1, 1, 10, 0), "Leave")))
         check("fix timer 900", "no, 15 minutes", "no, 15 minutos", "いや、15分", c = Ctx(now, last = Act.Timer(3000)))
         check("other", "no, I do not like that", c = a)
+        done()
+    }
+
+    @Test fun correctsTheOneOnScreen() {
+        val a = Pending.Trial(Act.Alarm(LocalDateTime.of(2027, 1, 1, 10, 0))); val c = Ctx(night)
+        check("fix alarm 01-01T09:10", "no, 9:10", "9:10", "nine ten", "no no, nine ten", "a las 9 y 10", "no, a las nueve y diez", "9時10分", "いや、9時10分", "I said 9:10", c = c, pending = a)
+        check("fix alarm 01-01T21:10", "9:10 pm", "no, 9:10 de la noche".replace("9:10", "a las 9:10"), c = c, pending = a)
+        check("fix alarm 01-01T10:05", "5 minutes later", "5 minutos más", "5分遅くして", c = c, pending = a)
+        check("fix alarm 01-02T10:00", "on Saturday", "no, el sábado", c = c, pending = a)
+        check("yes", "yes", "ok", "set it", "sí", "perfecto", "はい", "それでいいです", c = c, pending = a)
+        check("no", "no", "cancel", "never mind", "cancela", "いいえ", "やめて", c = c, pending = a)
+        check("wrong", "no, that is not what I meant at all", c = c, pending = a)
+        check("torch on", "turn on the flashlight", c = c, pending = a)
+        check("fix timer 900", "15 minutes", "no, 15 minutos", "15分", c = c, pending = Pending.Trial(Act.Timer(3000)))
+        check("fix remind 12-31T23:30 Leave", "no, 11:30", "a las 11 y media", c = c, pending = Pending.Trial(Act.Remind(LocalDateTime.of(2026, 12, 31, 22, 40), "Leave")))
+        // The clock goes round, never into the past.
+        assertEquals("alarm 01-01T22:25", act(AssistCore.shift(Act.Alarm(LocalDateTime.of(2026, 12, 31, 22, 35)), -10, night)))
+        assertEquals("alarm 12-31T22:35", act(AssistCore.shift(Act.Alarm(LocalDateTime.of(2026, 12, 31, 22, 40)), -5, night)))
+        assertEquals("timer 60", act(AssistCore.shift(Act.Timer(120), -5, night)))
         done()
     }
 

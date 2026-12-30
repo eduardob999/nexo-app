@@ -38,6 +38,8 @@ sealed interface Pending {
     data class Event(val title: String, val place: String, val found: When.Found) : Pending
     data class Message(val to: String, val via: String?) : Pending
     data class Pick(val of: List<Choice>) : Pending
+    /** On screen and about to be set: he can still say another time, yes or no. */
+    data class Trial(val act: Act) : Pending
     /** The PC did not answer: keep his words as a card? */
     data class Keep(val words: String) : Pending
 }
@@ -50,6 +52,10 @@ sealed interface Out {
     data class Local(val what: Own, val text: String = "") : Out
     data class Keep(val words: String) : Out
     data object Stop : Out
+    /** About the one on screen: set it now, drop it, or it is wrong and the right one was not understood. */
+    data object Yes : Out
+    data object No : Out
+    data object Wrong : Out
     /** For Nexo on the PC. */
     data object Other : Out
 }
@@ -123,12 +129,13 @@ object AssistCore {
         val m = Marked(said); AlarmCore.numbers(m)
         val short = bare(Marked(said).text)
         if (p is Pending.Keep) return if (YES.matches(short) || YES.matches(Marked(said).text)) Out.Keep(p.words) else if (NO.matches(short) || NO.matches(Marked(said).text)) Out.Stop else null
+        if (p is Pending.Trial) return trial(said, short, c, p.act)
         if (STOP.matches(short) || NO.matches(short)) return Out.Stop
         // A whole new order is not an answer.
         val fresh = one(said, c)
         if (p !is Pending.Message && fresh !is Out.Other && !(fresh is Out.Ask && p is Pending.Alarm)) return fresh
         return when (p) {
-            is Pending.Keep -> null
+            is Pending.Keep, is Pending.Trial -> null
             is Pending.Pick -> pick(said, c, p)
             is Pending.Alarm -> when (val h = AlarmCore.hear(said, c.now, p.p, c.lang)) {
                 is AlarmCore.Heard.Ring -> Out.Do(Act.Alarm(h.at))
@@ -187,14 +194,33 @@ object AssistCore {
 
     // ---- "no, 9:10"
     private val WRONG = Regex("^(?:no+|nope|wrong|not that|that's wrong|that is wrong|i said|i meant|make it|change it to|sorry|esta mal|asi no|dije|te dije|quise decir|digo|cambialo a|mejor|いや|いいえ|違う|違います|ちがう|そうじゃなくて|じゃなくて|やっぱり)(?: (?:no|i said|i meant|make it|it's|dije|te dije|quise decir|mejor))*(?:よ|、| |$)+")
-    private fun fix(said: String, c: Ctx): Out? {
+    private val RIGHT = Regex("(?:set it|set|yes set it|correct|that's right|that is right|right|perfect|exactly|good|great|ponla|ponlo|correcto|asi es|exacto|perfecto|esta bien|それで|それでいい(?:です)?|合ってる|セットして|オッケー)")
+    private val SHIFT = Regex("^\\W*(?:(\\d+) (?:minutes?|minutos?) (later|earlier|more|less|mas(?: tarde)?|menos|antes|despues)|(\\d+)分(遅く|早く|後に|前に))\\W*(?:して)?$")
+    private fun trial(said: String, short: String, c: Ctx, a: Act): Out {
+        if (YES.matches(short) || YES.matches(Marked(said).text) || RIGHT.matches(short)) return Out.Yes
+        if (NO.matches(short) && !Regex("no no").matches(short) || STOP.matches(short)) return Out.No
+        val m = Marked(said); AlarmCore.numbers(m)
+        SHIFT.find(m.text)?.let { r ->
+            val g = r.groupValues; val by = (g[1] + g[3]).toLong().coerceAtMost(1440) * if ((g[2] + g[4]) in setOf("earlier", "less", "menos", "antes", "早く", "前に")) -1 else 1
+            return Out.Do(shift(a, by, c.now), fix = true)
+        }
+        fix(said, c.copy(last = a), true)?.let { return it }
+        if (WRONG.containsMatchIn(Marked(said).text)) return Out.Wrong
+        return one(said, c)
+    }
+    /** The same one some minutes earlier or later. It never ends up in the past. */
+    fun shift(a: Act, minutes: Long, now: LocalDateTime): Act {
+        fun ahead(t: LocalDateTime): LocalDateTime { var x = t; while (x <= now) x = x.plusDays(1); while (minutes < 0 && a is Act.Alarm && a.days.isEmpty() && x > a.at.plusHours(12)) x = x.minusDays(1).takeIf { it > now } ?: break; return x }
+        return when (a) { is Act.Alarm -> a.copy(at = ahead(a.at.plusMinutes(minutes))); is Act.Remind -> a.copy(at = ahead(a.at.plusMinutes(minutes))); is Act.Timer -> a.copy(seconds = (a.seconds + minutes * 60).coerceIn(minOf(60, a.seconds), 86_400)); else -> a }
+    }
+    private fun fix(said: String, c: Ctx, sure: Boolean = false): Out? {
         val last = c.last ?: return null
         val m = Marked(said)
-        m.take(WRONG) ?: return null
+        if (m.take(WRONG) == null && !sure) return null
         AlarmCore.numbers(m)
         if (last is Act.Timer) return When.length(m)?.takeIf { it <= 86_400 }?.let { Out.Do(last.copy(seconds = it), fix = true) }
         val f = When.read(m, true)
-        if (f.empty || m.rest().length > 14) return null
+        if (f.empty || f.many || m.rest().length > 14) return null
         val (at, use) = when (last) { is Act.Alarm -> last.at to When.For.ALARM; is Act.Remind -> last.at to When.For.REMIND; is Act.Event -> last.start to When.For.EVENT; else -> return null }
         // What he does not repeat stays: the day, and the half of the day.
         val day = f.day ?: if (f.after == null && at.toLocalDate() != c.now.toLocalDate()) When.On(at.monthValue, at.dayOfMonth) else null

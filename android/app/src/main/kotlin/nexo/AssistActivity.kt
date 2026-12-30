@@ -77,6 +77,14 @@ class AssistActivity : Activity(), Ears.On, Line.On {
     private var turn: Reading? = null
     private var retry: (() -> Unit)? = null
     private val script = ArrayDeque<String>()
+    /** An alarm, timer or reminder about to be set. A set one is awkward to take back, so its time is shown large first. */
+    private class Trial(var act: Act, val lang: Lang, val all: List<String>, val then: (() -> Unit)?) {
+        /** Seconds until it is set by itself. Null while he speaks, or when nothing is set without his tap. */
+        var left: Int? = null
+        /** He said the time is wrong: closing the sheet then sets nothing. */
+        var wrong = false
+    }
+    private var trial: Trial? = null
 
     private class Reading(val words: List<String>, val lang: Lang) { val reader = Turns.Reader(); var row: Talk.Row? = null; var said = false; var acts = emptyList<Act>(); var over = false; var ask = false }
 
@@ -101,8 +109,8 @@ class AssistActivity : Activity(), Ears.On, Line.On {
             val i = w.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
             s.setPadding(px(16) + i.left, px(8), px(16) + i.right, i.bottom); w
         }
-        v<View>(R.id.outside).setOnClickListener { finish() }
-        v<View>(R.id.close).setOnClickListener { finish() }
+        v<View>(R.id.outside).setOnClickListener { leave() }
+        v<View>(R.id.close).setOnClickListener { leave() }
         fun go(id: Int, path: String) = v<View>(id).setOnClickListener { free { startActivity(page(this, path)); finish() } }
         go(R.id.chat, "#/chat"); go(R.id.note, "?add=voice"); go(R.id.card, "?add=1"); go(R.id.today, "")
         v<View>(R.id.language).setOnClickListener { lang = Lang.entries[(lang.ordinal + 1) % 3]; words(); if (!typed) listen() }
@@ -113,6 +121,9 @@ class AssistActivity : Activity(), Ears.On, Line.On {
             words()
         }
         v<View>(R.id.mic).setOnClickListener { press() }
+        v<View>(R.id.set).setOnClickListener { commit() }
+        v<View>(R.id.drop).setOnClickListener { drop() }
+        v<View>(R.id.redo).setOnClickListener { redo() }
         for (id in listOf(R.id.rows, R.id.start)) v<View>(id).setOnClickListener { if (phase == Phase.SPEAKING) press() }
         v<View>(R.id.keys).setOnClickListener { if (typed) { typing(false); listen() } else typing(true) }
         v<EditText>(R.id.type).setOnEditorActionListener { _, a, _ -> if (a == EditorInfo.IME_ACTION_SEND) { send(); true } else false }
@@ -125,7 +136,7 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         script(intent)
     }
     /** A second long press while the sheet is up starts again. */
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); quiet(); pending = null; choices(emptyList()); start = true; script(i) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); leftBehind(); quiet(); pending = null; choices(emptyList()); start = true; script(i) }
     /** Test builds only: the virtual phone cannot hear, so the words come with the intent. '|' parts turns, '~' parts readings of one. */
     private fun script(i: Intent) { script.clear(); if (BuildConfig.EMU) i.getStringExtra("said")?.split('|')?.let { script += it } }
 
@@ -134,10 +145,11 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         away = false
         if (start) { start = false; if (typed) typing(false); listen() }
     }
-    override fun onStop() { super.onStop(); if (!away && !isChangingConfigurations) finish() }
+    override fun onStop() { super.onStop(); if (!away && !isChangingConfigurations) { leftBehind(); finish() } }
     override fun onDestroy() { hand.removeCallbacksAndMessages(null); ears.stop(); mouth.close(); line.stop(); focus.give(); super.onDestroy() }
     override fun onUserInteraction() { hand.removeCallbacks(leave) }
     private val leave = Runnable { finish() }
+    @Deprecated("Deprecated in Java") override fun onBackPressed() = leave()
 
     // ---- what is on screen
     private fun px(d: Int) = (d * resources.displayMetrics.density).toInt()
@@ -189,14 +201,14 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         of.forEachIndexed { i, (text, go) ->
             val t = layoutInflater.inflate(R.layout.choice, box, false) as TextView
             t.text = text; t.setBackgroundResource(if (i == 0 || of.size == 2) R.drawable.pill_main else R.drawable.pill); t.setTextColor(getColor(if (i == 0 || of.size == 2) R.color.on else R.color.ink))
-            t.setOnClickListener { quiet(); choices(emptyList()); go() }
+            t.setOnClickListener { quiet(); choices(emptyList()); direct = true; go(); direct = false }
             box.addView(t)
         }
         if (of.isNotEmpty()) down()
     }
 
     // ---- turns of the conversation
-    private fun quiet() { hand.removeCallbacks(leave); next = null; ears.stop(); mouth.stop(); turn = null; line.stop(); live(null) }
+    private fun quiet() { hand.removeCallbacks(leave); hand.removeCallbacks(tick); next = null; ears.stop(); mouth.stop(); turn = null; line.stop(); live(null) }
     private fun press() {
         when (phase) {
             Phase.LISTENING -> ears.enough()
@@ -238,11 +250,12 @@ class AssistActivity : Activity(), Ears.On, Line.On {
     }
 
     // ---- Ears.On
-    override fun part(text: String) = live(text)
+    override fun part(text: String) { hand.removeCallbacks(tick); live(text) }
     override fun loud(level: Float) { v<View>(R.id.mic).run { val s = 1f + level * .22f; scaleX = s; scaleY = s } }
     override fun heard(all: List<String>, lang: Lang?) { live(null); turn(all, lang) }
     override fun nothing() {
         live(null); focus.give()
+        if (trial != null) { phase(Phase.IDLE, trial!!.lang.sayNo()); count(trial!!.left ?: 3); return }
         val first = Talk.rows.isEmpty()
         phase(Phase.IDLE, if (first) lang.heardNothing() else lang.tapToSpeak())
         // After a finished order and a silence it goes away by itself. An answer he may still be reading stays.
@@ -250,6 +263,7 @@ class AssistActivity : Activity(), Ears.On, Line.On {
     }
     override fun failed(why: Ears.Why) {
         live(null); focus.give()
+        if (trial != null) { nothing(); return }
         phase(Phase.IDLE, when (why) { Ears.Why.NO_SERVICE -> lang.noSpeech(); Ears.Why.NO_MIC -> lang.needMic(); Ears.Why.LANGUAGE -> lang.noLanguage(); Ears.Why.NETWORK -> lang.noNet(); Ears.Why.OTHER -> lang.noHearing() })
     }
 
@@ -257,9 +271,100 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         hand.removeCallbacks(leave); choices(emptyList()); Talk.at = System.currentTimeMillis()
         val l = tongue(all.first(), detected ?: lang)
         row(true, all.first())
-        val p = pending; pending = null
+        val t = trial
+        val p = pending ?: t?.let { Pending.Trial(it.act) }; pending = null
         val out = AssistCore.hear(all, Ctx(LocalDateTime.now(), l, chores, focus.music, Talk.last), p)
+        if (t != null) when (out) {
+            Out.Yes -> { commit(); return }
+            Out.No, Out.Stop -> { drop(); return }
+            Out.Wrong -> { redo(); return }
+            // Nothing he could mean by it: the time stands, and the count goes on.
+            Out.Other -> { nothing(); return }
+            is Out.Do -> if (out.fix) { hide(); trial(out.act, t.lang, t.all, t.then); return } else set(t)
+            else -> if (out is Out.Ask && out.pending is Pending.Pick && out.choices.all { it.act::class == t.act::class }) hide() else set(t)
+        }
         done(all, l, out)
+    }
+
+    // ---- the time on trial
+    private fun trial(x: Act, l: Lang, all: List<String>, then: (() -> Unit)? = null) {
+        quiet(); choices(emptyList()); begun()
+        val t = Trial(x, l, all, then); trial = t
+        v<TextView>(R.id.redo).text = l.sayAgain(); v<TextView>(R.id.drop).text = l.cancel()
+        val steps = if (x is Act.Timer) listOf(-5, -1, 1, 5) else listOf(-60, -5, 5, 60)
+        listOf(R.id.step1, R.id.step2, R.id.step3, R.id.step4).zip(steps).forEach { (id, m) ->
+            v<TextView>(id).run {
+                text = (if (m < 0) "\u2212" else "+") + if (kotlin.math.abs(m) == 60) "1 h" else "${kotlin.math.abs(m)}"
+                contentDescription = l.step(m)
+                // Long enough to press again: the count starts over with every tap.
+                setOnClickListener { quiet(); t.act = AssistCore.shift(t.act, m.toLong(), LocalDateTime.now()); t.wrong = false; paint(); phase(Phase.IDLE, l.sayNo()); count(8) }
+            }
+        }
+        v<View>(R.id.trial).visibility = View.VISIBLE
+        t.left = 3
+        paint(); down()
+        phase(Phase.SPEAKING, l.sayNo())
+        val go: () -> Unit = { if (trial === t) hear(t) }
+        next = go
+        if (aloud && !typed) { focus.take(); mouth.say(l.spoken(l.trial(x, LocalDateTime.now())), l) } else hand.postDelayed({ if (next === go) spoken() }, 200)
+    }
+    /** He can say "no, 9:10" while it counts down. The count stops as soon as he speaks. */
+    private fun hear(t: Trial) {
+        if (typed || talkBack) { phase(Phase.IDLE, t.lang.sayNo()); count(3); return }
+        if (script.isNotEmpty()) { listen(); return }
+        if (!(BuildConfig.EMU && intent.hasExtra("said")) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { listen(); status(t.lang.sayNo()) } else phase(Phase.IDLE, t.lang.sayNo())
+        count(3)
+    }
+    private fun paint() {
+        val t = trial ?: return
+        v<TextView>(R.id.kind).text = t.lang.kind(t.act); v<TextView>(R.id.big).text = big(t.act); v<TextView>(R.id.under).text = t.lang.under(t.act, LocalDateTime.now())
+        v<TextView>(R.id.set).run { text = t.lang.setIt(t.left); contentDescription = t.lang.setIt(null) }
+    }
+    /** With TalkBack nothing is set by itself: hearing the screen read takes longer than any count. */
+    private fun count(from: Int) {
+        val t = trial ?: return
+        hand.removeCallbacks(tick)
+        t.left = if (talkBack || t.wrong) null else from
+        paint()
+        if (t.left != null) hand.postDelayed(tick, 1000)
+    }
+    private val tick: Runnable = object : Runnable {
+        override fun run() {
+            val t = trial ?: return
+            val n = (t.left ?: return) - 1
+            if (n <= 0) { commit(); return }
+            t.left = n; paint(); hand.postDelayed(this, 1000)
+        }
+    }
+    private fun hide() { hand.removeCallbacks(tick); trial = null; v<View>(R.id.trial).visibility = View.GONE }
+    private fun commit() { val t = trial ?: return; quiet(); hide(); act(t.act, t.lang, t.all, sure = true, then = t.then) }
+    private fun drop() { val t = trial ?: return; quiet(); hide(); say(t.lang.notSet(), t.lang, t.all.first(), then = t.then) }
+    private fun redo() {
+        val t = trial ?: return
+        quiet(); t.wrong = true; t.left = null; paint()
+        phase(Phase.SPEAKING, t.lang.notSetYet())
+        val go: () -> Unit = { if (typed) phase(Phase.IDLE, t.lang.notSetYet()) else { listen(); if (phase == Phase.LISTENING) status(t.lang.notSetYet()) } }
+        next = go
+        if (aloud && !typed) { focus.take(); mouth.say(t.lang.whatTime(), t.lang) } else hand.postDelayed({ if (next === go) spoken() }, 200)
+    }
+    /** Another order while one is on trial: this one is as good as confirmed. */
+    private fun set(t: Trial) { hide(); val d = hands.run(t.act, t.lang); if (d is Hands.Done.Said) { row(false, d.text); Talk.local += t.all.first() to d.text; if (d.ok) Talk.last = t.act } }
+    /** Closed by hand while it counts: closing is not Cancel, and an alarm he asked for must not be lost. */
+    private fun leave() {
+        trial?.takeIf { !it.wrong }?.let { t -> set(t); android.widget.Toast.makeText(applicationContext, Talk.rows.lastOrNull()?.text ?: return@let, android.widget.Toast.LENGTH_LONG).show() }
+        finish()
+    }
+    /** The screen went off or another app came up while it counted. The clock app cannot be opened from behind, so Nexo rings by itself. */
+    private fun leftBehind() {
+        val t = trial ?: return; hide()
+        if (t.wrong) return
+        val now = LocalDateTime.now()
+        when (val x = t.act) {
+            is Act.Alarm -> if (Alarm.allowed(this) && x.days.isEmpty()) Remind.add(this, x.at, "", true, t.lang) else hands.run(x, t.lang)
+            is Act.Timer -> if (Alarm.allowed(this)) Remind.add(this, now.plusSeconds(x.seconds), x.label.ifEmpty { t.lang.kind(x) }, true, t.lang) else hands.run(x, t.lang)
+            else -> hands.run(x, t.lang)
+        }
+        Talk.last = t.act
     }
     private fun done(all: List<String>, l: Lang, out: Out) {
         when (out) {
@@ -268,6 +373,7 @@ class AssistActivity : Activity(), Ears.On, Line.On {
             is Out.Tell -> say(out.say, l, all.first())
             is Out.Local -> own(out.what, l, all)
             is Out.Keep -> free { card(out.words) }
+            Out.Yes, Out.No, Out.Wrong -> listen()
             Out.Stop -> { Talk.rows.removeLastOrNull(); finish() }
             Out.Other -> if (locked) unlock(l) { ask(all, l) } else ask(all, l)
         }
@@ -276,12 +382,12 @@ class AssistActivity : Activity(), Ears.On, Line.On {
     private fun card(words: String) { startActivity(page(this, "?add=1#say=" + Uri.encode(words))); finish() }
 
     /** Says and shows a short line, then listens again. */
-    private fun say(text: String, l: Lang, asked: String? = null, options: List<Pair<String, () -> Unit>> = emptyList(), then: (() -> Unit)? = null) {
+    private fun say(text: String, l: Lang, asked: String? = null, options: List<Pair<String, () -> Unit>> = emptyList(), voice: String? = null, then: (() -> Unit)? = null) {
         row(false, text)
         if (asked != null) Talk.local += asked to text
         choices(options)
         brief = options.isEmpty()
-        speak(text, l, then ?: { listen() })
+        speak(voice ?: text, l, then ?: { listen() })
     }
     private fun speak(text: String, l: Lang, then: () -> Unit) {
         next = then
@@ -301,19 +407,20 @@ class AssistActivity : Activity(), Ears.On, Line.On {
     private val again: () -> Unit = { listen() }
 
     // ---- doing
-    private fun act(x: Act, l: Lang, all: List<String>, fix: Boolean = false, last: Boolean = true) {
+    /** A time he has just picked by hand needs no second look. */
+    private var direct = false
+    private fun act(x: Act, l: Lang, all: List<String>, fix: Boolean = false, sure: Boolean = false, then: (() -> Unit)? = null) {
         if (locked && !Turns.lockSafe(x)) { unlock(l) { act(x, l, all, fix) }; return }
         // Music that was lowered for us would take the order late, or not at all.
         if (x is Act.Media) focus.give()
-        val old = Talk.last
-        if (fix && old is Act.Remind) Remind.rows(this).lastOrNull { it.at == old.at && it.text == old.text }?.let { Remind.remove(this, it.id) }
-        if (fix && old is Act.Alarm) Remind.rows(this).lastOrNull { it.at == old.at && it.alarm }?.let { Remind.remove(this, it.id) }
+        if (!sure && !direct && (x is Act.Alarm || x is Act.Timer || x is Act.Remind)) { undoFixed(x, fix); trial(x, l, all, then); return }
         when (val d = hands.run(x, l)) {
             is Hands.Done.Said -> {
                 if (d.ok) Talk.last = x
-                val left = if (fix && old is Act.Alarm && old.at < LocalDateTime.now().plusHours(24)) " " + l.oldOne(clockOf(old.at)) else ""
+                val left = if (stale != null && x is Act.Alarm) " " + l.oldOne(stale!!) else ""
+                stale = null
                 val see = listOf(l.alarms() to { free { runCatching { startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }; finish() } })
-                say(d.text + left, l, all.first(), if (left.isNotEmpty() || x is Act.Alarm && !d.ok) see else emptyList())
+                say(d.text + left, l, all.first(), voice = if (sure && d.ok && left.isEmpty() && d.text.length < 160) l.set() else null, then = then, options = if (left.isNotEmpty() || x is Act.Alarm && !d.ok) see else emptyList())
                 brief = d.ok && left.isEmpty()
                 if (d.clock && x is Act.Alarm && x.days.isEmpty()) hand.postDelayed({
                     val n = hands.nextAlarm()
@@ -328,12 +435,21 @@ class AssistActivity : Activity(), Ears.On, Line.On {
             }
             is Hands.Done.Which -> { pending = Pending.Pick(d.of); say(d.say, l, all.first(), options(d.of, l, all)) }
             is Hands.Done.Allow -> {
-                away = true; retry = { act(x, l, all, fix) }
+                away = true; retry = { act(x, l, all, fix, sure || direct, then) }
                 if (d.permission == Manifest.permission.READ_CONTACTS) hands.askedPeople = true
                 requestPermissions(arrayOf(d.permission), if (d.permission == Manifest.permission.READ_CONTACTS) PEOPLE else NOTIFY)
             }
             is Hands.Done.Pick -> say(l.pickWho(d.name), l, null, listOf(l.t("Pick from contacts", "Elegir en contactos", "連絡先から選ぶ") to { pick(d, l, all) }))
         }
+    }
+    /** The one he is correcting. What Nexo keeps goes at once; what the clock app has, only he can remove there. */
+    private var stale: String? = null
+    private fun undoFixed(x: Act, fix: Boolean) {
+        val old = Talk.last
+        stale = null
+        if (!fix) return
+        if (old is Act.Remind) Remind.rows(this).lastOrNull { it.at == old.at && it.text == old.text }?.let { Remind.remove(this, it.id) }
+        if (old is Act.Alarm && x is Act.Alarm) Remind.rows(this).lastOrNull { it.at == old.at && it.alarm }.let { if (it != null) Remind.remove(this, it.id) else stale = clockOf(old.at) }
     }
     private var who: ((String) -> Unit)? = null
     private fun pick(d: Hands.Done.Pick, l: Lang, all: List<String>) {
@@ -447,13 +563,12 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         if (!t.said || !mouth.busy) { next = then; phase(Phase.SPEAKING); hand.postDelayed({ if (next === then) spoken() }, if (t.said) 0 else 600) } else next = then
         if (typed) { next = null; phase(Phase.IDLE); if (acts.isNotEmpty() && leaving.size < 2) then() }
     }
-    /** Alarms and the like the PC understood. Each is said as the phone did it, since the phone is the one that knows. */
+    /** Alarms and the like the PC understood: those with a time are shown one after another, the others are done at once. */
     private fun several(of: List<Act>, l: Lang, asked: String, after: Act?) {
-        val said = of.map { a -> hands.run(a, l) to a }
-        said.lastOrNull { (it.first as? Hands.Done.Said)?.ok == true }?.let { Talk.last = it.second }
-        said.firstOrNull { it.first is Hands.Done.Allow }?.let { act(it.second, l, listOf(asked)); return }
-        val text = said.mapNotNull { (it.first as? Hands.Done.Said)?.text }.joinToString(if (l == Lang.JA) "" else " ")
-        say(text, l, asked, then = after?.let { a -> { act(a, l, listOf(asked)) } })
+        val (timed, now) = of.partition { it is Act.Alarm || it is Act.Timer || it is Act.Remind }
+        val text = now.mapNotNull { (hands.run(it, l) as? Hands.Done.Said)?.text }.joinToString(if (l == Lang.JA) "" else " ")
+        fun step(i: Int) { if (i < timed.size) act(timed[i], l, listOf(asked)) { step(i + 1) } else if (after != null) act(after, l, listOf(asked)) else listen() }
+        if (text.isEmpty()) step(0) else say(text, l, asked) { step(0) }
     }
     private fun plain(md: String) = md.trim().replace(Regex("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)"), "$1 $2").replace(Regex("(?m)^#{1,6} +"), "").replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1").replace(Regex("(?m)^[*-] +"), "• ").replace("`", "")
 

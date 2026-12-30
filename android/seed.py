@@ -1,4 +1,4 @@
-"""Invented data for the local test database (never his): python3 seed.py seed | dump"""
+"""Invented data for the local test database (never his): python3 seed.py seed | dump. fakepc.py uses it too."""
 import json, sys, time, urllib.request
 FS = 'http://127.0.0.1:8080/v1/projects/ghapp-a530d/databases/(default)/documents'
 AU = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:'
@@ -33,7 +33,7 @@ if sys.argv[1] == 'seed':
                                                    {'id': 'p2', 'taskId': 'floor', 'uid': uid, 'start': now + 40 * m, 'end': now + 65 * m}], 'at': now, 'by': 'x', 'v': 1})
     put(f'users/{uid}/meta/phone', {'rows': [{'id': 'c1', 'time': '18:15', 'title': 'Language class', 'sub': 'Zoom', 'until': now + 100 * m}, {'id': 'c2', 'time': '19:00', 'title': 'Dentist, a longer title that has to be cut', 'sub': '2 Example Street', 'until': now + 200 * m}, {'id': 'c3', 'time': '09:30', 'title': 'Group meeting', 'sub': 'Tomorrow. Room 301', 'until': now + 900 * m}], 'at': now})
     print('seeded')
-else:
+elif sys.argv[1] == 'dump':
     for p in (f'households/casa/settings', 'households/casa/log', f'users/{uid}/devices'):
         for d in call('GET', f'{FS}/{p}').get('documents', []):
             x = {k: dec(v) for k, v in d['fields'].items()}; x.pop('token', None)

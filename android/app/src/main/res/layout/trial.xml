@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/trial" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical" android:padding="14dp" android:background="@drawable/panel" android:visibility="gone">
+    <TextView android:id="@+id/kind" style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:maxLines="2" android:ellipsize="end"/>
+    <TextView android:id="@+id/big" android:layout_width="match_parent" android:layout_height="84dp" android:gravity="center" android:textColor="@color/ink" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="36sp" android:autoSizeMaxTextSize="76sp" android:accessibilityLiveRegion="polite"/>
+    <TextView android:id="@+id/under" style="@style/Line" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="17sp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp">
+        <TextView android:id="@+id/step1" style="@style/Step" android:layout_marginEnd="6dp"/><TextView android:id="@+id/step2" style="@style/Step" android:layout_marginEnd="6dp"/><TextView android:id="@+id/step3" style="@style/Step" android:layout_marginEnd="6dp"/><TextView android:id="@+id/step4" style="@style/Step"/>
+    </LinearLayout>
+    <TextView android:id="@+id/set" style="@style/Pill.Main" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="10dp" android:textSize="18sp" android:fontFeatureSettings="tnum"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/redo" style="@style/Pill" android:layout_width="0dp" android:layout_weight="1.4" android:layout_marginEnd="8dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="16sp" android:paddingHorizontal="8dp"/><TextView android:id="@+id/drop" style="@style/Pill" android:layout_width="0dp" android:layout_weight="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="16sp" android:paddingHorizontal="8dp"/>
+    </LinearLayout>
+</LinearLayout>
