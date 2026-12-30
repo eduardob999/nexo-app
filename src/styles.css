@@ -648,7 +648,10 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .top-wrap .call-split .call { flex: 1 1 auto; height: 100%; padding: 0 8px 0 16px; gap: 9px; background: transparent; color: inherit; border: 0; border-radius: 0; font-weight: 600; font-size: 15px; }
 .call-split .call:active { background: color-mix(in srgb, var(--bg) 14%, transparent); }
 .reactor { flex: none; opacity: .92; }
-.reactor-ring { transform-origin: 12px 12px; animation: spin 18s linear infinite; }
+/* Turns while Nexo works, and once round after a press. Turning for ever kept the whole screen drawing 60 times a second. */
+.reactor-ring { transform-origin: 12px 12px; }
+.reactor-ring.turning { animation: spin 18s linear infinite; }
+.reactor-ring.once { animation: spin 18s linear 1; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .mail-seg { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 52px; border: 0; border-left: 1px solid color-mix(in srgb, var(--bg) 28%, transparent);
   background: transparent; color: color-mix(in srgb, var(--bg) 72%, transparent); transition: background .15s, color .15s; }

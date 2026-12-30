@@ -17,9 +17,13 @@ export function isWebLink(target: string): boolean {
   return /^https?:\/\/[^\s"'<>]+$/i.test(target.trim());
 }
 
-/** The moment `days` days before `now`, as the ISO text `doneAt` is stored in. The Shelf asks Firestore only for cards finished after it. */
+/**
+ * The start of the day `days` days before `now`, as ISO text: where a query over the last days begins. To the day and not
+ * the millisecond, because Firestore charges only for changes when the same question is asked again within half an hour,
+ * and a new number makes it a new question that is read in full.
+ */
 export function doneCutoff(now: Date, days = 30): string {
-  return new Date(now.getTime() - days * 86_400_000).toISOString();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).toISOString();
 }
 
 /**

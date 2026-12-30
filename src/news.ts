@@ -6,7 +6,8 @@ import { bandOf, isQA, todayYmd } from './urgency';
  * done, because an answered request is closed and a closed card is on no list. So news stays at the top while it is fresh.
  * A pure reading of the cards: nothing is written, and leaving News changes nothing on the card.
  */
-export const NEWS_MS = 48 * 3_600_000;
+export const NEWS_DAYS = 2;
+export const NEWS_MS = NEWS_DAYS * 24 * 3_600_000;
 
 /** A card he wrote on, with the time of his newest message. */
 export type Asked = Card & { askedAt: string };

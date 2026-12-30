@@ -8,7 +8,7 @@ import type { LedgerEntry } from './ledger';
 import type { Interval, LogEvent, Member, PlannedItem, Settings, SwapRecord, TaskType } from './model';
 import { DEFAULT_SETTINGS } from './model';
 import { PLAN_VERSION } from './planner';
-import { DAY } from './time';
+import { DAY, dayStart } from './time';
 
 /** Everything Kaji keeps lives in `households/{hid}`, a space the people who live together share. Rules: members only. */
 const house = (hid: string) => doc(db, 'households', hid);
@@ -130,8 +130,9 @@ export const watchBusy = (hid: string, on: (b: BusyDoc | null) => void) => watch
 export function watchTasks(hid: string, on: (t: TaskType[]) => void): () => void {
   return onSnapshot(sub(hid, 'tasks'), (s) => on(s.docs.map((d) => d.data() as TaskType)), () => on([]));
 }
+/** From the start of a day, not from this very moment: the same question asked again within half an hour is charged for changes only. */
 export function watchLog(hid: string, on: (l: LogEvent[]) => void, days = 120): () => void {
-  const q = query(sub(hid, 'log'), where('at', '>=', Date.now() - days * DAY), orderBy('at'));
+  const q = query(sub(hid, 'log'), where('at', '>=', dayStart(Date.now() - days * DAY)), orderBy('at'));
   return onSnapshot(q, (s) => on(s.docs.map((d) => d.data() as LogEvent)), () => on([]));
 }
 export function watchSurvey(hid: string, on: (s: Record<string, Record<string, number>>) => void): () => void {

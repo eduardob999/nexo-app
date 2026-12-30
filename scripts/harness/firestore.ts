@@ -32,7 +32,7 @@ export function onSnapshot(q:any,...a:any[]){const o=typeof a[0]==='function'?{}
  wire().then(()=>{if(!live.has(l))return; if(l.meta)cb(snap(q,true)); l.sig=JSON.stringify(run(q)); setTimeout(()=>{if(live.has(l))cb(snap(q))},l.meta?3:0)});
  return()=>{live.delete(l)}}
 const getq=async(q:any)=>{log.push({op:'get',path:q.path,k:key(q),n:rd(q),again:false,at:performance.now()});await wire();return snap(q)};
-export const getDoc=getq,getDocs=getq,getDocFromServer=getq; export const getDocsFromCache=async(q:any)=>snap(q,true); export const getDocFromCache=async(q:any)=>{if(!store.has(q.path))throw new Error('no');return snap(q,true)};
+export const getDoc=getq,getDocs=getq,getDocFromServer=getq,getDocsFromServer=getq; export const getDocsFromCache=async(q:any)=>snap(q,true); export const getDocFromCache=async(q:any)=>{if(!store.has(q.path))throw new Error('no');return snap(q,true)};
 function notify(){for(const l of [...live]){const s=JSON.stringify(run(l.q));if(s!==l.sig){log.push({op:'change',path:l.q.path,n:1});l.sig=s;l.cb(snap(l.q))}}}
 W.__touch=(p:string,d:any)=>{store.set(p,{...store.get(p),...d});notify()};
 function put(base:any,f:string[],v:any){let o=base;for(const k of f.slice(0,-1))o=o[k]={...(o[k]??{})};const k=f[f.length-1]!;if(v===DEL)delete o[k];else if(v?.__inc!==undefined)o[k]=(o[k]??0)+v.__inc;else if(v?.__au)o[k]=[...(o[k]??[]),...v.__au];else o[k]=v}

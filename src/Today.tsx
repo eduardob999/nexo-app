@@ -435,7 +435,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
             <button className="call" onClick={press}
               aria-label={waiting > 0 ? `Call Nexo, ${waiting} ${waiting === 1 ? 'card' : 'cards'} to revise` : 'Call Nexo'}>
               <svg className="reactor" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" strokeDasharray="3 2.4" className="reactor-ring" /><circle cx="12" cy="12" r="6.2" /><circle cx="12" cy="12" r="2.4" fill="currentColor" />
+                <circle cx="12" cy="12" r="10" strokeDasharray="3 2.4" className={`reactor-ring${nexo?.phase === 'working' || nexo?.phase === 'queued' ? ' turning' : calledAt ? ' once' : ''}`} key={calledAt} /><circle cx="12" cy="12" r="6.2" /><circle cx="12" cy="12" r="2.4" fill="currentColor" />
               </svg>
               <span className="call-label">Call Nexo</span>
               {waiting > 0 ? <span className="call-count" aria-hidden="true">{waiting}</span> : null}

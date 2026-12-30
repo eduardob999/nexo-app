@@ -51,6 +51,7 @@ function serviceWorkerManifest(): Plugin {
       bundledAssets = Object.keys(bundle).filter((file) => /\.(js|css|woff2)$/.test(file));
     },
     closeBundle() {
+      if (!bundledAssets.length) return;   // the build failed before this, and says why itself
       const swPath = resolve(outDir, 'service-worker.js');
       if (!existsSync(swPath)) {
         this.warn('service-worker.js not found in the build output; precaching is disabled.');

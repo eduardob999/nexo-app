@@ -31,9 +31,11 @@ describe('recentDone', () => {
 });
 
 describe('the Shelf asks for a window, not everything', () => {
-  it('doneCutoff is exactly N days before now, as ISO text', () => {
-    expect(doneCutoff(new Date('2026-11-06T12:00:00.000Z'), 30)).toBe('2026-10-07T12:00:00.000Z');
-    expect(doneCutoff(new Date('2026-11-06T12:00:00.000Z'))).toBe('2026-10-07T12:00:00.000Z');
+  it('doneCutoff is the start of the day N days before, so the same question is asked all day', () => {
+    const at = (h: number, m: number) => new Date(2026, 10, 6, h, m, 7, 123);
+    expect(doneCutoff(at(12, 0), 30)).toBe(new Date(2026, 9, 7).toISOString());
+    expect(doneCutoff(at(0, 0))).toBe(doneCutoff(at(23, 59)));
+    expect(doneCutoff(at(12, 0), 2) <= new Date(at(12, 0).getTime() - 48 * 3_600_000).toISOString()).toBe(true);
   });
 
   it('onlyDone drops a card that was reopened after the window query matched it', () => {

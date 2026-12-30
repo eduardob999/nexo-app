@@ -8,8 +8,8 @@ import type { Ask, AskMode } from './asklogic';
 import type { DraftAttachment, Alloc, Market, Receipt, Card, CardCall, CardFile, Draft, Entry, NexoStatus, Memo, Relay, Resource, TodayInfo } from './types';
 import { withLate, type DepartDoc, type LateRoute } from './departure';
 import { todayYmd } from './urgency';
-import { onlyDone } from './shelf';
-import { NEWS_MS, reportable, type Asked } from './news';
+import { doneCutoff, onlyDone } from './shelf';
+import { NEWS_DAYS, reportable, type Asked } from './news';
 import type { RestRec } from './restmodel';
 import type { EditRequest } from './modules/fude/edits';
 import { bringList } from './trips';
@@ -510,7 +510,7 @@ const askedAt = new Map<string, string>();
  * a card Nexo closes does not carry. The list knows only a card's last message, so whether he ever wrote is asked per card.
  */
 export function watchAnswered(uid: string, onCards: (c: Asked[]) => void, onError: (e: Error) => void): () => void {
-  const q = query(collection(db, ...root(uid), 'cards'), where('last.ts', '>=', new Date(Date.now() - NEWS_MS).toISOString()));
+  const q = query(collection(db, ...root(uid), 'cards'), where('last.ts', '>=', doneCutoff(new Date(), NEWS_DAYS)));   // reportable() keeps the exact two days
   let turn = 0;
   const stop = onSnapshot(q, (snap) => {
     const mine = ++turn;
