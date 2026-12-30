@@ -1,6 +1,6 @@
-import { arrayUnion, collection, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { arrayUnion, collection, deleteField, doc, getDocsFromServer, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { fromShare, seedLines } from './money';
+import { fromShare, needsSeed, seedLines } from './money';
 import type { Alloc, CardFile, Market, Receipt } from './types';
 
 const allocRef = (uid: string, id: string) => doc(db, 'users', uid, 'allocations', id);
@@ -45,12 +45,21 @@ export const guestMoney = {
     return updateDoc(allocRef(uid, a.id), { dismissed: scope, ...(scope === 'forever' ? { recurring: false } : {}), ...(repeat ? { dismissedRepeat: true } : {}) });
   },
   restore: (uid: string, a: Alloc) => updateDoc(allocRef(uid, a.id), { dismissed: deleteField(), dismissedRepeat: deleteField(), ...(a.dismissedRepeat ? { recurring: true } : {}) }),
-  seed: async (uid: string, all: Alloc[], month: string) => {
+  /**
+   * The ids are the same on every device, so a device that last saw December must not write over January lines already ticked or
+   * edited on another. The list is read again from the server (her whole list once, only on a device that has no line for the
+   * month) and a line is created only where none exists. Without signal it fails and the next opening tries again.
+   */
+  seed: async (uid: string, month: string) => {
+    const fresh = await getDocsFromServer(collection(db, 'users', uid, 'allocations'));
+    const all = fresh.docs.map((d) => ({ ...(d.data() as Omit<Alloc, 'id'>), id: d.id }));
+    if (!needsSeed(all, month)) return;
     const lines = seedLines(all, month, new Date().toISOString());
     if (!lines.length) return;
-    const batch = writeBatch(db);
-    for (const l of lines) batch.set(allocRef(uid, l.id), l);
-    await batch.commit();
+    await runTransaction(db, async (t) => {
+      const there = await Promise.all(lines.map((l) => t.get(allocRef(uid, l.id))));
+      lines.forEach((l, i) => { if (!there[i]?.exists()) t.set(allocRef(uid, l.id), l); });
+    });
   },
 };
 

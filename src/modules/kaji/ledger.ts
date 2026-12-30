@@ -57,8 +57,5 @@ export function monthTotals(entries: LedgerEntry[], month: string, tz = 540): { 
 
 export const yen = (n: number): string => '¥' + Math.round(n).toLocaleString('en-US');
 
-/** "1,200", "¥1200", "1200円" and "1 200" all mean 1200. Returns 0 when it is not a positive whole amount. */
-export function parseYen(raw: string): number {
-  const digits = raw.replace(/[,，\s¥￥円]/g, '').replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 0xff10));
-  return /^\d{1,9}$/.test(digits) ? Number(digits) : 0;
-}
+// One reading of a yen amount for his Money, hers and the shared one.
+export { parseYen } from '../../money';

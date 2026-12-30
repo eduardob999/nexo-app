@@ -30,7 +30,7 @@ export function GuestMoney({ uid, ownerName = 'Eduardo', embedded }: { uid: stri
   useEffect(() => (hid ? watchShare(hid, setShare) : undefined), [hid]);
   const allocs = useMemo(() => allocsRead ?? [], [allocsRead]);
   const receipts = receiptsRead ?? [];
-  const onSeed = useCallback((m: string) => { void guestMoney.seed(uid, allocs, m); }, [uid, allocs]);
+  const onSeed = useCallback((m: string) => guestMoney.seed(uid, m), [uid]);
   // No document yet means an empty list of her own, not a missing section.
   const mine: Market = { items: market?.items ?? [], log: market?.log ?? [] };
   return (

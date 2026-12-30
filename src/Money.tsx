@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { allTimeTotals, earlierMonths, marketCounts, moneyItems, needsSeed, qtyText, receiptMonths, receiptTotals, setAsideMonth, summarise, topBars, yen, parseYen } from './money';
+import { allTimeTotals, earlierMonths, marketCounts, moneyItems, needsSeed, newestLog, qtyText, receiptMonths, receiptTotals, setAsideMonth, summarise, topBars, yen, parseYen } from './money';
 import { MoneyOverview } from './MoneyOverview';
 import type { Have } from './moneyview';
 import { ConfirmButton } from './ConfirmButton';
@@ -12,7 +12,8 @@ interface Props {
   onToggle: (a: Alloc) => void;
   onEdit: (a: Alloc, change: { label?: string; amount?: number; tag?: string }) => void;
   onRepeat: (a: Alloc) => void;
-  onSeed: (month: string) => void;
+  /** May fail without signal; it is tried again when the connection is back. */
+  onSeed: (month: string) => void | Promise<void>;
   market?: Market | null | undefined;
   receipts?: Receipt[];
   onLog?: ((item: { id: string; name: string }) => void) | undefined;
@@ -81,9 +82,16 @@ function Line({ a, onToggle, onEdit, onRepeat, onDismiss }: { a: Alloc } & Pick<
 /** The month's set-aside checklist. A new month seeds itself from the last one's repeating lines. */
 export function Money({ allocations, onAdd, onToggle, onEdit, onRepeat, onSeed, market, receipts = [], onLog, onAddItem, onReceipt, onUndo, onDeleteReceipt, onAttachReceipt, watchPhotos, onDismiss, onRestore, shared, embedded, paydays, ready = true, failed, uid = 'preview', previewHave }: Props) {
   const month = setAsideMonth(new Date(), paydays);
-  const seeded = useRef(false);
+  const seeded = useRef('');
   useEffect(() => {
-    if (!seeded.current && needsSeed(allocations, month)) { seeded.current = true; onSeed(month); }
+    const go = () => {
+      if (seeded.current === month || !needsSeed(allocations, month)) return;
+      seeded.current = month;
+      Promise.resolve(onSeed(month)).catch(() => { seeded.current = ''; });
+    };
+    go();
+    window.addEventListener('online', go);
+    return () => window.removeEventListener('online', go);
   }, [allocations, month, onSeed]);
   const s = summarise(allocations, month);
   const [label, setLabel] = useState('');
@@ -175,7 +183,7 @@ function MarketBlock({ market, onLog, onAddItem, onUndo }: Pick<Props, 'market' 
         </form>
       ) : null}
       <details className="shelf-sub"><summary>Recent log</summary>
-        <ul className="res-list">{market.log.slice(0, 20).map((l) => <li key={l.id} className="res done">{l.name} <span className="mut">{new Date(l.ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{l.price ? ` · ${yen(l.price)}` : ''}</span>{onUndo ? <ConfirmButton label="Undo" ariaLabel={`Undo ${l.name}`} onConfirm={() => onUndo(l.id)} /> : null}</li>)}</ul>
+        <ul className="res-list">{newestLog(market.log).map((l) => <li key={l.id} className="res done">{l.name} <span className="mut">{new Date(l.ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{l.price ? ` · ${yen(l.price)}` : ''}</span>{onUndo ? <ConfirmButton label="Undo" ariaLabel={`Undo ${l.name}`} onConfirm={() => onUndo(l.id)} /> : null}</li>)}</ul>
       </details>
     </details>
   );

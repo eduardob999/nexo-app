@@ -76,6 +76,11 @@ export const yen = (n: number) => `¥${n.toLocaleString('en-US')}`;
 
 const AGO = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
 
+/** The 20 newest lines. A new one is added at the end of her list and at the start of his, so the order is by time. */
+export function newestLog<T extends { ts: string }>(log: T[]): T[] {
+  return [...log].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, 20);
+}
+
 /** How many times each market item was logged, and when last. */
 export function marketCounts(log: { itemId?: string | null; name: string; ts: string }[], now: number): Map<string, { n: number; last: string }> {
   const out = new Map<string, { n: number; last: number }>();
