@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldAt, draftDiff, groupDrafts, lastChange, quickAsks, rememberAsk, sendKey, USUAL_ASKS } from './draftview';
+import { foldAt, draftDiff, groupDrafts, lastChange, quickAsks, rememberAsk, sendBy, sendKey, USUAL_ASKS } from './draftview';
 import type { Draft } from './types';
 
 const NOW = Date.parse('2026-12-24T09:00:00Z');
@@ -20,6 +20,33 @@ describe('groupDrafts', () => {
   it('lists the last one sent first', () => {
     expect(groupDrafts([d('a', { status: 'sent', sentAt: '2026-12-01' }), d('b', { status: 'sent', sentAt: '2026-12-02' })], NOW).sent.map((x) => x.id)).toEqual(['b', 'a']);
   });
+});
+
+describe('order by time', () => {
+  it('reads Z and offset stamps as moments, and puts an unreadable one last', () => {
+    const s = (id: string, sentAt: string) => d(id, { status: 'sent', sentAt });
+    expect(groupDrafts([s('bad', 'soon'), s('five', '2026-12-24T08:00:00Z'), s('half six', '2026-12-24T18:30:00+09:00'), s('noon', '2026-12-24T12:00:00+09:00')], NOW).sent.map((x) => x.id)).toEqual(['half six', 'five', 'noon', 'bad']);
+  });
+  it('puts the one to send soonest first, then the newest', () => {
+    const by: Record<string, number> = { late: 1, soon: 2 };
+    expect(groupDrafts([d('old'), d('new', { ts: '2026-12-23T00:00:00Z' }), d('soon'), d('late')], NOW, (x) => by[x.id]).ready.map((x) => x.id)).toEqual(['late', 'soon', 'new', 'old']);
+  });
+});
+
+describe('send by', () => {
+  const now = new Date(2026, 11, 31, 9).getTime();
+  const at = (y: number, m: number, day: number, h: number) => new Date(y, m, day, h, 30).toISOString();
+  it('names the day and hour of its card', () => {
+    expect(sendBy(at(2027, 0, 5, 12), now)).toMatchObject({ text: 'Send by Tue 12:30', late: false });
+    expect(sendBy(at(2026, 11, 31, 12), now)?.text).toBe('Send by today 12:30');
+    expect(sendBy('2027-01-12', now)?.text).toBe('Send by Tue 12 Jan');
+  });
+  it('is late once the hour has gone, and a day only when it is over', () => {
+    expect(sendBy(at(2026, 11, 31, 8), now)?.late).toBe(true);
+    expect(sendBy('2026-12-31', now)?.late).toBe(false);
+    expect(sendBy('2026-12-29', now)).toMatchObject({ text: 'Send by Tue 29 Dec', late: true });
+  });
+  it('is nothing without a date that can be read', () => { for (const x of [null, undefined, '', 'soon']) expect(sendBy(x, now)).toBeNull(); });
 });
 
 describe('the text before a revision', () => {

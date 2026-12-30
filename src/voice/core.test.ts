@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { clockText, loudness, micProblem, noteLine, openNotes, pickMime, splitBytes, type VoiceNote } from './core';
+import { clockText, loudness, micProblem, noteLine, openNotes, pickMime, splitBytes, type VoiceNote, retryFields } from './core';
 import { letGoSends, Recorder, type Deps, type RecState } from './recorder';
 
 const note = (more: Partial<VoiceNote> = {}): VoiceNote => ({ id: 'a', ts: '2026-11-02T03:00:00.000Z', status: 'new', open: true, seconds: 3, mime: 'audio/webm', parts: 1, kind: 'card', cardId: 'a', entryId: '1', ...more });
@@ -87,5 +87,13 @@ describe('the recorder', () => {
   it('stops at the limit and lets him decide', async () => {
     vi.useFakeTimers(); const x = rig(); await x.r.start(); x.tick(180_000); await vi.advanceTimersByTimeAsync(180_000);
     expect(x.r.state).toMatchObject({ at: 'review', why: 'limit' }); vi.useRealTimers();
+  });
+});
+
+describe('another try', () => {
+  it('keeps the time he said it, however often it is tried', () => {
+    const first = retryFields(note(), new Date('2026-11-03T00:00:00.000Z'));
+    expect(first).toEqual({ status: 'new', error: '', ts: '2026-11-03T00:00:00.000Z', spokenAt: '2026-11-02T03:00:00.000Z' });
+    expect(retryFields(note(first), new Date('2026-11-04T00:00:00.000Z')).spokenAt).toBe('2026-11-02T03:00:00.000Z');
   });
 });

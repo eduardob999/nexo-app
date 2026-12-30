@@ -277,3 +277,57 @@ describe('days that were read wrongly', () => {
     ['why not tomorrow', '2026-12-21', null],
   ])('%s', (t, d, h) => { expect(date(t)).toEqual([d, h]); });
 });
+
+describe('year end, ranges and an hour right after its day', () => {
+  // Thu 31 Dec 2026, nine in the morning, unless a row says otherwise
+  const eve = new Date(2026, 11, 31, 9);
+  const jan = (n: number) => new Date(2027, 0, n, 9);
+  const rows: [string, string | null, string | null, string, Date?][] = [
+    ['tomorrow at 9 dentist', '2027-01-01', '09:00', 'dentist'],
+    ['monday at 10 call the bank', '2027-01-04', '10:00', 'call the bank'],
+    ['jan 5 at 10 interview', '2027-01-05', '10:00', 'interview'],
+    ['tomorrow morning at 9 dentist', '2027-01-01', '09:00', 'dentist'],
+    ['tomorrow at 3 different shops', '2027-01-01', null, 'at 3 different shops'],
+    ['3月末までに申請', '2027-03-31', null, '申請'],
+    ['3月末までに申請', '2027-03-31', null, '申請', jan(15)],
+    ['2月末に提出', '2027-02-28', null, '提出'],
+    ['三月末に提出', '2027-03-31', null, '提出'],
+    ['十二月末に提出', '2026-12-31', null, '提出'],
+    ['2028年2月末に提出', '2028-02-29', null, '提出'],
+    ['月末までに提出', '2026-12-31', null, '提出'],
+    ['今月末までに提出', '2026-12-31', null, '提出'],
+    ['来月末までに提出', '2027-01-31', null, '提出'],
+    ['再来月末に提出', '2027-02-28', null, '提出'],
+    ['先月末の件', null, null, '先月末の件'],
+    ['11月末の件', null, null, '11月末の件'],
+    ['来月の5日に歯医者', '2027-02-05', null, '歯医者', jan(1)],
+    ['来月の20日に会議', '2027-02-20', null, '会議', jan(15)],
+    ['来月5日 10:00 歯医者', '2027-01-05', '10:00', '歯医者'],
+    ['再来月の5日に歯医者', '2027-02-05', null, '歯医者'],
+    ['先月の5日に払った', null, null, '先月の5日に払った'],
+    ['5日に歯医者', '2027-01-05', null, '歯医者'],
+    ['trip jan 5-7', '2027-01-05', null, 'trip jan 5-7'],
+    ['trip jan 5 to 7', '2027-01-05', null, 'trip jan 5 to 7'],
+    ['from jan 3 to jan 5 trip', '2027-01-03', null, 'from jan 3 to jan 5 trip'],
+    ['5-7 jan trip', '2027-01-05', null, '5-7 jan trip'],
+    ['trip 30 dec - 2 jan', '2026-12-31', null, 'trip 30 dec - 2 jan'],
+    ['viaje del 5 al 7 de enero', '2027-01-05', null, 'viaje del 5 al 7 de enero'],
+    ['1/5-1/7 trip', '2027-01-05', null, '1/5-1/7 trip'],
+    ['1月5日〜7日 旅行', '2027-01-05', null, '1月5日〜7日 旅行'],
+    ['1月30日から2月2日まで旅行', '2027-01-30', null, '1月30日から2月2日まで旅行'],
+    ['2026年12月30日〜1月2日 旅行', '2026-12-31', null, '2026年12月30日〜1月2日 旅行'],
+    ['trip jan 5-7', '2027-01-06', null, 'trip jan 5-7', jan(6)],
+    ['call jan 5 3-4pm', '2027-01-05', '15:00', 'call'],
+    ['call jan 5 10:00-11:00', '2027-01-05', '10:00', 'call'],
+    ['1月5日 10時〜12時 会議', '2027-01-05', '10:00', '会議'],
+    ['1月5日から7日間の旅行', '2027-01-05', null, 'から7日間の旅行'],
+  ];
+  it.each(rows)('%s', (text, date, time, title, at = eve) => {
+    const r = parseQuickAdd(text, at);
+    expect({ date: r.date, time: r.time, title: r.title }).toEqual({ date, time, title });
+  });
+  it('leaves no half of a stretch he turned off', () => {
+    const r = parseQuickAdd('trip jan 5-7', eve, { off: [tokenKey('date', 'jan 5-7')] });
+    expect({ date: r.date, title: r.title }).toEqual({ date: null, title: 'trip jan 5-7' });
+  });
+});

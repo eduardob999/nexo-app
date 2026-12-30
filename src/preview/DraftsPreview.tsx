@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Drafts } from '../Drafts';
 import type { EditRequest } from '../modules/fude/edits';
 import type { Card, CardFile, Draft } from '../types';
-import { draftsFixture } from './draftsFixture';
+import { draftCards, draftsFixture } from './draftsFixture';
 
 /** `#/preview/drafts-day`: one of each kind of draft, and every press works on the fixture. What it did is on window.__did. */
 export function DraftsPreview({ cards, thumbs }: { cards: Card[]; thumbs: CardFile[] }) {
@@ -11,7 +11,9 @@ export function DraftsPreview({ cards, thumbs }: { cards: Card[]; thumbs: CardFi
   const did = (...x: unknown[]) => { const w = window as unknown as { __did?: unknown[] }; (w.__did ??= []).push(x); };
   const put = (id: string, x: Partial<Draft>) => setDs((all) => all.map((d) => (d.id === id ? { ...d, ...x } : d)));
   const now = () => new Date().toISOString();
-  return <Drafts drafts={ds} cards={cards} watchPics={(_id, on) => { on(thumbs); return () => {}; }}
+  // `__lands(id, text)`: a new text from Nexo, as if it had just arrived.
+  (window as unknown as { __lands?: unknown }).__lands = (id: string, text: string) => put(id, { text, status: 'drafted', revise: null as never, revisedAt: now() });
+  return <Drafts drafts={ds} cards={[...draftCards(), ...cards]} watchPics={(_id, on) => { on(thumbs); return () => {}; }}
     onCopied={(id) => { did('copied', id); put(id, { copiedAt: now() }); }}
     onSent={(id) => { did('sent', id); put(id, { status: 'sent', sentAt: now(), sentVia: 'elsewhere' }); }}
     onDiscard={(id) => { did('discard', id); setDs((all) => all.filter((d) => d.id !== id)); }}

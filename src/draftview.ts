@@ -12,14 +12,33 @@ export const sendKey = (d: Draft): string => JSON.stringify([d.text ?? '', d.sub
 
 export interface DraftGroups { ready: Draft[]; needs: Draft[]; waiting: Draft[]; sent: Draft[] }
 
-/** Whose move it is: ready to go, missing something only he has, or with Nexo. Newest first in each; sent ones by when. */
-export function groupDrafts(drafts: Draft[], now = Date.now()): DraftGroups {
+/** Milliseconds of a stored time, or `none` when it is missing or cannot be read. Stamps come both as Z and as +09:00, so they are never compared as text. */
+const ms = (s: string | null | undefined, none: number): number => { const n = Date.parse(s ?? ''); return Number.isNaN(n) ? none : n; };
+
+export interface SendBy { at: number; text: string; late: boolean }
+/** By when a draft has to go out, from the date of the card it belongs to. A day with no hour runs to its end. */
+export function sendBy(due: string | null | undefined, now = Date.now()): SendBy | null {
+  if (typeof due !== 'string') return null;
+  const whole = due.length <= 10;
+  const at = ms(whole ? `${due}T23:59:59` : due, NaN);
+  if (Number.isNaN(at)) return null;
+  const d = new Date(at);
+  const n = new Date(now);
+  const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()) / 86_400_000);
+  const day = days === 0 ? 'today' : d.toLocaleDateString('en-GB', { weekday: 'short', ...(days > 0 && days < 7 ? {} : { day: 'numeric', month: 'short' }) }).replace(',', '');
+  return { at, late: at < now, text: `Send by ${day}${whole ? '' : ` ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`}` };
+}
+
+/** Whose move it is: ready to go, missing something only he has, or with Nexo. The ones with a day to send by come first, soonest first, then the newest; sent ones by when. */
+export function groupDrafts(drafts: Draft[], now = Date.now(), dueOf: (d: Draft) => number | undefined = () => undefined): DraftGroups {
   const g: DraftGroups = { ready: [], needs: [], waiting: [], sent: [] };
   for (const d of newestFirst(drafts.filter((x) => x.status !== 'sent'))) {
     if (d.status === 'needs-info') (d.answeredAt ? g.waiting : g.needs).push(d);
     else (d.revise?.at || sendAsked(d, now) ? g.waiting : g.ready).push(d);
   }
-  g.sent = drafts.filter((d) => d.status === 'sent').sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''));
+  const by = new Map(drafts.map((d) => [d.id, dueOf(d) ?? Number.MAX_SAFE_INTEGER]));
+  for (const list of [g.ready, g.needs]) list.sort((a, b) => (by.get(a.id) as number) - (by.get(b.id) as number));
+  g.sent = drafts.filter((d) => d.status === 'sent').sort((a, b) => ms(b.sentAt, 0) - ms(a.sentAt, 0));
   return g;
 }
 

@@ -2,7 +2,7 @@ import { Bytes, collection, doc, getDocs, onSnapshot, query, where, writeBatch }
 import { amend, newCardId } from '../cards';
 import { db } from '../firebase';
 import type { Hand, NewCard } from '../addmodel';
-import { MAX_BYTES, splitBytes, type VoiceNote, type VoiceTarget } from './core';
+import { MAX_BYTES, retryFields, splitBytes, type VoiceNote, type VoiceTarget } from './core';
 import { setVoiceOpen, VOICE_EVENT } from './flag';
 import type { Take } from './recorder';
 
@@ -23,7 +23,7 @@ export async function sendVoice(uid: string, take: Take, target: VoiceTarget | n
   const id = newCardId(now);
   const batch = writeBatch(db);
   batch.set(doc(col(uid), id), {
-    ts: now.toISOString(), status: 'new', open: true, seconds: Math.round(take.ms / 1000), mime: take.mime, parts: parts.length,
+    ts: now.toISOString(), ...(take.at ? { spokenAt: new Date(take.at).toISOString() } : {}), status: 'new', open: true, seconds: Math.round(take.ms / 1000), mime: take.mime, parts: parts.length,
     kind: target?.kind ?? 'card', cardId: target?.cardId ?? id, entryId: String(now.getTime()),
     ...(set.day ? { day: set.day } : {}), ...(set.hand && Object.keys(set.hand).length ? { hand: JSON.parse(JSON.stringify(set.hand)) as Hand } : {}),
     ...(set.places?.length ? { places: set.places.slice(0, 40) } : {}),
@@ -44,7 +44,7 @@ export function watchVoice(uid: string, on: (n: VoiceNote[]) => void, onError: (
 
 export function retryVoice(uid: string, n: VoiceNote): Promise<void> {
   const b = writeBatch(db);
-  b.update(doc(col(uid), n.id), { status: 'new', error: '', ts: new Date().toISOString() });
+  b.update(doc(col(uid), n.id), retryFields(n));
   return b.commit();
 }
 
@@ -79,22 +79,30 @@ export function fixVoice(uid: string, n: VoiceNote, text: string, card?: NewCard
   return b.commit();
 }
 
-/* A recording stopped because the app left the screen is kept on the phone until he says what to do with it. */
+/* A recording stopped because the app left the screen is kept on the phone until he says what to do with it. Each has its own place. */
 const KEPT = 'nexo-voice-kept';
+const keptPath = (t: Take): string => (t.at ? `/voice-kept/${t.at}` : '/voice-kept');
 export async function keepTake(t: Take): Promise<void> {
   try {
     const c = await caches.open(KEPT);
-    await c.put('/voice-kept', new Response(t.blob, { headers: { 'Content-Type': t.mime, 'X-Ms': String(Math.round(t.ms)) } }));
+    await c.put(keptPath(t), new Response(t.blob, { headers: { 'Content-Type': t.mime, 'X-Ms': String(Math.round(t.ms)) } }));
     setVoiceOpen(true);
   } catch { /* no storage: it is still on the screen */ }
 }
-export async function keptTake(): Promise<Take | null> {
+/** All of them, the first one spoken first. One kept by an older version has no time. */
+export async function keptTakes(): Promise<Take[]> {
   try {
-    const r = await (await caches.open(KEPT)).match('/voice-kept');
-    return r ? { blob: await r.blob(), ms: Number(r.headers.get('X-Ms')) || 0, mime: r.headers.get('Content-Type') ?? 'audio/webm' } : null;
-  } catch { return null; }
+    const c = await caches.open(KEPT);
+    const all = await Promise.all((await c.keys()).map(async (k): Promise<Take | null> => {
+      const r = await c.match(k);
+      const at = Number(new URL(k.url).pathname.split('/')[2]) || 0;
+      return r ? { blob: await r.blob(), ms: Number(r.headers.get('X-Ms')) || 0, mime: r.headers.get('Content-Type') ?? 'audio/webm', ...(at ? { at } : {}) } : null;
+    }));
+    return all.filter((t): t is Take => t !== null).sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+  } catch { return []; }
 }
-export async function dropKept(): Promise<void> {
-  try { await caches.delete(KEPT); } catch { /* nothing kept */ }
+/** Lets go of this one only. */
+export async function dropKept(t: Take): Promise<void> {
+  try { await (await caches.open(KEPT)).delete(keptPath(t)); } catch { /* nothing kept */ }
   window.dispatchEvent(new Event(VOICE_EVENT));
 }

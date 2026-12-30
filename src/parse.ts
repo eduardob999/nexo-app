@@ -45,7 +45,7 @@ const L = '(?<![\\p{Script=Latin}\\p{N}])';
 const R = '(?![\\p{Script=Latin}\\p{N}])';
 const re = (s: string): RegExp => new RegExp(s, 'giu');
 
-interface Found<V> { start: number; end: number; value: V; rank: number }
+interface Found<V> { start: number; end: number; value: V; rank: number; /** Its words stay in the title: they say more than the day that was read. */ keep?: boolean }
 
 /* ---------- days ---------- */
 
@@ -92,7 +92,7 @@ function gone(base: Date, value: Date | null, y: string | undefined, pre: string
 /** The day he says it is not: "Friday instead of Saturday", "dec 7, not dec 6". */
 const DENIED = /(?:\binstead\s+of|\brather\s+than|(?<!\b(?:why|if)\s)\bnot|\ben\s+(?:vez|lugar)\s+del?)\s+(?:on\s+|el\s+|at\s+|a\s+)?$/i;
 
-function collect<V>(out: Found<V>[], text: string, rx: RegExp, read: (m: RegExpExecArray) => { value: V; rank: number } | null): void {
+function collect<V>(out: Found<V>[], text: string, rx: RegExp, read: (m: RegExpExecArray) => { value: V; rank: number; keep?: boolean } | null): void {
   for (const m of text.matchAll(rx)) {
     const got = read(m as RegExpExecArray);
     if (!got) continue;
@@ -159,7 +159,19 @@ function findDates(t: string, now: Date): Found<Date>[] {
   const last = new Date(base.getFullYear(), base.getMonth() + 1, 0);
   collect(out, t, re(`${L}(?:(by|before|until|due|at|on)\\s+)?(?:the\\s+)?(?:end\\s+of\\s+(?:the|this)\\s+month|month[-\\s]end)${R}`), (m) => (m[1] || atEdge(t, m.index + m[0].length) ? day(last, 'by') : null));
   collect(out, t, re(`${L}(?:para\\s+|antes\\s+de\\s+|hasta\\s+)?(?:a\\s+)?(?:el\\s+)?(?:fin(?:es)?\\s+de(?:l|\\s+este)?\\s+mes)${R}`), () => day(last, 'para'));
-  collect(out, t, re(`(?<!来)月末${JA_TAIL}`), () => day(last, 'まで'));
+  // 月末, 今月末, 来月末, 3月末. 先月末 and 毎月末 name no day ahead.
+  collect(out, t, re(`(20\\d\\d年)?(?:(\\d{1,2}|十[一二]?|[一二三四五六七八九])|(再来|来|今|先々|先|毎))?月末${JA_TAIL}`), (m) => {
+    const [, year, num, rel] = m;
+    if (rel && !/来|今/.test(rel)) return null;
+    if (!num) return day(new Date(base.getFullYear(), base.getMonth() + 1 + (rel === '再来' ? 2 : rel === '来' ? 1 : 0), 0), 'まで');
+    const n = /\d/.test(num) ? Number(num) : num.startsWith('十') ? 10 + ' 一二'.indexOf(num[1] ?? ' ') : ' 一二三四五六七八九'.indexOf(num);
+    if (n < 1 || n > 12) return null;
+    const end = (y: number) => new Date(y, n, 0);
+    if (year) return day(end(parseInt(year, 10)), 'まで');
+    const now = end(base.getFullYear());
+    const value = now >= base ? now : end(base.getFullYear() + 1);
+    return gone(base, value, undefined, /まで/.test(m[0]) ? 'まで' : undefined) ? null : day(value, 'まで');
+  });
 
   // Numbers: 2027-01-12, 2027/1/12, and month/day as written in Japan
   collect(out, t, re(`${L}${PRE}(20\\d\\d)([-/.])(\\d{1,2})\\3(\\d{1,2})${R}`), (m) => day(calendarDay(base, Number(m[4]) - 1, Number(m[5]), m[2]), m[1], 3));
@@ -182,7 +194,7 @@ function findDates(t: string, now: Date): Found<Date>[] {
 
   // Japanese
   const WD = `(?:\\s?[(（]?[${DAYS_JA}](?:曜日?)?[)）])?`;
-  collect(out, t, re(`(?:(20\\d\\d)年)?(\\d{1,2})月(\\d{1,2})日(?!間)${WD}${JA_TAIL}`), (m) => dated(Number(m[2]) - 1, Number(m[3]), m[1], /まで/.test(m[0]) ? 'まで' : undefined, 3));
+  collect(out, t, re(`(?:(20\\d\\d)年)?(\\d{1,2})月の?(\\d{1,2})日(?!間)${WD}${JA_TAIL}`), (m) => dated(Number(m[2]) - 1, Number(m[3]), m[1], /まで/.test(m[0]) ? 'まで' : undefined, 3));
   collect(out, t, re('(明々後日|しあさって|明後日|あさって|明日|あした|今日|本日|きょう|今晩|今夜)(?:中(?=に|まで|[、,\\s]|$))?' + JA_TAIL), (m) => {
     const w = m[1] as string;
     const n = w === '明々後日' || w === 'しあさって' ? 3 : w === '明後日' || w === 'あさって' ? 2 : w === '明日' || w === 'あした' ? 1 : 0;
@@ -198,14 +210,45 @@ function findDates(t: string, now: Date): Found<Date>[] {
     const monday = plus(base, -((base.getDay() + 6) % 7) + (wk.startsWith('再') ? 14 : wk.startsWith('来') ? 7 : 0));
     return day(plus(monday, (w + 6) % 7), pre, 2);
   });
+  // 来月の5日, 今月20日. 先月の5日 is about the past.
+  collect(out, t, re(`(再来|来|今)月の?(\\d{1,2})日(?!間|後|前|目)${WD}${JA_TAIL}`), (m) => {
+    const x = new Date(base.getFullYear(), base.getMonth() + (m[1] === '再来' ? 2 : m[1] === '来' ? 1 : 0), Number(m[2]));
+    return x.getDate() === Number(m[2]) && x >= base ? day(x, /まで/.test(m[0]) ? 'まで' : undefined, 3) : null;
+  });
   // 28日に, 28日14:30, 28日でお願いします: a day of this month or the next. One of several is not picked, and 3日で is how long.
-  const bare = [...t.matchAll(/(?<![\d月])\d{1,2}日(?!間|後|前|目)/gu)];
-  if (bare.length === 1) collect(out, t, re(`(?<![\\d月])(\\d{1,2})日(?:に(?!わた)|までに|まで|(?=でお願い|\\s*\\0|\\s*\\d{1,2}[:：時]))`), (m) => {
+  const bare = [...t.matchAll(/(?<![\d月]|[先今来\d]月の)\d{1,2}日(?!間|後|前|目)/gu)];
+  if (bare.length === 1) collect(out, t, re(`(?<![\\d月]|[先今来\\d]月の)(\\d{1,2})日(?:に(?!わた)|までに|まで|(?=でお願い|\\s*\\0|\\s*\\d{1,2}[:：時]))`), (m) => {
     for (let k = 0; k < 3; k++) { const x = new Date(base.getFullYear(), base.getMonth() + k, Number(m[1])); if (Number(m[1]) >= 1 && x.getDate() === Number(m[1]) && x >= base) return day(x, 'まで'); }
     return null;
   });
   collect(out, t, re(`(再?来週)(?!の?[${DAYS_JA}]曜)${JA_TAIL}`), (m) => day(plus(base, m[1] === '来週' ? 7 : 14), /まで/.test(m[0]) ? 'まで' : undefined));
-  return out.filter((f) => !DENIED.test(t.slice(0, f.start)));
+
+  // From one day to another: "jan 5-7", "from jan 3 to jan 5", "del 5 al 7 de enero", 1月5日〜7日. The card is for its first
+  // day, or for today once it has begun, and the title keeps both days, since the last one is written nowhere else.
+  const from = out.length;
+  const span = (m1: number, d1: number, m2: number, d2: number, y?: string) => {
+    if (m1 < 0 || m1 > 11 || m2 < 0 || m2 > 11 || (m1 === m2 && d2 <= d1)) return null;
+    const end = calendarDay(base, m2, d2, y);
+    if (!end || gone(base, end, y, undefined)) return null;
+    const start = new Date(end.getFullYear() - (m1 > m2 ? 1 : 0), m1, d1);
+    if (start.getDate() !== d1 || end.getTime() - start.getTime() > 120 * 86_400_000) return null;
+    return { value: end >= base && start < base ? base : start, rank: 8, keep: true };
+  };
+  const TO = '\\s*(?:-|–|—|~|〜|～|から|(?<=\\s)(?:to|until|till|through|al?|hasta(?:\\s+el)?)(?=\\s))\\s*';
+  const FROM = '(?:(?:from|del?|desde(?:\\s+el)?)\\s+(?:the\\s+)?)?';
+  const D = '(\\d{1,2})(?:st|nd|rd|th|º)?';
+  const NOT_HOUR = '(?!\\s*(?:[ap]\\.?m(?!\\p{L})|[:：時]|[/.\\-]\\d))';
+  collect(out, t, re(`${L}${FROM}${wd}(${MONTH})\\.?\\s+${D}${TO}${wd}(?:(${MONTH})\\.?\\s+)?${D}${YEAR}${R}${NOT_HOUR}`), (m) => span(monthOf(m[1] as string), Number(m[2]), monthOf((m[3] ?? m[1]) as string), Number(m[4]), m[5]));
+  collect(out, t, re(`${L}(?<![/.\\-])${FROM}${wd}${D}(?:\\s+(?:de\\s+|of\\s+)?(${MONTH})\\.?)?${TO}${wd}${D}\\s+(?:de\\s+|of\\s+)?(${MONTH})\\.?${YEAR}${R}`), (m) => span(monthOf((m[2] ?? m[4]) as string), Number(m[1]), monthOf(m[4] as string), Number(m[3]), m[5]));
+  collect(out, t, re(`${L}(?<![/.\\-])${FROM}(\\d{1,2})/(\\d{1,2})${TO}(\\d{1,2})/(\\d{1,2})${R}${NOT_HOUR}(?!\\s*(?:cups?|kg|g|lb|oz|tsp|tbsp|tazas?|kilos?|litros?)${R})`), (m) => {
+    const [a, b, c, d] = m.slice(1, 5).map(Number) as [number, number, number, number];
+    // 1/2 - 3/4 are amounts.
+    return b <= 4 && d <= 4 && a < b && c < d ? null : span(a - 1, b, c - 1, d);
+  });
+  collect(out, t, re(`(?:(20\\d\\d)年)?(\\d{1,2})月(\\d{1,2})日${WD}${TO}(?:(?:(20\\d\\d)年)?(\\d{1,2})月)?(\\d{1,2})日(?!間|後|前|目)${WD}(?:まで(?!に))?`), (m) => span(Number(m[2]) - 1, Number(m[3]), Number(m[5] ?? m[2]) - 1, Number(m[6]), m[4] ?? (m[5] && Number(m[5]) < Number(m[2]) && m[1] ? String(Number(m[1]) + 1) : m[1])));
+  const spans = out.slice(from);
+  // A day inside a stretch is no day of its own, or turning the stretch off would leave half of it.
+  return out.filter((f) => !DENIED.test(t.slice(0, f.start)) && (spans.includes(f) || !spans.some((s) => f.start < s.end && f.end > s.start)));
 }
 
 /* ---------- hours ---------- */
@@ -321,6 +364,9 @@ function findTimes(t: string, now?: Date): Found<Hours>[] {
   collect(out, t, re(`${L}(?:at|by)\\s+(\\d{1,2})\\.([0-5]\\d)${R}`), (m) => one(m[1], m[2], undefined, 4, true));
   // "at 3", only when nothing it could be counting follows
   collect(out, t, re(`${L}at\\s+(\\d{1,2})(?=\\s*(?:$|[\\0,.;!?)]|(?:with|in|on|for|about|and|to|by|tomorrow|today|tonight)${R}))(?![:.]\\d)`), (m) => one(m[1], undefined, undefined, 3, true));
+  // "tomorrow at 9 dentist": right after a day it is the hour, whatever follows, unless it plainly counts something.
+  const DAY = `(?:today|tonight|tomorrow|tmrw|next\\s+week|${DAYS_EN}|tues?|wed|thurs?|fri|sat|sun|mon|(?:${MONTH})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTH})|the\\s+\\d{1,2}(?:st|nd|rd|th)|\\d{1,2}/\\d{1,2}|20\\d\\d-\\d\\d-\\d\\d)`;
+  collect(out, t, re(`(?<=${L}${DAY}${PART},?\\s+)at\\s+(\\d{1,2})${R}(?!\\s*%|[:.,/-]\\d|\\s+(?:different|other|of|or|more|places|locations|shops|stores|sites|banks|schools|percent|people|euros?|dollars?|yen|km|degrees)${R})`), (m) => one(m[1], undefined, undefined, 3, true));
   collect(out, t, re(`${L}(?:at\\s+)?(noon|midnight)${R}|${L}(?:al?\\s+)?(mediod[ií]a|medianoche)${R}|(正午)に?`), (m) => ({ value: { start: /night|noche/i.test(m[0]) ? 0 : 720 }, rank: 3 }));
   collect(out, t, re(`${JA_CLOCK}(?:までに|まで|から|[にの])?`), (m) => {
     // 15:00 with no 時 and no 午後 is the plain form above.
@@ -426,6 +472,7 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
   // A piece cut by the limit is not read.
   if (text.length > READ_MAX) t = t.replace(/\S*$/, '');
   const tokens: Token[] = [];
+  const inTitle = new Set<Token>();
   const take = <V,>(kind: Kind, found: Found<V>[], near?: number): V | null => {
     const best = found
       .filter((f) => {
@@ -437,7 +484,9 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
       })
       .sort((a, b) => b.rank - a.rank || (near === undefined ? 0 : Math.abs(a.start - near) - Math.abs(b.start - near)) || (b.end - b.start) - (a.end - a.start) || a.start - b.start)[0];
     if (!best) return null;
-    tokens.push({ start: best.start, end: best.end, kind });
+    const token: Token = { start: best.start, end: best.end, kind };
+    tokens.push(token);
+    if (best.keep) inTitle.add(token);
     // Taken words are blanked, so nothing found later can reach across them.
     t = t.slice(0, best.start) + '\0'.repeat(best.end - best.start) + t.slice(best.end);
     return best.value;
@@ -469,10 +518,11 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
 
   let title = '';
   let at = 0;
-  for (const k of tokens) { title += text.slice(at, k.start); at = k.end; }
+  const cut = tokens.filter((k) => !inTitle.has(k));
+  for (const k of cut) { title += text.slice(at, k.start); at = k.end; }
   title = (title + text.slice(at)).replace(/\s+/g, ' ').trim();
   // The comma or dash that joined a piece to the rest goes with it.
-  if (tokens.length) title = title.replace(/^[\s,、;:–—-]+(?=\S)|[\s,、;:–—-]+$/gu, '').replace(/\s+([,;.!?])/g, '$1').replace(/\(\s*\)|（\s*）/g, '').trim();
+  if (cut.length) title = title.replace(/^[\s,、;:–—-]+(?=\S)|[\s,、;:–—-]+$/gu, '').replace(/\s+([,;.!?])/g, '$1').replace(/\(\s*\)|（\s*）/g, '').trim();
   // A card needs a name: with nothing but a day in it, the words are the name.
   if (!/[\p{L}\p{N}\p{S}]/u.test(title)) title = text.replace(/\s+/g, ' ').trim();
 

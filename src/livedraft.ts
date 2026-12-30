@@ -12,8 +12,8 @@ export function liveDrafts(drafts: Draft[], cardId: string): Draft[] {
     .sort((a, b) => draftChangedAt(b).localeCompare(draftChangedAt(a)));
 }
 
-/** When the text last changed: his own edit or Nexo's revision, whichever is later, else when it was made. */
+/** When the text last changed: his own edit or Nexo's revision, whichever is later, else when it was made. A date that cannot be read counts for nothing. */
 export function draftChangedAt(d: Draft): string {
-  return [d.editedAt, d.revisedAt, d.ts].filter((x): x is string => typeof x === 'string' && x.length > 0)
-    .map((x) => new Date(x).toISOString()).sort().pop() ?? '';
+  const at = [d.editedAt, d.revisedAt, d.ts].map((x) => Date.parse(x ?? '')).filter((n) => !Number.isNaN(n));
+  return at.length ? new Date(Math.max(...at)).toISOString() : '';
 }

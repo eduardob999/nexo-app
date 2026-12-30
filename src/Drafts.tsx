@@ -8,8 +8,9 @@ import type { Hunk } from './modules/fude/diff';
 import { driftWarnings, EDIT_LABEL, listItems, type EditRequest } from './modules/fude/edits';
 import { driveReady, connectDrive } from './drive';
 import { draftName } from './draftorder';
-import { foldAt, draftDiff, groupDrafts, keepAsk, lastChange, loadAsks, quickAsks, sendAsked, sendKey } from './draftview';
-import { usePersisted } from './persist';
+import { foldAt, draftDiff, groupDrafts, keepAsk, lastChange, loadAsks, quickAsks, sendAsked, sendBy, sendKey } from './draftview';
+import { onEnterSend } from './enterkey';
+import { storeDraft, usePersisted } from './persist';
 import './drafts.css';
 import { attachableFiles, attachmentLabel, isImage, mentionsAttachment } from './draftfiles';
 import type { Card, CardFile, Draft, DraftAttachment, NexoStatus } from './types';
@@ -219,7 +220,7 @@ const STUCK_MS = 120_000;
  * path as typing it himself, so Copy and Send use it. "Ask Nexo to revise" stays for changes that need the loop's knowledge.
  */
 function ModifyBox({ draft, onAskEdits, watchEdits, onClearEdits, onEdit }: { draft: Draft; onAskEdits: NonNullable<Props['onAskEdits']>; watchEdits: NonNullable<Props['watchEdits']>; onClearEdits: NonNullable<Props['onClearEdits']>; onEdit: Props['onEdit'] }) {
-  const [list, setList] = usePersisted(`changes-${draft.id}`);
+  const [list, setList] = usePersisted(boxKey.changes(draft.id));
   const [recent] = useState(loadAsks);
   const [req, setReq] = useState<EditRequest | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -274,6 +275,21 @@ function ModifyBox({ draft, onAskEdits, watchEdits, onClearEdits, onEdit }: { dr
 }
 
 type Mode = 'view' | 'edit' | 'revise';
+/** The boxes of one draft, as kept on this device until they are sent. `base` is the text his edit started from. */
+const boxKey = { answer: (id: string) => `answer-${id}`, edit: (id: string) => `edit-${id}`, base: (id: string) => `editbase-${id}`, revise: (id: string) => `revise-${id}`, changes: (id: string) => `changes-${id}` };
+const forget = (id: string): void => { for (const k of Object.values(boxKey)) storeDraft(k(id), ''); };
+
+/** Words he had typed for a box that is no longer there, because the draft moved on meanwhile. */
+function Unsent({ text, use, onUse, onDrop }: { text: string; use?: string | undefined; onUse: () => void; onDrop: () => void }) {
+  return (
+    <div className="d-unsent" role="group" aria-label="Your words, not sent">
+      <span className="d-tr-lbl">The draft changed before you sent this</span>
+      <p>{text}</p>
+      <div className="draft-more">{use ? <button type="button" className="chip-btn small d-next" onClick={onUse}>{use}</button> : null}<CopyText text={text} /><ConfirmButton label="Delete" onConfirm={onDrop} /></div>
+    </div>
+  );
+}
+
 function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevise, onAnswer, cards, watchPics, onAttachExisting, onDetach, onUpload, onAskEdits, watchEdits, onClearEdits, onRecipients, known }: { draft: Draft; known: string[] } & Omit<Props, 'drafts'>) {
   const card = cards?.find((c) => c.id === draft.linkedNote);
   const [pane, setPane] = useState(false);
@@ -281,13 +297,29 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
   const [diff, setDiff] = useState(false);
   const nAtt = (draft.attachments ?? []).length;
   const [flash, setFlash] = useState(false);
-  const [mode, setMode] = useState<Mode>('view');
-  const [box, setBox] = useState('');
+  const body = draft.text ?? '';
   const needs = draft.status === 'needs-info';
   const revising = Boolean(draft.revise?.at);
-  const open = (m: Mode) => { setBox(m === 'edit' && !needs ? (draft.text ?? '') : ''); setMode(m); };
-  const done = () => { setMode('view'); setBox(''); };
+  const [answer, setAnswer] = usePersisted(boxKey.answer(draft.id));
+  const [change, setChange] = usePersisted(boxKey.revise(draft.id));
+  const [edit, setEdit] = usePersisted(boxKey.edit(draft.id));
+  const [base, setBase] = usePersisted(boxKey.base(draft.id));
+  // Until he types, the edit box shows the draft as it is, so a text that arrives meanwhile is simply there.
+  const [touched, setTouched] = useState(edit !== '');
+  const text = touched ? edit : body;
+  const [mode, setMode] = useState<Mode>(edit ? 'edit' : change ? 'revise' : 'view');
+  /** He pressed a button for the box, so it takes the cursor. One that is back from before does not open the keyboard. */
+  const [focus, setFocus] = useState(false);
+  const open = (m: Mode) => { setFocus(true); setMode(m); };
+  const typeEdit = (v: string) => { if (!touched) { setBase(body); setTouched(true); } setEdit(v); };
+  const dropEdit = () => { setEdit(''); setBase(''); setTouched(false); };
+  const doneEdit = () => { dropEdit(); setMode('view'); };
+  const doneChange = () => { setChange(''); setMode('view'); };
+  const moved = touched && base !== body && edit !== body;
+  const due = sendBy(card?.status === 'done' ? null : card?.due);
   /** What the first tap on Send was for. Anything that would go out differently since then asks again. */
+  const sendAnswer = () => { if (!answer.trim()) return; onAnswer(draft, answer.trim()); setAnswer(''); };
+  const sendChange = () => { if (!change.trim() || revising) return; keepAsk(change); onRevise(draft, change.trim()); doneChange(); };
   const mail = sendKey(draft);
   const [asked, setAsked] = useState<{ mail: string; at: number } | null>(null);
   const armed = asked?.mail === mail;
@@ -303,7 +335,6 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
     setAsked(null);
     onSend(draft);
   };
-  const body = draft.text ?? '';
   const to = (draft.to ?? []).join(', ');
   const contact = draft.contact && draft.contact !== to ? draft.contact : '';
   const title = draft.subject?.trim() || draft.topic?.trim() || 'No subject';
@@ -333,13 +364,13 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
     document.addEventListener('visibilitychange', see); window.addEventListener('blur', blur); window.addEventListener('focus', see);
     return () => { document.removeEventListener('visibilitychange', see); window.removeEventListener('blur', blur); window.removeEventListener('focus', see); };
   }, [left, flash]);
-  const change = needs || revising ? null : lastChange(draft);
-  const hunks = useMemo(() => (diff && change ? draftDiff(change.before, body) : []), [diff, change?.before, body]); // eslint-disable-line react-hooks/exhaustive-deps
+  const last = needs || revising ? null : lastChange(draft);
+  const hunks = useMemo(() => (diff && last ? draftDiff(last.before, body) : []), [diff, last?.before, body]); // eslint-disable-line react-hooks/exhaustive-deps
   const state = draft.editedAt && !(Date.parse(draft.revisedAt ?? '') > Date.parse(draft.editedAt)) ? `Edited by you ${dayHm(draft.editedAt)}`
     : draft.revisedAt && !revising ? `Revised ${dayHm(draft.revisedAt)}` : draft.ts ? `Written ${dayHm(draft.ts)}` : '';
   const attach = <Attachments draft={draft} card={card} pane={pane} onPane={setPane} watchPics={watchPics} onAttachExisting={onAttachExisting} onDetach={onDetach} onUpload={onUpload} />;
   const attachBtn = draft.linkedNote && onUpload ? <button type="button" className="chip-btn small" aria-expanded={pane} onClick={() => setPane(!pane)}>{pane ? 'Close files' : 'Attach'}</button> : null;
-  const discard = <ConfirmButton label="Discard" onConfirm={() => onDiscard(draft.id)} />;
+  const discard = <ConfirmButton label="Discard" onConfirm={() => { forget(draft.id); onDiscard(draft.id); }} />;
   const copyBtn = (cls: string) => <button className={cls} onClick={copy}>{copied ? 'Copy again' : 'Copy'}</button>;
   const sendBtn = (cls: string) => <button className={`${cls}${armed ? ' armed' : ''}`} onClick={arm}>{armed ? 'Tap again to send' : 'Send'}</button>;
   return (
@@ -348,6 +379,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
         {card ? <a className="draft-card-link" href={`#/card/${card.id}`}>Card: {card.title ?? card.id}</a> : null}
         {copied ? <span className="pill-ok">{flash ? 'COPIED' : 'COPIED OR OPENED'}</span> : <span className="d-when">{state}</span>}
       </div> : null}
+      {due ? <p className={`d-due${due.late ? ' late' : ''}`}>{due.text}{due.late ? ', past' : ''}</p> : null}
       <div className="d-head">
         {contact ? <Field label="Reply to" value={contact} copyLabel="Copy reply-to" /> : null}
         {to || onRecipients ? <Field label="To" value={to || 'Add an address'} {...(to ? { copyLabel: 'Copy address' } : {})} onEdit={onRecipients ? () => setEditTo(!editTo) : undefined} /> : null}
@@ -363,34 +395,48 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
         <div className="editor">
           <p className="need" id={`nd-${draft.id}`}><b>Needs from you</b> {draft.need ?? 'more information'}</p>
           <label className="sr" htmlFor={`ed-${draft.id}`}>{draft.linkedNote ? 'Your answer, or the whole reply' : 'The reply'}</label>
-          <textarea id={`ed-${draft.id}`} className="relay-answer" aria-describedby={`nd-${draft.id}`} rows={Math.min(14, box ? box.split('\n').length + 1 : 1)} value={box}
-            placeholder={draft.linkedNote ? 'Your answer, or the whole reply' : 'Write the reply'} onChange={(e) => setBox(e.target.value)} />
+          <textarea id={`ed-${draft.id}`} className="relay-answer" aria-describedby={`nd-${draft.id}`} rows={Math.min(14, answer ? answer.split('\n').length + 1 : 1)} value={answer} enterKeyHint="enter"
+            onKeyDown={draft.linkedNote ? (e) => onEnterSend(e, sendAnswer) : undefined}
+            placeholder={draft.linkedNote ? 'Your answer, or the whole reply' : 'Write the reply'} onChange={(e) => setAnswer(e.target.value)} />
           <div className="draft-actions">
-            {draft.linkedNote ? <button className="copy-main" disabled={!box.trim()} onClick={() => { onAnswer(draft, box.trim()); done(); }}>Answer Nexo</button> : null}
-            <button className={draft.linkedNote ? 'chip-btn' : 'copy-main'} disabled={!box.trim()} onClick={() => { onEdit(draft, box.trim()); done(); }}>Use as reply</button>
+            {draft.linkedNote ? <button className="copy-main" disabled={!answer.trim()} onClick={sendAnswer}>Answer Nexo</button> : null}
+            <button className={draft.linkedNote ? 'chip-btn' : 'copy-main'} disabled={!answer.trim()} onClick={() => { onEdit(draft, answer.trim()); setAnswer(''); }}>Use as reply</button>
           </div>
+          {edit || change ? <Unsent text={edit || change} use="Put it in the box" onUse={() => { setAnswer([answer.trim(), edit || change].filter(Boolean).join('\n\n')); if (edit) dropEdit(); else setChange(''); setMode('view'); }} onDrop={() => { if (edit) dropEdit(); else setChange(''); setMode('view'); }} /> : null}
           {attach}
           <div className="draft-more">{attachBtn}{discard}</div>
         </div>
       ) : mode === 'edit' ? (
         <div className="editor">
           <label className="sr" htmlFor={`ed-${draft.id}`}>Draft text</label>
-          <textarea id={`ed-${draft.id}`} className="relay-answer d-edit" rows={Math.max(5, box.split('\n').length + 1)} value={box} autoFocus
-            placeholder="The text Copy and Send will use" onChange={(e) => setBox(e.target.value)} />
+          <textarea id={`ed-${draft.id}`} className="relay-answer d-edit" rows={Math.max(5, text.split('\n').length + 1)} value={text} autoFocus={focus}
+            placeholder="The text Copy and Send will use" onChange={(e) => typeEdit(e.target.value)} />
+          {moved ? (
+            <div className="d-moved" role="alert">
+              <b>{Date.parse(draft.revisedAt ?? '') >= Date.parse(draft.editedAt ?? '') || !draft.editedAt ? 'Nexo’s new text arrived' : 'The draft was changed'} while you were editing.</b>
+              <details><summary>Read the new text</summary><div className="draft-body">{body}</div></details>
+              <div className="draft-actions">
+                <button type="button" className="copy-main alt" onClick={() => setBase(body)}>Keep mine</button>
+                <ConfirmButton label="Use the new text" armedLabel="Drop your edit?" className="chip-btn" onConfirm={dropEdit} />
+              </div>
+            </div>
+          ) : null}
           <div className="draft-actions">
-            <button className="copy-main alt" disabled={!box.trim()} onClick={() => { onEdit(draft, box.trim()); done(); }}>Save</button>
-            <button className="chip-btn" onClick={done}>Cancel</button>
+            <button className="copy-main alt" disabled={!text.trim() || moved || revising} onClick={() => { onEdit(draft, text.trim()); doneEdit(); }}>Save</button>
+            <button className="chip-btn" onClick={doneEdit}>Cancel</button>
           </div>
+          {revising ? <p className="d-sends">You can save once Nexo’s text is here. What you typed is kept.</p> : null}
         </div>
       ) : (
         <>
-          {change ? (
+          {answer ? <Unsent text={answer} use={revising || requested ? undefined : 'Ask for it as a change'} onUse={() => { setChange([change.trim(), answer].filter(Boolean).join('\n')); setAnswer(''); open('revise'); }} onDrop={() => setAnswer('')} /> : null}
+          {last ? (
             <div className={`d-changed${diff ? ' open' : ''}`}>
-              <span>{change.asked ? <>You asked: “{change.asked}”</> : 'Nexo rewrote this one'}</span>
+              <span>{last.asked ? <>You asked: “{last.asked}”</> : 'Nexo rewrote this one'}</span>
               <button type="button" className="chip-btn small" aria-pressed={diff} onClick={() => setDiff(!diff)}>{diff ? 'Hide changes' : 'Show changes'}</button>
             </div>
           ) : null}
-          {diff && change ? <MarkedText text={body} hunks={hunks} /> : (
+          {diff && last ? <MarkedText text={body} hunks={hunks} /> : (
             <div className="d-folds">
               <Fold watch={body} lines={18} more="Show the whole mail"><div className="draft-body">{body}</div></Fold>
               {draft.translation ? <Fold watch={draft.translation} lines={9} more="Show all the English"><Translation draft={draft} /></Fold> : null}
@@ -399,11 +445,11 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
           {mode === 'revise' ? (
             <div className="editor">
               <label className="sr" htmlFor={`rv-${draft.id}`}>What to change</label>
-              <textarea id={`rv-${draft.id}`} className="relay-answer" rows={3} value={box} autoFocus
-                placeholder="What to change. For example: shorter, mention Thursday, drop the apology" onChange={(e) => setBox(e.target.value)} />
+              <textarea id={`rv-${draft.id}`} className="relay-answer" rows={3} value={change} autoFocus={focus} enterKeyHint="enter" onKeyDown={(e) => onEnterSend(e, sendChange)}
+                placeholder="What to change. For example: shorter, mention Thursday, drop the apology" onChange={(e) => setChange(e.target.value)} />
               <div className="draft-actions">
-                <button className="copy-main alt" disabled={!box.trim()} onClick={() => { keepAsk(box); onRevise(draft, box.trim()); done(); }}>Ask Nexo to revise</button>
-                <button className="chip-btn" onClick={done}>Cancel</button>
+                <button className="copy-main alt" disabled={!change.trim() || revising} onClick={sendChange}>Ask Nexo to revise</button>
+                <button className="chip-btn" onClick={doneChange}>Cancel</button>
               </div>
             </div>
           ) : (
@@ -418,7 +464,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
               {revising || requested ? null : ask ? (
                 <div className="d-asksent" role="group" aria-label="Did you send it?">
                   <b>Did you send it?</b>
-                  <button type="button" className="chip-btn small d-next" onClick={() => onSent(draft.id)}>I sent it</button>
+                  <button type="button" className="chip-btn small d-next" onClick={() => { forget(draft.id); onSent(draft.id); }}>I sent it</button>
                   <button type="button" className="chip-btn small" onClick={() => setAsk(false)}>Not yet</button>
                 </div>
               ) : mailTo ? <a className="d-hand" href={mailTo.href} onClick={openMail}>Open in my mail app</a>
@@ -427,7 +473,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
               {pasted ? <p className="d-sends">The text is copied. Paste it into the mail.</p> : null}
               {armed ? <p className="send-confirm">{to ? `To ${to}` : 'No address on this draft'}{draft.cc?.length ? ` · Cc ${draft.cc.join(', ')}` : ''}{draft.bcc?.length ? ` · Bcc ${draft.bcc.join(', ')}` : ''}{draft.subject ? ` · ${draft.subject}` : ''}</p> : null}
               <div className="draft-more">
-                {ask && !revising && !requested ? null : <button className={`chip-btn small${copied ? ' d-next' : ''}`} onClick={() => onSent(draft.id)}>I sent it</button>}
+                {ask && !revising && !requested ? null : <button className={`chip-btn small${copied ? ' d-next' : ''}`} onClick={() => { forget(draft.id); onSent(draft.id); }}>I sent it</button>}
                 {revising ? null : <button className="chip-btn small" onClick={() => open('edit')}>Edit</button>}
                 {revising ? null : <button className="chip-btn small" onClick={() => open('revise')}>Ask Nexo to revise</button>}
                 {attachBtn}
@@ -445,7 +491,7 @@ export function Drafts({ drafts, onMailCheck, nexo, ...on }: Props) {
   const [asked, setAsked] = useState(0);
   const pending = Boolean(nexo?.mailCheckSince) || Date.now() - asked < 60_000;
   const known = knownAddresses(drafts);
-  const { ready, needs, waiting, sent } = groupDrafts(drafts);
+  const { ready, needs, waiting, sent } = groupDrafts(drafts, Date.now(), (d) => { const c = on.cards?.find((x) => x.id === d.linkedNote); return sendBy(c?.status === 'done' ? null : c?.due)?.at; });
   const kinds = [ready, needs, waiting].filter((g) => g.length).length;
   const last = sent[0];
   const group = (title: string, list: Draft[]) => (list.length ? (

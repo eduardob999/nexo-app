@@ -47,3 +47,9 @@
 /* Files as rows: what goes with the message, read in one glance. */
 .drafts-screen .d-files { display: grid; gap: 6px; } .drafts-screen .d-file { display: flex; align-items: center; gap: 10px; width: auto; }
 .drafts-screen .d-thumb { flex: none; width: 56px; height: 44px; } .drafts-screen .d-name { flex: 1; min-width: 0; font-size: 14px; color: var(--ink); }
+
+/* By when it goes out, and what he had typed when the draft changed under him. */
+.drafts-screen .d-due { margin: 0; font-size: 14px; font-weight: 600; color: var(--muted); } .drafts-screen .d-due.late { color: var(--urgent); }
+.d-moved, .d-unsent { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--accent-tint); }
+.d-moved > b { font-weight: 600; } .d-unsent > p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.d-moved > details > summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; }

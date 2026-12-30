@@ -18,5 +18,8 @@ describe('liveDrafts', () => {
   it('compares offset and Z stamps as instants', () => {
     expect(draftChangedAt(d('a', { ts: '2026-12-21T10:00:00+09:00', editedAt: '2026-12-21T02:00:00.000Z' }))).toBe('2026-12-21T02:00:00.000Z');
     expect(draftChangedAt(d('b', {}))).toBe('');
+  });  it('skips a date that cannot be read', () => {
+    expect(draftChangedAt(d('a', { ts: '2026-12-21T02:00:00.000Z', revisedAt: 'yesterday' }))).toBe('2026-12-21T02:00:00.000Z');
+    expect(draftChangedAt(d('b', { ts: 'soon' }))).toBe('');
   });
 });

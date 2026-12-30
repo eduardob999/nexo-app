@@ -21,6 +21,8 @@ export interface VoiceTarget { kind: 'card' | 'reply'; cardId: string; title?: s
 export interface VoiceNote {
   id: string;
   ts: string;
+  /** When he said it. `ts` moves with every try, and "tomorrow" must not. */
+  spokenAt?: string;
   status: VoiceStatus;
   /** Shown to him until he puts it away. */
   open: boolean;
@@ -42,6 +44,9 @@ export interface VoiceNote {
   /** The write is still only on this phone. */
   local?: boolean;
 }
+
+/** Another try at the same words. */
+export const retryFields = (n: Pick<VoiceNote, 'ts' | 'spokenAt'>, now = new Date()) => ({ status: 'new' as const, error: '', ts: now.toISOString(), spokenAt: n.spokenAt ?? n.ts });
 
 export const clockText = (ms: number): string => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 

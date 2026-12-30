@@ -1,6 +1,7 @@
 import { BITS, HOLD_MS, loudness, MAX_MS, micProblem, MIN_MS, pickMime } from './core';
 
-export interface Take { blob: Blob; ms: number; mime: string }
+/** `at` is when he began to speak, by the clock: it tells one kept take from another, and what "tomorrow" was. */
+export interface Take { blob: Blob; ms: number; mime: string; at?: number }
 export type RecState =
   | { at: 'idle' }
   | { at: 'asking' }
@@ -55,6 +56,7 @@ export class Recorder {
   /** Counts starts, so a microphone that opens after he has given up is let go again. */
   private turn = 0;
   private ending = false;
+  private began = 0;
 
   constructor(private onState: (s: RecState) => void, private d: Deps = browserDeps) {}
 
@@ -84,6 +86,7 @@ export class Recorder {
     this.gauge = this.d.meter(stream);
     this.limit = setTimeout(() => { void this.stop('limit'); }, MAX_MS);
     try { void navigator.wakeLock?.request('screen').then((l) => { if (mine === this.turn && this.state.at === 'recording') this.lock = l; else void l.release(); }, () => {}); } catch { /* the screen may go off */ }
+    this.began = Date.now();
     this.set({ at: 'recording', since: this.d.now() });
   }
 
@@ -119,7 +122,7 @@ export class Recorder {
     this.release();
     this.chunks = [];
     if (ms < MIN_MS || blob.size === 0) { this.set(why === 'mic' ? { at: 'problem', ...micProblem({ name: 'NotReadableError' }) } : { at: 'idle' }); return null; }
-    const take = { blob, ms, mime };
+    const take: Take = { blob, ms, mime, at: this.began };
     this.set(why === 'sent' ? { at: 'idle' } : { at: 'review', take, why });
     return why === 'sent' ? take : null;
   }

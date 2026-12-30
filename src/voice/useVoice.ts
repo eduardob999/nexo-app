@@ -28,13 +28,13 @@ export function useVoice(): { rec: Recorder; state: RecState } {
 
 /** Takes the recording out to be sent, with nothing left behind on the phone. */
 export async function takeOut(rec: Recorder): Promise<Take | null> {
-  const was = rec.state.at;
+  const was = rec.state;
   const take = await rec.stop();
-  if (was === 'review') void dropKept();
+  if (was.at === 'review') void dropKept(was.take);
   return take;
 }
 export function throwAway(rec: Recorder): void {
-  const was = rec.state.at;
+  const was = rec.state;
   rec.cancel();
-  if (was === 'review') void dropKept();
+  if (was.at === 'review') void dropKept(was.take);
 }

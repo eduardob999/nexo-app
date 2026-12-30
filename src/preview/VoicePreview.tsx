@@ -21,7 +21,7 @@ export function VoicePreview({ which }: { which: string }) {
   const late = which === 'voice-tray-late';
   return (
     <>
-      {which.startsWith('voice-tray') ? <VoiceTrayView notes={late ? [note('e', { kind: 'reply' }), note('f', { kind: 'reply', status: 'done', text: '明日の午後3時に行きます' })] : NOTES} kept={late ? { blob: new Blob(['x']), ms: 65_000, mime: 'audio/webm' } : null} now={Date.parse(T) + 60_000} online={false}
+      {which.startsWith('voice-tray') ? <VoiceTrayView notes={late ? [note('e', { kind: 'reply' }), note('f', { kind: 'reply', status: 'done', text: '明日の午後3時に行きます' })] : NOTES} kept={late ? [{ blob: new Blob(['x']), ms: 65_000, mime: 'audio/webm', at: Date.parse(T) - 11 * 3600_000 }, { blob: new Blob(['x']), ms: 2_000, mime: 'audio/webm', at: Date.parse(T) }] : []} now={Date.parse(T) + 60_000} online={false}
         onEdit={nothing} onRetry={nothing} onDelete={nothing} onClose={nothing} onListen={nothing} onSendKept={nothing} onDropKept={nothing} /> : null}
       <main className="screen"><h1>Today</h1><p className="notice">{sent || 'Behind the sheet'}</p></main>
       {which === 'voice' && !sent ? <AddSheet onAdd={nothing} onClose={nothing} onVoice={got} /> : null}
