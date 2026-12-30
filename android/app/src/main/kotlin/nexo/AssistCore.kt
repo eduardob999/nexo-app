@@ -206,7 +206,9 @@ object AssistCore {
         }
         fix(said, c.copy(last = a), true)?.let { return it }
         if (WRONG.containsMatchIn(Marked(said).text)) return Out.Wrong
-        return one(said, c)
+        val o = one(said, c)
+        // A number in words not understood was most likely another time: ask, and set nothing.
+        return if (o == Out.Other && m.text.any(Char::isDigit)) Out.Wrong else o
     }
     /** The same one some minutes earlier or later. It never ends up in the past. */
     fun shift(a: Act, minutes: Long, now: LocalDateTime): Act {

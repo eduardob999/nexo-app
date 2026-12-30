@@ -13,7 +13,10 @@ import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
-import android.text.util.Linkify
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -128,7 +131,7 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         v<View>(R.id.keys).setOnClickListener { if (typed) { typing(false); listen() } else typing(true) }
         v<EditText>(R.id.type).setOnEditorActionListener { _, a, _ -> if (a == EditorInfo.IME_ACTION_SEND) { send(); true } else false }
         Talk.open()
-        if (locked) v<View>(R.id.more).visibility = View.GONE else { Talk.rows.forEach(::draw); if (Talk.rows.isNotEmpty()) begun() }
+        if (locked) v<View>(R.id.more).visibility = View.GONE else { while (Talk.rows.size > 2) Talk.rows.removeAt(0); Talk.rows.forEach(::draw); if (Talk.rows.isNotEmpty()) begun() }
         words(); phase(Phase.IDLE)
         start = b == null
         if (!locked && start) line.hello(Talk.session)
@@ -179,7 +182,7 @@ class AssistActivity : Activity(), Ears.On, Line.On {
     private val views = HashMap<Talk.Row, TextView>()
     private fun draw(r: Talk.Row) {
         val t = TextView(this)
-        t.text = r.text; t.setTextColor(getColor(R.color.ink)); t.textSize = if (r.mine) 17f else 21f
+        write(t, r.text); t.setTextColor(getColor(R.color.ink)); t.textSize = if (r.mine) 17f else 21f
         val side = LinearLayout.LayoutParams(if (r.mine) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         if (r.mine) { side.gravity = Gravity.END; side.marginStart = px(48); t.setBackgroundResource(R.drawable.said); t.setPadding(px(14), px(8), px(14), px(8)) }
         else { t.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; t.setLineSpacing(0f, 1.12f) }
@@ -189,11 +192,21 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         down()
     }
     private fun row(mine: Boolean, text: String): Talk.Row { begun(); val r = Talk.Row(mine, text); Talk.rows += r; draw(r); return r }
-    private fun rewrite(r: Talk.Row, text: String, links: Boolean = false) {
-        r.text = text
-        views[r]?.run { this.text = text; if (links) { setLinkTextColor(getColor(R.color.accent)); Linkify.addLinks(this, Linkify.WEB_URLS) } }
-        down()
+    private fun rewrite(r: Talk.Row, text: String) { r.text = text; views[r]?.let { write(it, text) }; down() }
+    /** Links by their name, "[name](https://...)", and bare addresses. */
+    private fun write(t: TextView, text: String) {
+        if ("http" !in text) { t.text = text; return }
+        val b = SpannableStringBuilder(); var at = 0
+        for (m in LINK.findAll(text)) {
+            b.append(text, at, m.range.first)
+            val name = m.groupValues[1].ifEmpty { Uri.parse(m.value).host ?: m.value }; val from = b.length
+            b.append(name).setSpan(URLSpan(m.groupValues[2].ifEmpty { m.value }), from, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            at = m.range.last + 1
+        }
+        b.append(text, at, text.length)
+        t.text = b; t.setLinkTextColor(getColor(R.color.accent)); t.movementMethod = LinkMovementMethod.getInstance()
     }
+    private val LINK = Regex("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)|https?://[^\\s)]+")
     private fun down() { val s = v<ScrollView>(R.id.scroll); s.post { s.smoothScrollTo(0, s.getChildAt(0).height) } }
     private fun live(text: String?) { v<TextView>(R.id.live).run { this.text = text; visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE }; if (!text.isNullOrEmpty()) { v<View>(R.id.start).visibility = View.GONE; down() } }
     private fun choices(of: List<Pair<String, () -> Unit>>) {
@@ -255,7 +268,7 @@ class AssistActivity : Activity(), Ears.On, Line.On {
     override fun heard(all: List<String>, lang: Lang?) { live(null); turn(all, lang) }
     override fun nothing() {
         live(null); focus.give()
-        if (trial != null) { phase(Phase.IDLE, trial!!.lang.sayNo()); count(trial!!.left ?: 3); return }
+        if (trial != null) { phase(Phase.IDLE, trial!!.run { if (wrong) lang.notSetYet() else lang.sayNo() }); count(trial!!.left ?: 3); return }
         val first = Talk.rows.isEmpty()
         phase(Phase.IDLE, if (first) lang.heardNothing() else lang.tapToSpeak())
         // After a finished order and a silence it goes away by itself. An answer he may still be reading stays.
@@ -278,8 +291,8 @@ class AssistActivity : Activity(), Ears.On, Line.On {
             Out.Yes -> { commit(); return }
             Out.No, Out.Stop -> { drop(); return }
             Out.Wrong -> { redo(); return }
-            // Nothing he could mean by it: the time stands, and the count goes on.
-            Out.Other -> { nothing(); return }
+            // A stray word: the time stands, and the count goes on. A whole question: the time is set, and the question goes on.
+            Out.Other -> if (all.first().trim().run { if (l == Lang.JA) length < 6 else split(' ').size < 3 }) { nothing(); return } else set(t)
             is Out.Do -> if (out.fix) { hide(); trial(out.act, t.lang, t.all, t.then); return } else set(t)
             else -> if (out is Out.Ask && out.pending is Pending.Pick && out.choices.all { it.act::class == t.act::class }) hide() else set(t)
         }
@@ -550,7 +563,7 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         if (new.isNotEmpty() && aloud && !typed) { t.said = true; phase(Phase.SPEAKING); focus.take(); new.forEach { mouth.say(t.lang.spoken(it), t.lang) } }
         // A wait is on screen only: a voice that says "searching" delays the answer.
         if (!r.over) { if (r.note.isNotEmpty() && !mouth.busy) phase(Phase.THINKING, r.note) else if (!t.said) phase(Phase.THINKING); return }
-        if (r.show.isNotBlank() && r.show.trim() != text) rewrite(t.row ?: row(false, "").also { t.row = it }, listOf(text, plain(r.show)).filter { it.isNotEmpty() }.joinToString("\n\n"), true)
+        if (r.show.isNotBlank() && r.show.trim() != text) rewrite(t.row ?: row(false, "").also { t.row = it }, listOf(text, plain(r.show)).filter { it.isNotEmpty() }.joinToString("\n\n"))
         val acts = Turns.acts(r.acts, LocalDateTime.now())
         val leaving = acts.filter(Turns::leaves)
         val asked = t.words.first()
@@ -570,7 +583,7 @@ class AssistActivity : Activity(), Ears.On, Line.On {
         fun step(i: Int) { if (i < timed.size) act(timed[i], l, listOf(asked)) { step(i + 1) } else if (after != null) act(after, l, listOf(asked)) else listen() }
         if (text.isEmpty()) step(0) else say(text, l, asked) { step(0) }
     }
-    private fun plain(md: String) = md.trim().replace(Regex("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)"), "$1 $2").replace(Regex("(?m)^#{1,6} +"), "").replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1").replace(Regex("(?m)^[*-] +"), "• ").replace("`", "")
+    private fun plain(md: String) = md.trim().replace(Regex("(?m)^#{1,6} +"), "").replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1").replace(Regex("(?m)^[*-] +"), "• ").replace("`", "")
 
     override fun nobody(why: Line.Why) {
         val t = turn ?: return

@@ -221,8 +221,9 @@ class AssistCoreTest {
         check("fix alarm 01-02T10:00", "on Saturday", "no, el sábado", c = c, pending = a)
         check("yes", "yes", "ok", "set it", "sí", "perfecto", "はい", "それでいいです", c = c, pending = a)
         check("no", "no", "cancel", "never mind", "cancela", "いいえ", "やめて", c = c, pending = a)
-        check("wrong", "no, that is not what I meant at all", c = c, pending = a)
+        check("wrong", "no, that is not what I meant at all", "nine den in the mourning", c = c, pending = a)
         check("torch on", "turn on the flashlight", c = c, pending = a)
+        check("other", "what is the weather like in Kyoto", c = c, pending = a)
         check("fix timer 900", "15 minutes", "no, 15 minutos", "15分", c = c, pending = Pending.Trial(Act.Timer(3000)))
         check("fix remind 12-31T23:30 Leave", "no, 11:30", "a las 11 y media", c = c, pending = Pending.Trial(Act.Remind(LocalDateTime.of(2026, 12, 31, 22, 40), "Leave")))
         // The clock goes round, never into the past.
