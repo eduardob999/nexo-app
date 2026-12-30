@@ -60,16 +60,16 @@ describe('allTimeTotals', () => {
 
 describe('dismissing a line', () => {
   it('leaves a dismissed line out of the list and the totals, and keeps it to restore', () => {
-    const s = summarise([a('rent', 100, false, { month: '2026-11' }), a('cantina', 50, false, { month: '2026-11', dismissed: 'month' })], '2026-11');
+    const s = summarise([a('rent', 100, false, { month: '2026-11' }), a('lunches', 50, false, { month: '2026-11', dismissed: 'month' })], '2026-11');
     expect(s).toMatchObject({ total: 100, left: 100, doneCount: 0 });
     expect(s.lines.map((x) => x.id)).toEqual(['rent']);
-    expect(s.hidden.map((x) => x.id)).toEqual(['cantina']);
+    expect(s.hidden.map((x) => x.id)).toEqual(['lunches']);
   });
   it('seeds a line dismissed for the month again next month, and never one dismissed for good', () => {
-    const all = [a('rent', 100, true, { month: '2026-11', tag: 'home' }), a('cantina', 50, false, { month: '2026-11', dismissed: 'month' }),
+    const all = [a('rent', 100, true, { month: '2026-11', tag: 'home' }), a('lunches', 50, false, { month: '2026-11', dismissed: 'month' }),
       a('gym', 70, false, { month: '2026-11', dismissed: 'forever', recurring: false }), a('once', 9, false, { month: '2026-11', recurring: false })];
     const seeded = seedLines(all, '2026-12', 'T');
-    expect(seeded.map((x) => [x.label, x.done, x.tag, x.dismissed])).toEqual([['rent', false, 'home', undefined], ['cantina', false, undefined, undefined]]);
+    expect(seeded.map((x) => [x.label, x.done, x.tag, x.dismissed])).toEqual([['rent', false, 'home', undefined], ['lunches', false, undefined, undefined]]);
     expect(seedLines([...all, ...seeded], '2026-12', 'T')).toEqual([]);
   });
 });

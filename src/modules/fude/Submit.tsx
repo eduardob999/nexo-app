@@ -39,9 +39,9 @@ export function Submit({ doc, api, capi, text, onCheck }: { doc: FudeDoc; api: F
     <div className="fude-tools">
       {flow.lectureLanguage === 'ja' ? (
         <SkipTranslation doc={doc} api={api}>
-          <details className="panel cmp-sec"><summary>Header lines<span className="mut">{headerFor(doc.flow).trim() ? 'filled in' : 'none'}</span></summary><HeaderBox doc={doc} api={api} /></details>
+          <details className="panel cmp-sec"><summary>Header lines<span className="mut">{headerFor(doc.flow, api.header).trim() ? 'filled in' : 'none'}</span></summary><HeaderBox doc={doc} api={api} /></details>
           <TranslatePanel doc={doc} text={text} onAsk={() => capi.askTranslation(doc, text)} onClear={() => capi.clearTranslation(doc)} onSaveJa={capi.saveJa} onCheck={capi.checkJa} onClearCheck={capi.clearCheckJa}
-            extra={{ request: doc.requirements ?? '', jaRule: meJaRule(api.me), context: compileContext(doc.flow), header: headerFor(doc.flow), jaBudget: budget }} />
+            extra={{ request: doc.requirements ?? '', jaRule: meJaRule(api.me), context: compileContext(doc.flow), header: headerFor(doc.flow, api.header), jaBudget: budget }} />
           <CompareBox doc={doc} api={api} text={text} ja={doc.translationDraft ?? ''} onUseMerged={(m) => capi.saveJa(doc, m)} />
           {ja ? <JaRequirementBox doc={doc} api={api} ja={ja} /> : null}
         </SkipTranslation>

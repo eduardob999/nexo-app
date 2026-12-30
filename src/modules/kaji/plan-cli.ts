@@ -5,7 +5,7 @@
  *   out: { items, unplaced }, or with `check: true` only { breaks }: why the plan on file no longer holds (empty when it does)
  */
 import { estimateFor } from './adapt';
-import { currentTasks } from './catalog';
+import { currentTasks, secondOf } from './catalog';
 import { DEFAULT_SETTINGS } from './model';
 import { oldDeclines, plan, planBreaks, type PlanInput } from './planner';
 import { dayKey } from './time';
@@ -16,7 +16,7 @@ process.stdin.on('data', (c: string) => { raw += c; });
 process.stdin.on('end', () => {
   const i = JSON.parse(raw);
   // the stored chores and settings may predate a change: the same migration and defaults the app applies
-  i.tasks = currentTasks(i.tasks);
+  i.tasks = currentTasks(i.tasks, secondOf(i.members));
   i.settings = { ...DEFAULT_SETTINGS, ...(i.settings ?? {}) };
   const estimates = Object.fromEntries(i.tasks.map((t: { id: string }) => [t.id, estimateFor(i.tasks.find((x: { id: string }) => x.id === t.id), i.log, i.survey, i.members)]));
   const today = dayKey(i.now);

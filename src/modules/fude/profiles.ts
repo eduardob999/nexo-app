@@ -33,13 +33,19 @@ export const PROFILES: Profile[] = [
       { id: 'hedge', pattern: '\\b(perhaps|presumably|arguably|it seems|strictly speaking)\\b', flags: 'i', sev: 'warn', msg: 'Hedge that shows deliberation: state what is known.' },
       { id: 'filler', pattern: '\\b(key|crucial|pivotal|notable|remarkable|robust|seamless|comprehensive|promising|significant|powerful|interesting)\\b', flags: 'i', sev: 'info', msg: 'Adjective of importance: show the consequence instead.' },
       { id: 'mood', pattern: '\\b(heated|agreed|objected|mentioned)\\b', flags: 'i', sev: 'warn', msg: 'Mood or reporting verb: state the comment and its outcome, no names, no mood.' },
-      { id: 'names', pattern: '\\b(Mamitsuka|Prof\\.?|Professor|John|sensei)\\b', sev: 'error', msg: 'No names of people in the summary.' },
+      { id: 'names', pattern: '\\b(Prof\\.?|Professor|John|sensei)\\b', sev: 'error', msg: 'No names of people in the summary.' },
       { id: 'part', pattern: ',\\s+(enabling|allowing|making|providing|ensuring)\\b', sev: 'info', msg: 'Trailing participle clause: make it its own sentence with because or so.' },
     ],
   },
   { id: 'email', name: 'Email', hint: 'No em dashes; the register is set when the reviewer reads it', lang: 'any', rules: [NO_EM_DASH] },
   { id: 'free', name: 'Free writing', hint: 'No rules, just the counters', lang: 'any', rules: [] },
 ];
+
+/** The professor's surname, read from ME.md ("… (Name laboratory)"), joins the names a meeting summary must not hold. */
+export function withLab(p: Profile, me = ''): Profile {
+  const lab = /\(([A-Z][A-Za-z-]+) (?:lab|laboratory|group)\)/.exec(me)?.[1];
+  return lab && p.rules.some((r) => r.id === 'names') ? { ...p, rules: p.rules.map((r) => (r.id === 'names' ? { ...r, pattern: r.pattern.replace('\\b(', `\\b(${lab}|`) } : r)) } : p;
+}
 
 export const profileById = (id: string): Profile => PROFILES.find((p) => p.id === id) ?? (PROFILES[PROFILES.length - 1] as Profile);
 

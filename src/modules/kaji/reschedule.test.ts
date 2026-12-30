@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CARLA_UID, DISH_WINDOWS, migrateTasks, SEED as REAL_SEED } from './catalog';
+import { SECOND, secondOf, DISH_WINDOWS, migrateTasks, SEED as REAL_SEED } from './catalog';
 import { DEFAULT_SETTINGS as S, type LogEvent, type PlannedItem } from './model';
 import { candidateSlots, nexoPick, plan, type PlanInput } from './planner';
 import { applyLearned, learnRate, learnShifts, reasonValid, rescheduleOptions, skipsFromLog, windowOffset } from './reschedule';
 import { atHm, dayKey, dayStart, DAY, MIN } from './time';
 
-const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === CARLA_UID ? 'b' : u)) } : t));
+const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === SECOND ? 'b' : u)) } : t));
 const NOW = Date.parse('2026-11-21T10:00:00+09:00');   // a Saturday
 const day = (n: number) => dayStart(NOW) + n * DAY;
 const A = { uid: 'a', name: 'A', lang: 'en' as const, role: 'owner' as const };
@@ -173,7 +173,10 @@ describe('Mia-only laundry in stored households', () => {
     return { ...rest, ...extra };
   };
   it('gives sorting and hanging to Mia when no one has chosen who may do them', () => {
-    for (const id of ['ropa', 'guindar']) expect(migrateTasks([stored(id)])[0]!.who).toEqual([CARLA_UID]);
+    for (const id of ['ropa', 'guindar']) {
+      expect(migrateTasks([stored(id)], secondOf([A, B]))[0]!.who).toEqual(['b']);
+      expect(migrateTasks([stored(id)])[0]!.who).toBeUndefined();      // the household is not read yet, or has one person
+    }
   });
   it('leaves a choice made in the app alone: a list, or an empty list meaning everyone', () => {
     const mine = stored('ropa', { who: ['a'] });

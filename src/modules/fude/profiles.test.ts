@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countChars, countWords, lintText, profileById } from './profiles';
+import { countChars, countWords, lintText, profileById, withLab } from './profiles';
 
 describe('profiles and lint', () => {
   const report = profileById('report-en');
@@ -32,5 +32,12 @@ describe('profiles and lint', () => {
   it('free writing has no rules and no budget; unknown profile falls back to it', () => {
     expect(lintText('7.9 percent —', profileById('free')).hits).toEqual([]);
     expect(profileById('nope').id).toBe('free');
+  });
+  it('the professor of ME.md is a name a summary must not hold', () => {
+    const p = profileById('summary-en');
+    const hits = (me?: string) => lintText('Mori asked for a table.', withLab(p, me)).hits.filter((h) => h.rule === 'names').length;
+    expect(hits('ME. Alex Rivera, student, Data Science Center (Mori laboratory), Example University.')).toBe(1);
+    expect(hits('')).toBe(0);
+    expect(withLab(profileById('email'), '(Mori laboratory)')).toBe(profileById('email'));
   });
 });

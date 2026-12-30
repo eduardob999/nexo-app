@@ -1,5 +1,5 @@
 import { kept } from '../../kept';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { queueFiles } from '../../pending';
 import { PendingUploads } from '../../PendingUploads';
 import { flash } from '../../toast';
@@ -7,6 +7,7 @@ import type { ModuleProps } from '../types';
 import { newDoc, type FudeDoc, type Note } from './documents';
 import { newSet, type ChatMsg, type ExportRec, type HomeworkSet } from './model';
 import { Homework } from './Screen';
+import { defaultHeader } from './flow';
 import type { FlowApi } from './Flow';
 import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, replaceDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, sendTurn, sendFinal, markFixes, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, leaveVersions, restoreVersion, watchVersions, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
 
@@ -42,8 +43,9 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
   useEffect(() => leaveVersions, [openDoc]);
   const [me, setMe] = useState('');
   useEffect(() => watchMe(uid, setMe), [uid]);
+  const header = useMemo(() => defaultHeader(me, docs ?? []), [me, docs]);
   const flowApi: FlowApi = {
-    me, canCloseCard: !!host?.markCardDone,
+    me, header, canCloseCard: !!host?.markCardDone,
     versions: { watch: (d, on) => watchVersions(uid, d.id, on), use: (d, v) => { say(restoreVersion(uid, d.id, v, new Date())); } },
     pastFinals: (docs ?? []).filter((d) => d.flow?.final?.english?.trim()).map((d) => ({ id: d.id, title: d.title, text: d.flow?.final?.english ?? '' })),
     save: (d, patch) => say(saveFlow(uid, d.id, patch)),

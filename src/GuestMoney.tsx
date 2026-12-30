@@ -13,7 +13,7 @@ import type { Alloc, Market, Receipt } from './types';
  * list, market, receipts with photos and charts, all under users/{her uid} and private to her. His market and household
  * receipts, read from the household copy, sit in their own fold to read only. `ownerName` names whose they are.
  */
-export function GuestMoney({ uid, ownerName = 'Eduardo', embedded }: { uid: string; ownerName?: string; embedded?: boolean }) {
+export function GuestMoney({ uid, ownerName = 'The owner', embedded }: { uid: string; ownerName?: string; embedded?: boolean }) {
   // null until the first read, so no figure is shown from an empty list
   const [allocsRead, setAllocs] = useState<Alloc[] | null>(null);
   const [market, setMarket] = useState<Market | null>(null);

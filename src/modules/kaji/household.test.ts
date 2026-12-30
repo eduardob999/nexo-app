@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balance, weightOf } from './burden';
-import { CARLA_UID, DISH_WINDOWS, RACK_WINDOW, SEED as REAL_SEED, migrateTasks } from './catalog';
+import { SECOND, DISH_WINDOWS, RACK_WINDOW, SEED as REAL_SEED, migrateTasks } from './catalog';
 import { backHome, goOut, isOut, mealsAtHome, presenceNow, type Presence } from './home';
 import { karmaFor } from './karma';
 import { DEFAULT_SETTINGS as S, type Interval, type LogEvent, type Member, type PlannedItem, type TaskType } from './model';
@@ -9,8 +9,8 @@ import { skipsFromLog } from './reschedule';
 import { atHm, dayKey, dayStart, DAY, MIN } from './time';
 
 /** The 2026-11-21 requests (cards nmwqfutv81rj, nmwqg4nn1ztp): rack next morning, a wash per meal, home or away, rebalancing, karma. */
-const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === CARLA_UID ? 'b' : u)) } : t));
-const A: Member = { uid: 'a', name: 'Eduardo', lang: 'en', role: 'owner' };
+const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === SECOND ? 'b' : u)) } : t));
+const A: Member = { uid: 'a', name: 'Alex', lang: 'en', role: 'owner' };
 const B: Member = { uid: 'b', name: 'Mia', lang: 'en', role: 'member' };
 const NOW = Date.parse('2026-11-20T12:00:00+09:00');   // a Friday, after lunch
 const day = (n: number) => dayStart(NOW) + n * DAY;
@@ -189,7 +189,7 @@ describe('a press counts at once', () => {
     expect(presenceNow([], goOut(press, { outDefaultMin: 240 }), clock)).toMatchObject({ out: true, by: 'button', until: press + 240 * 60_000 });
   });
   it('shows Back home before the clock moves, during a calendar event too', () => {
-    const busy = [{ start: clock - 3_600_000, end: clock + 3_600_000, place: 'Yoshida' }];
+    const busy = [{ start: clock - 3_600_000, end: clock + 3_600_000, place: 'Campus' }];
     expect(presenceNow(busy, undefined, clock).out).toBe(true);
     expect(presenceNow(busy, backHome(press), clock)).toMatchObject({ out: false, by: 'button' });
   });

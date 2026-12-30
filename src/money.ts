@@ -6,7 +6,7 @@ export function jstMonth(d: Date): string {
 }
 
 /**
- * His MEXT paydays, from the signing schedule he sent. A month with no date here keeps the calendar month.
+ * His paydays, from the schedule he sent. A month with no date here keeps the calendar month.
  */
 export const PAYDAYS: readonly string[] = ['2026-10-28', '2026-11-25', '2026-12-21', '2027-01-26', '2027-02-24', '2027-03-17'];
 
@@ -29,7 +29,7 @@ export function allocMonth(a: Alloc): string {
 
 export interface MonthSummary { lines: Alloc[]; total: number; left: number; doneCount: number; hidden: Alloc[] }
 
-/** A dismissed line ("Cantina" this month, his request of 2026-11-22) leaves the list and the totals; it is kept in `hidden` so it can be restored. */
+/** A dismissed line (for this month only, or for good: his request of 2026-11-22) leaves the list and the totals; it is kept in `hidden` so it can be restored. */
 export function summarise(all: Alloc[], month: string): MonthSummary {
   const inMonth = all.filter((a) => allocMonth(a) === month);
   const lines = inMonth.filter((a) => !a.dismissed);

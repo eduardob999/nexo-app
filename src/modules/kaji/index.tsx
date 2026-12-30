@@ -6,7 +6,7 @@ import { countScreen } from '../../cards';
 import type { ModuleProps } from '../types';
 import { estimateFor } from './adapt';
 import { suggestFor } from './board';
-import { currentTasks } from './catalog';
+import { currentTasks, secondOf } from './catalog';
 import { AwardsScreen } from './AwardsScreen';
 import { type Award, restDaysOf } from './awards';
 import { BalanceScreen } from './BalanceScreen';
@@ -138,7 +138,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
 
   const members = useMemo(() => membersOf(house), [house]);
   // chores stored before a change in the seed are brought up to date on screen at once, and written back once by the owner (with a history line)
-  const tasks = useMemo(() => currentTasks(storedTasks), [storedTasks]);
+  const tasks = useMemo(() => currentTasks(storedTasks, secondOf(members)), [storedTasks, members]);
   const migrated = useRef(new Set<string>());
   useEffect(() => {
     if (!hid || !house || house.members[uid] !== 'owner') return;

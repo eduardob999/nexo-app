@@ -118,9 +118,9 @@ describe('what an action is now', () => {
   });
   it('refused with the reason in the app language, falling back to the server message for an unknown code', () => {
     const r = ask({ state: 'done', result: { ok: false, at: NOW, code: 'too_many', message: 'Demasiadas', undoable: false } });
-    expect(statusText('en', r, rowOf(r, NOW), 'Eduardo')).toBe('Too many at once. Try again later.');
+    expect(statusText('en', r, rowOf(r, NOW), 'Alex')).toBe('Too many at once. Try again later.');
     const u = ask({ state: 'done', result: { ok: false, at: NOW, code: 'brand_new', message: 'From the server.', undoable: false } });
-    expect(statusText('ja', u, rowOf(u, NOW), 'Eduardo')).toBe('From the server.');
+    expect(statusText('ja', u, rowOf(u, NOW), 'Alex')).toBe('From the server.');
   });
 });
 
@@ -137,7 +137,7 @@ describe('words', () => {
     for (const l of ['en', 'es', 'ja'] as const) for (const v of Object.values(COPY[l])) expect(v).not.toMatch(/—/);
   });
   it('a summary from the typed args, in the language', () => {
-    expect(summary('en', 'money.split.request', { amountYen: 6400, what: 'Gas', payer: 'b', owes: 'a' }, { a: 'Eduardo', b: 'Mia' })).toBe('Eduardo owes Mia ¥6,400 · Gas');
+    expect(summary('en', 'money.split.request', { amountYen: 6400, what: 'Gas', payer: 'b', owes: 'a' }, { a: 'Alex', b: 'Mia' })).toBe('Alex owes Mia ¥6,400 · Gas');
     expect(summary('es', 'list.addMany', { listId: 'l', items: ['a', 'b', 'c', 'd', 'e'] })).toBe('a, b, c +2');
     expect(summary('en', 'house.task.add', { title: 'Fridge', day: '2026-12-05' })).toBe('Fridge · Sat 5 Dec');
   });

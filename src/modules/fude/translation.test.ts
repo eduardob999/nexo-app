@@ -41,7 +41,7 @@ describe('translationPrompt in the assignment flow', () => {
 });
 
 describe('translationPrompt for a Japanese report with a length range and a header', () => {
-  const p = translationPrompt('Hello.', [], { jaBudget: { min: 1000, max: 2000 }, header: '2026年11月11日 高橋先生の講義レポート\n氏名：Eduardo Bogado' });
+  const p = translationPrompt('Hello.', [], { jaBudget: { min: 1000, max: 2000 }, header: '2026年11月11日 星野先生の講義レポート\n氏名：Alex Rivera' });
   it('asks for a literal translation and a complete one even when it is over the limit', () => {
     expect(p).toContain('as literally as possible');
     expect(p).toContain('1000 to 2000 characters');
@@ -50,7 +50,7 @@ describe('translationPrompt for a Japanese report with a length range and a head
   });
   it('carries the header lines exactly and asks for the character count', () => {
     expect(p).toContain('HEADER');
-    expect(p).toContain('2026年11月11日 高橋先生の講義レポート\n氏名：Eduardo Bogado');
+    expect(p).toContain('2026年11月11日 星野先生の講義レポート\n氏名：Alex Rivera');
     expect(p).toContain('one line with the character count');
   });
 });

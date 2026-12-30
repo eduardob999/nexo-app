@@ -6,7 +6,7 @@ import type { KajiActions } from './ui';
 
 /**
  * Removing what is finished. His words, 2026-12-25 (nmy3348oq1k5): "In Kaji, there is no option to delete or discard tasks that have
- * already been done. We need to get this implemented both for me and for Carla." Two different things sit on the screens after a task is
+ * already been done. We need to get this implemented for both of us." Two different things sit on the screens after a task is
  * done, and each has its own remove:
  *  - the record of having done it (Done recently, History): deleted, so a mistaken one stops counting in the balance and the statistics.
  *    Only the doer's own, which is also what the rules allow.

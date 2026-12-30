@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balance } from './burden';
-import { CARLA_UID, SEED as REAL_SEED, migrateTasks } from './catalog';
+import { SECOND, SEED as REAL_SEED, migrateTasks } from './catalog';
 import { estimateFor } from './adapt';
 import { DEFAULT_SETTINGS as S, type Interval, type LogEvent, type Member, type PlannedItem, type SwapRecord } from './model';
 import { burdenOf, weightOf } from './burden';
@@ -8,8 +8,8 @@ import { bundleSplit, candidateSlots, doneCounts, findCollisions, nexoPick, oldD
 import { atHm, dayKey, dayStart, DAY, MIN, weekday } from './time';
 
 /** The seed with Mia's real uid replaced by the test's B, so her chores can be planned here. */
-const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === CARLA_UID ? 'b' : u)) } : t));
-const A: Member = { uid: 'a', name: 'Eduardo', lang: 'es', role: 'owner' };
+const SEED = REAL_SEED.map((t) => (t.who ? { ...t, who: t.who.map((u) => (u === SECOND ? 'b' : u)) } : t));
+const A: Member = { uid: 'a', name: 'Alex', lang: 'es', role: 'owner' };
 const B: Member = { uid: 'b', name: 'Mia', lang: 'en', role: 'member' };
 const NOW = Date.parse('2026-11-20T12:00:00+09:00');   // a Friday
 const day = (n: number) => dayStart(NOW) + n * DAY;

@@ -3,16 +3,16 @@ import { SEED } from './catalog';
 import { historyLine, learnedLine , activityDays } from './history';
 import { isDone, recentDone } from './view';
 
-const M = [{ uid: 'a', name: 'Eduardo' }, { uid: 'b', name: 'Mia' }];
+const M = [{ uid: 'a', name: 'Alex' }, { uid: 'b', name: 'Mia' }];
 
 describe('history lines', () => {
   it('reads an edit, an add and a settings change in English', () => {
     expect(historyLine({ by: 'b', what: 'edit platos', at: 1 }, SEED, M, 'en')).toBe('Mia edited 🍽️ Wash the dishes');
-    expect(historyLine({ by: 'a', what: 'add platos', at: 1 }, SEED, M, 'en')).toBe('Eduardo added 🍽️ Wash the dishes');
-    expect(historyLine({ by: 'a', what: 'settings', at: 1 }, SEED, M, 'en')).toBe('Eduardo changed the settings');
+    expect(historyLine({ by: 'a', what: 'add platos', at: 1 }, SEED, M, 'en')).toBe('Alex added 🍽️ Wash the dishes');
+    expect(historyLine({ by: 'a', what: 'settings', at: 1 }, SEED, M, 'en')).toBe('Alex changed the settings');
   });
   it('never drops an entry it does not know, nor a chore that was deleted', () => {
-    expect(historyLine({ by: 'a', what: 'weird thing', at: 1 }, SEED, M, 'en')).toBe('Eduardo: weird thing');
+    expect(historyLine({ by: 'a', what: 'weird thing', at: 1 }, SEED, M, 'en')).toBe('Alex: weird thing');
     expect(historyLine({ by: 'zz', what: 'edit gone-id', at: 1 }, SEED, M, 'en')).toBe('? edited gone-id');
   });
   it('reads a learned shift in English', () => {

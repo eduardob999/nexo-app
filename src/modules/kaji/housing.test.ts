@@ -73,23 +73,23 @@ describe('housing: monthly and up-front costs', () => {
 
 describe('housing: the visa and the lease', () => {
   it('counts the whole months from move-in to the visa expiry, against the lease', () => {
-    const b = { ...SEED_BRIEF, visaExpiry: '2028-09-30' };
-    expect(monthsBetween('2027-03', '2028-09-30')).toBe(18);
-    expect(visaRisk({ ...b, moveIn: '2027-03' })).toEqual({ months: 18, leaseMonths: 24, short: true });
+    const b = { ...SEED_BRIEF, moveIn: '2030-02', visaExpiry: '2031-09-30' };
+    expect(monthsBetween('2030-03', '2031-09-30')).toBe(18);
+    expect(visaRisk({ ...b, moveIn: '2030-03' })).toEqual({ months: 18, leaseMonths: 24, short: true });
     expect(visaRisk(b)).toEqual({ months: 19, leaseMonths: 24, short: true });
-    expect(visaRisk({ ...b, visaExpiry: '2029-09-30' })?.short).toBe(false);
+    expect(visaRisk({ ...b, visaExpiry: '2032-09-30' })?.short).toBe(false);
     expect(visaRisk({ ...b, moveIn: 'March' })).toBeNull();
     expect(visaRisk(SEED_BRIEF)).toBeNull();
   });
 });
 
 describe('housing: seed and progress', () => {
-  it('seeds the 12 steps in order, with dates, and the must-haves from the brief', () => {
+  it('seeds the 12 steps in order, with no dates, and the must-haves from the brief', () => {
     expect(SEED_STEPS.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(SEED_STEPS.every((s) => /^\d{4}-\d{2}-\d{2}$/.test(s.due))).toBe(true);
+    expect(SEED_STEPS.every((s) => s.due === '')).toBe(true);
     expect(new Set(seedAll().map((d) => d.id)).size).toBe(seedAll().length);
-    expect(SEED_BRIEF.chips.map((c) => c.id)).toEqual(['stay', 'keihan', 'second', 'rent', 'pets', 'cohab', 'movein']);
-    expect([SEED_BRIEF.rentCap, SEED_BRIEF.visaExpiry]).toEqual([0, '']);   // public repo: typed in the app, never here
+    expect(SEED_BRIEF.chips.map((c) => c.id)).toEqual(['stay', 'line', 'second', 'rent', 'pets', 'cohab', 'movein']);
+    expect([SEED_BRIEF.rentCap, SEED_BRIEF.visaExpiry, SEED_BRIEF.moveIn]).toEqual([0, '', '']);   // public repo: typed in the app, never here
   });
   it('seeds documents for each person and for both', () => {
     expect(docProgress(SEED_DOCS, 'eduardo')).toEqual({ done: 0, total: 5 });
@@ -106,7 +106,7 @@ describe('housing: seed and progress', () => {
     expect(p.next?.n).toBe(2);
   });
   it('marks an open step past its date as overdue', () => {
-    const s = SEED_STEPS[0]!;
+    const s = { ...SEED_STEPS[0]!, due: '2026-12-05' };
     expect(overdue(s, '2026-12-06')).toBe(true);
     expect(overdue({ ...s, status: 'done' }, '2026-12-06')).toBe(false);
     expect(overdue(s, '2026-12-05')).toBe(false);
@@ -132,7 +132,7 @@ describe('housing: seed and progress', () => {
 
 describe('housing: asking Nexo about one listing', () => {
   it('names the listing and the question', () => {
-    expect(listingAsk({ name: 'Tofukuji A', url: 'https://suumo.jp/x', area: '' }, ' Is cohabiting allowed? ', 'Mia'))
-      .toBe('Housing listing Tofukuji A https://suumo.jp/x: Is cohabiting allowed? (asked by Mia)');
+    expect(listingAsk({ name: 'Hillcrest A', url: 'https://suumo.jp/x', area: '' }, ' Is cohabiting allowed? ', 'Mia'))
+      .toBe('Housing listing Hillcrest A https://suumo.jp/x: Is cohabiting allowed? (asked by Mia)');
   });
 });

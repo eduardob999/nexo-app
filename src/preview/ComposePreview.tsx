@@ -39,7 +39,7 @@ function fixture(stage: Stage): FudeDoc {
   const compose: Compose = { v: 3, stage, draft: DRAFT, ...(stage === 'prepare' ? {} : { slots, pieces, current: 's3' }) };
   const text = 'At the beginning of the lecture, the professor explained the history of virus research.\n\nCryo-EM — a key method — images frozen samples. Cryo-EM needs no crystals. Cryo-EM changed the field and DFT matters.';
   return {
-    id: 'fdcmp', title: 'Kimura report (15 Dec lecture): submit on KULMS by Mon 21 Dec 12:00', profile: 'report-en', cardId: 'n-asg', due: '2026-12-21T12:00:00+09:00', createdAt: '2026-12-16T01:00:00Z', updatedAt: '2026-12-21T02:00:00Z',
+    id: 'fdcmp', title: 'Hoshino report (15 Dec lecture): submit on KULMS by Mon 21 Dec 12:00', profile: 'report-en', cardId: 'n-asg', due: '2026-12-21T12:00:00+09:00', createdAt: '2026-12-16T01:00:00Z', updatedAt: '2026-12-21T02:00:00Z',
     text: stage === 'prepare' ? DRAFT : text, compose,
     ...(stage === 'check' ? { sourcesCheck: { status: 'ready', text, items: [
       { claim: 'The lecture was about bread', status: 'supported', quote: 'Lecture 4: how bread rises', note: '' },

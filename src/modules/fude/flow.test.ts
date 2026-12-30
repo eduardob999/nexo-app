@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { compactResearch, ownInputNeeds, ownInputTitle, missingOwnInput, DEFAULT_HEADER, headerFor, jaBudgetOf, LECTURE_STYLE, GENERAL_STYLE, styleFor, submitLang, decodeText, chosenContext, compileContext, currentStep, LAST_STEP, STEPS, SUBMIT_STEP, draftPrompt, factSheet, firstOpenStep, meBlock, meJaRule, researchPrompt, stepDone, type FlowDoc, type ContextItem } from './flow';
+import { compactResearch, ownInputNeeds, ownInputTitle, missingOwnInput, defaultHeader, headerFor, jaBudgetOf, LECTURE_STYLE, GENERAL_STYLE, styleFor, submitLang, decodeText, chosenContext, compileContext, currentStep, LAST_STEP, STEPS, SUBMIT_STEP, draftPrompt, factSheet, firstOpenStep, meBlock, meJaRule, researchPrompt, stepDone, type FlowDoc, type ContextItem } from './flow';
 
 const item = (o: Partial<ContextItem>): ContextItem => ({ id: 'a', source: 'gmail', title: 'Nov 11 notes', text: 'x', on: true, ...o });
-const base: FlowDoc = { title: '高橋 report', text: '' };
-const ME = 'ME. Eduardo, master student.';
+const base: FlowDoc = { title: '星野 report', text: '' };
+const ME = 'ME. Alex, master student.';
 
 describe('context', () => {
   it('keeps only ticked, non-empty items', () => {
@@ -115,7 +115,7 @@ describe('steps', () => {
 });
 
 describe('prompts', () => {
-  const i = { title: '高橋 report', request: '1) Summary\n2) Relate to your research', context: '[Gmail: notes]\nlecture facts', me: ME, due: 'Tue 17 Nov 17:00', budget: { unit: 'words' as const, min: 240, max: 290 } };
+  const i = { title: '星野 report', request: '1) Summary\n2) Relate to your research', context: '[Gmail: notes]\nlecture facts', me: ME, due: 'Tue 17 Nov 17:00', budget: { unit: 'words' as const, min: 240, max: 290 } };
   it('the research prompt carries the request verbatim, the context and ME, and does not ask for the report', () => {
     const p = researchPrompt(i);
     expect(p).toContain('1) Summary\n2) Relate to your research');
@@ -137,9 +137,9 @@ describe('prompts', () => {
 });
 
 describe('ME.md', () => {
-  const file = '# ME\n\nintro\n\n## The block\n\nME. Eduardo.\nSecond line.\n\n## Facts about the research\n\nz\n\n## Language rule for Japanese output\n\n**His instruction, 2026-11-16:** "keep it." Keep DFT.\n';
+  const file = '# ME\n\nintro\n\n## The block\n\nME. Alex.\nSecond line.\n\n## Facts about the research\n\nz\n\n## Language rule for Japanese output\n\n**His instruction, 2026-11-16:** "keep it." Keep DFT.\n';
   it('extracts the block and the Japanese rule', () => {
-    expect(meBlock(file)).toBe('ME. Eduardo.\nSecond line.');
+    expect(meBlock(file)).toBe('ME. Alex.\nSecond line.');
     expect(meJaRule(file)).toBe('"keep it." Keep DFT.');
     expect(meJaRule('nothing')).toBe('');
   });
@@ -157,7 +157,7 @@ describe('decodeText', () => {
 });
 
 describe('the lecture-report workflow', () => {
-  const i = { title: '高橋 report', request: 'Lecture report. 各テーマを1000〜2000字程度にまとめること。 【講義内容】【考察】', context: '[Gmail: transcript]\nfacts', me: ME };
+  const i = { title: '星野 report', request: 'Lecture report. 各テーマを1000〜2000字程度にまとめること。 【講義内容】【考察】', context: '[Gmail: transcript]\nfacts', me: ME };
   it('reads the Japanese character range from the assignment text', () => {
     expect(jaBudgetOf({ requirements: i.request })).toEqual({ min: 1000, max: 2000 });
     expect(jaBudgetOf({ requirements: 'Write about it.' })).toBeUndefined();
@@ -183,9 +183,19 @@ describe('the lecture-report workflow', () => {
     expect(draftPrompt({ ...i, request: 'Summarise.' })).not.toContain('MY OPINION NOTES');
   });
   it('the header defaults to the Japanese report header and can be emptied', () => {
-    expect(headerFor(undefined)).toBe(DEFAULT_HEADER);
-    expect(headerFor({ header: '' })).toBe('');
-    expect(DEFAULT_HEADER).toContain('氏名：Eduardo Bogado');
+    expect(headerFor(undefined, 'H')).toBe('H');
+    expect(headerFor({ header: '' }, 'H')).toBe('');
+  });
+  it('takes his name and affiliation from ME.md, else from his newest document with both, else leaves them to fill in', () => {
+    const blank = defaultHeader();
+    expect(blank.split('\n').slice(2)).toEqual(['氏名：〇〇', '所属：〇〇']);
+    const who = (h: string) => h.split('\n').slice(2).join('|');
+    const old = { createdAt: '2030-01-01', facts: 'A lecture\n氏名：Old Name\n所属：Old Lab\nmore' };
+    const used = { createdAt: '2030-02-01', flow: { header: '2030年2月1日 星野先生の講義レポート\n講義題目：X\n氏名：Alex Rivera\n所属：データ科学センター 森研究室' } };
+    const newest = { createdAt: '2030-03-01', flow: { header: blank }, translationDraft: '氏名：only a name' };
+    expect(who(defaultHeader('', [old, newest, used]))).toBe('氏名：Alex Rivera|所属：データ科学センター 森研究室');
+    expect(who(defaultHeader('ME. Alex.', [old]))).toBe('氏名：Old Name|所属：Old Lab');
+    expect(who(defaultHeader('## Header\n\n氏名：A B\n所属：C D\n', [used]))).toBe('氏名：A B|所属：C D');
   });
 });
 

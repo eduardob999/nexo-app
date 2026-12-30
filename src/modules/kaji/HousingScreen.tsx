@@ -26,6 +26,7 @@ const COST_LABEL: Record<CostKey, string> = {
 };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const fmtDate = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${Number(m[3])} ${MON[Number(m[2]) - 1]} ${m[1]}` : d; };
+const longMonth = (d: string) => (/^\d{4}-\d{2}$/.test(d) ? new Date(`${d}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) : '');
 const fmtMonth = (d: string) => { const m = /^(\d{4})-(\d{2})$/.exec(d); return m ? `${MON[Number(m[2]) - 1]} ${m[1]}` : d; };
 
 interface Api { save: (d: HAny) => void; patch: (id: string, p: Record<string, unknown>) => void; remove: (id: string) => void }
@@ -61,7 +62,7 @@ export function HousingScreen({ data, actions, preview }: { data: KajiData; acti
   const st = useMemo(() => split(all), [all]);
   const owner = data.members.find((m) => data.house.members[m.uid] === 'owner');
   const member = data.members.find((m) => data.house.members[m.uid] !== 'owner');
-  const names: Record<Owner, string> = { eduardo: owner?.name ?? 'Eduardo', carla: member?.name ?? 'Carla', nexo: 'Nexo', agent: 'Agent' };
+  const names: Record<Owner, string> = { eduardo: owner?.name ?? 'Owner', carla: member?.name ?? 'The other person', nexo: 'Nexo', agent: 'Agent' };
   const myName = data.members.find((m) => m.uid === data.me)?.name ?? '';
   const today = dayKey(data.now);
 
@@ -84,7 +85,7 @@ export function HousingScreen({ data, actions, preview }: { data: KajiData; acti
       <div className="seg kaji-tabs kaji-hs-seg" role="tablist" style={{ marginTop: 14 }}>
         {SECTIONS.map((s) => <button key={s.id} role="tab" aria-pressed={section === s.id} onClick={() => setSection(s.id)} style={{ textTransform: 'none' }}>{s.label}</button>)}
       </div>
-      {section === 'steps' ? <Steps steps={st.steps} api={api} names={names} today={today} onAsk={askNexo} /> : null}
+      {section === 'steps' ? <Steps steps={st.steps} moveIn={longMonth(brief.fallback || brief.moveIn)} api={api} names={names} today={today} onAsk={askNexo} /> : null}
       {section === 'listings' ? <Listings listings={st.listings} brief={brief} api={api} by={data.me} now={data.now} onAskListing={askListing} /> : null}
       {section === 'costs' ? <Costs listings={st.listings} brief={brief} api={api} /> : null}
       {section === 'docs' ? <Docs docs={st.docs} api={api} names={names} /> : null}
@@ -189,12 +190,12 @@ function NumbersSheet({ brief, onSave, onClose }: { brief: HBrief; onSave: (p: P
   );
 }
 
-function Steps({ steps, api, names, today, onAsk }: { steps: HStep[]; api: Api; names: Record<Owner, string>; today: string; onAsk: (s: HStep) => Promise<void> }) {
+function Steps({ steps, moveIn, api, names, today, onAsk }: { steps: HStep[]; moveIn: string; api: Api; names: Record<Owner, string>; today: string; onAsk: (s: HStep) => Promise<void> }) {
   const p = stepProgress(steps);
   const [asked, setAsked] = useState<Set<string>>(new Set());
   return (
     <>
-      <p className="notice kaji-hs-sum">{p.done} of {p.total} done{p.next ? <>. Next: <b>{p.next.n}. {p.next.title}</b>, {names[p.next.owner]}, {fmtDate(p.next.due)}</> : null}. Dates are first guesses for a March move-in.</p>
+      <p className="notice kaji-hs-sum">{p.done} of {p.total} done{p.next ? <>. Next: <b>{p.next.n}. {p.next.title}</b>, {names[p.next.owner]}{p.next.due ? `, ${fmtDate(p.next.due)}` : ''}</> : null}. {moveIn ? `Dates are first guesses for a ${moveIn} move-in.` : 'Set the dates from the move-in month.'}</p>
       <ul className="kaji-list panel">
         {steps.map((s) => (
           <li key={s.id} className={`kaji-item kaji-hs-step ${s.status === 'done' ? 'kaji-dim' : ''}`}>
@@ -280,8 +281,8 @@ function ListingSheet({ listing, isNew, onSave, onClose }: { listing: HListing; 
         {f('name', 'Name', 'Building or listing title')}
         {f('url', 'Link', 'https://suumo.jp/...')}
         {urlBad ? <small className="mut" role="alert">A link starts with https://</small> : null}
-        {f('area', 'Area', 'Obaku, Uji')}
-        {f('stations', 'Stations and distance', 'Keihan Obaku 6 min, JR Obaku 8 min')}
+        {f('area', 'Area', 'Neighbourhood, city')}
+        {f('stations', 'Stations and distance', 'Line and station, 6 min')}
         <div className="kaji-hs-grid">
           {f('rent', 'Rent (yen)', 'to fill')}
           {f('mgmt', 'Management fee', 'to fill')}

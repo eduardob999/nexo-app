@@ -25,17 +25,17 @@ export function AskButton({ data, lang, actions, asks: all }: { data: KajiData; 
     <>
       <div className="panel kaji-ask">
         <button className="copy-main" onClick={() => setCalling(true)}>📣 {t(lang, 'callNexo')}</button>
-        <button className="chip-btn" onClick={() => setOpen(true)}>🙋 {t(lang, 'ask').replace('Eduardo', owner.name)}</button>
+        <button className="chip-btn" onClick={() => setOpen(true)}>🙋 {t(lang, 'ask').replace('{owner}', owner.name)}</button>
         {fresh.map(row)}
         {old.length ? <details className="kaji-askold"><summary>{t(lang, 'askEarlier')} ({old.length})</summary>{old.map(row)}</details> : null}
       </div>
-      {calling ? <CallSheet lang={lang} onClose={() => setCalling(false)} onSend={(text) => actions.ask('call', text, null)} /> : null}
+      {calling ? <CallSheet lang={lang} owner={owner.name} onClose={() => setCalling(false)} onSend={(text) => actions.ask('call', text, null)} /> : null}
       {open ? <AskSheet lang={lang} owner={owner.name} onClose={() => setOpen(false)} onSend={(kind, text, when) => actions.ask(kind, text, when)} /> : null}
     </>
   );
 }
 
-function CallSheet({ lang, onSend, onClose }: { lang: Lang; onSend: (text: string) => Promise<boolean | void>; onClose: () => void }) {
+function CallSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string; onSend: (text: string) => Promise<boolean | void>; onClose: () => void }) {
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [state, setState] = useState<'write' | 'sending' | 'sent' | 'kept'>('write');
@@ -49,7 +49,7 @@ function CallSheet({ lang, onSend, onClose }: { lang: Lang; onSend: (text: strin
     <Scrim onClose={onClose} done={state === 'sent' || state === 'kept'}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'callNexo')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <span className="grab" />
-        <div><b className="sheet-title">{t(lang, 'callNexo')}</b><p className="mut sheet-sub">{t(lang, 'callAbout')}</p></div>
+        <div><b className="sheet-title">{t(lang, 'callNexo')}</b><p className="mut sheet-sub">{t(lang, 'callAbout').replace('{owner}', owner)}</p></div>
         {state === 'sent' || state === 'kept' ? (
           <><p role="status">{t(lang, state === 'kept' ? 'askKept' : 'callSent')}</p><div className="sheet-foot"><span /><button type="button" className="copy-main" onClick={onClose}>OK</button></div></>
         ) : (
@@ -81,9 +81,9 @@ function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string;
   };
   return (
     <Scrim onClose={onClose} done={state === 'sent' || state === 'kept'}>
-      <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'ask').replace('Eduardo', owner)} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'ask').replace('{owner}', owner)} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <span className="grab" />
-        <div><b className="sheet-title">{t(lang, 'ask').replace('Eduardo', owner)}</b><p className="mut sheet-sub">{t(lang, 'askAbout')}</p></div>
+        <div><b className="sheet-title">{t(lang, 'ask').replace('{owner}', owner)}</b><p className="mut sheet-sub">{t(lang, 'askAbout')}</p></div>
         {state === 'sent' || state === 'kept' ? (
           <><p role="status">{t(lang, state === 'kept' ? 'askKept' : 'askSent')}</p><div className="sheet-foot"><span /><button type="button" className="copy-main" onClick={onClose}>OK</button></div></>
         ) : (

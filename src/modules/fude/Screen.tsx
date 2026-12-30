@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SAVE_TEXT, useField, useSavedText } from './field';
 import { Camera } from './Camera';
 import { applyFix, docMode, type DocMode, type FudeDoc, type Note } from './documents';
-import { lintText, PROFILES, profileById } from './profiles';
+import { lintText, PROFILES, profileById, withLab } from './profiles';
 import { SuggestBar } from './SuggestBar';
 import { ChangesPanel } from './ChangesPanel';
 import { acceptAll, readPaused, writePaused } from './bulk';
@@ -421,7 +421,7 @@ function TranslateWrap({ on, doc, api, children }: { on: boolean; doc: FudeDoc; 
 }
 
 function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, onSelection, onClearSelection, onReview, onNote, onBase, onSendBack, flowApi }: { flowApi?: FlowApi | undefined; doc: FudeDoc; notes: Note[]; onSave: (doc: FudeDoc, text: string) => void | Promise<void>; onMode?: ((doc: FudeDoc, mode: DocMode) => void) | undefined; onFacts?: ((doc: FudeDoc, facts: string) => void) | undefined; onRequirements?: Props['onRequirements']; onAssignmentCheck?: Props['onAssignmentCheck']; onClearAssignmentCheck?: Props['onClearAssignmentCheck']; onTranslate?: ((doc: FudeDoc, text: string) => void) | undefined; onClearTranslate?: ((doc: FudeDoc) => void) | undefined; onSaveTranslation?: Props['onSaveTranslation']; onCheckTranslation?: Props['onCheckTranslation']; onClearTranslationCheck?: Props['onClearTranslationCheck']; onSelection?: Props['onSelection'] | undefined; onClearSelection?: Props['onClearSelection'] | undefined; onReview?: ((doc: FudeDoc, profile: unknown, auto?: boolean) => void) | undefined; onBase?: ((doc: FudeDoc, base: string | null) => void) | undefined; onNote?: ((doc: FudeDoc, note: Note, status: Note['status']) => void) | undefined; onSendBack?: ((draftId: string, text: string) => void) | undefined }) {
-  const profile = profileById(doc.profile);
+  const profile = withLab(profileById(doc.profile), flowApi?.me);
   const area = useRef<HTMLTextAreaElement | null>(null);
   const { text, setText, state, saver } = useSavedText(`${doc.id}-text`, doc.text, (t) => onSave(doc, t), 900, () => area.current);
   const lint = lintText(text, profile, budgetFor(doc, profile));
@@ -572,7 +572,7 @@ function DocView({ doc, notes, onSave, onMode, onFacts, onRequirements, onAssign
       {onAssignmentCheck && show6 ? <AssignmentPanel hideRequest={flowOn} doc={doc} text={text} onSaveReq={onRequirements} onCheck={() => onAssignmentCheck(doc, text)} onClear={() => onClearAssignmentCheck?.(doc)} /> : null}
       {flowOn && flowApi && show6 ? <SourcesBox doc={doc} api={flowApi} text={text} /> : null}
       {flowOn && flowApi && step === 8 && !doc.flow?.skipTranslation ? <HeaderBox doc={doc} api={flowApi} /> : null}
-      {onTranslate && (!flowOn || step === 8 || step === 9) ? <FoldOutsideFlow fold={!flowOn} label="Translation into Japanese"><TranslateWrap on={flowOn && !!flowApi} doc={doc} api={flowApi}><TranslatePanel extra={flowOn && flowApi ? { request: doc.requirements ?? '', jaRule: meJaRule(flowApi.me), context: compileContext(doc.flow), header: headerFor(doc.flow), jaBudget: jaBudgetOf(doc) } : undefined} part={flowOn ? (step === 8 ? 'prompt' : 'check') : 'both'} doc={doc} text={text} onAsk={() => onTranslate(doc, text)} onClear={() => onClearTranslate?.(doc)} onSaveJa={onSaveTranslation} onCheck={onCheckTranslation} onClearCheck={onClearTranslationCheck} /></TranslateWrap></FoldOutsideFlow> : null}
+      {onTranslate && (!flowOn || step === 8 || step === 9) ? <FoldOutsideFlow fold={!flowOn} label="Translation into Japanese"><TranslateWrap on={flowOn && !!flowApi} doc={doc} api={flowApi}><TranslatePanel extra={flowOn && flowApi ? { request: doc.requirements ?? '', jaRule: meJaRule(flowApi.me), context: compileContext(doc.flow), header: headerFor(doc.flow, flowApi?.header), jaBudget: jaBudgetOf(doc) } : undefined} part={flowOn ? (step === 8 ? 'prompt' : 'check') : 'both'} doc={doc} text={text} onAsk={() => onTranslate(doc, text)} onClear={() => onClearTranslate?.(doc)} onSaveJa={onSaveTranslation} onCheck={onCheckTranslation} onClearCheck={onClearTranslationCheck} /></TranslateWrap></FoldOutsideFlow> : null}
       {flowOn && flowApi && step === 9 && !doc.flow?.skipTranslation ? <JaRequirementBox doc={doc} api={flowApi} ja={doc.translationDraft ?? ''} /> : null}
       {flowOn && flowApi && step === 9 && !doc.flow?.skipTranslation ? <CompareBox doc={doc} api={flowApi} text={text} ja={doc.translationDraft ?? ''} onUseMerged={(m) => onSaveTranslation?.(doc, m)} /> : null}
       {show6 && notes.filter((n) => n.status === 'open').length ? (

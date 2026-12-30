@@ -23,7 +23,7 @@ interface Props {
   onDeleteReceipt?: ((r: Receipt) => void) | undefined;
   onAttachReceipt?: ((r: Receipt, files: File[]) => Promise<void>) | undefined;
   watchPhotos?: ((receiptId: string, on: (f: CardFile[]) => void) => () => void) | undefined;
-  /** Hide a line for this month or for good (his request, 2026-11-22, "Cantina"), and bring it back. */
+  /** Hide a line for this month or for good (his request, 2026-11-22), and bring it back. */
   onDismiss?: ((a: Alloc, scope: 'month' | 'forever') => void) | undefined;
   onRestore?: ((a: Alloc) => void) | undefined;
   /** Someone else's market and receipts, shared with this person: a separate fold, to read only. */

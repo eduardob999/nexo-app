@@ -69,7 +69,7 @@ function LastNight({ night, mine, his, hisName, onSave }: { night: string; mine:
 
 /**
  * Kaji > Sleep (his words, 2026-12-20, nmxvw24rq6di): every recorded night of both of them side by side, and how the last two weeks
- * compare with the two before. Carla records her nights here (`recording`); his come from the sleep card on his Today.
+ * compare with the two before. The second person records their nights here (`recording`); his come from the sleep card on his Today.
  */
 export function SleepTab({ data, shared, recording }: { data: KajiData; shared: SharedNight[]; recording?: SleepRecording | undefined }) {
   const uids = data.members.map((m) => m.uid);

@@ -20,6 +20,8 @@ export interface FlowApi {
   versions?: VersionsApi;
   /** ME.md as mirrored by the helper; empty until it arrives. */
   me: string;
+  /** The header a Japanese report starts with, his name and affiliation in it when they are known (flow.ts `defaultHeader`). */
+  header?: string;
   save: (doc: FudeDoc, patch: Record<string, unknown>) => void | Promise<void>;
   /** Outside the assignment flow: save the rewrite box (rewrite, beforeRewrite) on the document itself, so it does not become an assignment. */
   rewrite?: (doc: FudeDoc, patch: { rewrite?: string; beforeRewrite?: string }) => void | Promise<void>;
@@ -528,7 +530,7 @@ export function EditsBox({ doc, api, text }: { doc: FudeDoc; api: FlowApi; text:
 
 /** Step 8: the header lines the Japanese submission starts with, saved on the document and placed in the translation prompt. */
 export function HeaderBox({ doc, api }: { doc: FudeDoc; api: FlowApi }) {
-  const box = useField(`${doc.id}-header`, headerFor(doc.flow), (v) => api.save(doc, { header: v }));
+  const box = useField(`${doc.id}-header`, headerFor(doc.flow, api.header), (v) => api.save(doc, { header: v }));
   const h = box.value;
   const open = h.includes('〇〇') || h.includes('YYYY');
   return (

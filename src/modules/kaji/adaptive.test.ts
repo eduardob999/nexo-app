@@ -6,7 +6,7 @@ import { plan, type PlanInput } from './planner';
 import { choreStats, summary, weekly } from './stats';
 import { atHm, dayKey, dayStart, DAY, MIN } from './time';
 
-const A: Member = { uid: 'a', name: 'Eduardo', lang: 'es', role: 'owner' };
+const A: Member = { uid: 'a', name: 'Alex', lang: 'es', role: 'owner' };
 const B: Member = { uid: 'b', name: 'Mia', lang: 'en', role: 'member' };
 const NOW = Date.parse('2026-12-20T12:00:00+09:00');   // a Sunday
 const day = (n: number) => dayStart(NOW) + n * DAY;

@@ -6,7 +6,7 @@ import type { LearnedShift } from './reschedule';
 
 export interface Entry { by: string; what: string; at: number }
 
-/** One readable line for a history entry: "Carla edited Wash the dishes". Unknown entries fall back to the raw text, never to nothing. */
+/** One readable line for a history entry: "Mia edited Wash the dishes". Unknown entries fall back to the raw text, never to nothing. */
 export function historyLine(e: Entry, tasks: TaskType[], members: Pick<Member, 'uid' | 'name'>[], lang: Lang): string {
   const who = members.find((m) => m.uid === e.by)?.name ?? '?';
   const [verb, id] = e.what.split(' ');

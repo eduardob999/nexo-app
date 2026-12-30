@@ -1,10 +1,10 @@
 /**
  * Sleep for both of them, side by side. His words, 2026-12-20 (nmxvw24rq6di): "You can create a sleep tab on nexo with all the sleep
- * days for both me and Carla, that might help us improve our sleeping times".
+ * days for both of us, that might help us improve our sleeping times".
  *
  * Each person's own sleep lives under users/{uid}/sleep, which only that person can read. So the household keeps a copy: one document
  * per person and night in households/{hid}/settings with kind 'kaji-sleep', the place House already uses, so the existing rules cover
- * it. His app copies his nights there; Carla's app writes hers there directly, since she has no other sleep record. Pure functions here.
+ * it. His app copies his nights there; the second person's app writes theirs there directly, since they have no other sleep record. Pure functions here.
  */
 import { durationHours, type SleepRec } from '../../sleepmodel';
 

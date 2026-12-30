@@ -90,7 +90,7 @@ export async function createHousehold(uid: string, name: string, myName: string,
   await setDoc(house(hid), clean({ name, members: { [uid]: 'owner' }, names: { [uid]: myName }, langs: { [uid]: lang }, createdAt: now } satisfies HouseholdDoc));
   await retryDenied(async () => {
     const batch = writeBatch(db);
-    for (const t of SEED) batch.set(doc(sub(hid, 'tasks'), t.id), clean(t));
+    for (const t of SEED) batch.set(doc(sub(hid, 'tasks'), t.id), clean(t.who ? { ...t, who: [] } : t));   // anyone, until they choose
     batch.set(doc(sub(hid, 'settings'), 'main'), clean(DEFAULT_SETTINGS));
     await batch.commit();
   });

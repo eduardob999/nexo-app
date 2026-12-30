@@ -1,9 +1,9 @@
 /**
- * The shared-house search (Eduardo and Carla, move-in March 2027), as pure data and arithmetic. No Firestore here.
+ * The shared-house search of the two people in a household, as pure data and arithmetic. No Firestore here.
  *
  * Every piece is one document in households/{hid}/settings with `kind: 'kaji-housing'`, the same place and the same `kind` filter the
  * household money share already uses (moneystore.ts), so the existing rules cover it and two people editing different rows never
- * overwrite each other. The seed comes from PM/projects/shared-house.md (2026-11-24).
+ * overwrite each other. `eduardo` and `carla` below are only stored keys, for the owner and the second person; the screen shows the household's names.
  */
 export const HOUSING_KIND = 'kaji-housing';
 
@@ -153,7 +153,7 @@ const HELP: Record<number, string> = {
   1: 'Help fix the brief: budget with all up-front costs, route (ourselves or an agent), areas, move-in month, notice periods.',
   2: 'Work out the monthly and up-front budget at the rent cap in the brief, with each cost named.',
   3: 'Find current listings on SUUMO, HOME\'S, at home and UR that fit the must-haves.',
-  4: 'Make the station map: stations on both lines, travel to Uji campus and Yoshida, and Carla\'s commute.',
+  4: 'Make the station map: stations on both lines, travel to where each of us works or studies.',
   5: 'Shortlist the listings: cohabitation allowed, foreigners accepted, under the cap all in, guarantor company accepted.',
   6: 'Draft the contact mail for a viewing and the list of questions and checks for the visit.',
   7: 'List what the application needs from each of us and draft anything that has to be written.',
@@ -178,38 +178,38 @@ export function listingAsk(l: Pick<HListing, 'name' | 'url' | 'area'>, question:
   return out.length > 400 ? out.slice(0, 397) + '...' : out;
 }
 
-// ---- the seed. This repository is public: the rent cap and the visa date are typed in the app and live only in the household.
+// ---- the seed. This repository is public: the rent cap, the dates and the lines are typed in the app and live only in the household.
 
 export const SEED_BRIEF: HBrief = {
-  part: 'brief', id: 'housing-brief', rentCap: 0, moveIn: '2027-02', fallback: '2027-03', visaExpiry: '', leaseYears: 2,
+  part: 'brief', id: 'housing-brief', rentCap: 0, moveIn: '', fallback: '', visaExpiry: '', leaseYears: 2,
   chips: [
     { id: 'stay', text: 'Stay at least 2 years', firm: null },
-    { id: 'keihan', text: 'Near the Keihan main line', firm: null },
-    { id: 'second', text: 'And near the Keihan Uji line or the JR Nara line', firm: null },
+    { id: 'line', text: 'Near the line one of you uses', firm: null },
+    { id: 'second', text: 'And near the line the other one uses', firm: null },
     { id: 'rent', text: 'Rent within the cap', firm: null },
     { id: 'pets', text: 'No pets', firm: true },
     { id: 'cohab', text: 'Two unmarried people (二人入居可 or 同棲可)', firm: true },
-    { id: 'movein', text: 'Move in February 2027, March as fallback', firm: true },
+    { id: 'movein', text: 'Move in by the month below', firm: true },
   ],
 };
 
 const S = (n: number, title: string, detail: string, owner: Owner, due: string): HStep =>
   ({ part: 'step', id: `housing-step-${String(n).padStart(2, '0')}`, n, title, detail, status: 'todo', owner, due, note: '' });
 
-/** Due dates follow the brief's timeline for a March move-in, and are first guesses to correct. */
+/** Due dates are set in the app, from the move-in month. */
 export const SEED_STEPS: HStep[] = [
-  S(1, 'Fix the brief', 'Budget with all up-front costs, route, areas, move-in month, notice period at both current homes.', 'eduardo', '2026-12-05'),
-  S(2, 'Budget', 'Rent plus management fee (管理費/共益費) plus parking or bike. Up-front is usually 4 to 6 months of rent.', 'nexo', '2026-12-10'),
-  S(3, 'Search sources', 'SUUMO, HOME\'S, at home, UR (no key money, guarantor or agent fee), Kyoto Univ. housing, local agents.', 'nexo', '2026-12-15'),
-  S(4, 'Station map', 'Stations on both lines that fit, with travel to Uji campus and Yoshida, and Carla\'s commute.', 'nexo', '2026-12-20'),
-  S(5, 'Shortlist and filters', 'Cohabitation allowed, foreigners accepted, under the cap all in, guarantor company accepted.', 'nexo', '2027-01-20'),
-  S(6, 'Contact and viewing (内見)', 'Questions list, what to photograph, what to check: water pressure, mobile signal, noise, bike parking, trash rules.', 'eduardo', '2027-02-10'),
-  S(7, 'Application (入居申込)', 'ID, residence cards, enrollment proof, income or scholarship proof. Screening takes days.', 'eduardo', '2027-02-15'),
-  S(8, 'Screening (入居審査)', 'By the landlord and the guarantor company. Emergency contact in Japan.', 'agent', '2027-02-25'),
-  S(9, 'Contract (重要事項説明, 賃貸借契約)', 'Check term, renewal fee, early-cancellation clause, who signs. Both names on the lease if possible.', 'eduardo', '2027-03-05'),
-  S(10, 'Payment, insurance, keys', 'Pay the up-front costs, take the fire insurance, get the keys.', 'eduardo', '2027-03-10'),
-  S(11, 'Move in', 'Electricity, gas (with a visit), water, internet. 転入届 at the ward office within 14 days, residence card, bank, phone, post forwarding, garbage rules.', 'carla', '2027-03-25'),
-  S(12, 'Leave the old homes', 'Notice dates (often 1 month ahead, check each contract), cleaning, deposit return. おうばく分館 is university housing: check its rules.', 'eduardo', '2027-02-20'),
+  S(1, 'Fix the brief', 'Budget with all up-front costs, route, areas, move-in month, notice period at both current homes.', 'eduardo', ''),
+  S(2, 'Budget', 'Rent plus management fee (管理費/共益費) plus parking or bike. Up-front is usually 4 to 6 months of rent.', 'nexo', ''),
+  S(3, 'Search sources', 'SUUMO, HOME\'S, at home, UR (no key money, guarantor or agent fee), university housing, local agents.', 'nexo', ''),
+  S(4, 'Station map', 'Stations on both lines that fit, with travel to where each of you works or studies.', 'nexo', ''),
+  S(5, 'Shortlist and filters', 'Cohabitation allowed, foreigners accepted, under the cap all in, guarantor company accepted.', 'nexo', ''),
+  S(6, 'Contact and viewing (内見)', 'Questions list, what to photograph, what to check: water pressure, mobile signal, noise, bike parking, trash rules.', 'eduardo', ''),
+  S(7, 'Application (入居申込)', 'ID, residence cards, enrollment proof, income or scholarship proof. Screening takes days.', 'eduardo', ''),
+  S(8, 'Screening (入居審査)', 'By the landlord and the guarantor company. Emergency contact in Japan.', 'agent', ''),
+  S(9, 'Contract (重要事項説明, 賃貸借契約)', 'Check term, renewal fee, early-cancellation clause, who signs. Both names on the lease if possible.', 'eduardo', ''),
+  S(10, 'Payment, insurance, keys', 'Pay the up-front costs, take the fire insurance, get the keys.', 'eduardo', ''),
+  S(11, 'Move in', 'Electricity, gas (with a visit), water, internet. 転入届 at the ward office within 14 days, residence card, bank, phone, post forwarding, garbage rules.', 'carla', ''),
+  S(12, 'Leave the old homes', 'Notice dates (often 1 month ahead, check each contract), cleaning, deposit return. University housing has its own rules.', 'eduardo', ''),
 ];
 
 const PERSONAL = [

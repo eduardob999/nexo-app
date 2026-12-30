@@ -1,8 +1,6 @@
-import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { abbreviations, applyOptions, assemble, budgetFor, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, isHeading, localChecks, pieceWords, repeats, slotText, requirementsLine, splitDraft, withComposer, wordRange, type Compose, type Piece, prepareSection, requestState } from './compose';
 
-const FINAL = `${process.env.HOME}/git/report-system/assignments/2026-12-21-kimura-structural-virology/final.md`;
 const seq = () => { let n = 0; return () => `s${++n}`; };
 
 describe('splitDraft', () => {
@@ -63,8 +61,8 @@ describe('building the text', () => {
 
 describe('fixSegments', () => {
   it('marks each fixed run with its fix', () => {
-    const segs = fixSegments('The main point was McLellan.', [{ from: 'main pain', to: 'main point', why: 'slip', note: '' }, { from: 'Macallan', to: 'McLellan', why: 'slip', note: '' }]);
-    expect(segs.map((s) => [s.text, !!s.fix])).toEqual([['The ', false], ['main point', true], [' was ', false], ['McLellan', true], ['.', false]]);
+    const segs = fixSegments('The main point was Marchetti.', [{ from: 'main pain', to: 'main point', why: 'slip', note: '' }, { from: 'Marketti', to: 'Marchetti', why: 'slip', note: '' }]);
+    expect(segs.map((s) => [s.text, !!s.fix])).toEqual([['The ', false], ['main point', true], [' was ', false], ['Marchetti', true], ['.', false]]);
   });
 });
 
@@ -72,7 +70,7 @@ describe('local checks', () => {
   it('abbreviations spelled out at first use', () => {
     const a = abbreviations('cryo-electron microscopy, or cryo-EM, uses EM. The respiratory syncytial virus (RSV) and DFT and DNA.');
     expect(a).toEqual([{ abbr: 'cryo-EM', defined: true }, { abbr: 'EM', defined: false }, { abbr: 'RSV', defined: true }, { abbr: 'DFT', defined: false }, { abbr: 'DNA', defined: true }]);
-    expect(abbreviations('the work of McLellan et al.')).toEqual([]);
+    expect(abbreviations('the work of Marchetti et al.')).toEqual([]);
   });
   it('em dashes, length and repeated openers', () => {
     const checks = localChecks('The lecture said one thing — then another and more words here.\n\nThe lecture said more things than that to all of us here.', { min: 10, max: 15 }, 1);
@@ -95,15 +93,20 @@ describe('local checks', () => {
     expect(budgetFor({ requirements: '1000〜2000字程度' }, en)).toBeUndefined();
     expect(budgetFor({ budget: { unit: 'chars', max: 400 } }, en)).toEqual({ unit: 'chars', max: 400 });
   });
-  it.skipIf(!existsSync(FINAL))('runs on the 木村 report without noise', () => {
-    const text = readFileSync(FINAL, 'utf8');
-    const checks = localChecks(text);
-    const by = Object.fromEntries(checks.map((c) => [c.key, c]));
+  it('runs on a finished report without noise', () => {
+    const text = `1. Lecture Content
+
+The lecture showed how electron microscopy at low temperature (cryo-EM) reads the shape of a protein (Marchetti et al., 2030). The sample is frozen quickly, so the water around it does not form crystals. Many pictures of the same protein are then sorted by the angle it was seen from.
+
+2. Discussion
+
+I found the sorting step the most interesting one, because it decides what the final map can show. A model that predicts reactions has the same need for clean examples. In my own work a wrong label moves the result as much as a blurred picture does here.`;
+    const by = Object.fromEntries(localChecks(text).map((c) => [c.key, c]));
     expect(by.dashes?.ok).toBe(true);
-    expect(by.abbr?.detail.join(' ')).not.toContain('McLellan');
+    expect(by.abbr?.detail.join(' ')).not.toContain('Marchetti');
     expect(by.abbr?.detail.join(' ')).not.toContain('cryo-EM');
     expect(repeats(text).length).toBeLessThanOrEqual(8);
-    expect(splitDraft(text).filter((s) => s.kind === 'heading').map((s) => s.text)).toEqual(['1. Lecture Content', '2. Discussion']);
+    expect(splitDraft(text).filter((x) => x.kind === 'heading').map((x) => x.text)).toEqual(['1. Lecture Content', '2. Discussion']);
   });
 });
 

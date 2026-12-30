@@ -9,7 +9,7 @@ const receiptRef = (uid: string, id: string) => doc(db, 'users', uid, 'receipts'
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /**
- * His request, 2026-11-22: "dismiss 'cantina' for this month, ideally ... either for a month or permanently." The line changes
+ * His request, 2026-11-22: "dismiss [a line] for this month, ideally ... either for a month or permanently." The line changes
  * here at once and an intent goes to the outbox, as every Money write does (cards.ts), so state.json keeps the dismissal
  * (sync_core.py `_alloc` 'dismiss'). 'forever' also stops the line repeating.
  */

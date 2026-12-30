@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARLA_UID, SEED } from './catalog';
+import { SECOND, secondOf, SEED } from './catalog';
 
 describe('seed catalog', () => {
   it('holds all twenty chores with unique ids and their names', () => {
@@ -19,9 +19,15 @@ describe('seed catalog', () => {
   });
 });
 
-describe('Carla-only chores', () => {
-  it('gives sorting and hanging the clothes to Carla alone', () => {
-    for (const id of ['ropa', 'guindar']) expect(SEED.find((s) => s.id === id)!.who).toEqual([CARLA_UID]);
+describe('chores of the second person', () => {
+  it('gives sorting and hanging the clothes to that person alone', () => {
+    for (const id of ['ropa', 'guindar']) expect(SEED.find((s) => s.id === id)!.who).toEqual([SECOND]);
     expect(SEED.filter((s) => s.who?.length).map((s) => s.id).sort()).toEqual(['guindar', 'ropa']);
+  });
+  it('finds who that is in the household, and nobody when it is not two people', () => {
+    expect(secondOf([{ uid: 'x', role: 'owner' }, { uid: 'y', role: 'member' }])).toBe('y');
+    expect(secondOf([{ uid: 'x', role: 'owner' }])).toBeUndefined();
+    expect(secondOf([{ uid: 'x', role: 'owner' }, { uid: 'y', role: 'member' }, { uid: 'z', role: 'member' }])).toBeUndefined();
+    expect(secondOf([])).toBeUndefined();
   });
 });

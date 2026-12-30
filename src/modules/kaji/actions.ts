@@ -321,7 +321,7 @@ export function previewActions(variant: 'off' | 'on', now: number, me = 'b', nam
     ({ id, kind: 'action', v: 1, action: { type, args }, text: '', by: me, byName: name, at, source: 'guest-tap', state: 'new' });
   if (variant === 'off') {
     const a = base('gapv1', now - 20 * 60_000, 'calendar.shared.add', { title: 'Cena con Aya y Ken', start: day(2, '19:30'), end: day(2, '21:30'), place: 'the station' });
-    return [{ ...a, result: { ok: false, at: now - 19 * 60_000, code: 'disabled', message: 'Waiting for Eduardo to switch this on.', undoable: false, waiting: true } }];
+    return [{ ...a, result: { ok: false, at: now - 19 * 60_000, code: 'disabled', message: 'Waiting for Alex to switch this on.', undoable: false, waiting: true } }];
   }
   const ok = (code: string, at: number) => ({ ok: true, at, code, message: '', undoable: true });
   return [

@@ -206,7 +206,7 @@ export interface PromptInput {
   ownNeeds?: string[] | undefined;
 }
 
-/** The style that a lecture report needs, as he settled it on the 高橋 report (2026-11-17). Each line is a rule he gave. */
+/** The style that a lecture report needs, as he settled it on a lecture report (2026-11-17). Each line is a rule he gave. */
 export const LECTURE_STYLE = [
   'The summary follows the lecture in chronological order as a story of highlights, in the style "The lecturer began by explaining...", "Then the lecturer talked about...", "After that the lecturer moved on to...", "Finally the lecturer presented...". Pick the 7 to 9 highlights that best show how the lecture developed, in the order of the facts below, and do not try to cover everything.',
   'Call the teacher "the lecturer", never "he" or "she", and never "the professor" unless the facts do.',
@@ -326,6 +326,25 @@ export function decodeText(buf: ArrayBuffer): string {
   try { return utf8.decode(b); } catch { return new TextDecoder('shift_jis').decode(b); }
 }
 
-/** The header lines of the Japanese submission, with the parts only he knows left as 〇〇 to fill in. */
-export const DEFAULT_HEADER = ['YYYY年M月D日 〇〇先生の講義レポート', '講義題目：〇〇', '氏名：Eduardo Bogado', '所属：バイオインフォマティクスセンター 馬見塚研究室'].join('\n');
-export const headerFor = (f: Flow | undefined): string => (f?.header !== undefined ? f.header : DEFAULT_HEADER);
+const NAME_LINE = /^[ \t　]*氏名[ 　]*[:：][ 　]*(?=\S)(?!〇)(.+)$/m;
+const PLACE_LINE = /^[ \t　]*所属[ 　]*[:：][ 　]*(?=\S)(?!〇)(.+)$/m;
+export interface HeaderSource { createdAt?: string; translationDraft?: string | undefined; facts?: string | undefined; flow?: Flow | undefined }
+/** What a report's own texts may say about who wrote it, the surest first. */
+const ownTexts = (d: HeaderSource): string[] => [d.flow?.header, d.translationDraft, d.flow?.final?.japanese, ...(d.flow?.contextItems ?? []).map((i) => i.text), d.facts].map((t) => t ?? '');
+
+/**
+ * The header lines of a Japanese submission. His name and affiliation are never written here, because the code is public: they
+ * come from ME.md, else from the newest of his own documents that carries both lines. What is not known is left as 〇〇 to fill in, and
+ * what he fills in is found the next time.
+ */
+export function defaultHeader(me = '', docs: readonly HeaderSource[] = []): string {
+  let name = NAME_LINE.exec(me)?.[1], place = PLACE_LINE.exec(me)?.[1];
+  if (!name || !place) {
+    const texts = [...docs].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).flatMap(ownTexts);
+    const found = texts.find((t) => NAME_LINE.test(t) && PLACE_LINE.test(t)) ?? '';
+    name ??= NAME_LINE.exec(found)?.[1];
+    place ??= PLACE_LINE.exec(found)?.[1];
+  }
+  return ['YYYY年M月D日 〇〇先生の講義レポート', '講義題目：〇〇', `氏名：${(name ?? '〇〇').trim()}`, `所属：${(place ?? '〇〇').trim()}`].join('\n');
+}
+export const headerFor = (f: Flow | undefined, standard: string = defaultHeader()): string => (f?.header !== undefined ? f.header : standard);
