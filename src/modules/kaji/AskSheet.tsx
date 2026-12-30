@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { KINDS, problem, settled, whenFrom, type Ask, type AskKind, type StoredAsk } from './asks';
+import { Scrim } from './Scrim';
 import { t } from './i18n';
 import type { Lang } from './model';
 import type { KajiActions, KajiData } from './ui';
@@ -45,7 +46,7 @@ function CallSheet({ lang, onSend, onClose }: { lang: Lang; onSend: (text: strin
     try { setState((await onSend(text.trim())) === false ? 'kept' : 'sent'); } catch { setState('write'); setErr(t(lang, 'askFailed')); }
   };
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose} done={state === 'sent' || state === 'kept'}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'callNexo')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <span className="grab" />
         <div><b className="sheet-title">{t(lang, 'callNexo')}</b><p className="mut sheet-sub">{t(lang, 'callAbout')}</p></div>
@@ -59,7 +60,7 @@ function CallSheet({ lang, onSend, onClose }: { lang: Lang; onSend: (text: strin
           </>
         )}
       </form>
-    </div>
+    </Scrim>
   );
 }
 
@@ -79,7 +80,7 @@ function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string;
     try { setState((await onSend(kind, text.trim(), def.needsWhen ? when : null)) === false ? 'kept' : 'sent'); } catch { setState('write'); setErr(t(lang, 'askFailed')); }
   };
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose} done={state === 'sent' || state === 'kept'}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'ask').replace('Eduardo', owner)} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <span className="grab" />
         <div><b className="sheet-title">{t(lang, 'ask').replace('Eduardo', owner)}</b><p className="mut sheet-sub">{t(lang, 'askAbout')}</p></div>
@@ -102,6 +103,6 @@ function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string;
           </>
         )}
       </form>
-    </div>
+    </Scrim>
   );
 }

@@ -8,6 +8,7 @@ import { yen } from './ledger';
 import type { Lang } from './model';
 import { housingId, patchHousing, removeHousing, saveHousing, seedHousing, watchHousing } from './store';
 import { dayKey } from './time';
+import { Scrim } from './Scrim';
 import type { KajiActions, KajiData } from './ui';
 
 type Section = 'steps' | 'listings' | 'costs' | 'docs' | 'sources';
@@ -146,7 +147,7 @@ function ChipSheet({ chip, isNew, onSave, onRemove, onClose }: { chip: Chip; isN
   const [text, setText] = useState(chip.text);
   const [firm, setFirm] = useState<boolean | null>(chip.firm);
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose}>
       <form className="sheet kaji-sheet" role="dialog" aria-label="Must-have" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (text.trim()) onSave({ ...chip, text: text.trim().slice(0, 120), firm }); }}>
         <span className="grab" />
         <b className="sheet-title">{isNew ? 'Add a must-have' : 'Must-have'}</b>
@@ -159,7 +160,7 @@ function ChipSheet({ chip, isNew, onSave, onRemove, onClose }: { chip: Chip; isN
           <button type="submit" className="copy-main" disabled={!text.trim()}>Save</button>
         </div>
       </form>
-    </div>
+    </Scrim>
   );
 }
 
@@ -173,7 +174,7 @@ function NumbersSheet({ brief, onSave, onClose }: { brief: HBrief; onSave: (p: P
   const leaseN = Number(lease);
   const ok = capN !== null && /^\d{4}-\d{2}$/.test(moveIn) && (fallback === '' || /^\d{4}-\d{2}$/.test(fallback)) && /^\d{4}-\d{2}-\d{2}$/.test(visa) && leaseN > 0;
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose}>
       <form className="sheet kaji-sheet" role="dialog" aria-label="Dates and cap" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (ok) onSave({ rentCap: capN!, moveIn, fallback, visaExpiry: visa, leaseYears: leaseN }); }}>
         <span className="grab" />
         <b className="sheet-title">Dates and cap</b>
@@ -184,7 +185,7 @@ function NumbersSheet({ brief, onSave, onClose }: { brief: HBrief; onSave: (p: P
         <label className="kaji-field"><span>Lease length (years)</span><input inputMode="decimal" value={lease} onChange={(e) => setLease(e.target.value)} /></label>
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>Cancel</button><button type="submit" className="copy-main" disabled={!ok}>Save</button></div>
       </form>
-    </div>
+    </Scrim>
   );
 }
 
@@ -272,7 +273,7 @@ function ListingSheet({ listing, isNew, onSave, onClose }: { listing: HListing; 
   );
   const urlBad = l.url.trim() !== '' && !/^https?:\/\/\S+$/i.test(l.url.trim());
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose}>
       <form className="sheet kaji-sheet" role="dialog" aria-label="Listing" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (!urlBad) onSave({ ...l, name: l.name.trim() || 'Listing', url: l.url.trim() }); }}>
         <span className="grab" />
         <b className="sheet-title">{isNew ? 'Add a listing' : 'Edit listing'}</b>
@@ -294,7 +295,7 @@ function ListingSheet({ listing, isNew, onSave, onClose }: { listing: HListing; 
         <label className="kaji-field"><span>Note</span><textarea rows={2} maxLength={500} value={l.note} onChange={(e) => setL({ ...l, note: e.target.value })} /></label>
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>Cancel</button><button type="submit" className="copy-main" disabled={urlBad}>Save</button></div>
       </form>
-    </div>
+    </Scrim>
   );
 }
 

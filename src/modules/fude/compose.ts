@@ -76,6 +76,9 @@ export function withComposer<T extends { compose?: Compose | undefined; flow?: {
   return d.compose || !d.flow || d.flow.submittedAt || (d.text ?? '').trim() ? d : { ...d, compose: { v: 3, stage: 'prepare' } };
 }
 
+/** A paragraph can hold a list, one item to a line. */
+export const LINES = { whiteSpace: 'pre-wrap' } as const;
+
 export const newId = (p: string): string => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** A line that reads as a heading: numbered ("1. Lecture Content"), bracketed (【考察】), markdown, or short with no full stop. */
@@ -87,15 +90,28 @@ export function isHeading(line: string): boolean {
   return !/[.!?。,:;]$/.test(l) && l.split(/\s+/).length <= 6 && /^[A-Z【\d]/.test(l);
 }
 
-/** The draft as paragraphs and headings, in order. A blank line separates paragraphs; a heading line is its own slot. */
+const BULLET = /^\s*(?:[-*]\s+|[•・]\s*)\S/;
+const NUMBERED = /^\s*\d+[.)]\s+\S/;
+
+/** The draft as paragraphs and headings, in order. Lists keep one line for each item. A blank line separates paragraphs; a heading line is its own slot. */
 export function splitDraft(draft: string, id: () => string = () => newId('s')): Slot[] {
   const out: Slot[] = [];
   for (const block of (draft ?? '').replace(/\r/g, '').split(/\n\s*\n/)) {
-    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
-    let para: string[] = [];
-    const flush = () => { if (para.length) out.push({ id: id(), kind: 'para', text: para.join(' ') }); para = []; };
-    for (const l of lines) {
-      if (isHeading(l)) { flush(); out.push({ id: id(), kind: 'heading', text: l.replace(/^#{1,4}\s+/, '') }); } else para.push(l);
+    const lines = block.split('\n').filter((l) => l.trim());
+    // Two numbered lines in a row are a list, not two headings.
+    const numbered = (i: number) => NUMBERED.test(lines[i] ?? '');
+    const item = (i: number) => BULLET.test(lines[i] ?? '') || (numbered(i) && (numbered(i - 1) || numbered(i + 1)));
+    let para = '';
+    let listed = false;
+    const flush = () => { if (para.trim()) out.push({ id: id(), kind: 'para', text: para.trim() }); para = ''; };
+    for (const [i, raw] of lines.entries()) {
+      const l = raw.trim();
+      const it = item(i);
+      if (!it && isHeading(l)) { flush(); listed = false; out.push({ id: id(), kind: 'heading', text: l.replace(/^#{1,4}\s+/, '') }); continue; }
+      // The line after an item goes on with that item when it is indented or starts small; else the paragraph goes on under the list.
+      const own: boolean = it || (listed && !/^\s/.test(raw) && !/^[a-z(]/.test(l));
+      para += `${para ? (own ? '\n' : ' ') : ''}${it ? raw.trimEnd() : l}`;
+      listed = it || (listed && !own);
     }
     flush();
   }
@@ -282,7 +298,7 @@ export function budgetFor(d: Parameters<typeof wordRange>[0], profile: Pick<Prof
 
 export function localChecks(text: string, range?: { min?: number; max?: number }, notDictated = 0): LocalCheck[] {
   const words = enWords(text);
-  const dashes = [...text.matchAll(/[^\n]{0,30}(?:—|–|\s-\s)[^\n]{0,30}/g)].map((m) => `…${m[0].trim()}…`);
+  const dashes = [...text.matchAll(/[^\n]{0,30}(?:—|–|\S[^\S\n]+-[^\S\n])[^\n]{0,30}/g)].map((m) => `…${m[0].trim()}…`);
   const abbr = abbreviations(text).filter((a) => !a.defined).map((a) => `${a.abbr} is not spelled out where it first appears`);
   const rep = repeats(text);
   const lenOk = !range || ((range.min === undefined || words >= range.min) && (range.max === undefined || words <= range.max));

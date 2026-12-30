@@ -14,6 +14,7 @@ import {
   acceptedOf, assemble, composeProgress, currentSlot, fixSegments, headingOf, insertSlot, localChecks, newId, OPTION_LABEL, piecesOf,
   pieceWords, splitDraft, STAGES, WHY_LABEL, wordRange, type Compose, type Piece, type PieceOption, type PiecePatch, type Slot, type Stage,
   prepareSection, requestState, isMine, isNote, ownText, SOURCE_NOTE,
+  LINES,
 } from './compose';
 import { TalkView } from './Talk';
 import type { Turn } from './talk';
@@ -209,11 +210,11 @@ function ParagraphView({ doc, capi, slot, index, total, onOpen, onCheck }: { doc
       </div>
       <section className="cmp-draftcard" aria-label="Draft paragraph">
         <span className="kicker">Draft</span>
-        {slot.text ? <p>{slot.text}</p> : <p className="mut">A paragraph the draft does not have. Dictate it from your notes.</p>}
+        {slot.text ? <p style={LINES}>{slot.text}</p> : <p className="mut">A paragraph the draft does not have. Dictate it from your notes.</p>}
       </section>
       <section className="panel cmp-card" aria-label="Your version">
         <span className="kicker">Your version</span>
-        {c.yours?.[slot.id] ? <p className="cmp-yours">{c.yours[slot.id]}</p> : null}
+        {c.yours?.[slot.id] ? <p className="cmp-yours" style={LINES}>{c.yours[slot.id]}</p> : null}
         {accepted.length ? (
           <p className="cmp-yours">{accepted.map((p) => <AcceptedPiece key={p.id} doc={doc} capi={capi} p={p} />)}</p>
         ) : c.yours?.[slot.id] ? null : kept ? <p className="cmp-yours mut">Keeping the draft's wording for this paragraph.</p> : <p className="mut">Nothing yet. Read the draft, then dictate your version below, a sentence or a few at a time.</p>}

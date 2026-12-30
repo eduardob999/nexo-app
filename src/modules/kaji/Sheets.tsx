@@ -6,6 +6,7 @@ import { CATEGORY_LABEL } from './i18n';
 import type { Category, Lang, TaskType } from './model';
 import { newTaskFrom, type Kind } from './quicklog';
 import { spanText } from './timer';
+import { Scrim } from './Scrim';
 import { setShare, splitTime } from './splitTime';
 import type { Ratings } from './ui';
 
@@ -34,6 +35,10 @@ function Faces({ lang, value, onChange }: { lang: Lang; value: Ratings; onChange
   );
 }
 
+/** Something was entered or changed, so closing the sheet without Save would lose it. */
+export const wasRated = (from: Ratings | undefined, r: Ratings): boolean =>
+  (['effort', 'dislike', 'enjoyment'] as const).some((k) => r[k] !== from?.[k]) || (r.note ?? '').trim() !== (from?.note ?? '').trim();
+
 /** Three faces, each optional, and one tap to skip them all. Other chores can be added: the time is then shared between them, each rated on its own. */
 export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes, onMinutes, also, tasks = [], usual }: { lang: Lang; task: TaskType; onSave: (r: Ratings, also: TaskType[], split?: { main: number; parts: Part[] }) => void; /** Chores the comment says were done too. */ also?: ((note: string | undefined) => TaskType[]) | undefined; onSkip: () => void; initial?: Ratings; later?: boolean; minutes?: number; onMinutes?: (m: number) => void; /** Chores that can be added to this one. */ tasks?: TaskType[]; /** Usual minutes of a chore, the weight its share starts from. */ usual?: (x: TaskType) => number }) {
   const [r, setR] = useState<Ratings>(initial ?? {});
@@ -53,13 +58,16 @@ export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes,
   };
   const drop = (i: number) => { const next = parts.filter((_, n) => n !== i); setParts(next); reshare(next); };
   const left = tasks.filter((x) => x.active && x.id !== task.id && !parts.some((p) => p.task.id === x.id));
+  const [firstMinutes] = useState(minutes);
+  // On the later sheet a changed time is only saved with Save; the other two keep it whichever way the sheet closes.
+  const entered = parts.length > 0 || picked.length > 0 || (later === true && minutes !== firstMinutes) || wasRated(initial, r);
   // The words of an earlier comment were already answered when it was written.
   const offered = (also && r.note !== initial?.note ? also(r.note) : []).filter((x) => !parts.some((p) => p.task.id === x.id));
   const share = (i: number, name: string) => (
     <div className="kaji-field"><span>{t(lang, 'tookMin')}</span><MinutesPicker value={now[i] ?? 1} onChange={(m) => setShares(setShare(now, i, m))} unit={t(lang, 'minutes')} label={`${name}: ${t(lang, 'tookMin')}`} /></div>
   );
   return (
-    <div className="scrim" onClick={parts.length ? undefined : onSkip}>
+    <Scrim onClose={onSkip} hold={entered}>
       <div className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'rateTitle')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         <b className="sheet-title">{task.icon} {task.names[lang]}</b>
@@ -98,7 +106,7 @@ export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes,
           <button type="button" className="copy-main" onClick={() => onSave(r, offered.filter((x) => picked.includes(x.id)), parts.length ? { main: now[0]!, parts: parts.map((p, i) => ({ ...p, minutes: now[i + 1]! })) } : undefined)}>{t(lang, 'save')}</button>
         </div>
       </div>
-    </div>
+    </Scrim>
   );
 }
 
@@ -106,7 +114,7 @@ export function RateSheet({ lang, task, onSave, onSkip, initial, later, minutes,
 export function HowLongSheet({ lang, task, choices, about, onPick, onCancel }: { lang: Lang; task: TaskType; choices: number[]; /** Said above the question, when the timer was left running. */ about?: string; onPick: (m: number) => void; onCancel: () => void }) {
   const [n, setN] = useState(choices[0] ?? 25);
   return (
-    <div className="scrim" onClick={onCancel}>
+    <Scrim onClose={onCancel}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'howLong')} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); onPick(n); }}>
         <span className="grab" />
         <b className="sheet-title">{task.icon} {task.names[lang]}</b>
@@ -118,14 +126,14 @@ export function HowLongSheet({ lang, task, choices, about, onPick, onCancel }: {
         <MinutesPicker value={n} onChange={setN} unit={t(lang, 'minutes')} label={t(lang, 'howLong')} />
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onCancel}>{t(lang, 'cancel')}</button><button type="submit" className="copy-main">{t(lang, 'save')}</button></div>
       </form>
-    </div>
+    </Scrim>
   );
 }
 
 /** Pick a chore that was done, planned or not. */
 export function LogSheet({ lang, tasks, onPick, onCancel }: { lang: Lang; tasks: TaskType[]; onPick: (task: TaskType) => void; onCancel: () => void }) {
   return (
-    <div className="scrim" onClick={onCancel}>
+    <Scrim onClose={onCancel}>
       <div className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'logAChore')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         <div><b className="sheet-title">{t(lang, 'logAChore')}</b><p className="mut sheet-sub">{t(lang, 'logAbout')}</p></div>
@@ -135,7 +143,7 @@ export function LogSheet({ lang, tasks, onPick, onCancel }: { lang: Lang; tasks:
           ))}
         </div>
       </div>
-    </div>
+    </Scrim>
   );
 }
 
@@ -148,7 +156,7 @@ export function KindSheet({ lang, tasks, minutes, now, onPick, onCancel }: { lan
   const cats = Object.keys(CATEGORY_LABEL) as Category[];
   const ok = name.trim().length > 0;
   return (
-    <div className="scrim" onClick={onCancel}>
+    <Scrim onClose={onCancel}>
       <div className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'whatDone')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         <div><b className="sheet-title">{t(lang, 'whatDone')}</b><p className="mut sheet-sub">{t(lang, 'tookMin')} {spanText(minutes)}</p></div>
@@ -185,6 +193,6 @@ export function KindSheet({ lang, tasks, minutes, now, onPick, onCancel }: { lan
           <button type="button" className="chip-btn" onClick={onCancel}>{t(lang, 'cancel')}</button>
         </div>
       </div>
-    </div>
+    </Scrim>
   );
 }

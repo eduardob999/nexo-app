@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { t } from './i18n';
 import { REASONS, type Lang, type PlannedItem, type Reason, type Settings, type TaskType } from './model';
 import { reasonValid, rescheduleOptions } from './reschedule';
+import { Scrim } from './Scrim';
 import type { Slot } from './planner';
 import { clockLabel, DAY, dayKey, weekday } from './time';
 import { TimeField } from '../../TimeField';
@@ -34,7 +35,7 @@ export function RescheduleSheet({ lang, task, item, now, settings, nexo = null, 
   const customOk = Number.isFinite(customMs) && customMs > now;
   const go = (start: number, toUid?: string) => onPick(start, reason, reason === 'other' ? note.trim() : '', toUid);
   return (
-    <div className="scrim" onClick={onCancel}>
+    <Scrim onClose={onCancel} hold={!!(day || time)}>
       <div className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'reschedule')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         <b className="sheet-title">{task.icon} {task.names[lang] || task.names.en}</b>
@@ -59,7 +60,7 @@ export function RescheduleSheet({ lang, task, item, now, settings, nexo = null, 
         {reason === 'other' ? <input className="kaji-text" maxLength={200} value={note} placeholder={t(lang, 'reasonText')} onChange={(e) => setNote(e.target.value)} /> : null}
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onCancel}>{t(lang, 'cancel')}</button></div>
       </div>
-    </div>
+    </Scrim>
   );
 }
 
@@ -69,7 +70,7 @@ export function DismissSheet({ lang, task, onConfirm, onCancel }: { lang: Lang; 
   const [note, setNote] = useState('');
   const ok = reasonValid(reason, note);
   return (
-    <div className="scrim" onClick={onCancel}>
+    <Scrim onClose={onCancel}>
       <div className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'dismiss')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         <b className="sheet-title">{task.icon} {task.names[lang] || task.names.en}</b>
@@ -83,6 +84,6 @@ export function DismissSheet({ lang, task, onConfirm, onCancel }: { lang: Lang; 
           <button type="button" className="copy-main" disabled={!ok} onClick={() => reason && onConfirm(reason, note.trim())}>{t(lang, 'confirmDismiss')}</button>
         </div>
       </div>
-    </div>
+    </Scrim>
   );
 }

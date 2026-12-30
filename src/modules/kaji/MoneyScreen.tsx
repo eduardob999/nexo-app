@@ -4,6 +4,7 @@ import { OwnerMoney } from '../../OwnerMoney';
 import { t } from './i18n';
 import { balances, monthTotals, parseYen, settleUp, yen, type LedgerEntry } from './ledger';
 import type { Lang } from './model';
+import { Scrim } from './Scrim';
 import { addLedger, confirmSplit, declineSplit, removeLedger, watchLedger, watchPendingSplits } from './store';
 import { ConfirmButton } from '../../ConfirmButton';
 import './splits.css';
@@ -121,7 +122,7 @@ function AddSheet({ data, lang, onSave, onClose }: { data: KajiData; lang: Lang;
   const [forWho, setForWho] = useState<'both' | string>('both');
   const n = parseYen(amount);
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'addExpense')} onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); if (n > 0) onSave({ at: Date.now(), by: data.me, paidBy: payer, amount: n, text: what.trim() || t(lang, 'addExpense'), kind: 'expense', ...(forWho === 'both' ? {} : { split: { [forWho]: 1 } }) }); }}>
         <span className="grab" />
@@ -135,6 +136,6 @@ function AddSheet({ data, lang, onSave, onClose }: { data: KajiData; lang: Lang;
         </div></div>
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'skip')}</button><button type="submit" className="copy-main" disabled={!(n > 0)}>{t(lang, 'save')}</button></div>
       </form>
-    </div>
+    </Scrim>
   );
 }

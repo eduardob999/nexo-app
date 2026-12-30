@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { TimeField } from '../../TimeField';
 import { buildAsk, check, ICON, rowOf, say, splitItems, statusText, summary, switchedOff, TYPES, LIMIT, type ActionAsk, type ActionForm, type ActionType, type Problem } from './actions';
 import type { Lang } from './model';
+import { Scrim } from './Scrim';
 import { watchLists, type KList } from './store';
 import { dayKey, DAY } from './time';
 import type { KajiData } from './ui';
@@ -179,7 +180,7 @@ function ActionSheet({ type, data, lang, owner, asks, pending, send, undo, previ
 
   const row = live ? rowOf(live, Date.now(), pending.has(live.id) || !asks.some((a) => a.id === live.id)) : null;
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose} done={!!live}>
       <form className="sheet kaji-sheet ga-sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
         <span className="grab" />
         <div className="ga-head"><span className="ga-head-ic" aria-hidden="true">{ICON[type]}</span><b className="sheet-title">{label}</b></div>
@@ -207,6 +208,6 @@ function ActionSheet({ type, data, lang, owner, asks, pending, send, undo, previ
           </>
         )}
       </form>
-    </div>
+    </Scrim>
   );
 }

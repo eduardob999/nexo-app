@@ -58,7 +58,12 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
       await kept(saveSubmission(uid, d.id, final, new Date()));
       if (d.cardId && host?.markCardDone) await kept(Promise.resolve(host.markCardDone(d.cardId)));
     },
-    reopen: (d) => { say(reopenSubmission(uid, d.id)); },
+    // The card was closed by the same button, so it comes back with the report: the deadline is still ahead.
+    reopen: (d) => {
+      say(reopenSubmission(uid, d.id));
+      if (!d.cardId || !host?.reopenCard) return;
+      Promise.resolve(host.reopenCard(d.cardId)).then(() => flash('The report and its card are open again'), (e: unknown) => { console.warn('[fude card]', e); flash('The report is open again, its card is not. Reopen it from the Shelf.', 'warn'); });
+    },
     // Keep the old text as the version the Changes panel compares against, unless he is already tracking from an earlier one.
     replaceText: (d, text) => { say(replaceDocText(uid, d.id, text, d.base === undefined ? d.text : undefined, new Date())); },
     askEdits: (d, text, instructions) => { say(requestEdits(uid, d.id, text, instructions)); },

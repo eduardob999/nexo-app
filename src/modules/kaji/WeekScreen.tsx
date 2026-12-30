@@ -4,6 +4,7 @@ import { dayBoard } from './board';
 import type { Lang, PlannedItem, TaskType } from './model';
 import { newTaskFrom } from './quicklog';
 import { candidateSlots } from './planner';
+import { Scrim } from './Scrim';
 import { clockLabel, dayStart } from './time';
 import type { KajiActions, KajiData } from './ui';
 import { memberColor, taskName, withNames } from './view';
@@ -78,7 +79,7 @@ function MoveSheet({ data, lang, item, onPick, onClose }: { data: KajiData; lang
   const slots = candidateSlots({ now: data.now, horizonDays: 7, tasks: data.tasks, members: data.members, estimates: data.estimates, log: data.log, busy: data.busy, existing: data.plan, settings: data.settings, awayUntil: data.away }, item);
   const wd = WD[lang];
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose}>
       <div className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'moveTitle')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         <div><b className="sheet-title">{task?.icon} {taskName(task, lang, item.taskId)}</b><p className="mut sheet-sub">{t(lang, 'moveTitle')} · {clockLabel(item.start)}</p></div>
@@ -96,6 +97,6 @@ function MoveSheet({ data, lang, item, onPick, onClose }: { data: KajiData; lang
           </div>
         )}
       </div>
-    </div>
+    </Scrim>
   );
 }

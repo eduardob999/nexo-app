@@ -316,8 +316,9 @@ export function saveSubmission(uid: string, id: string, final: { english: string
   return updateDoc(dref(uid, id), { 'flow.submittedAt': at, 'flow.final': { ...final, at }, archiveRequest: { status: 'requested' }, updatedAt: at });
 }
 
+/** Not handed in after all. An archive still waiting is withdrawn; handing it in again asks for a new one. */
 export function reopenSubmission(uid: string, id: string): Promise<void> {
-  return updateDoc(dref(uid, id), { 'flow.submittedAt': deleteField(), 'flow.final': deleteField() });
+  return updateDoc(dref(uid, id), { 'flow.submittedAt': deleteField(), 'flow.final': deleteField(), archiveRequest: deleteField() });
 }
 
 /** ME.md, mirrored by the helper into `users/{uid}/fudeconfig/me`, so the prompts always carry the current standing description. */

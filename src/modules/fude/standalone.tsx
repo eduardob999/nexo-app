@@ -9,7 +9,7 @@ import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthS
 import { isFirebaseConfigured } from '../../firebase';
 import { parseHash } from '../../useHash';
 import { FudeModule } from './index';
-import { markDone } from '../../cards';
+import { markDone, reopenCard } from '../../cards';
 import { registerServiceWorker } from '../../pwa/registerServiceWorker';
 import { UpdateBar } from '../../UpdateBar';
 import '@fontsource/instrument-sans/latin-400.css';
@@ -38,7 +38,7 @@ function Standalone() {
     );
   }
   const r = parseHash(hash);
-  return <><UpdateBar /><FudeModule uid={user.uid} openId={r.name === 'homework' ? r.id : undefined} host={{ markCardDone: (id) => markDone(user.uid, id) }} /></>;
+  return <><UpdateBar /><FudeModule uid={user.uid} openId={r.name === 'homework' ? r.id : undefined} host={{ markCardDone: (id) => markDone(user.uid, id), reopenCard: (id) => reopenCard(user.uid, id) }} /></>;
 }
 
 const container = document.getElementById('root');

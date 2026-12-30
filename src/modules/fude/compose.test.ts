@@ -12,6 +12,14 @@ describe('splitDraft', () => {
       ['heading', '1. Lecture Content'], ['para', 'First para line one. line two.'], ['para', 'Second para.'], ['heading', '2. Discussion'], ['para', 'Third.'],
     ]);
   });
+  it('keeps a list as one paragraph with a line for each item', () => {
+    const text = (d: string) => splitDraft(d, seq()).map((s) => `${s.kind}|${s.text}`);
+    expect(text('It has three steps:\n- first one\n- second one\n  that goes on\nAll of them are slow.\n\nNext.')).toEqual(['para|It has three steps:\n- first one\n- second one that goes on\nAll of them are slow.', 'para|Next.']);
+    expect(text('1. Mix it\n2. Heat it\n3. Wait')).toEqual(['para|1. Mix it\n2. Heat it\n3. Wait']);
+    expect(text('手順：\n・混ぜる\n・温める')).toEqual(['para|手順：\n・混ぜる\n・温める']);
+    expect(text('1. Lecture Content\nIt began in the old city of Kyoto\nand ended there.')).toEqual(['heading|1. Lecture Content', 'para|It began in the old city of Kyoto and ended there.']);
+    expect(text('In that winter the water fell to\n-5 degrees.')).toEqual(['para|In that winter the water fell to -5 degrees.']);
+  });
   it('recognises Japanese bracket headings and markdown', () => {
     expect(isHeading('【講義内容】')).toBe(true);
     expect(isHeading('## Discussion')).toBe(true);
@@ -73,6 +81,10 @@ describe('local checks', () => {
     expect(by.length?.ok).toBe(false);
     expect(by.dictated?.label).toBe('1 paragraph still in the draft\'s wording');
     expect(by.repeats?.detail[0]).toBe('2 paragraphs open with “the lecture”');
+  });
+  it('does not read a list as dashes', () => {
+    expect(localChecks('Three steps:\n- first\n- second').find((c) => c.key === 'dashes')?.ok).toBe(true);
+    expect(localChecks('One thing - then another.').find((c) => c.key === 'dashes')?.ok).toBe(false);
   });
   it('word range from the course guide when the lecture was in Japanese', () => {
     expect(wordRange({ budget: { unit: 'words', min: 300, max: 500 } })).toEqual({ min: 300, max: 500 });

@@ -1,5 +1,5 @@
 import { ConfirmButton } from '../../ConfirmButton';
-import { usePersisted } from '../../persist';
+import { storeDraft, storedDraft, usePersisted } from '../../persist';
 import { assemble, budgetFor } from './compose';
 import { LeaveBox } from './LeaveBox';
 import { RewriteBox } from './Rewrite';
@@ -282,8 +282,19 @@ function Photos({ set, thumbs, onPhotos }: { set: HomeworkSet; thumbs: Record<st
 const KIND_LABEL: Record<ItemKind, string> = { text: 'Write', choice: 'Choose', reorder: 'Reorder' };
 
 /** The reader's proposal, read as text with all of it visible; one row opens for editing. Nothing becomes a question until he says so. */
+/** The rows he was correcting, when they are of the reading on screen. */
+export function keptRows(raw: string, at: string | undefined): Question[] | null {
+  try {
+    const k = JSON.parse(raw) as { at?: unknown; rows?: unknown };
+    return !!at && k.at === at && Array.isArray(k.rows) && k.rows.every((q: Partial<Question> | null) => typeof q?.n === 'string' && typeof q.prompt === 'string') ? (k.rows as Question[]) : null;
+  } catch { return null; }
+}
+
 function Proposal({ set, onConfirm, onDiscard }: { set: HomeworkSet; onConfirm: NonNullable<Props['onConfirm']>; onDiscard: NonNullable<Props['onDiscard']> }) {
-  const [rows, setRows] = useState<Question[]>(() => (set.proposed ?? []).filter((q) => !set.items[q.n]).map((q) => ({ ...q })));
+  // His corrections are kept on this phone until they are used or thrown away, and belong to this one reading of the photos.
+  const keepKey = `fude-read-${set.id}`;
+  const [rows, setAll] = useState<Question[]>(() => keptRows(storedDraft(keepKey, ''), set.transcribe?.at) ?? (set.proposed ?? []).filter((q) => !set.items[q.n]).map((q) => ({ ...q })));
+  const setRows = (change: (r: Question[]) => Question[]) => { const next = change(rows); setAll(next); storeDraft(keepKey, JSON.stringify({ at: set.transcribe?.at ?? '', rows: next })); };
   const [editing, setEditing] = useState<number | null>(null);
   const patch = (i: number, p: Partial<Question>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const ok = cleanProposal(rows);
@@ -331,7 +342,7 @@ function Proposal({ set, onConfirm, onDiscard }: { set: HomeworkSet; onConfirm: 
       </ul>
       <div className="hw-photo-actions">
         {confirm}
-        <button type="button" className="tool-chip" onClick={() => onDiscard(set)}>Discard</button>
+        <button type="button" className="tool-chip" onClick={() => { storeDraft(keepKey, ''); onDiscard(set); }}>Discard</button>
       </div>
     </section>
   );

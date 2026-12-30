@@ -8,7 +8,7 @@ import { usePersisted } from '../../persist';
 import type { ComposeApi } from './Compose';
 import type { FudeDoc } from './documents';
 import { useKeptEdit } from './field';
-import { assemble, currentSlot, fixSegments, isMine, isNote, newId, ownText, slotText, wordRange, type Compose, type Fix, type Slot } from './compose';
+import { assemble, currentSlot, LINES, fixSegments, isMine, isNote, newId, ownText, slotText, wordRange, type Compose, type Fix, type Slot } from './compose';
 import { enWords } from './lengths';
 import { before, changedSlots, isGeneral, nextDraft, nextOrder, roomText, setWords, takeWords, turnsOf, turnSlot, undoOne, undoPatch, UNEVEN, type Turn } from './talk';
 
@@ -104,7 +104,7 @@ function Para({ doc, capi, s, n, here, open, changed, onTap, onClose, fixes }: {
     <>
       <button type="button" className={`talk-p${mine ? '' : ' draft'}${here ? ' here' : ''}${changed ? ' changed' : ''}`} aria-expanded={open} aria-label={`Paragraph ${n}${mine ? '' : ", still the draft's wording"}${changed ? ', changed just now' : ''}. ${text}`} onClick={onTap}>
         <span className="talk-n" aria-hidden="true">{n}</span>
-        <span>{fixes?.length ? fixSegments(text, fixes).map((g, i) => (g.fix ? <mark key={i} className={`cmp-fix why-${g.fix.why}`}>{g.text}</mark> : <span key={i}>{g.text}</span>)) : text}</span>
+        <span style={LINES}>{fixes?.length ? fixSegments(text, fixes).map((g, i) => (g.fix ? <mark key={i} className={`cmp-fix why-${g.fix.why}`}>{g.text}</mark> : <span key={i}>{g.text}</span>)) : text}</span>
       </button>
       {open ? (
         <div className="fude-tool-actions talk-acts">
@@ -112,9 +112,9 @@ function Para({ doc, capi, s, n, here, open, changed, onTap, onClose, fixes }: {
           {mine || isNote(s) ? null : <button type="button" className="tool-chip" onClick={() => { capi.save(doc, { keep: [...(c.keep ?? []), s.id], current: nextDraft(c, s.id) ?? s.id }); onClose(); }}>Fine as it is</button>}
           {was !== undefined && changed ? (<>
             <button type="button" className="tool-chip" onClick={() => { const p = undoOne(c, changed, s.id); if (p) capi.save(doc, p); }}>Put this one back</button>
-            <details className="cmp-more"><summary>Before the change</summary><p className="cmp-heard">{was}</p></details>
+            <details className="cmp-more"><summary>Before the change</summary><p className="cmp-heard" style={LINES}>{was}</p></details>
           </>) : null}
-          {was === undefined && ownText(c, s.id) && s.text ? <details className="cmp-more"><summary>The draft's version</summary><p className="cmp-heard">{s.text}</p></details> : null}
+          {was === undefined && ownText(c, s.id) && s.text ? <details className="cmp-more"><summary>The draft's version</summary><p className="cmp-heard" style={LINES}>{s.text}</p></details> : null}
         </div>
       ) : null}
     </>
@@ -151,7 +151,7 @@ function Answer({ doc, capi, t, n, changed, onJump }: { doc: FudeDoc; capi: Comp
           <button type="button" className="tool-chip" onClick={() => one(() => capi.save(doc, takeWords(c, t, slot, ownText(c, slot).replace(f.from, () => f.to))))}>Make it “{f.to}”</button></div>
       ))}
       {offer ? (
-        <div className="talk-offer"><span className="kicker">For paragraph {n}</span><p>{offer.text}</p>
+        <div className="talk-offer"><span className="kicker">For paragraph {n}</span><p style={LINES}>{offer.text}</p>
           <button type="button" className="flow-primary" onClick={() => one(() => capi.save(doc, takeWords(c, t, offer.slot, offer.text)))}>Use this version</button></div>
       ) : null}
       {!t.undone && t.ask ? <p className="talk-ask">{t.ask}</p> : null}

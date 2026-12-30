@@ -7,6 +7,7 @@ import type { Category, Lang, TaskType } from './model';
 import type { KajiActions, KajiData } from './ui';
 import { blankTask, slug } from './quicklog';
 import { canPutAway, removeChore, restoreChore } from './remove';
+import { Scrim } from './Scrim';
 import { freqText, taskName } from './view';
 import { TimeField } from '../../TimeField';
 
@@ -92,7 +93,7 @@ function EditSheet({ lang, data, task, isNew, onSave, onClose }: { lang: Lang; d
   const num = (v: string, d: number) => (v === '' ? d : Math.max(0, Number(v) || 0));
   const valid = x.names.en.trim();
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose} hold={x !== task}>
       <form className="sheet kaji-sheet kaji-edit" role="dialog" aria-label={t(lang, 'edit')} onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); const names = { ...x.names, en: x.names.en.trim() };
           onSave({ ...x, names, id: x.id || `${slug(names.en)}-${Date.now().toString(36).slice(-3)}` }); }}>
@@ -132,16 +133,17 @@ function EditSheet({ lang, data, task, isNew, onSave, onClose }: { lang: Lang; d
         <label className="kaji-field kaji-check"><input type="checkbox" checked={x.active} onChange={(e) => set({ active: e.target.checked })} /> <span>{t(lang, 'active')}</span></label>
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'skip')}</button><button type="submit" className="copy-main" disabled={!valid}>{t(lang, 'save')}</button></div>
       </form>
-    </div>
+    </Scrim>
   );
 }
 
 /** One tap per chore: how much do you mind it. Saved once, refined by the ratings afterwards. */
 function Survey({ lang, data, onSave, onClose }: { lang: Lang; data: KajiData; onSave: (a: Record<string, number>) => void; onClose: () => void }) {
-  const [a, setA] = useState<Record<string, number>>(data.survey[data.me] ?? {});
+  const [before] = useState<Record<string, number>>(data.survey[data.me] ?? {});
+  const [a, setA] = useState(before);
   const list = data.tasks.filter((x) => x.active && !x.once);
   return (
-    <div className="scrim" onClick={onClose}>
+    <Scrim onClose={onClose} hold={Object.keys(a).some((k) => a[k] !== before[k])}>
       <div className="sheet kaji-sheet kaji-edit" role="dialog" aria-label={t(lang, 'baseline')} onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         <div><b className="sheet-title">{t(lang, 'baseline')}</b><p className="mut sheet-sub">{t(lang, 'baselineAbout')}</p></div>
@@ -157,6 +159,6 @@ function Survey({ lang, data, onSave, onClose }: { lang: Lang; data: KajiData; o
         ))}
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'skip')}</button><button type="button" className="copy-main" onClick={() => onSave(a)}>{t(lang, 'save')}</button></div>
       </div>
-    </div>
+    </Scrim>
   );
 }
