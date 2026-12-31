@@ -15,7 +15,7 @@ export const PRESETS: SecretPreset[] = [
     title: 'Dojo staff site',
     about: 'Nexo reads your shifts every morning and compares them with the board. It never changes anything on the site.',
     fields: [
-      { key: 'DOJO_URL', label: 'Site address', type: 'url', value: 'https://enzan-daikyujo.the-true-works.com/' },
+      { key: 'DOJO_URL', label: 'Site address', type: 'url', hint: 'https://staff.example.org/' },
       { key: 'DOJO_USER', label: 'Login ID', type: 'text' },
       { key: 'DOJO_PASS', label: 'Password', type: 'password' },
     ],
