@@ -14,6 +14,8 @@
  * focus, says the keyboard is open. Focus is what tells a keyboard apart from a collapsing URL bar or a rotation.
  */
 
+import { watchFocus } from './focusclear';
+
 /** Below this it is not a keyboard: a URL bar collapsing, or rubber-band scroll. */
 const OPEN_FROM_PX = 120;
 
@@ -29,6 +31,7 @@ function typingInto(): boolean {
 }
 
 export function watchKeyboard(): () => void {
+  const stopFocus = watchFocus();
   const viewport = window.visualViewport;
   const root = document.documentElement;
   /** The window at rest: only raised, and only while nothing is being typed into. Reset on a width change (rotation). */
@@ -58,6 +61,7 @@ export function watchKeyboard(): () => void {
   viewport?.addEventListener('scroll', schedule);
   measure();
   return () => {
+    stopFocus();
     if (frame) cancelAnimationFrame(frame);
     window.removeEventListener('resize', schedule);
     window.removeEventListener('focusin', schedule);

@@ -4,6 +4,7 @@ import { useInstall } from './install';
 import { ANDROID_SETUP, useAndroidState } from './androidapp';
 import { sleepOptions, untilLabel } from './sleep';
 import { STUDY_PER_DAY, type Settings } from './settings';
+import { Diag } from './Diag';
 import { Secrets } from './Secrets';
 import { Notifications } from './Notifications';
 import { MODULES } from './modules/registry';
@@ -137,6 +138,7 @@ export function Browse({ uid, usage, cards = [], memos = 0, settings, onSettings
           </div>
         </div>
       </div>
+      <Diag />
     </main>
   );
 }

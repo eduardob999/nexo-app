@@ -1,3 +1,4 @@
+import { AddButtons } from '../AddButtons';
 import { useState } from 'react';
 import type { TodayInfo } from '../strip';
 import { TabBar } from '../TabBar';
@@ -100,6 +101,7 @@ export function NowPreview({ which }: { which: string }) {
         onDone={(x) => { setCards((l) => l.filter((y) => y.id !== x.id)); setDone((l) => [...l, { ...x, status: 'done', doneAt: on(hm) }]); }}
         onBring={(x, i, got) => patch(x.id, (y) => ({ ...y, bring: (y.bring ?? []).map((b, k) => (k === i ? { ...b, got } : b)) }))}
         onTripSelect={(x, side, id) => patch(x.id, (y) => ({ ...y, plan: { ...y.plan, [side]: { ...y.plan?.[side], ...(id ? { selected: id } : {}) } } }))} />
+      <AddButtons onAdd={() => {}} onVoice={() => {}} onPhotos={() => {}} />
       <TabBar current="today" draftCount={0} />
     </>
   );

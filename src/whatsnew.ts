@@ -22,12 +22,13 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-31T10:40', area: 'nexo', title: 'Today starts with your tasks', text: 'Weather, news, sleep and study moved under them. The news count by the date jumps there, and + steps aside as you scroll.', href: '#/', top: true },
   { at: '2026-12-31T06:09', area: 'android', title: 'Talk to Nexo with the side button', text: 'Update the app to 1.7 and ask anything, or say “wake me up at 7”. The time shows large first, and “no, 9:10” corrects it.', href: 'https://eduardob999.github.io/nexo-app/install.html', top: true },
   { at: '2026-12-31T00:43', area: 'nexo', title: 'Overdue tasks to tomorrow in one tap', text: 'Press Tomorrow on a task, or Move all to tomorrow, with Undo. Trips, classes, meetings and assignments stay.', href: '#/', top: true },
   { at: '2026-12-31T00:43', area: 'nexo', title: 'Cards open on the latest message', text: 'It is under the title, and older messages of a long card fold. Amounts, codes and phone numbers in it can be copied.' },
   { at: '2026-12-28T23:04', area: 'nexo', title: 'Chat: paste pictures, no cut-off replies', text: 'Paste or drop an image into the chat. The last reply stays fully above the message box.', href: '#/chat' },
   { at: '2026-12-28T21:25', area: 'fude', title: 'Homework checks require the lesson’s grammar', text: 'Sets read from photos now keep each question’s pattern, and a sentence without it is not marked correct.', href: '#/homework' },
-  { at: '2026-12-28T21:00', area: 'nexo', title: 'News at the top of Today', text: 'What Nexo did with your requests, and notices, for two days. Press Seen, or open one, and it leaves.', top: true },
+  { at: '2026-12-28T21:00', area: 'nexo', title: 'News on Today', text: 'What Nexo did with your requests, and notices, for two days. Press Seen, or open one, and it leaves.', top: true },
   { at: '2026-12-28T17:10', area: 'kaji', title: 'Rate several chores at once', text: 'On the rating sheet, add the other chores done in that time. They share it, and each gets its own rating.', href: '#/kaji', top: true },
   { at: '2026-12-28T12:25', area: 'fude', title: 'Fude: a final check you can talk to', text: 'In Submit. It reads the exact text against the assignment, the lecture and your notes, and says if you can submit.', href: '#/homework', top: true },
   { at: '2026-12-28T12:24', area: 'fude', title: 'Fude: changes over the whole report', text: 'Ask for shorter, or merge and split. The changed paragraphs are listed, and each can go back.', href: '#/homework' },

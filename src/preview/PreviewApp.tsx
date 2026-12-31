@@ -41,7 +41,8 @@ import { FudeCardWidget } from '../modules/fude/CardWidget';
 import { Chat } from '../Chat';
 import type { ChatMsg } from '../chatlogic';
 import { Today } from '../Today';
-import { TabBar } from '../TabBar';
+import { TabBar as Bar } from '../TabBar';
+import { AddButtons } from '../AddButtons';
 import { DeskPreview } from './DeskPreview';
 import { Desk } from '../desk/Desk';
 import { ToastHost } from '../Toast';
@@ -106,6 +107,11 @@ function applyEcoFixture(mode: string) {
     ? { v: 1 as const, kind: 'goal' as const, app: 'kanjiba' as const, day, target: 22, minutes: 15, pauseNew: true, weekday: true, slot: '14:00' }
     : null;
   setEcoSource((_uid, onDocs) => { onDocs(docs, null, goal); return () => {}; }, 'preview');
+}
+
+/** The tab bar as the app draws it: on Today with the round buttons over it. */
+function TabBar(p: Parameters<typeof Bar>[0]) {
+  return <>{p.current === 'today' ? <AddButtons onAdd={() => {}} onVoice={() => {}} onPhotos={() => {}} /> : null}<Bar {...p} /></>;
 }
 
 /** Invented cards, so the screens can be rendered without signing in or touching real data. */

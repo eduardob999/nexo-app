@@ -87,6 +87,12 @@ describe('nowAt', () => {
     expect(pick('19:50', shop)).toEqual(['next', 'shop', 'Next', 'in 10 min', undefined]);
     expect(pick('09:00', trip())).toEqual(['next', 'trip', 'Trip today', 'Leave in 4 h 10 min', undefined]);
   });
+  it('says when the next timed thing comes before the one on the panel', () => {
+    const mail = c('mail', { alarm: true, due: on('21:00') });
+    expect(nowAt([mail, lecture], at('09:00')).after).toMatchObject({ card: { id: 'lecture' }, before: true });
+    expect(nowAt([{ ...mail, due: on('08:00') }, lecture], at('09:00')).after?.before).toBeUndefined();
+    expect(nowAt([lecture, shop], at('12:30')).after?.before).toBeUndefined();
+  });
   it('news is never the next thing', () => {
     expect(pick('12:00', c('news', { type: 'INFO', due: on('18:00') }), c('hol', { type: 'HOLIDAY', due: '2026-11-05' }))[0]).toBe('clear');
   });

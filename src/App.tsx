@@ -7,6 +7,7 @@ import type { NewCard } from './addmodel';
 import type { WakeDoc } from './alarm';
 import type { SleepRec } from './sleepmodel';
 import { warmDrive } from './drive';
+import { AddButtons } from './AddButtons';
 import { queueFiles } from './pending';
 import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
@@ -196,7 +197,6 @@ function OwnerApp() {
   const [voiceOn, setVoiceOn] = useState(voiceFlag);
   const [fixing, setFixing] = useState<VoiceNote | null>(null);
   const voiceEmpty = useCallback(() => setVoiceOn(false), []);
-  const holdPlus = useRef<{ timer: number; fired: boolean }>({ timer: 0, fired: false });
   useEffect(() => { const on = () => setVoiceOn(voiceFlag()); window.addEventListener(VOICE_EVENT, on); return () => window.removeEventListener(VOICE_EVENT, on); }, []);
   /** The one search (src/find/). `addText` is what was typed there when he chose to make a card of it. */
   const [finding, setFinding] = useState(false);
@@ -642,21 +642,7 @@ function OwnerApp() {
       {route.name === 'practice' ? null : <SyncLine store={sync} />}
       {listed ? <MoveScreen key={route.name === 'card' ? `card:${route.id}` : 'none'}>{cardScreen ?? <DeskEmpty n={cards.filter((c) => c.for === (listed === 'nexo' ? 'nexo' : 'you')).length} />}</MoveScreen>
         : <MoveScreen key={screenKey(route)}>{screenOf(route.name)}</MoveScreen>}
-      {route.name === 'today' && !wide ? (
-        <label className="fab fab-camera" aria-label="Add a photo card">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
-          <input className="sr" type="file" accept="image/*" capture="environment" onClick={() => warmDrive()}
-            onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length > 0) setAddingShared({ files, text: '' }); }} />
-        </label>
-      ) : null}
-      {route.name === 'today' && !wide ? (
-        <button className="fab" aria-label="Add a task" title="Hold for a voice note" onContextMenu={(e) => e.preventDefault()}
-          onPointerDown={() => { const h = holdPlus.current; h.fired = false; window.clearTimeout(h.timer); h.timer = window.setTimeout(() => { h.fired = true; navigator.vibrate?.(15); setSpeaking('card'); }, 450); }}
-          onPointerUp={() => window.clearTimeout(holdPlus.current.timer)} onPointerLeave={() => window.clearTimeout(holdPlus.current.timer)} onPointerCancel={() => window.clearTimeout(holdPlus.current.timer)}
-          onClick={() => { if (holdPlus.current.fired) { holdPlus.current.fired = false; return; } setAdding(true); }}>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
-      ) : null}
+      {route.name === 'today' && !wide ? <AddButtons onAdd={() => setAdding(true)} onVoice={() => setSpeaking('card')} onPhotos={(files) => setAddingShared({ files, text: '' })} /> : null}
       {/* A lesson is one thing at a time, with its own button where the bar would be. */}
       {(route.name === 'course' && route.id) || route.name === 'practice' ? null : tabBar}
       {shared && !addingShared ? (

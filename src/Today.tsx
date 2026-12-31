@@ -115,6 +115,8 @@ const BAND_LABEL: Record<Band, string> = {
 /** Today shows five groups. Nexo's own lane has no date rules of its own, so it also shows the rest. */
 const HEALTH_LABEL = { ok: 'online', late: 'late', offline: 'OFFLINE', blocked: 'BLOCKED', asleep: 'asleep' } as const;
 const YOU_BANDS: Band[] = ['alarm', 'incoming', 'assignment', 'qa', 'urgent', 'overdue', 'today', 'progress', 'prep'];
+/** What needs him today, above the weather, the news and the study plan. What is under way or only coming up stays below them. */
+const NOW_BANDS: Band[] = ['assignment', 'qa', 'urgent', 'overdue', 'today'];
 const NEXO_BANDS: Band[] = [...YOU_BANDS, 'other'];
 
 function CalendarIcon() {
@@ -266,7 +268,7 @@ function TripAlarm({ card, cards, now, lead, onDone, onReady, onSelect, onBring,
 function AfterLine({ pick }: { pick: NowPick }) {
   const a = pick.after;
   if (!a) return pick.kind === 'todo' || pick.kind === 'clear' ? null : <p className="now-after mut">Nothing else at a set time today</p>;
-  return <a className="now-after" href={`#/card/${a.card.id}`}><span className="mut">{pick.kind === 'clear' ? 'Next' : 'Then'}</span> <b className="num">{a.text}</b> <span className="now-then">{a.card.title ?? a.card.id}</span></a>;
+  return <a className="now-after" href={`#/card/${a.card.id}`}><span className="mut">{pick.kind === 'clear' ? 'Next' : a.before ? 'Before that' : 'Then'}</span> <b className="num">{a.text}</b> <span className="now-then">{a.card.title ?? a.card.id}</span></a>;
 }
 
 /** Done today against what is left, as one thin line. Nothing to win: it only says where the day stands. */
@@ -354,6 +356,11 @@ const Row = memo(function Row({ watchSaid, onFude, card, now, onDone, onLater, o
   );
 });
 
+/** Straight to the news, which is under his tasks. */
+function toNews() {
+  document.querySelector('.news')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
 /** One button for the whole group, once there are two that can move. */
 function AllTomorrow({ cards, onTomorrow }: { cards: Card[]; onTomorrow: (cards: Card[]) => void }) {
   return cards.length > 1 ? <button type="button" className="chip-btn small all-tomorrow" onClick={() => onTomorrow(cards)}>Move all to tomorrow</button> : null;
@@ -426,15 +433,25 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
   };
   const row = (c: Card, more: { lead?: boolean; closeable?: boolean } = {}) => <Row key={c.id} watchSaid={watchSaid} onFude={onFude} card={c} now={timeOf(c)} onDone={onDone} onLater={onLater} onTomorrow={you ? onTomorrow : undefined} onReady={onReady} onDiscard={onDiscard} onQuickReply={onQuickReply} hasDraft={withDraft?.has(c.id) ?? false} isNew={isNew(c, opened)} selecting={selecting} picked={picks.includes(c.id)} onPick={togglePick} {...more} />;
   const stopSelecting = () => { setSelecting(false); setPicks([]); };
+  const listOf = (gs: typeof groups) => (gs.length === 0 ? null : (
+    <div className="panel">
+      {gs.map((g) => (
+        <section key={g.key}>
+          <h2 className={`band-title band-${g.key === 'later-prep' ? 'other' : g.band}`}>{g.label} <span>{g.items.length}</span>{g.band === 'overdue' && onTomorrow && !selecting ? <AllTomorrow cards={g.items.filter((c) => canMoveTomorrow(c, now))} onTomorrow={onTomorrow} /> : null}</h2>
+          <ul className="rows">{g.items.map((c) => row(c))}</ul>
+        </section>
+      ))}
+    </div>
+  ));
   const hidden = you ? mine.filter((c) => bandOf(c, now) === 'other').length : 0;
 
   return (
-    <main className="screen">
+    <main className={you ? 'screen has-fab' : 'screen'}>
       <header className="top top-wrap">
         <span className="kicker">{stamp}{unread ? '' : <> · {you ? `${today.done ? `${today.done} DONE, ` : ''}${today.left} LEFT` : `${count} WITH NEXO`}</>}{nexo?.health && nexo.health.state !== 'asleep' ? (nexo.health.state === 'ok'
           ? <i className="health-dot" role="img" aria-label="Nexo is online" title="Nexo is online" />
           : <span className={`health health-${nexo.health.state}`} title={nexo.health.note || undefined}> · {HEALTH_LABEL[nexo.health.state]}</span>) : null}</span>
-        <h1>{lane === 'you' ? 'Today' : 'Nexo'}</h1>
+        <div className="title-line"><h1>{lane === 'you' ? 'Today' : 'Nexo'}</h1>{news.length ? <button type="button" className="news-jump" onClick={toNews}>{news.length} news</button> : null}</div>
         <div className="top-tools">
           {onJoin && count > 1 && !selecting ? <button className="chip-btn small sel-btn" onClick={() => setSelecting(true)}>Select</button> : null}
           <FindButton />
@@ -499,8 +516,11 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
         </section>
       ) : null}
       <NexoPanel status={nexo} calledAt={calledAt} titles={titles} />
+      {you ? <TodayStrip part="alerts" info={info} now={now} cards={cards} /> : null}
+      {/* What he has to do comes before what is only to be read, so it starts on the first screen. */}
+      {you ? listOf(groups.filter((g) => NOW_BANDS.includes(g.band))) : null}
       {you ? (
-        <TodayStrip info={info} now={now} cards={cards}>
+        <TodayStrip part="fold" info={info} now={now} cards={cards}>
           <Suspense fallback={null}><DayAhead cards={cards} info={info} now={now} /></Suspense>
         </TodayStrip>
       ) : null}
@@ -510,7 +530,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
       {you ? <StudyBlock cards={cards} /> : null}
       {you ? <Relays relays={relays} onAnswer={onAnswerRelay} onClose={onCloseRelay} /> : <Relays mode="answered" relays={answeredRelays} onAnswer={onAnswerRelay} onClose={onCloseRelay} />}
       {holiday && !info ? <p className="holiday">{holiday.title ?? 'Holiday today'}</p> : null}
-      {fromCache && !unread ? <p className="notice">Showing saved data. Waiting for the network. {(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''}</p> : null}
+      {fromCache && !unread ? <p className="notice">Showing saved data. Waiting for the network.</p> : null}
       {lane === 'nexo' && sections.length > 0 ? (
         <div className="panel">
           {sections.map((g) => (
@@ -520,18 +540,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
             </section>
           ))}
         </div>
-      ) : lane === 'nexo' ? <p className="empty">Nexo has nothing open.</p> : groups.length === 0 ? null : (
-        <div className="panel">
-          {groups.map((g) => (
-            <section key={g.key}>
-              <h2 className={`band-title band-${g.key === 'later-prep' ? 'other' : g.band}`}>{g.label} <span>{g.items.length}</span>{g.band === 'overdue' && onTomorrow && !selecting ? <AllTomorrow cards={g.items.filter((c) => canMoveTomorrow(c, now))} onTomorrow={onTomorrow} /> : null}</h2>
-              <ul className="rows">
-                {g.items.map((c) => row(c))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
+      ) : lane === 'nexo' ? <p className="empty">Nexo has nothing open.</p> : listOf(groups.filter((g) => !NOW_BANDS.includes(g.band)))}
       {selecting ? (
         <div className="join-bar" role="group" aria-label="Join cards">
           <span>{picks.length === 0 ? 'Tick two or more cards that are one request' : `${picks.length} selected`}</span>

@@ -15,7 +15,8 @@ import { bandOf, isEasyToMiss, sortQueue } from './urgency';
  * alarm, something urgent whose time has passed, and otherwise the next thing of the day with the free time before it.
  */
 export type NowKind = 'trip' | 'event' | 'assignment' | 'alarm' | 'overdue' | 'next' | 'todo' | 'clear';
-export interface After { card: Card; text: string }
+/** `before`: it comes earlier than the thing the panel shows, which is due later in the day. */
+export interface After { card: Card; text: string; before?: true }
 export interface NowPick {
   kind: NowKind;
   /** Absent only when nothing is left today. */
@@ -111,9 +112,10 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
     return ahead === 0 ? hm(m) : `${dayText(new Date(Date.parse(`${today}T00:00:00Z`) + ahead * 86_400_000).toISOString().slice(0, 10), ahead < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' })} ${hm(m % DAY)}`;
   };
   /** The next timed thing today that is not this one. With nothing left at all, the next one on any day. */
-  const pick = (kind: NowKind, card: Card | undefined, label: string, when: string, from = t): NowPick => {
+  const pick = (kind: NowKind, card: Card | undefined, label: string, when: string, from = t, begun = false): NowPick => {
     const n = items.find((i) => i.card.id !== card?.id && i.at > from && (i.at < DAY || kind === 'clear'));
-    return { kind, ...(card ? { card } : {}), label, when, after: n ? { card: n.card, text: at(n.at) } : null };
+    const own = begun ? undefined : items.find((i) => i.card.id === card?.id && !i.booked && i.at > from);
+    return { kind, ...(card ? { card } : {}), label, when, after: n ? { card: n.card, text: at(n.at), ...(own && n.at < own.at ? { before: true as const } : {}) } : null };
   };
 
   // The trip whose move is soonest, which is not always the one an unfinished trip from earlier keeps on screen.
@@ -156,7 +158,7 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
 
   // Once the time set aside for a report has begun, this is it, and not "4 h free" before the next thing. What is already late does not hide it.
   const session = items.filter((i) => i.booked && tag(i.card) === 'ASSIGNMENT' && i.at <= t && t < i.at + SESSION_MIN).pop();
-  if (session && (!due || due.h.hoursLeft < 0)) return pick('assignment', session.card, 'Time to work on it', `since ${hm(session.at)}`);
+  if (session && (!due || due.h.hoursLeft < 0)) return pick('assignment', session.card, 'Time to work on it', `since ${hm(session.at)}`, t, true);
   if (due) return pick('assignment', due.card, due.h.level === 'overdue' ? 'Assignment overdue' : due.day <= today ? 'Assignment due today' : 'Assignment due soon', due.h.label);
 
   const queue = sortQueue(board, now);

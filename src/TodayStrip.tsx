@@ -53,8 +53,11 @@ function Glance({ s }: { s: NonNullable<ReturnType<typeof buildStrip>> }) {
   return <span className="strip-glance"><span className="strip-head">{first}</span>{more.length ? <span className="mut">{more.join(' · ')}</span> : null}</span>;
 }
 
-/** Weather, trains, free days, birthdays and events, in one fold that keeps the state he leaves it in. */
-export function TodayStrip({ info, now, cards = [], children }: { info: TodayInfo | null | undefined; now: Date; cards?: Card[]; children?: ReactNode }) {
+/**
+ * Weather, trains, free days, birthdays and events, in one fold that keeps the state he leaves it in. `part`: a delay or
+ * a holiday changes what he does next, so those lines go above his tasks, and the fold below them.
+ */
+export function TodayStrip({ info, now, cards = [], part, children }: { info: TodayInfo | null | undefined; now: Date; cards?: Card[]; part: 'alerts' | 'fold'; children?: ReactNode }) {
   const td = jstDay(now);
   const bike = cards.some((c) => c.status !== 'done' && !!c.due && c.due.slice(0, 10) === td && BIKE.test(`${c.title ?? ''} ${c.place ?? ''}`));
   const trips = cards.filter((c) => c.status !== 'done' && !!c.due && c.due.slice(0, 10) === td && !!c.plan);
@@ -65,7 +68,7 @@ export function TodayStrip({ info, now, cards = [], children }: { info: TodayInf
   const later = s.weather?.days.filter((d) => d.label !== 'Today') ?? [];
   const wetLater = later.filter((d) => d.wet);
   const hasRows = s.weather || s.trains || s.days.length || s.events.length;
-  return (
+  if (part === 'alerts') return (
     <>
       {s.banner ? <Banner x={s.banner} /> : null}
       {s.alerts.length ? (
@@ -73,7 +76,9 @@ export function TodayStrip({ info, now, cards = [], children }: { info: TodayInf
           {s.alerts.map((a) => <p key={a.text} className={`strip-alert ${a.level}`}>{a.text}</p>)}
         </div>
       ) : null}
-      {hasRows ? (
+    </>
+  );
+  return hasRows ? (
         <details className="strip-info" {...fold}>
           <summary>
             <span className="strip-glance">
@@ -133,7 +138,5 @@ export function TodayStrip({ info, now, cards = [], children }: { info: TodayInf
             </ul>
           ) : null}
         </details>
-      ) : null}
-    </>
-  );
+  ) : null;
 }

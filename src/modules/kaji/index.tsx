@@ -1,3 +1,4 @@
+import { Diag } from '../../Diag';
 import { kept } from '../../kept';
 import { screenNow } from './view';
 import { addMoves, applyMoves, loadMoves, storeMoves, type Move } from './moves';
@@ -278,10 +279,10 @@ export function KajiModule({ uid, openId }: ModuleProps) {
   const lang = initialLang();
   const joinHid = openId?.startsWith('join-') ? openId.slice(5) : null;
   const link = hid ? `${window.location.origin}${window.location.pathname}#/kaji/join-${hid}` : '';
-  if (hid === undefined) return <main className="screen"><p className="empty">{t(lang, 'loading')}</p><p className="empty">{(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''}</p></main>;
+  if (hid === undefined) return <main className="screen"><p className="empty">{t(lang, 'loading')}</p><Diag /></main>;
   // A household is known but its documents have not arrived: that is loading, never the place to create a second household.
   if (hid && (!data || !actions)) {
-    return <main className="screen"><p className="empty">{t(lang, 'loading')}</p><p className="empty">{(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''} household {hid}</p></main>;
+    return <main className="screen"><p className="empty">{t(lang, 'loading')}</p><Diag more={`household ${hid}`} /></main>;
   }
   if (!hid || !data || !actions) {
     return (
@@ -290,7 +291,7 @@ export function KajiModule({ uid, openId }: ModuleProps) {
         <Setup lang={lang} defaultName="" joinHid={hid ? null : joinHid}
           onCreate={async (name, me) => { await createHousehold(uid, name, me, lang); }}
           onJoin={async (h, me) => { await join(uid, h, me, lang); window.location.hash = '#/kaji'; }} />
-        <p className="empty">{(window as unknown as { __nexoDiag?: string }).__nexoDiag ?? ''}</p>
+        <Diag />
       </main>
     );
   }
