@@ -165,7 +165,7 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .live-draft-subject { font-size: 15px; }
 .live-draft-text { font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .live-draft-need { margin: 0; font-size: 14px; }
-.keyfact-link { flex: 1; min-width: 0; padding-block: 12px; margin-block: -8px; color: var(--ink); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.keyfact-link { flex: 1; min-width: 0; padding-block: 12px; min-height: 44px; margin-block: -8px; color: var(--ink); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .draft-link { display: inline-flex; margin: 16px 8px 0; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--edge); font-weight: 600; text-decoration: none; color: var(--ink); min-height: 44px; align-items: center; }
 .reply-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--edge); padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 10px; max-width: 640px; margin: 0 auto; }
 .reply-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -251,7 +251,7 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .group-title { margin: 24px 8px 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .settings { padding: 4px 16px; }
 .setting { display: flex; align-items: center; justify-content: space-between; min-height: 56px; gap: 12px; }
-.setting + .setting { border-top: 1px solid var(--line); }
+.setting + .setting { border-top: 1px solid var(--line); } .setting:has(> .seg, > .kaji-row) { flex-wrap: wrap; row-gap: 0; padding: 4px 0; } @media (max-width: 330px) { .top-wrap .title-line { margin-top: 14px; } }
 .seg { display: inline-flex; background: var(--chip); border-radius: 12px; padding: 3px; }
 .seg button { border: 0; background: transparent; padding: 0 12px; height: 44px; min-width: 44px; border-radius: 10px; font-size: 14px; text-transform: capitalize; color: var(--muted); }
 /* Inside the clipped segment the focus ring goes on the inner edge, or it is cut off. */

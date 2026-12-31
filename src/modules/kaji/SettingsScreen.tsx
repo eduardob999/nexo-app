@@ -56,7 +56,7 @@ export function SettingsScreen({ data, actions, lang, link }: { data: KajiData; 
         ) : (
           <>
             <div className="setting"><span>{t(lang, 'out')}</span><span className="kaji-chips">{[1, 2, 3, 7].map((n) => <button key={n} className="chip-btn" onClick={() => void actions.setAway(days(n))}>{n}{'d'}</button>)}</span></div>
-            <div className="setting"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /><button className="chip-btn" disabled={!date} onClick={() => { const d = new Date(date + 'T23:59:00'); void actions.setAway(d.getTime()); setDate(''); }}>{t(lang, 'save')}</button></div>
+            <div className="setting"><input type="date" aria-label={t(lang, 'out')} value={date} onChange={(e) => setDate(e.target.value)} /><button className="chip-btn" disabled={!date} onClick={() => { const d = new Date(date + 'T23:59:00'); void actions.setAway(d.getTime()); setDate(''); }}>{t(lang, 'save')}</button></div>
           </>
         )}
       </div>

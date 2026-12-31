@@ -57,7 +57,7 @@ export function RescheduleSheet({ lang, task, item, now, settings, nexo = null, 
             <button type="button" className="chip-btn" disabled={!customOk} onClick={() => go(customMs)}>{t(lang, 'setTime')}</button></span></div>
         <p className="mut sheet-sub">{t(lang, 'whyOptional')}</p>
         <Chips lang={lang} value={reason} onPick={setReason} list={REASONS.filter((r) => r !== 'dislike')} />
-        {reason === 'other' ? <input className="kaji-text" maxLength={200} value={note} placeholder={t(lang, 'reasonText')} onChange={(e) => setNote(e.target.value)} /> : null}
+        {reason === 'other' ? <input className="kaji-text" maxLength={200} value={note} placeholder={t(lang, 'reasonText')} aria-label={t(lang, 'reasonText')} onChange={(e) => setNote(e.target.value)} /> : null}
         <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onCancel}>{t(lang, 'cancel')}</button></div>
       </div>
     </Scrim>
@@ -78,7 +78,7 @@ export function DismissSheet({ lang, task, onConfirm, onCancel }: { lang: Lang; 
         <p className="mut sheet-sub">{t(lang, 'dismissWhy')}</p>
         <Chips lang={lang} value={reason} onPick={setReason} list={REASONS} />
         {reason === 'dislike' ? <p className="mut sheet-sub" role="note">{t(lang, 'karmaNote')}</p> : null}
-        <input className="kaji-text" maxLength={200} value={note} placeholder={t(lang, 'reasonText')} onChange={(e) => setNote(e.target.value)} />
+        <input className="kaji-text" maxLength={200} value={note} placeholder={t(lang, 'reasonText')} aria-label={t(lang, 'reasonText')} onChange={(e) => setNote(e.target.value)} />
         <div className="sheet-foot">
           <button type="button" className="chip-btn" onClick={onCancel}>{t(lang, 'cancel')}</button>
           <button type="button" className="copy-main" disabled={!ok} onClick={() => reason && onConfirm(reason, note.trim())}>{t(lang, 'confirmDismiss')}</button>
