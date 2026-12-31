@@ -17,6 +17,7 @@ import { TranslatePanel } from './TranslatePanel';
 import { STATUS_LABEL, tally } from './assignment';
 import { ComposeView } from './Compose';
 import { Versions } from './Versions';
+import type { Row } from './doclist';
 import { Shelf } from './Shelf';
 import type { Assignment } from './shelf';
 import { isCompose, withComposer } from './compose';
@@ -56,6 +57,8 @@ interface Props {
   onContext?: (set: HomeworkSet, text: string) => void;
   /** Whole-text documents (reports, emails). */
   docs?: FudeDoc[];
+  /** What the list shows: documents, or their lines from the PC's list. */
+  rows?: readonly (FudeDoc | Row)[] | undefined;
   /** Nothing has been read yet, so an empty list says nothing about his work. */
   unread?: boolean | undefined;
   onCreateDoc?: (title: string, profile: string, due?: string, mode?: DocMode) => void;
@@ -687,13 +690,13 @@ function NewDoc({ onCreate }: { onCreate: (title: string, profile: string, due?:
   );
 }
 
-export function Homework({ sets, unread = false, openId, onCreate, onAddItem, onAnswer, thumbs = {}, onPhotos, onRead, onConfirm, onDiscard, onCheck, onContext, chat = [], onChat, exports = [], onExport, docs = [], onCreateDoc, onSaveDoc, onModeDoc, onFactsDoc, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, notes = [], onReviewDoc, onNoteStatus, onBase, onSelection, onClearSelection, onSendBackDraft, flowApi, now, cards, onStart }: Props) {
+export function Homework({ sets, unread = false, openId, onCreate, onAddItem, onAnswer, thumbs = {}, onPhotos, onRead, onConfirm, onDiscard, onCheck, onContext, chat = [], onChat, exports = [], onExport, docs = [], rows = docs, onCreateDoc, onSaveDoc, onModeDoc, onFactsDoc, onRequirements, onAssignmentCheck, onClearAssignmentCheck, onTranslate, onClearTranslate, onSaveTranslation, onCheckTranslation, onClearTranslationCheck, notes = [], onReviewDoc, onNoteStatus, onBase, onSelection, onClearSelection, onSendBackDraft, flowApi, now, cards, onStart }: Props) {
   const openDoc = openId ? docs.find((d) => d.id === openId && !d.deleted) : undefined;
   if (openDoc && flowApi?.compose && isCompose(withComposer(openDoc))) return <ComposeView key={openDoc.id} doc={withComposer(openDoc)} api={flowApi} capi={flowApi.compose} />;
   if (openDoc && onSaveDoc) return <DocView key={openDoc.id} doc={openDoc} notes={notes} onSave={onSaveDoc} onMode={onModeDoc} onFacts={onFactsDoc} onRequirements={onRequirements} onAssignmentCheck={onAssignmentCheck} onClearAssignmentCheck={onClearAssignmentCheck} onTranslate={onTranslate} onClearTranslate={onClearTranslate} onSaveTranslation={onSaveTranslation} onCheckTranslation={onCheckTranslation} onClearTranslationCheck={onClearTranslationCheck} onReview={onReviewDoc} onNote={onNoteStatus} onBase={onBase} onSelection={onSelection} onClearSelection={onClearSelection} onSendBack={onSendBackDraft} flowApi={flowApi} />;
   const open = openId ? sets.find((s) => s.id === openId && !s.deleted) : undefined;
   if (openId && !open && !openDoc) {
-    return <main className="screen"><header className="thread-top"><Back /><span className="kicker">HOMEWORK</span></header><p className="empty">That set is not here (yet).</p></main>;
+    return <main className="screen"><header className="thread-top"><Back /><span className="kicker">HOMEWORK</span></header>{unread ? <p className="empty" role="status">Opening</p> : <p className="empty">That set is not here (yet).</p>}</main>;
   }
   if (open) {
     const p = progress(open);
@@ -736,5 +739,5 @@ export function Homework({ sets, unread = false, openId, onCreate, onAddItem, on
       </main>
     );
   }
-  return <Shelf sets={sets} docs={docs} unread={unread} now={now} cards={cards} onStart={onStart} newSet={<NewSet onCreate={onCreate} />} newDoc={onCreateDoc ? <NewDoc onCreate={onCreateDoc} /> : undefined} />;
+  return <Shelf sets={sets} docs={rows} unread={unread} now={now} cards={cards} onStart={onStart} newSet={<NewSet onCreate={onCreate} />} newDoc={onCreateDoc ? <NewDoc onCreate={onCreateDoc} /> : undefined} />;
 }

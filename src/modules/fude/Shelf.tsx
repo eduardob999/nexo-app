@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Sheet } from '../../ui/Sheet';
 import type { FudeDoc } from './documents';
+import type { Row } from './doclist';
 import type { HomeworkSet } from './model';
 import { leftShort, works, type Assignment, type Work } from './shelf';
 import './shelf.css';
@@ -16,7 +17,7 @@ function Left({ w }: { w: Work }) {
 }
 
 /** What is being written, the nearest deadline first. Everything sent or long past is folded, and New is one button. */
-export function Shelf({ unread = false, sets, docs, now: fixed, newDoc, newSet, cards = [], onStart }: { unread?: boolean | undefined; sets: readonly HomeworkSet[]; docs: readonly FudeDoc[]; now?: Date | undefined; newDoc?: ReactNode; newSet: ReactNode; cards?: readonly Assignment[] | undefined; onStart?: ((cardId: string) => void) | undefined }) {
+export function Shelf({ unread = false, sets, docs, now: fixed, newDoc, newSet, cards = [], onStart }: { unread?: boolean | undefined; sets: readonly HomeworkSet[]; docs: readonly (FudeDoc | Row)[]; now?: Date | undefined; newDoc?: ReactNode; newSet: ReactNode; cards?: readonly Assignment[] | undefined; onStart?: ((cardId: string) => void) | undefined }) {
   const [clock, setClock] = useState(() => fixed ?? new Date());
   useEffect(() => { if (fixed) return undefined; const t = window.setInterval(() => setClock(new Date()), 60_000); return () => window.clearInterval(t); }, [fixed]);
   const [adding, setAdding] = useState<'doc' | 'set' | null>(null);

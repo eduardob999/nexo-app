@@ -1,5 +1,5 @@
 import { kept } from '../../kept';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { queueFiles } from '../../pending';
 import { PendingUploads } from '../../PendingUploads';
 import { flash } from '../../toast';
@@ -7,9 +7,10 @@ import type { ModuleProps } from '../types';
 import { newDoc, type FudeDoc, type Note } from './documents';
 import { newSet, type ChatMsg, type ExportRec, type HomeworkSet } from './model';
 import { Homework } from './Screen';
-import { defaultHeader } from './flow';
+import { listed, type DocIndex, type Visited } from './doclist';
+import { currentStep, defaultHeader, isFlow } from './flow';
 import type { FlowApi } from './Flow';
-import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, replaceDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, sendTurn, sendFinal, markFixes, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, leaveVersions, restoreVersion, watchVersions, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
+import { confirmProposal, createDocument, createSet, requestCheck, requestExport, requestReview, requestSelection, clearSelection, sendChat, watchChat, watchExports, saveContext, saveDocFacts, requestTranslation, clearTranslation, saveTranslationDraft, saveDocRequirements, requestAssignmentCheck, clearAssignmentCheck, requestAssignmentCheckJa, clearAssignmentCheckJa, requestSourcesCheck, clearSourcesCheck, requestTranslationCheck, clearTranslationCheck, saveDocText, replaceDocText, setDocMode, setDocBase, saveFlow, saveRewrite, saveCompose, sendTurn, sendFinal, markFixes, addPiece, patchPiece, requestGaps, clearGaps, requestEdits, clearEdits, requestCompare, clearCompare, leaveVersions, restoreVersion, watchVersions, requestContext, clearContextRequest, saveSubmission, reopenSubmission, watchMe, setNoteStatus, watchDocList, watchDocument, watchDocuments, watchNotes, dismissProposal, requestTranscription, saveAnswer, saveItems, watchHomework, watchThumbs } from './store';
 
 export { fudeManifest } from './manifest';
 export { openForCard, openForDraft } from './api';
@@ -21,8 +22,22 @@ const say = (p: Promise<void>): Promise<void> => { p.catch((e: unknown) => { con
 /** The Fude module: homework sets today, whole-text documents next. It watches and saves by itself. */
 export function FudeModule({ uid, openId, host }: ModuleProps) {
   const [sets, setSets] = useState<HomeworkSet[] | null>(null);
-  const [docs, setDocs] = useState<FudeDoc[] | null>(null);
-  useEffect(() => watchDocuments(uid, setDocs, (e) => console.warn('[fude docs]', e)), [uid]);
+  const openDoc = openId?.startsWith('fd') ? openId : undefined;
+  // The list comes from the PC's index. All documents are read only behind an open one (its header and past finals use them), or when there is no index.
+  const [noIndex, setNoIndex] = useState(false);
+  const [list, setList] = useState<{ index: DocIndex; changed: FudeDoc[] } | null>(null);
+  const [all, setAll] = useState<FudeDoc[] | null>(null);
+  const [one, setOne] = useState<FudeDoc | null>(null);
+  const visited = useRef(new Map<string, Visited>());
+  const whole = !!openDoc || noIndex;
+  useEffect(() => (openId ? undefined : watchDocList(uid, (l) => { setList(l); setNoIndex(!l); })), [uid, openId]);
+  useEffect(() => { if (!whole) { setAll(null); return undefined; } return watchDocuments(uid, setAll, (e) => console.warn('[fude docs]', e)); }, [uid, whole]);
+  useEffect(() => { setOne(null); return openDoc ? watchDocument(uid, openDoc, setOne) : undefined; }, [uid, openDoc]);
+  const current = one?.id === openDoc ? one : null;
+  useEffect(() => { if (current) visited.current.set(current.id, { doc: current, at: Date.now() }); }, [current]);
+  // The submit steps show the header, which may come from another report: they wait for all.
+  const docs = all ?? (current && !(isFlow(current) && currentStep(current) >= 9) ? [current] : null);
+  const rows = openId ? docs : all ?? (list ? listed(list.index, list.changed, [...visited.current.values()]) : null);
   const [chat, setChat] = useState<ChatMsg[]>([]);
   const openSet = openId?.startsWith('hw') ? openId : undefined;
   useEffect(() => {
@@ -35,7 +50,6 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     return watchExports(uid, openSet, setExports);
   }, [uid, openSet]);
   const [notes, setNotes] = useState<Note[]>([]);
-  const openDoc = openId?.startsWith('fd') ? openId : undefined;
   useEffect(() => {
     if (!openDoc) { setNotes([]); return undefined; }
     return watchNotes(uid, openDoc, setNotes);
@@ -105,8 +119,8 @@ export function FudeModule({ uid, openId, host }: ModuleProps) {
     <>
     {/* The queued count, here too because the Fude page (fude.html) has no Nexo shell; inside Nexo the shell's bar is the one shown. */}
     <PendingUploads />
-    <Homework flowApi={flowApi} sets={sets ?? []} unread={!sets || !docs} openId={openId} thumbs={thumbs} docs={docs ?? []}
-      cards={sets && docs ? host?.assignments : undefined} onStart={host?.startCard}
+    <Homework flowApi={flowApi} sets={sets ?? []} unread={openDoc ? !docs : !sets || (!openId && !rows)} openId={openId} thumbs={thumbs} docs={docs ?? []} rows={rows ?? []}
+      cards={sets && rows ? host?.assignments : undefined} onStart={host?.startCard}
       onCreateDoc={(title, profile, due, mode) => { const d = newDoc(title, profile, new Date(), due, mode); say(createDocument(uid, d)); window.location.hash = `#/homework/${d.id}`; }}
       onSaveDoc={(d, text) => say(saveDocText(uid, d.id, text, new Date()))}
       onFactsDoc={(d, facts) => { say(saveDocFacts(uid, d.id, facts)); }}

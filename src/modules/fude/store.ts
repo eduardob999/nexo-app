@@ -19,6 +19,7 @@ import { Keeper, type Version } from './versions';
 let keptFor = '';
 let keeper = new Keeper(() => {});
 import { onceRead } from './firstread';
+import { changedSince, readIndex, type DocIndex } from './doclist';
 import { normDoc, normSet, whole } from './norm';
 const versionsCol = (uid: string, id: string) => collection(db, 'users', uid, 'documents', id, 'versions');
 function versionsOf(uid: string): Keeper {
@@ -132,6 +133,28 @@ const dref = (uid: string, id: string) => doc(db, 'users', uid, 'documents', id)
 
 export function watchDocuments(uid: string, on: (docs: FudeDoc[]) => void, onError: (e: Error) => void): () => void {
   return onSnapshot(dcol(uid), { includeMetadataChanges: true }, onceRead((snap) => on(seen(uid, whole(snap.docs, normDoc)))), onError);
+}
+
+/** One document, so opening it from the list does not wait for all the others. */
+export function watchDocument(uid: string, id: string, on: (d: FudeDoc | null) => void): () => void {
+  return onSnapshot(dref(uid, id), (s) => { const d = s.exists() ? normDoc(s.id, s.data()) : null; on(d ? seen(uid, [d])[0] ?? null : null); }, () => {});
+}
+
+/** The small list the PC keeps of all documents, with those changed since it was written read whole. `on(null)`: there is no such list. */
+export function watchDocList(uid: string, on: (list: { index: DocIndex; changed: FudeDoc[] } | null) => void): () => void {
+  let stop = (): void => {};
+  let from = '';
+  let index: DocIndex | null = null;
+  let changed: FudeDoc[] = [];
+  const end = onSnapshot(doc(db, 'users', uid, 'meta', 'fudeIndex'), (s) => {
+    index = readIndex(s.data());
+    if (!index) { on(null); return; }
+    if (from) { on({ index, changed }); return; }
+    from = changedSince(index);
+    stop = onSnapshot(query(dcol(uid), where('updatedAt', '>', from)), (q) => { changed = seen(uid, whole(q.docs, normDoc)); if (index) on({ index, changed }); }, () => on(null));
+    on({ index, changed });
+  }, () => on(null));
+  return () => { end(); stop(); };
 }
 
 export function createDocument(uid: string, d: FudeDoc): Promise<void> {
