@@ -92,6 +92,77 @@ function installPage(): Plugin {
   };
 }
 
+/**
+ * Puts the version in the page, where App.tsx reads it. In the code it gave the entry, and every file that names the entry, a
+ * new name at each deploy, so a phone downloaded files again that had not changed. Taken from `define`, so a script can set it.
+ */
+function versionInPage(): Plugin {
+  let version = '';
+  return {
+    name: 'nexo:version',
+    configResolved(config) { version = JSON.parse(String(config.define?.['__APP_VERSION__'] ?? '""')) as string; },
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('{{build}}', version) },
+  };
+}
+
+/**
+ * Leaves the evaluator of Firestore's Pipelines API out, which Nexo never uses (see src/eco/re2js-stub.ts). The SDK asks at
+ * each step whether a query is a pipeline; the answer is always no here, so the build drops everything behind it. The SDK's
+ * version is exact in package.json, and a version where the question is written in another way stops the build.
+ */
+function withoutPipelines(): Plugin {
+  return {
+    name: 'nexo:without-pipelines',
+    apply: 'build',
+    transform: {
+      filter: { id: /@firebase\/firestore\/dist\/common-[^/]+\.esm\.js/ },
+      handler(code) {
+        const asked = /(?<!function )__PRIVATE_isPipeline\([\w.[\]]+\)/g;
+        const n = code.match(asked)?.length ?? 0;
+        if (n < 10) this.error(`Firestore changed: ${n} pipeline checks found. Look at withoutPipelines in vite.config.ts.`);
+        let out = code.replace(asked, (m) => 'false'.padEnd(m.length));
+        for (const name of ['toEvaluable', 'toCorePipeline', 'stageFromProto']) {
+          const start = new RegExp(`function __PRIVATE_${name}\\([\\w, ]*\\) \\{`);
+          if (!start.test(out)) this.error(`Firestore changed: no ${name}. Look at withoutPipelines in vite.config.ts.`);
+          out = out.replace(start, (m) => `${m} throw new Error('Pipelines are not in this build');`);
+        }
+        return { code: out, map: null };   // nothing moves to another line, so the source map still fits
+      },
+    },
+  };
+}
+
+/**
+ * A saved app that opens on Today asks for its file together with the entry and not after it. On a first visit the entry goes
+ * first, since what it shows is the sign-in.
+ */
+function todayWithEntry(): Plugin {
+  return {
+    name: 'nexo:today-with-entry',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        if (!bundle || !html.includes("/* today's files */")) return html;
+        const chunk = (f: string) => { const c = bundle[f]; return c?.type === 'chunk' ? c : null; };
+        const files = (f: string, all = new Set<string>()): Set<string> => { if (!all.has(f)) { all.add(f); for (const i of chunk(f)?.imports ?? []) files(i, all); } return all; };
+        const today = Object.keys(bundle).find((f) => chunk(f)?.name === 'Today');
+        if (!today) return this.error('no file of its own for Today');
+        const late = [...files(today)].filter((f) => !html.includes(f));
+        return html.replace("/* today's files */", `if (/^(#\\/?(nexo)?)?$/.test(location.hash)) ${JSON.stringify(late)}.forEach(function (f) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = './' + f; document.head.appendChild(l); });`);
+      },
+    },
+  };
+}
+
+/** Every module a file needs at once, not counting what it loads later. */
+function needs(from: string, info: (id: string) => { importedIds: readonly string[] } | null, all = new Set<string>()): Set<string> {
+  if (!all.has(from)) { all.add(from); for (const id of info(from)?.importedIds ?? []) needs(id, info, all); }
+  return all;
+}
+/** Today and what only it and the card screen use, in one file: left alone it became eighteen, 5 KB larger together. */
+const TODAY = resolve(import.meta.dirname, 'src/Today.tsx');
+const OTHERS = ['src/main.tsx', 'src/modules/fude/standalone.tsx', 'src/modules/fude/index.tsx', 'src/modules/kaji/index.tsx', 'src/modules/kaji/GuestApp.tsx'].map((f) => resolve(import.meta.dirname, f));
+
 const version = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8')).version;
 
 export default defineConfig({
@@ -99,7 +170,7 @@ export default defineConfig({
   // So the About screen states the shipped version rather than a number kept in
   // step by hand, which is a number that eventually is not.
   define: { __APP_VERSION__: JSON.stringify(`${version}+${new Date().toISOString().slice(5, 16).replace(/[-:T]/g, '')}`) },
-  plugins: [react(), installPage(), serviceWorkerManifest()],
+  plugins: [react(), installPage(), versionInPage(), todayWithEntry(), withoutPipelines(), serviceWorkerManifest()],
   // Firestore imports re2js only for Pipelines expressions, which Nexo does not use; see src/eco/re2js-stub.ts.
   resolve: { alias: { re2js: resolve(import.meta.dirname, 'src/eco/re2js-stub.ts') } },
   // A git worktree links node_modules from the main checkout; let the dev server read the fonts through that link.
@@ -108,6 +179,19 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: true,
     // Three pages: Nexo, the Fude module on its own (fude.html), and the Android app's install page. More modules add a line here.
-    rollupOptions: { input: { main: 'index.html', fude: 'fude.html', install: 'install.html' } },
+    rollupOptions: {
+      input: { main: 'index.html', fude: 'fude.html', install: 'install.html' },
+      // The libraries in files of their own: they change with package.json only, so an update of the app does not download them again.
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,   // each group is only what its line names; Today's imports nothing that imports it
+          groups: [
+            { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
+            { name: (id, ctx) => { const info = (m: string) => ctx.getModuleInfo(m); return needs(TODAY, info).has(id) && !OTHERS.some((f) => needs(f, info).has(id)) ? 'Today' : null; } },
+            { name: 'firebase', test: /node_modules\/(firebase\/(app|auth|firestore)|@firebase\/(app|auth|firestore|util|component|logger|webchannel-wrapper)|idb)\// },
+          ],
+        },
+      },
+    },
   },
 });

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Nexo</title>
     <meta name="description" content="One decision queue for what needs you now." />
+    <meta name="nexo-version" content="{{build}}" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1114" media="(prefers-color-scheme: dark)" />
@@ -13,9 +14,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Nexo" />
+    <!-- What a first visit shows while the app downloads. A saved app is on the phone already and is on screen before this would be of use. -->
+    <style>body{background:#f3f4f1}@media(prefers-color-scheme:dark){body{background:#0f1114}}html.saved .boot{display:none}</style>
+    <script>if (navigator.serviceWorker && navigator.serviceWorker.controller) { document.documentElement.classList.add('saved'); /* today's files */ }</script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main class="screen center boot" aria-busy="true"><h1>Nexo</h1></main></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,4 +1,3 @@
-declare const __APP_VERSION__: string | undefined;
 import { CardsComing, notRead } from './CardsComing';
 import { WebAsk } from './WebAsk';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
@@ -45,7 +44,7 @@ import { queueSend } from './quicksend';
 import { uploadFailText } from './addfiles';
 import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
-import { Today as TodayScreen } from './Today';
+import './eco/hub.css';   // Today's, here because a file loaded later waits for its own styles before it runs
 import type { Asked } from './news';
 import type { Card, CardCall, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
 import { useRoute, type Route } from './useHash';
@@ -62,23 +61,22 @@ import { badgeCount, showBadge } from './badge';
  * The service worker precaches every chunk, so this works offline. A chunk that fails to load (an old page asking for a
  * file a newer deploy removed) reloads the page once, which picks up the new build.
  */
-function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): ComponentType<P> {
-  return lazy(async () => {
-    try {
-      const C = await load();
-      try { sessionStorage.removeItem('nexo:chunk-reload'); } catch { /* ignore */ }
-      return { default: C };
-    } catch (e) {
-      let tried = true;
-      try { tried = sessionStorage.getItem('nexo:chunk-reload') === '1'; sessionStorage.setItem('nexo:chunk-reload', '1'); } catch { /* ignore */ }
-      if (tried || !navigator.onLine) throw e;
-      void reloadToNewest();
-      return new Promise<never>(() => {});   // the page is on its way out, so no crash screen in between
-    }
-  });
+async function fetched<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    const C = await load();
+    try { sessionStorage.removeItem('nexo:chunk-reload'); } catch { /* ignore */ }
+    return C;
+  } catch (e) {
+    let tried = true;
+    try { tried = sessionStorage.getItem('nexo:chunk-reload') === '1'; sessionStorage.setItem('nexo:chunk-reload', '1'); } catch { /* ignore */ }
+    if (tried || !navigator.onLine) throw e;
+    void reloadToNewest();
+    return new Promise<never>(() => {});   // the page is on its way out, so no crash screen in between
+  }
 }
-/** Drawn again when a card, the minute or something else it shows changes, and not when a sheet opens over it. */
-const Today = steady(TodayScreen);
+function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): ComponentType<P> {
+  return lazy(async () => ({ default: await fetched(load) }));
+}
 /** Loaded while Today is idle (below), so a tap on + does not wait for it. */
 const loadAddSheet = () => import('./AddSheet').then((m) => m.AddSheet);
 const AddSheet = lazyScreen(loadAddSheet);
@@ -112,18 +110,33 @@ const loadFind = () => import('./find/FindSheet').then((m) => m.FindSheet);
 const FindSheet = lazyScreen(loadFind);
 const openForCard = (...a: Parameters<typeof import('./modules/fude/api').openForCard>) => import('./modules/fude/api').then((m) => m.openForCard(...a));
 
-// The card screen is asked for at once when the app opens on a card, and otherwise as soon as Today is up, so a tap on a
-// card finds it loaded. Once it is, it is drawn directly: a lazy component shows its fallback for a frame even then.
-type ThreadScreen = typeof import('./Thread').Thread;
-let threadReady: ThreadScreen | null = null;
-const loadThread = () => import('./Thread').then((m) => { threadReady = m.Thread; return m.Thread; });
-const LazyThread = lazyScreen(loadThread);
-/** Which of the two is chosen once per opened card. Changing it under an open card would remount it and lose what he is typing. */
-function CardScreen(props: ComponentProps<ThreadScreen>) {
-  const [Screen] = useState<ComponentType<ComponentProps<ThreadScreen>>>(() => threadReady ?? LazyThread);
-  return <Suspense fallback={<main className="screen" aria-busy="true" />}><Screen {...props} /></Suspense>;
+/**
+ * A screen in a file of its own that is asked for before it is needed, and drawn directly once it is here. Not with lazy():
+ * that shows its fallback for a frame even when the file has arrived, and holds the screen back up to 0.3 s after a fallback.
+ */
+function early<P extends object>(get: () => Promise<ComponentType<P>>) {
+  let ready: ComponentType<P> | null = null;
+  const load = () => get().then((C) => { ready = C; return C; });
+  function Early(props: P) {
+    const [Screen, setScreen] = useState<ComponentType<P> | null>(() => ready);
+    useEffect(() => {
+      if (Screen) return undefined;
+      let on = true;
+      void fetched(load).then((C) => { if (on) setScreen(() => C); }, (e: unknown) => { if (on) setScreen(() => { throw e; }); });
+      return () => { on = false; };
+    }, [Screen]);
+    return Screen ? <Screen {...props} /> : <main className="screen" aria-busy="true" />;
+  }
+  return { load, Early };
 }
+type ThreadScreen = typeof import('./Thread').Thread;
+const { load: loadThread, Early: CardScreen } = early(() => import('./Thread').then((m) => m.Thread));
+const { load: loadToday, Early: TodayScreen } = early(() => import('./Today').then((m) => m.Today));
+/** Drawn again when a card, the minute or something else it shows changes, and not when a sheet opens over it. */
+const Today = steady(TodayScreen);
+// The first screen is fetched while the account and the saved cards are read, so it is here before they are.
 if (window.location.hash.startsWith('#/card/')) void loadThread().catch(() => {});
+else if (/^(#\/?(nexo)?)?$/.test(window.location.hash)) void loadToday().catch(() => {});
 
 /** The lists that are read with the cards. Before anything is read they would each say there is nothing. */
 const COMING: Partial<Record<Route['name'], [title: string, what: string]>> = {
@@ -277,7 +290,7 @@ function OwnerApp() {
 
   useEffect(() => {
     if (!user) return undefined;
-    (window as unknown as { __nexoDiag?: string }).__nexoDiag = `${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '?'} uid …${user.uid.slice(-4)}`;
+    (window as unknown as { __nexoDiag?: string }).__nexoDiag = `${document.querySelector<HTMLMetaElement>('meta[name="nexo-version"]')?.content || '?'} uid …${user.uid.slice(-4)}`;
     return watchOpenCards(user.uid, (c, cache) => { setCards((old) => keepSame(old, c)); setFromCache(cache); }, (e) => { (window as unknown as { __nexoDiag?: string }).__nexoDiag += ` ${e.message}`; setError(e.message); });
   }, [user]);
 
@@ -408,6 +421,7 @@ function OwnerApp() {
     // Fetched once the first screen is up, so the first press opens it at once.
     // Before the others: a card is what he opens most.
     void loadThread().catch(() => {});
+    void loadToday().catch(() => {});
     const warm = window.setTimeout(() => { void loadAddSheet().catch(() => {}); void loadFind().catch(() => {}); void loadUpcoming().catch(() => {}); }, 4000);
     return () => { window.removeEventListener(FIND_EVENT, open); window.removeEventListener('keydown', onKey); window.clearTimeout(warm); };
   }, [signedIn]);

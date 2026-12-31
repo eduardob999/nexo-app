@@ -22,6 +22,8 @@ export async function build(outDir, version, { profile = false } = {}) {
     define: { __APP_VERSION__: JSON.stringify(version), 'import.meta.env.VITE_FIREBASE_API_KEY': '"fake"', 'import.meta.env.VITE_FIREBASE_PROJECT_ID': '"fake"' },
     resolve: { alias: { 'firebase/app': at('app.ts'), 'firebase/auth': at('auth.ts'), 'firebase/firestore': at('firestore.ts'),
       ...(profile ? { 'react-dom/client': resolve(ROOT, 'node_modules/react-dom/profiling.js') } : {}) } },
+    // As a release would: something in the app's own code differs too, and not only the version in the page.
+    plugins: [{ name: 'harness:other-code', transform: (code, id) => (id.endsWith('/src/main.tsx') ? `${code}\nwindow.__code = ${JSON.stringify(version)};` : null) }],
     build: { outDir, emptyOutDir: true, sourcemap: false, minify: !profile, chunkSizeWarningLimit: 5000 },
   }));
 }
