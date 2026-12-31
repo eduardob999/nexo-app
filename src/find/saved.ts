@@ -1,6 +1,7 @@
 import { collection, doc, query, where, getDoc, getDocFromCache, getDocs, getDocsFromCache, type DocumentReference, type Query } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Memo, Relay, Resource } from '../types';
+import { readIndex } from '../modules/fude/doclist';
 import { stale } from './history';
 
 /** What he keeps outside the cards, as much of it as the search needs. */
@@ -40,6 +41,20 @@ export function withLive(v: Saved, live: Live): Saved {
   return { ...v, memos: over(v.memos, live.memos), resources: over(v.resources, live.resources), threads: over(v.threads, live.threads) };
 }
 
+/**
+ * Reports for the search without reading them all from the server: the PC's list says which there are and how each begins, and the
+ * whole text comes from this phone wherever its copy is as new. Pure. Null when there is no list, and the documents are read.
+ */
+export function reportsFrom(index: unknown, kept: readonly Row[]): Row[] | null {
+  const list = readIndex(index);
+  if (!list) return null;
+  const here = new Map(kept.map((d) => [d.id, d]));
+  const listedIds = new Set(list.rows.map((r) => r.id));
+  const rows = list.rows.map((r): Row => { const own = here.get(r.id); return own && s(own.updatedAt) >= r.updatedAt ? own : { ...r }; });
+  // One written here a moment ago is not in the list yet. An older one the list does not name was removed.
+  return [...rows, ...kept.filter((d) => !listedIds.has(d.id) && s(d.updatedAt) > list.updatedAt)];
+}
+
 let held: { uid: string; at: number; saved: Saved } | null = null;
 
 /** From this phone at once, then from the server when that is more than half an hour old. A part that cannot be read is left out. */
@@ -51,8 +66,14 @@ export async function loadSaved(uid: string, on: (v: Saved) => void): Promise<vo
     const mine = (name: string) => safe(collection(db, 'users', uid, name));
     const home: DocumentReference = doc(db, 'users', uid, 'meta', 'household');
     const hid = await (fromServer ? getDoc(home) : getDocFromCache(home)).then((d) => s(d.data()?.id), () => '');
+    const documents = async (): Promise<Row[]> => {
+      if (!fromServer) return mine('documents');
+      const [index, kept] = await Promise.all([getDoc(doc(db, 'users', uid, 'meta', 'fudeIndex')).then((d) => d.data(), () => undefined),
+        getDocsFromCache(collection(db, 'users', uid, 'documents')).then((r) => r.docs.map((d): Row => ({ ...d.data(), id: d.id })), (): Row[] => [])]);
+      return reportsFrom(index, kept) ?? mine('documents');
+    };
     const house = (name: string) => (hid ? safe(collection(db, 'households', hid, name)) : Promise.resolve([]));
-    return toSaved(...(await Promise.all([mine('memos'), mine('resources'), mine('documents'), mine('homework'), house('lists'), house('listitems'),
+    return toSaved(...(await Promise.all([mine('memos'), mine('resources'), documents(), mine('homework'), house('lists'), house('listitems'),
       // Closed threads come from this phone only, where the Shelf left them: no read is made for them here.
       getDocsFromCache(query(collection(db, 'users', uid, 'relays'), where('status', 'in', ['filed', 'closed']))).then((r) => r.docs.map((d): Row => ({ ...d.data(), id: d.id })), (): Row[] => [])])));
   };

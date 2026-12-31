@@ -11,7 +11,7 @@ const at = '2026-12-24T05:00:00.000Z';
 describe('the list without the documents', () => {
   it('says the same as the documents would', () => {
     const pairs: [FudeDoc, Row][] = [
-      [doc('a', { text: 'one two three' }), row('a', { words: 3 })],
+      [doc('a', { text: 'one two three' }), row('a', { words: 3, text: 'one two three' })],
       [doc('b', { text: '\u66f8\u304f\u3053\u3068', due: '2026-12-26' }), row('b', { chars: 4, due: '2026-12-26' })],
       [doc('c'), row('c')],
       [doc('d', { text: 'x', flow: { v: 2, step: 8 } as NonNullable<FudeDoc['flow']> }), row('d', { words: 1, step: 8 })],
@@ -32,12 +32,12 @@ describe('the list without the documents', () => {
   it('puts what this phone wrote over it, and adds a document made since', () => {
     const index = { updatedAt: at, rows: [row('a'), row('b')] };
     const fresh = doc('a', { text: 'new words', updatedAt: '2026-12-24T05:01:00.000Z' });
-    expect(listed(index, [fresh, doc('n')], []).map((d) => [d.id, 'text' in d])).toEqual([['a', true], ['b', false], ['n', true]]);
+    expect(listed(index, [fresh, doc('n')], []).map((d) => [d.id, 'profile' in d])).toEqual([['a', true], ['b', false], ['n', true]]);
     expect(Date.parse(changedSince(index))).toBeLessThan(Date.parse(at));
   });
   it('trusts a document he had open until the PC has written the list again', () => {
     const v = [{ doc: doc('a', { text: 'x' }), at: Date.parse(at) + 60_000 }];
-    expect('text' in (listed({ updatedAt: at, rows: [row('a')] }, [], v)[0] ?? {})).toBe(true);
-    expect('text' in (listed({ updatedAt: '2026-12-24T06:00:00.000Z', rows: [row('a')] }, [], v)[0] ?? {})).toBe(false);
+    expect('profile' in (listed({ updatedAt: at, rows: [row('a')] }, [], v)[0] ?? {})).toBe(true);
+    expect('profile' in (listed({ updatedAt: '2026-12-24T06:00:00.000Z', rows: [row('a')] }, [], v)[0] ?? {})).toBe(false);
   });
 });

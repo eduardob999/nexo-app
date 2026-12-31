@@ -8,6 +8,8 @@ import type { FudeDoc } from './documents';
 export interface Row {
   id: string; title: string; updatedAt: string; due?: string; cardId?: string; deleted?: boolean; submittedAt?: string; mode?: string;
   words?: number; chars?: number; step?: number; composer?: { stage?: string; done?: number; total?: number };
+  /** How it begins, for the search. A line of the list is told from a document by `isRow`. */
+  text?: string;
 }
 export interface DocIndex { updatedAt: string; rows: Row[] }
 
@@ -33,4 +35,4 @@ export function listed(index: DocIndex, changed: readonly FudeDoc[], visited: re
   const known = new Set(index.rows.map((r) => r.id));
   return [...index.rows.map((r) => over.get(r.id) ?? r), ...[...over.values()].filter((d) => !known.has(d.id))];
 }
-export const isRow = (d: FudeDoc | Row): d is Row => typeof (d as Partial<FudeDoc>).text !== 'string' || typeof (d as Partial<FudeDoc>).profile !== 'string';
+export const isRow = (d: FudeDoc | Row): d is Row => typeof (d as Partial<FudeDoc>).profile !== 'string';
