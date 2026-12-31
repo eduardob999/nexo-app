@@ -586,7 +586,7 @@ function OwnerApp() {
   const frame = (screen: ReactNode, list?: { name: ListName; body: ReactNode; open: string | null }) => (wide ? shell(
     <Suspense fallback={<Loading />}>
       <Desk uid={user.uid} cards={cards} memos={memos.length} counts={{ today: todayCount, drafts: draftCount }} current={list ? list.name : route.name === 'card' ? lastList.current : route.name === 'kaji' && route.id ? `kaji/${route.id}` : route.name}
-        onNew={() => setAdding(true)} onDone={(id) => byId(id, done)} onLater={(id) => byId(id, setMoving)} onTwo={(on) => changeSettings({ ...settings, desk: on ? 'two' : 'one' })}
+        two={two} split={two && (route.name === 'notes' || (route.name === 'drafts' && !notRead(cards, fromCache)))} onNew={() => setAdding(true)} onDone={(id) => byId(id, done)} onLater={(id) => byId(id, setMoving)} onTwo={(on) => changeSettings({ ...settings, desk: on ? 'two' : 'one' })}
         {...(list ? { list: list.body, listKey: list.name, back: listHref(list.name), open: list.open } : !two && (isList(route.name) || route.name === 'card') ? { one: true, open: route.name === 'card' ? route.id : null, onClose: goBack } : {})}>{screen}</Desk>
     </Suspense>) : shell(screen));
   const confirmBox = confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null;
@@ -613,7 +613,7 @@ function OwnerApp() {
       {COMING[tab] && notRead(cards, fromCache) ? (
         <main className="screen"><header className="top"><h1>{COMING[tab][0]}</h1></header><CardsComing what={COMING[tab][1]} /></main>
       ) : tab === 'notes' ? (
-        <Notes unread={notRead(cards, fromCache)} asked={route.name === 'notes' ? route : undefined} memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} onCard={(t) => { setAddText(t); setAdding(true); }} />
+        <Notes two={two} unread={notRead(cards, fromCache)} asked={route.name === 'notes' ? route : undefined} memos={memos} onKeep={(t, g) => { void addMemo(user.uid, t, g); }} onDelete={(m) => { void deleteMemo(user.uid, m.id); flash('Note deleted'); }} onCard={(t) => { setAddText(t); setAdding(true); }} />
       ) : tab === 'sleep' ? (
         <SleepScreen recs={sleep} cards={cards} now={new Date()} wake={wake} rest={rest}
           restActions={{
@@ -650,7 +650,7 @@ function OwnerApp() {
         <Browse uid={user.uid} cards={cards} memos={memos.length} settings={settings} onSettings={changeSettings}
           onSleep={(until) => { void setSleep(user.uid, until); }} />
       ) : tab === 'drafts' ? (
-        <Drafts asked={route.name === 'drafts' ? route : undefined} drafts={allDrafts} onOlderSent={olderSent ? undefined : () => setOlderSent(true)} cards={cards}
+        <Drafts two={two} asked={route.name === 'drafts' ? route : undefined} drafts={allDrafts} onOlderSent={olderSent ? undefined : () => setOlderSent(true)} cards={cards}
           watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))}
           onAttachExisting={(d, f) => { if (f.driveId) void attachToDraft(user.uid, d, { id: f.id, name: f.name ?? 'file', ...(f.type ? { type: f.type } : {}), driveId: f.driveId, ...(f.viewUrl ? { viewUrl: f.viewUrl } : {}) }); }}
           onDetach={(d, id) => { void detachFromDraft(user.uid, d, id); }}

@@ -18,6 +18,8 @@ import type { Card, CardFile, Draft, DraftAttachment, NexoStatus } from './types
 interface Props {
   /** The draft an address asks for: a link on a card, the search, a notification. A new object each time it is asked for. */
   asked?: { id?: string } | undefined;
+  /** At a computer, when he chose two columns: the list on the left and the open one beside it. */
+  two?: boolean | undefined;
   drafts: Draft[];
   /** Reads the sent ones from before the last month too. Not given once they are there. */
   onOlderSent?: (() => void) | undefined;
@@ -78,17 +80,30 @@ function dayHm(iso?: string): string {
   return today ? hhmm(iso) : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${hhmm(iso)}`;
 }
 
+const sentTo = (draft: Draft): string => (draft.to ?? []).join(', ') || draft.contact || '';
+const sentLine = (draft: Draft): string => [dayHm(draft.sentAt), sentTo(draft), draft.sentVia === 'elsewhere' ? 'sent by you' : ''].filter(Boolean).join(' · ');
+const SentHead = ({ draft }: { draft: Draft }) => <><span className="d-sent-t">{draftName(draft)}</span><span className="d-sent-s">{sentLine(draft)}</span></>;
+
+/** What went out, to read and copy. */
+function SentBody({ draft, head = false }: { draft: Draft; head?: boolean }) {
+  const names = (draft.attachments ?? []).map((f) => f.name).join(', ');
+  return (
+    <>
+      {head ? <p className="d-sends">Sent {sentLine(draft)}</p> : null}
+      {draft.text ? <div className="draft-body">{draft.text}</div> : null}
+      {names ? <p className="d-sends">Attached: {names}</p> : null}
+      {draft.text ? <CopyText text={draft.text} /> : null}
+    </>
+  );
+}
+
 /** One sent message: when, what and to whom on a line; the text one tap away. */
 function SentLine({ draft }: { draft: Draft }) {
-  const to = (draft.to ?? []).join(', ') || draft.contact || '';
-  const names = (draft.attachments ?? []).map((f) => f.name).join(', ');
   return (
     <li>
       <details className="d-sent" id={`draft-${draft.id}`}>
-        <summary><span className="d-sent-t">{draftName(draft)}</span><span className="d-sent-s">{dayHm(draft.sentAt)}{to ? ` · ${to}` : ''}{draft.sentVia === 'elsewhere' ? ' · sent by you' : ''}</span></summary>
-        {draft.text ? <div className="draft-body">{draft.text}</div> : null}
-        {names ? <p className="d-sends">Attached: {names}</p> : null}
-        {draft.text ? <CopyText text={draft.text} /> : null}
+        <summary><SentHead draft={draft} /></summary>
+        <SentBody draft={draft} />
       </details>
     </li>
   );
@@ -493,18 +508,18 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
   );
 }
 
-type CardProps = { draft: Draft; known: string[] } & Omit<Props, 'drafts' | 'asked'>;
+type CardProps = { draft: Draft; known: string[] } & Omit<Props, 'drafts' | 'asked' | 'two'>;
 
 /** One draft in the list: who, what about, how it begins and by when. Open, only who and by when stay, since the message itself follows. */
-function DraftRow({ draft, card, open, onPick }: { draft: Draft; card: Card | undefined; open: boolean; onPick: (row: HTMLElement) => void }) {
+function DraftRow({ draft, card, open, two, onPick }: { draft: Draft; card: Card | undefined; open: boolean; two: boolean; onPick: (row: HTMLElement) => void }) {
   const due = sendBy(card?.status === 'done' ? null : card?.due);
   const who = draft.to?.length ? `${draft.to[0]}${draft.to.length > 1 ? ` and ${draft.to.length - 1} more` : ''}` : draft.contact ?? 'No address yet';
   const says = draft.status === 'needs-info' ? (draft.answeredAt ? 'Answered, Nexo writes it next' : `Needs ${draft.need ?? 'more information'}`)
     : draft.revise?.at ? 'Nexo is revising it' : sendAsked(draft) ? 'Send requested' : gist(draft.text);
   return (
-    <button type="button" className="d-row" data-pick={draft.id} aria-expanded={open} onClick={(e) => onPick(e.currentTarget)}>
+    <button type="button" className="d-row" data-pick={draft.id} {...(two ? { 'aria-current': open } : { 'aria-expanded': open })} onClick={(e) => onPick(e.currentTarget)}>
       <span className="d-row-who"><b>{who}</b>{due ? <span className={`d-due${due.late ? ' late' : ''}`}>{due.text}{due.late ? ', past' : ''}</span> : null}</span>
-      {open ? null : <>
+      {open && !two ? null : <>
         <span className="d-row-sub">{draft.subject?.trim() || draft.topic?.trim() || 'No subject'}</span>
         <span className="d-row-text">{says}</span>
         {hasUnsent(draft.id) ? <span className="d-row-kept">You started writing here</span> : null}
@@ -513,46 +528,51 @@ function DraftRow({ draft, card, open, onPick }: { draft: Draft; card: Card | un
   );
 }
 
-export function Drafts({ drafts, asked: link, onMailCheck, onOlderSent, nexo, ...on }: Props) {
+export function Drafts({ drafts, two = false, asked: link, onMailCheck, onOlderSent, nexo, ...on }: Props) {
   const [asked, setAsked] = useState(0);
   // The button comes back a minute after the press.
   useEffect(() => { if (!asked) return undefined; const t = window.setTimeout(() => setAsked(0), 60_000); return () => window.clearTimeout(t); }, [asked]);
   const pending = Boolean(nexo?.mailCheckSince) || Date.now() - asked < 60_000;
   const known = knownAddresses(drafts);
   const cardOf = (d: Draft) => on.cards?.find((x) => x.id === d.linkedNote);
-  const { ready, needs, waiting, sent } = groupDrafts(drafts, Date.now(), (d) => { const c = cardOf(d); return sendBy(c?.status === 'done' ? null : c?.due)?.at; });
+  const dueOf = (d: Draft) => { const c = cardOf(d); return sendBy(c?.status === 'done' ? null : c?.due); };
+  const { ready, needs, waiting, sent } = groupDrafts(drafts, Date.now(), (d) => dueOf(d)?.at);
   const kinds = [ready, needs, waiting].filter((g) => g.length).length;
   const last = sent[0];
   /** Which one is open: an id, null when he closed it, undefined until he has chosen. */
   const [picked, setPicked] = useState<string | null | undefined>(link?.id);
   const heard = useRef(link);
   if (heard.current !== link) { heard.current = link; setPicked(link?.id); }
-  const shown = openDraft([...ready, ...needs, ...waiting], picked);
+  const list = [...ready, ...needs, ...waiting];
+  // Beside the list a sent one can be read as well; it is never the one that opens by itself.
+  const past = two && typeof picked === 'string' ? sent.find((d) => d.id === picked) : undefined;
+  const shown = past ? past.id : openDraft(list, picked, two);
   // The address follows, so Back from a card and a reload open the same one. It adds no step to go back through.
   const pick = (id: string | null) => {
     setPicked(id);
     if (window.location.hash.startsWith('#/drafts')) window.history.replaceState(window.history.state, '', id ? `#/drafts/${encodeURIComponent(id)}` : '#/drafts');
   };
   // One that opened by itself stays the open one when another arrives.
-  useEffect(() => { if (shown && picked === undefined) pick(shown); });
+  useEffect(() => { if (shown && (picked === undefined || (two && picked !== shown))) pick(shown); });
   // The one above closes at the same moment, and the row he pressed stays under his finger.
   const at = useRef<{ row: HTMLElement; top: number } | null>(null);
   useLayoutEffect(() => {
     const a = at.current;
     at.current = null;
-    if (a) window.scrollBy({ top: a.row.getBoundingClientRect().top - a.top, behavior: 'instant' });
-  }, [shown]);
+    if (a && two) window.scrollTo({ top: 0, behavior: 'instant' });
+    else if (a) window.scrollBy({ top: a.row.getBoundingClientRect().top - a.top, behavior: 'instant' });
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   // One list, so a draft that changes group while he writes in it is moved and not built anew.
   const group = (title: string, list: Draft[]) => (list.length ? [
     ...(kinds > 1 ? [<li key={`group ${title}`} className="d-grouprow"><h2 className="d-group">{title} <span className="mut">{list.length}</span></h2></li>] : []),
     ...list.map((d) => (
       <li key={d.id} className={`draft${d.id === shown ? ' is-open' : ''}`} id={`draft-${d.id}`}>
-        <DraftRow draft={d} card={cardOf(d)} open={d.id === shown} onPick={(row) => { at.current = { row, top: row.getBoundingClientRect().top }; pick(d.id === shown ? null : d.id); }} />
-        {d.id === shown ? <DraftCard draft={d} known={known} {...on} /> : null}
+        <DraftRow draft={d} card={cardOf(d)} open={d.id === shown} two={two} onPick={(row) => { if (two && d.id === shown) return; at.current = { row, top: row.getBoundingClientRect().top }; pick(d.id === shown ? null : d.id); }} />
+        {d.id === shown && !two ? <DraftCard draft={d} known={known} {...on} /> : null}
       </li>
     )),
   ] : []);
-  return (
+  const page = (
     <main className="screen drafts-screen">
       <header className="top">
         <div>
@@ -573,10 +593,28 @@ export function Drafts({ drafts, asked: link, onMailCheck, onOlderSent, nexo, ..
       {kinds ? <ul className="drafts">{[...group('Ready', ready), ...group('Needs you', needs), ...group('With Nexo', waiting)]}</ul> : null}
       {last ? (
         <details className="shelf-fold d-sentfold"><summary>Sent <span className="mut">{sent.length} · last {dayHm(last.sentAt)}, {draftName(last)}</span></summary>
-          <ul className="d-sentlist">{sent.slice(0, onOlderSent ? 80 : undefined).map((d) => <SentLine key={d.id} draft={d} />)}</ul>
+          <ul className="d-sentlist">{sent.slice(0, onOlderSent ? 80 : undefined).map((d) => (two
+            ? <li key={d.id} id={`draft-${d.id}`}><button type="button" className="d-sentrow" data-pick={d.id} aria-current={d.id === shown} onClick={(e) => { if (d.id !== shown) at.current = { row: e.currentTarget, top: 0 }; pick(d.id); }}><SentHead draft={d} /></button></li>
+            : <SentLine key={d.id} draft={d} />))}</ul>
           {onOlderSent ? <button type="button" className="chip-btn" onClick={onOlderSent}>Get all older ones</button> : null}
         </details>
       ) : null}
     </main>
+  );
+  if (!two) return page;
+  const one = past ?? list.find((d) => d.id === shown);
+  const due = one && !past ? dueOf(one) : null;
+  return (
+    <>
+      <div className="desk-list">{page}</div>
+      {one ? (
+        <main className="screen drafts-screen d-pane" aria-label={draftName(one)}>
+          <article className="draft is-open" key={one.id}>
+            {due ? <p className={`d-due${due.late ? ' late' : ''}`}>{due.text}{due.late ? ', past' : ''}</p> : null}
+            {past ? <div className="d-open"><h2 className="draft-title">{draftName(past)}</h2><SentBody draft={past} head /></div> : <DraftCard draft={one} known={known} {...on} />}
+          </article>
+        </main>
+      ) : <main className="desk-empty"><p><b>No drafts waiting</b></p></main>}
+    </>
   );
 }

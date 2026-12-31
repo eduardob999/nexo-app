@@ -16,7 +16,18 @@ const day = (ts: string) => new Date(ts).toLocaleDateString('en-GB', { timeZone:
 /** The search box is only worth its place once the list is longer than a screen. */
 const SEARCH_FROM = 9;
 
-export function Notes({ asked, unread = false, memos, onKeep, onDelete, onCard }: { /** One note to open, from the search. */ asked?: { id?: string } | undefined; unread?: boolean | undefined; memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void; onCard?: (text: string) => void }) {
+/** What he can do with one note. */
+function NoteActs({ m, onCard, onDelete, then }: { m: Memo; onCard?: ((text: string) => void) | undefined; onDelete?: ((m: Memo) => void) | undefined; then?: () => void }) {
+  return (
+    <div className="nt-acts">
+      <button type="button" onClick={() => { then?.(); void navigator.clipboard.writeText(m.text).then(() => flash('Copied'), () => flash('Copy failed', 'warn')); }}>Copy</button>
+      {onCard ? <button type="button" onClick={() => { then?.(); onCard(m.text); }}>Make a card</button> : null}
+      {onDelete ? <ConfirmButton className="nt-del" label="Delete" ariaLabel="Delete this note" onConfirm={() => { then?.(); onDelete(m); }} /> : null}
+    </div>
+  );
+}
+
+export function Notes({ two = false, asked, unread = false, memos, onKeep, onDelete, onCard }: { /** At a computer, when he chose two columns: the open note beside the list. */ two?: boolean | undefined; /** One note to open, from the search. */ asked?: { id?: string } | undefined; unread?: boolean | undefined; memos: Memo[]; onKeep: (text: string, tags: string[]) => void; onDelete?: (m: Memo) => void; onCard?: (text: string) => void }) {
   const [text, setText] = usePersisted('memo');
   const [tag, setTag] = useKept<string>('notes.tag', '');
   const [q, setQ] = useKept<string>('notes.q', '');
@@ -36,7 +47,8 @@ export function Notes({ asked, unread = false, memos, onKeep, onDelete, onCard }
   const on = tags.some((t) => t.tag === tag) ? tag : '';
   const list = pickMemos(memos, on, q);
   const keep = () => { const n = splitNote(text); if (!n.text) return; onKeep(n.text, n.tags.length || !on ? n.tags : [on]); setText(''); };
-  return (
+  const beside = two ? memos.find((m) => m.id === open?.id) ?? list[0] : undefined;
+  const page = (
     <main className="screen notes">
       <header className="top"><h1>What Nexo knows about you</h1></header>
       <form className="nt-new" onSubmit={(e) => { e.preventDefault(); keep(); }}>
@@ -56,26 +68,37 @@ export function Notes({ asked, unread = false, memos, onKeep, onDelete, onCard }
       {memos.length === 0 && unread ? <CardsComing what="notes" /> : memos.length === 0 ? <p className="nt-none">Ideas, names, links: anything that is not a task. Nothing is kept yet.</p> : list.length === 0 ? <p className="nt-none">No note matches.</p> : (
         <ul className="nt-list panel">
           {list.map((m) => (
-            <li key={m.id}><button type="button" onClick={() => setOpen(m)}>
+            <li key={m.id}><button type="button" data-pick={m.id} {...(two ? { 'aria-current': m.id === beside?.id } : {})} onClick={() => setOpen(m)}>
               <span className="nt-text">{m.text}</span>
               <small>{day(m.ts)}{m.tags.map((t) => <span key={t}>#{t}</span>)}</small>
             </button></li>
           ))}
         </ul>
       )}
-      {open ? (
+      {open && !two ? (
         <Sheet label="Note" onClose={() => setOpen(null)}>
           <div className="nt-sheet">
             <p className="nt-full"><Linkified text={open.text} /></p>
             <small>{day(open.ts)}{open.tags.map((t) => <span key={t}>#{t}</span>)}</small>
-            <div className="nt-acts">
-              <button type="button" onClick={() => { const t = open.text; setOpen(null); void navigator.clipboard.writeText(t).then(() => flash('Copied'), () => flash('Copy failed', 'warn')); }}>Copy</button>
-              {onCard ? <button type="button" onClick={() => { const t = open.text; setOpen(null); onCard(t); }}>Make a card</button> : null}
-              {onDelete ? <ConfirmButton className="nt-del" label="Delete" ariaLabel="Delete this note" onConfirm={() => { const m = open; setOpen(null); onDelete(m); }} /> : null}
-            </div>
+            <NoteActs m={open} onCard={onCard} onDelete={onDelete} then={() => setOpen(null)} />
           </div>
         </Sheet>
       ) : null}
     </main>
+  );
+  if (!two) return page;
+  return (
+    <>
+      <div className="desk-list">{page}</div>
+      {beside ? (
+        <main className="screen nt-pane" aria-label="Note">
+          <article className="panel" key={beside.id}>
+            <p className="nt-full"><Linkified text={beside.text} /></p>
+            <small>{day(beside.ts)}{beside.tags.map((t) => <span key={t}>#{t}</span>)}</small>
+            <NoteActs m={beside} onCard={onCard} onDelete={onDelete} />
+          </article>
+        </main>
+      ) : <main className="desk-empty"><p><b>No note open</b></p></main>}
+    </>
   );
 }

@@ -263,7 +263,8 @@ function ChatLong() {
 }
 
 export function PreviewApp({ route }: { route?: string } = {}) {
-  const which = route ?? window.location.hash.replace('#/preview', '').replace(/^\//, '');
+  const two = route?.endsWith('+two') ?? false;
+  const which = route?.replace('+two', '') ?? window.location.hash.replace('#/preview', '').replace(/^\//, '');
   if (which.endsWith('-queued')) {
     // Any screen with two files waiting in the upload queue (the bar PendingUploads shows), e.g. homework-open-queued.
     const s = { count: 2, busy: false, error: '', needsTap: true };
@@ -505,6 +506,8 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const oc: Card = { ...rest, ask: multi ? 'Which days can you do the lab tour?' : 'Should I send the signed form on Monday, or wait for their reply?', askOptions: multi ? { mode: 'multi', options: ['Mon 12/22', 'Tue 12/23', 'Wed 12/24', 'Fri 12/26 afternoon'] } : { mode: 'single', options: ['Send it Monday', 'Wait for their reply', 'Call them first'] } };
     return <Thread card={oc} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={(t) => { ((window as unknown as { __replies?: string[] }).__replies ??= []).push(t); }} onDelete={() => {}} />;
   }
+  // Drafts and Notes with the open one beside the list: desk-two-drafts-open-s2, desk-two-notes
+  if (which.startsWith('desk-two-')) return <Desk split two current={which.includes('notes') ? 'notes' : 'drafts'} counts={{ today: 3, drafts: 7 }} cards={FIXTURES} memos={4} onNew={() => {}} onDone={() => {}} onLater={() => {}} onTwo={() => {}}><PreviewApp route={`${which.slice(9)}+two`} /></Desk>;
   // any other preview inside the computer layout: desk-in-drafts
   if (which.startsWith('desk-in-')) return <Desk current={which.slice(8)} counts={{ today: 3, drafts: 4 }} cards={FIXTURES} memos={4} onNew={() => {}} onDone={() => {}} onLater={() => {}}><PreviewApp route={which.slice(8)} /></Desk>;
   if (which.startsWith('desk')) return <DeskPreview cards={FIXTURES} entries={ENTRIES} now={NOW} info={INFO} start={which.endsWith('-open') ? card.id : null} upcoming={which.endsWith('upcoming')} one={which.startsWith('desk-one')} />;
@@ -615,7 +618,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       receipts={[{ id: 'r1', amount: 299, cat: 'food', vendor: 'Shop (milk cocoa)', needsCheck: 'The total is cut off at the bottom.', ts: new Date().toISOString(), files: [{ id: 'p1', name: 'receipt.jpg', viewUrl: 'https://example.org' }] }, { id: 'r2', amount: 299, cat: 'food', vendor: 'Shop (milk cocoa)', ts: new Date().toISOString() }, { id: 'r3', amount: 439, cat: 'food', vendor: 'Shop (granola)', ts: new Date().toISOString() }, { id: 'r4', amount: 120, cat: 'supplies', vendor: 'Daiso (bag)', ts: new Date().toISOString() }]} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which === 'notes') {
-    return (<><Notes onKeep={() => {}} onDelete={() => {}} onCard={() => {}} memos={[
+    return (<><Notes two={two} onKeep={() => {}} onDelete={() => {}} onCard={() => {}} memos={[
       { id: 'a', text: 'Try the gradient trick from the OFDFT paper on the small system first.', tags: ['research'], ts: '2026-11-03T10:00:00Z' },
       { id: 'b', text: 'Kanji for medicine words come up in every lecture: drill them.', tags: ['japan', 'study'], ts: '2026-11-02T10:00:00Z' },
       { id: 'c', text: 'Ask about the second seminar slot.', tags: ['research'], ts: '2026-11-01T10:00:00Z' },
@@ -679,7 +682,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
         window.setTimeout(() => subs.get(d.id)?.({ status: 'ready', text: d.text ?? '', instructions: list, at, result: `${d.text ?? ''} Thank you again for organising it.`, items: [{ n: 1, instruction: list.slice(0, 60), status: 'applied', note: 'Added a closing thanks.' }] }), 1000); }}
       onClearEdits={(id) => subs.get(id)?.(null)} /><TabBar current="drafts" draftCount={2} /></>);
   }
-  if (which === 'drafts-day' || /^drafts-(open|more)-/.test(which)) return <><DraftsPreview which={which} cards={FIXTURES} thumbs={[{ id: 'f1', thumb: svgThumb('#4a7') }]} /><TabBar current="drafts" draftCount={7} /></>;
+  if (which === 'drafts-day' || /^drafts-(open|more)-/.test(which)) return <><DraftsPreview two={two} which={which} cards={FIXTURES} thumbs={[{ id: 'f1', thumb: svgThumb('#4a7') }]} /><TabBar current="drafts" draftCount={7} /></>;
   if (which === 'drafts-ja') {
     // A Japanese draft carries its English below the copyable text (nmx6zjri8dzd); the second one was edited after it was translated.
     const ds: Draft[] = [

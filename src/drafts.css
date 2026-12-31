@@ -66,3 +66,8 @@
 .d-moved, .d-unsent { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--accent-tint); }
 .d-moved > b { font-weight: 600; } .d-unsent > p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .d-moved > details > summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; }
+
+/* Beside the list at a computer. */
+.desk-list .d-row[aria-current='true'] { background: var(--accent-tint); }
+.d-pane .draft > .d-due { padding: 14px 16px 0; } .d-pane .draft > .d-open { padding-top: 12px; } .d-pane .draft-title { margin: 0; font-size: 20px; } .d-pane .d-open > .chip-btn { justify-self: start; }
+.d-sentrow { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 9px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; } .d-sentrow[aria-current='true'] .d-sent-t { color: var(--accent); }

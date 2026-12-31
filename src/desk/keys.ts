@@ -3,7 +3,7 @@ export type DeskKey = 'next' | 'prev' | 'done' | 'reply' | 'new' | 'later' | 'cl
 
 const GO: Record<string, string> = { 1: '#/', 2: '#/upcoming', 3: '#/kaji', 4: '#/drafts', 5: '#/web', 6: '#/browse', 7: '#/chat' };
 export const KEYS: { keys: string[]; does: string }[] = [
-  { keys: ['J', 'K'], does: 'Next card, previous card' },
+  { keys: ['J', 'K'], does: 'Next, previous card, draft or note' },
   { keys: ['E'], does: 'Mark the open card done' },
   { keys: ['R'], does: 'Reply in the open card' },
   { keys: ['L'], does: 'Move the open card to another day' },

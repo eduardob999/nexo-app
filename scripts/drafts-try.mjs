@@ -44,4 +44,21 @@ const did = (p) => p.evaluate(() => JSON.stringify(window.__did ?? []));
   await row(p, 's1').click(); await p.getByRole('button', { name: 'Send', exact: true }).click(); await p.waitForTimeout(600);
   await p.getByRole('button', { name: 'Tap again' }).click(); check('two presses send', (await did(p)).includes('["send","s1"]'), await did(p));
 }
+{ // the computer, two columns
+  const p = await start(1440, 900, 'desk-two-drafts-day');
+  const at = () => p.locator('.d-pane .draft-title').first().innerText();
+  const t1 = await at(); check('the first one is open beside the list', await openId(p) !== '' && await p.locator('.desk-list .d-open').count() === 0, t1);
+  await p.keyboard.press('j'); await p.waitForTimeout(80); const t2 = await at(); check('J opens the next', t2 !== t1, t2);
+  await p.keyboard.press('k'); await p.waitForTimeout(80); check('K goes back up', await at() === t1, await at());
+  await row(p, 's6').click(); await p.getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('button', { name: 'Ask Nexo to revise' }).click(); await p.keyboard.type('jk shorter');
+  check('letters stay in the box', await p.locator('#rv-s6').inputValue() === 'jk shorter' && await openId(p) === 's6');
+  await row(p, 's2').click(); await p.evaluate(() => window.__lands('s6', 'Newer.')); await row(p, 's6').click();
+  check('the words are there after another and a new version', await p.locator('#rv-s6').inputValue() === 'jk shorter');
+  await p.locator('#rv-s6').focus(); await p.evaluate(() => window.__lands('s5', 'Newest of all.')); await p.waitForTimeout(80);
+  check('one that arrives does not take the place of the open one', await openId(p) === 's6' && await p.evaluate(() => document.activeElement.id) === 'rv-s6', await openId(p));
+  await p.locator('.d-sentfold > summary').click(); await row(p, 't1').click(); check('a sent one can be read beside the list', (await p.locator('.d-pane').innerText()).includes('Sent ') && await openId(p) === '' );
+  await p.goto('about:blank'); await p.goto(`${base}#/preview/desk-two-notes`); await p.waitForSelector('.nt-pane'); const n1 = await p.locator('.nt-pane .nt-full').innerText();
+  await p.keyboard.press('j'); await p.waitForTimeout(80); check('J goes to the next note', await p.locator('.nt-pane .nt-full').innerText() !== n1);
+  await p.setViewportSize({ width: 1100, height: 700 }); check('nothing sticks out at 1100', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
 await b.close(); process.exit(bad ? 1 : 0);

@@ -99,10 +99,10 @@ export const forget = (id: string): void => { for (const k of Object.values(boxK
 /** Words of his are waiting in one of its boxes. */
 export const hasUnsent = (id: string): boolean => Object.entries(boxKey).some(([k, key]) => k !== 'base' && storedDraft(key(id), '').trim() !== '');
 
-/** Which draft is open. `picked` is what he chose, null when he closed it and undefined before he chose: then the only one there is opens. One that is gone leaves the list closed. */
-export function openDraft(list: readonly Draft[], picked: string | null | undefined): string | null {
-  if (picked === undefined) return list.length === 1 ? (list[0] as Draft).id : null;
-  return picked !== null && list.some((d) => d.id === picked) ? picked : null;
+/** Which draft is open. `picked` is what he chose, null when he closed it and undefined before he chose: then the only one there is opens. One that is gone leaves the list closed. With the message `beside` the list there is always one. */
+export function openDraft(list: readonly Draft[], picked: string | null | undefined, beside = false): string | null {
+  if (typeof picked === 'string' && list.some((d) => d.id === picked)) return picked;
+  return beside || (picked === undefined && list.length === 1) ? list[0]?.id ?? null : null;
 }
 
 /** How a mail begins, for one line of a list: the greeting and the name above it say nothing there. */

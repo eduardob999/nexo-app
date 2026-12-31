@@ -56,13 +56,15 @@ function Side({ uid, current, counts, cards, memos, onNew, onHelp, two = false, 
 let kept: string[] = [];
 let lastOpen: string | null = null;
 
-interface Props extends Omit<SideProps, 'onHelp' | 'two'> {
+interface Props extends Omit<SideProps, 'onHelp'> {
   /** The card list, when this screen has one. */
   list?: ReactNode;
   listKey?: string;
   /** Where the list alone lives, for closing a card. */
   back?: string;
   open?: string | null;
+  /** Two columns drawn by the screen itself (Drafts, Notes): J and K go through its rows. */
+  split?: boolean;
   /** One column: this screen is the list, or the card opened from it. */
   one?: boolean;
   onClose?: () => void;
@@ -72,21 +74,22 @@ interface Props extends Omit<SideProps, 'onHelp' | 'two'> {
 }
 
 /** The whole window at a computer: sidebar, list, and the open card beside it. */
-export function Desk({ list, listKey, back = '#/', open = null, one = false, onClose, children, onDone, onLater, ...side }: Props) {
+export function Desk({ list, listKey, back = '#/', open = null, one = false, split = false, onClose, children, onDone, onLater, ...side }: Props) {
   const two = list !== undefined;
+  const chose = side.two ?? false;
   const pane = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
   const [help, setHelp] = useState(false);
   useLayoutEffect(() => {
     const d = document.documentElement.dataset;
-    d.desk = two ? '2' : '1';
+    d.desk = two || split ? '2' : '1';
     return () => { delete d.desk; };
-  }, [two]);
+  }, [two, split]);
 
   // Moving from card to card replaces the address, so Back leaves the cards and does not walk through all of them.
   const show = (id: string) => { if (open === null) window.location.hash = cardHref(id); else if (one) swapTo(cardHref(id)); else window.location.replace(cardHref(id)); };
   const close = onClose ?? (() => { window.location.hash = back; });
-  const now = { open, show, onDone, onLater, onNew: side.onNew, close, one };
+  const now = { open, show, onDone, onLater, onNew: side.onNew, close, one, split };
   const live = useRef(now);
   live.current = now;
   useEffect(() => {
@@ -103,6 +106,13 @@ export function Desk({ list, listKey, back = '#/', open = null, one = false, onC
       if (k === 'help') { e.preventDefault(); setHelp(true); return; }
       if (k === 'close') { if (typing) t?.blur(); else if (at !== null) s.close(); return; }
       if (k === 'next' || k === 'prev') {
+        if (s.split) {
+          const rows = [...document.querySelectorAll<HTMLElement>('.desk-list [data-pick]')].filter((x) => x.checkVisibility());
+          const id = neighbour(rows.map((x) => x.dataset.pick ?? ''), rows.find((x) => x.getAttribute('aria-current') === 'true')?.dataset.pick ?? null, k === 'next' ? 1 : -1);
+          const row = rows.find((x) => x.dataset.pick === id);
+          if (row) { e.preventDefault(); row.click(); row.scrollIntoView({ block: 'nearest' }); }
+          return;
+        }
         if (s.one ? e.key.startsWith('Arrow') : !pane.current) return;                 // the arrows scroll the page as usual
         if (s.one && at === null) kept = shownIds(main.current);
         const id = neighbour(s.one ? kept : shownIds(pane.current), at ?? (s.one ? lastOpen : null), k === 'next' ? 1 : -1);
@@ -159,7 +169,7 @@ export function Desk({ list, listKey, back = '#/', open = null, one = false, onC
   };
   return (
     <>
-      <Side {...side} two={two} onHelp={() => setHelp(true)} />
+      <Side {...side} two={two || split || chose} onHelp={() => setHelp(true)} />
       {two ? <div className="desk-list" ref={pane} key={listKey} onClickCapture={onRow}>{list}</div> : null}
       {two && open !== null ? <style>{`.desk-list li[data-card="${CSS.escape(open)}"]{box-shadow:inset 3px 0 0 var(--accent);background:var(--accent-tint)}`}</style> : null}
       <div className="desk-main" ref={main} {...(one ? { onClickCapture: onRow } : {})}>{children}</div>
