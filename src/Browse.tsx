@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FindButton } from './find/FindButton';
+import { FindBox } from './find/FindButton';
 import { useInstall } from './install';
 import { ANDROID_SETUP, useAndroidState } from './androidapp';
 import { sleepOptions, untilLabel } from './sleep';
@@ -35,17 +35,18 @@ export function Browse({ uid, usage, cards = [], memos = 0, settings, onSettings
   });
   return (
     <main className="screen">
-      <header className="top"><div><span className="kicker">EVERYTHING ELSE</span><h1>Browse</h1></div><FindButton /></header>
+      <header className="top"><div><span className="kicker">EVERYTHING ELSE</span><h1>Browse</h1></div></header>
+      <FindBox />
       {/* First thing on Browse, one tap from the tab bar: he checks it often (nmxr6xn79zh8). Browse exists only in the
           owner app, so a guest never sees it. */}
       <div id="browse-usage"><ClaudeUsage uid={uid} initial={usage} /></div>
       {TILE_GROUPS.map((g) => {
         const list = tilesOf(tiles, g.id, uses);
-        const quiet = g.id === 'records';
+        const quiet = g.id === 'records' || g.id === 'settings';
         return list.length === 0 ? null : (
           <section key={g.id} aria-labelledby={`tiles-${g.id}`}>
             <h2 className="group-title" id={`tiles-${g.id}`}>{g.label}</h2>
-            <ul className={`tiles${quiet ? ' quiet' : ''}`}>
+            <ul className={`tiles${quiet ? ' quiet' : ''}${g.id === 'settings' ? ' one' : ''}`}>
               {list.map((t) => (
                 <li key={t.id}>
                   <a className={`tile tile-${g.id}`} href={t.href} data-app={t.app} data-stale={t.stale ? '' : undefined} onClick={() => { if (uid) noteUse(uid, t.id); }}

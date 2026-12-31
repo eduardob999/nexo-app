@@ -23,6 +23,8 @@ export interface NewThing {
 
 export const WHATS_NEW: readonly NewThing[] = [
   { at: '2026-12-31T15:17', area: 'nexo', title: 'Drafts as a short list', text: 'Who, what, how it begins and by when. Press one to open it. Send and Copy show, the rest is under More.', href: '#/drafts' },
+  { at: '2026-12-31T15:26', area: 'nexo', title: 'Search is at the top of Browse', text: 'One box for everything. The Shelf uses it too: its search button starts on finished cards, links and threads.', href: '#/browse', top: true },
+  { at: '2026-12-31T15:25', area: 'nexo', title: 'What Nexo knows about you', text: 'The new name of Notes, now by the settings in Browse. Your notes are the same.', href: '#/notes' },
   { at: '2026-12-31T10:57', area: 'nexo', title: 'See what is being built', text: 'When something you asked for is in the queue, being built or live, Today says so, and so does its card.', top: true },
   { at: '2026-12-31T10:56', area: 'nexo', title: 'On the computer a card opens on its own', text: 'Esc goes back to the list. The switch at the bottom of the sidebar puts the list beside it again.' },
   { at: '2026-12-31T10:55', area: 'nexo', title: 'What you have seen follows you', text: 'A card opened on the phone, or cleared from News, counts as seen on the computer too.' },

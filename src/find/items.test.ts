@@ -1,8 +1,8 @@
-import { toSaved } from './saved';
+import { toSaved, withLive } from './saved';
 import { describe, expect, it, vi } from 'vitest';
 import type { Card, Draft } from '../types';
 import { parseHead, parseRows, stale, FRESH_MS } from './history';
-import { bestMatch, buildItems, screenItems, search, type Doers, type HistoryRow } from './items';
+import { bestMatch, buildItems, isShelf, screenItems, search, type Doers, type HistoryRow } from './items';
 import { parseHash } from '../useHash';
 import { tabInHash } from '../modules/kaji';
 import { revealId } from './reveal';
@@ -35,6 +35,7 @@ describe('what the search holds', () => {
     expect(find('北駅')).toContain('card:b');
     for (const q of ['money', 'dinero', '家計']) expect(find(q)[0]).toBe('go:#/kaji/money');
     expect(find('drafts')[0]).toBe('go:#/drafts');
+    for (const q of ['notes', 'nota', 'what nexo knows', 'メモ']) expect(find(q)[0], q).toBe('go:#/notes');
     expect(find('kaji lists')[0]).toBe('go:#/kaji/lists');
     expect(find('new card')[0]).toBe('do:new');
     expect(find('check mail')[0]).toBe('do:mail');
@@ -96,6 +97,7 @@ describe('addresses and recents', () => {
   it('names the part of a screen to scroll to', () => {
     expect(revealId('#/drafts/d1')).toBe('draft-d1');
     expect(revealId('#/browse/secrets')).toBe('browse-secrets');
+    expect(revealId('#/shelf/P-1')).toBe('shelf-P-1');
     expect(revealId('#/drafts')).toBeNull();
     expect(revealId('#/drafts/%E0')).toBe('draft-%E0');
   });
@@ -123,6 +125,33 @@ describe('what he keeps outside the cards', () => {
     expect(by('report:h1').href).toBe('#/homework/h1');
     expect(by('line:i1').href).toBe('#/kaji/lists/l1');
     expect(by('link:r1').run).toBeTypeOf('function');
-    expect(by('link:r2').href).toBe('#/shelf');
+    expect(by('link:r2').href).toBe('#/shelf/r2');
+  });
+});
+
+describe('the Shelf uses this search', () => {
+  const done: Card[] = [{ id: 'nq7xk2', status: 'done', for: 'you', title: 'Renew the library card', doneAt: '2026-12-22T10:00:00Z' }];
+  const resources = [{ id: 'r1', kind: 'link', title: 'Whiteboard slide', note: 'For the meeting', url: 'https://github.example/teamdocs/w' }, { id: 'r2', kind: 'file', title: 'Residence scan', url: '/home/me/docs/idcard.pdf', archived: true }];
+  const relays = [{ id: 'P-011', topic: 'Driving test logistics' }, { id: 'P-012', topic: '' }];
+  const saved = toSaved([], resources, [], [], [], [], relays);
+  const all = buildItems([...cards, ...done], drafts, hist, doers, now, saved);
+  /** What the Shelf's own box did: every word somewhere in these texts, in any order. */
+  const fits = (q: string, ...t: string[]) => q.toLowerCase().split(/\s+/).every((w) => t.join(' ').toLowerCase().includes(w));
+  it('finds all that the Shelf’s own box found', () => {
+    const rows = [...done.map((c) => ({ key: `card:${c.id}`, t: [c.title as string, c.id] })), ...resources.map((r) => ({ key: `link:${r.id}`, t: [r.title, r.note ?? '', r.url] })), ...relays.map((r) => ({ key: `thread:${r.id}`, t: [r.id, r.topic] }))];
+    for (const q of ['library', 'brary', 'card renew', 'q7xk', 'whiteboard meeting', 'slide github', 'hub.example', 'teamdocs', 'eamdoc', 'residence', 'idcard.pdf', 'P-011', 'driving', 'test P-011', 'P-012', '012']) {
+      const want = rows.filter((r) => fits(q, ...r.t)).map((r) => r.key);
+      const got = search(all, q, new Set(['done', 'saved'])).flatMap((x) => x.items.map((i) => i.key));
+      expect(want.length, q).toBeGreaterThan(0);
+      for (const k of want) expect(got, q).toContain(k);
+    }
+  });
+  it('keeps to what is on the Shelf when asked there', () => {
+    expect(all.filter(isShelf).map((i) => i.key).sort()).toEqual(['card:nq7xk2', 'card:y', 'card:z', 'link:r1', 'link:r2', 'thread:P-011', 'thread:P-012']);
+  });
+  it('takes what a screen already holds over what was read before', () => {
+    const v = withLive(saved, { resources: [{ id: 'r9', kind: 'link', title: 'Saved just now' }, { id: 'r1', kind: 'link', title: 'New name' }], threads: [] });
+    expect(v.resources.map((r) => r.title)).toEqual(['Saved just now', 'New name', 'Residence scan']);
+    expect(v.threads).toHaveLength(2);
   });
 });

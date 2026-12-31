@@ -1,4 +1,4 @@
-.sh-top { display: flex; align-items: flex-end; justify-content: space-between; } .search-input.sh-find { display: block; width: calc(100% - 16px); max-width: none; margin: 12px 8px 0; box-sizing: border-box; }
+.sh-top { display: flex; align-items: flex-end; justify-content: space-between; } .sh-top > :first-child { flex: 1; } .sh-top .find-btn { margin-right: 8px; } [data-desk] .sh-top .find-btn { display: grid; }
 .sh-tabs { display: flex; gap: 8px; margin: 12px 8px 4px; overflow-x: auto; } .sh-tabs button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 99px; background: var(--surface); color: var(--ink); font-size: 15px; }
 .sh-tabs button[aria-pressed='true'] { background: var(--accent-tint); border-color: transparent; color: var(--accent); font-weight: 600; } .sh-tabs span { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .sh-group { margin: 18px 16px 8px; font-size: 14px; font-weight: 600; color: var(--muted); }

@@ -4,9 +4,9 @@ import { courseLine, ecoLine, ecoView } from './eco/useEco';
 import type { Card } from './types';
 import { dueText, onTodayBoard } from './urgency';
 
-export type TileGroup = 'work' | 'home' | 'study' | 'records';
+export type TileGroup = 'work' | 'home' | 'study' | 'records' | 'settings';
 export const TILE_GROUPS: { id: TileGroup; label: string }[] = [
-  { id: 'work', label: 'Work' }, { id: 'study', label: 'Study' }, { id: 'home', label: 'Home' }, { id: 'records', label: 'Records' },
+  { id: 'work', label: 'Work' }, { id: 'study', label: 'Study' }, { id: 'home', label: 'Home' }, { id: 'records', label: 'Records' }, { id: 'settings', label: 'Settings' },
 ];
 
 const STUDY_TILES = ['kanjiba', 'jlpt', 'guitar', 'gre'] as const;
@@ -68,10 +68,10 @@ export function browseTiles({ cards, memos, docs, now, extra, apps, fresh = 0 }:
     t('home', 'kaji/chores', 'Chores', 'Whose turn it is', '#/kaji/chores', 'home'),
     t('home', 'kaji/food', 'Food', 'Meals and the fridge', '#/kaji/food', 'food'),
     t('records', 'sleep', 'Sleep', '', '#/sleep', 'moon'),
-    t('records', 'notes', 'Notes', '', '#/notes', 'note', { count: memos, unit: memos === 1 ? 'note' : 'notes' }),
     t('records', 'shelf', 'Shelf', '', '#/shelf', 'shelf'),
     t('records', 'new', 'What’s new', '', '#/new', 'bell', { count: fresh, unit: 'not seen' }),
     ...apps.filter((a) => a.app === 'portfolio' && a.href).map((a) => t('records', a.id, a.name, '', a.href, 'globe')),
+    t('settings', 'notes', 'What Nexo knows about you', 'Your notes', '#/notes', 'note', { count: memos, unit: memos === 1 ? 'note' : 'notes' }),
   ];
 }
 

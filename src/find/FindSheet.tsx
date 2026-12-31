@@ -5,8 +5,8 @@ import { oneLine } from '../linkify';
 import { sortQueue, onTodayBoard } from '../urgency';
 import type { Card, Draft } from '../types';
 import { loadHistory } from './history';
-import { loadSaved, type Saved } from './saved';
-import { actionItems, buildItems, bestMatch, GROUP_LABEL, search, type Doers, type Group, type HistoryRow, type Item, type Section } from './items';
+import { loadSaved, withLive, type Live, type Saved } from './saved';
+import { actionItems, buildItems, bestMatch, GROUP_LABEL, isShelf, search, type Doers, type Group, type HistoryRow, type Item, type Section } from './items';
 import { Glyph } from './Glyph';
 import { marks, snippet, tokens } from './rank';
 import './find.css';
@@ -15,6 +15,11 @@ interface Props {
   uid: string;
   cards: Card[];
   drafts: Draft[];
+  /** Finished cards the app already holds: the newest are not in the server's index yet. */
+  done?: readonly Card[];
+  live?: Live;
+  /** Opened from the Shelf: it starts on what is there. */
+  shelf?: boolean;
   now: Date;
   doers: Doers;
   /** Go to an address: a screen or card inside Nexo, or one of the other apps. */
@@ -43,15 +48,19 @@ function firstSections(uid: string, items: Item[], cards: Card[], now: Date): { 
   return [{ label: 'Recent', items: last }, { label: 'Next in your queue', items: next }].filter((s) => s.items.length > 0);
 }
 
+const NONE: readonly Card[] = [];
+const EMPTY: Saved = { memos: [], resources: [], reports: [], lines: [], threads: [] };
+
 /**
  * One search for everything: open and finished cards, drafts, notes, reports, links, lists, screens and actions, on one full-height sheet with the field
  * already focused. Enter opens the marked result, the arrow keys move the mark.
  */
-export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, history: fixture, saved: savedFixture, initial = '' }: Props) {
+export function FindSheet({ uid, cards, drafts, done = NONE, live, shelf = false, now, doers, onGo, onClose, history: fixture, saved: savedFixture, initial = '' }: Props) {
   const [q, setQ] = useState(initial);
   const [history, setHistory] = useState<HistoryRow[]>(fixture ?? []);
   const [saved, setSaved] = useState<Saved | undefined>(savedFixture);
   const [ready, setReady] = useState(!!fixture);
+  const [only, setOnly] = useState(shelf);
   const [full, setFull] = useState<ReadonlySet<Group>>(new Set());
   /** The marked result. Before anything is typed none is, so Enter does nothing by surprise. */
   const [at, setAt] = useState(-1);
@@ -68,16 +77,26 @@ export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, histo
   // The list is built once per opening and when the cards or the history change, never on a keystroke.
   const stamp = useRef(now).current;
   const doRef = useRef(doers); doRef.current = doers;
-  const items = useMemo(() => buildItems(cards, drafts, history, doRef.current, stamp, saved), [cards, drafts, history, stamp, saved]);
+  const { memos: lm, resources: lr, threads: lt } = live ?? {};
+  const all = useMemo(() => {
+    const open = new Set(cards.map((c) => c.id));
+    const v = withLive(saved ?? EMPTY, { ...(lm ? { memos: lm } : {}), ...(lr ? { resources: lr } : {}), ...(lt ? { threads: lt } : {}) });
+    return buildItems([...cards, ...done.filter((c) => !open.has(c.id) && open.add(c.id))], drafts, history, doRef.current, stamp, v);
+  }, [cards, done, drafts, history, stamp, saved, lm, lr, lt]);
+  const items = useMemo(() => (only ? all.filter(isShelf) : all), [all, only]);
   // The field itself always updates first; the results follow in the same frame unless the phone is busy.
   const query = useDeferredValue(q);
   const ts = useMemo(() => tokens(query), [query]);
   const sections: Section[] = useMemo(() => search(items, query, full), [items, query, full]);
-  const first = useMemo(() => firstSections(uid, items, cards, stamp), [uid, items, cards, stamp]);
+  const first = useMemo(() => {
+    if (!only) return firstSections(uid, items, cards, stamp);
+    const last = items.filter((i) => i.group === 'done').sort((a, b) => (b.boost ?? 0) - (a.boost ?? 0)).slice(0, 8);
+    return last.length ? [{ label: 'Finished lately', items: last }] : [];
+  }, [uid, items, cards, stamp, only]);
   const typed = ts.length > 0;
   const quick = useMemo(() => actionItems(doRef.current).filter((i) => i.key !== 'do:theme'), []);
   const addThis = (t: string): Item => ({ key: 'do:add-this', group: 'action', icon: 'plus', title: `Add a card: ${t.trim()}`, sub: '', run: () => doRef.current.newCard(t.trim()) });
-  const add: Item | null = typed ? addThis(q) : null;
+  const add: Item | null = typed && !only ? addThis(q) : null;
   const flat = typed ? [...sections.flatMap((s) => s.items), ...(add ? [add] : [])] : first.flatMap((s) => s.items);
   const active = Math.min(typed ? Math.max(0, at) : at, flat.length - 1);
 
@@ -103,11 +122,12 @@ export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, histo
     else if (e.key === 'Enter') {
       e.preventDefault();
       // The list may still be the one for the letters before the last few: then Enter means the best match of what the field says.
-      const i = query === q ? flat[active] : q.trim() ? bestMatch(items, q) ?? addThis(q) : undefined;
+      const i = query === q ? flat[active] : q.trim() ? bestMatch(items, q) ?? (only ? undefined : addThis(q)) : undefined;
       if (i) open(i);
     }
   };
 
+  const label = (g: Group) => (only && g === 'saved' ? 'Links, files and threads' : GROUP_LABEL[g]);
   let n = -1;
   const row = (i: Item) => {
     n += 1;
@@ -134,22 +154,29 @@ export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, histo
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
             <input data-autofocus="" type="text" inputMode="search" enterKeyHint="go" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
               role="combobox" aria-expanded="true" aria-controls="find-list" aria-activedescendant={active >= 0 ? `find-${active}` : undefined} aria-label="Search everything"
-              placeholder="Cards, drafts, screens, actions" value={q} onChange={(e) => type(e.target.value)} onKeyDown={onKey} />
+              placeholder={only ? 'Finished cards, links, threads' : 'Cards, drafts, screens, actions'} value={q} onChange={(e) => type(e.target.value)} onKeyDown={onKey} />
             {q ? <button type="button" className="find-clear" aria-label="Clear" onPointerDown={(e) => e.preventDefault()} onClick={() => type('')}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg></button> : null}
           </label>
           <button type="button" className="find-close" onClick={onClose}>Close</button>
         </div>
         <div className="find-scroll" ref={listRef}>
-          {!typed ? (
+          {shelf ? (
+            <div className="find-quick" role="group" aria-label="Where to look">
+              {([[true, 'On the Shelf'], [false, 'Everything']] as const).map(([k, name]) => (
+                <button key={name} type="button" className="find-chip" aria-pressed={only === k} onPointerDown={(e) => e.preventDefault()} onClick={() => { setOnly(k); type(q); }}>{name}</button>
+              ))}
+            </div>
+          ) : null}
+          {!typed && !only ? (
             <div className="find-quick" role="group" aria-label="Actions">
               {quick.map((i) => <button key={i.key} type="button" className="find-chip" onClick={() => open(i)}><Glyph name={i.icon} />{i.title}</button>)}
             </div>
           ) : null}
           <div id="find-list" role="listbox" aria-label="Results">
             {typed ? sections.map((s) => (
-              <div key={s.group} role="group" aria-label={GROUP_LABEL[s.group]}>
-                <p className="find-head" aria-hidden="true">{GROUP_LABEL[s.group]} <span>{s.total}</span></p>
+              <div key={s.group} role="group" aria-label={label(s.group)}>
+                <p className="find-head" aria-hidden="true">{label(s.group)} <span>{s.total}</span></p>
                 {s.items.map(row)}
                 {s.total > s.items.length ? <button type="button" className="find-all" onClick={() => setFull(new Set([...full, s.group]))}>Show all {s.total}</button> : null}
               </div>
@@ -159,7 +186,7 @@ export function FindSheet({ uid, cards, drafts, now, doers, onGo, onClose, histo
                 {s.items.map(row)}
               </div>
             ))}
-            {typed && sections.length === 0 ? <p className="find-none">Nothing matches.</p> : null}
+            {typed && sections.length === 0 ? <p className="find-none">{only ? 'Nothing on the Shelf matches.' : 'Nothing matches.'}</p> : null}
             {add ? <div className="find-add">{row(add)}</div> : null}
           </div>
           {typed && !ready ? <p className="find-wait" role="status">Loading finished cards</p> : null}

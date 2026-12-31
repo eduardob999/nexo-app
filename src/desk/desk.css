@@ -38,3 +38,5 @@
 @media print { .side, .desk-list { display: none; } [data-desk] body { padding-left: 0; } }
 .side-two { height: auto; min-height: 44px; margin-top: auto; padding-block: 6px; } .side-two + .side-help { margin-top: 0; } .side-two .switch { flex: none; margin-left: auto; pointer-events: none; }
 [data-desk='1'] .desk-main li[data-card] .row-main { cursor: pointer; }
+/* A long name takes a second line instead of being cut. */
+.side-link[href='#/notes'] { height: auto; min-height: 34px; padding-block: 4px; } .side-link[href='#/notes'] span { white-space: normal; line-height: 1.25; }

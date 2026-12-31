@@ -716,6 +716,8 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       : WORKING;
     return (<><NexoShell status={st} /><TabBar current="today" draftCount={DRAFTS.length} /></>);
   }
+  // The real screens under it, to press their own search buttons: find-closed-browse, find-closed-shelf
+  if (which === 'find-closed-browse' || which === 'find-closed-shelf') return <FindPreview which={which} cards={FIXTURES} drafts={DRAFTS} now={NOW} behind={<PreviewApp route={which.slice(12)} />} />;
   if (which === 'find' || which.startsWith('find-')) return <FindPreview which={which} cards={FIXTURES} drafts={DRAFTS} now={NOW} />;
   if (which === 'receipt') {
     const receipt = { id: 'sandi', amount: 1459, cat: 'food', vendor: 'サンディ 北駅店', ts: '2026-11-05T18:42:00+09:00', subtotal: 1351, taxTotal: 108, paid: 10000, change: 8541, files: [{ id: 'p1', name: 'receipt.jpg', thumb: PHOTO }],

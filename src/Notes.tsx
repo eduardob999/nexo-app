@@ -38,7 +38,7 @@ export function Notes({ asked, unread = false, memos, onKeep, onDelete, onCard }
   const keep = () => { const n = splitNote(text); if (!n.text) return; onKeep(n.text, n.tags.length || !on ? n.tags : [on]); setText(''); };
   return (
     <main className="screen notes">
-      <header className="top"><h1>Notes</h1></header>
+      <header className="top"><h1>What Nexo knows about you</h1></header>
       <form className="nt-new" onSubmit={(e) => { e.preventDefault(); keep(); }}>
         <label className="sr" htmlFor="memo-text">A new note</label>
         <textarea id="memo-text" ref={box} rows={1} placeholder={on ? `New note in #${on}` : 'New note'} value={text} onChange={(e) => setText(e.target.value)}

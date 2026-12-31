@@ -79,9 +79,13 @@ export interface Hay {
   alias?: string;
   /** Long text: the newest messages. Weakest evidence. */
   text?: string;
+  /** What it was called before. Counts as the title. */
+  was?: string;
+  /** An id or an address: found by any piece of it of three letters or more, last of all. */
+  code?: string;
 }
-export interface Folded { t: string; a: string; x: string }
-export const foldHay = (h: Hay): Folded => ({ t: fold(h.title), a: fold(h.alias ?? ''), x: fold(h.text ?? '') });
+export interface Folded { t: string; a: string; x: string; w: string; c: string }
+export const foldHay = (h: Hay): Folded => ({ t: fold(h.title), a: fold(h.alias ?? ''), x: fold(h.text ?? ''), w: fold(h.was ?? ''), c: fold(h.code ?? '') });
 
 const TITLE = [0, 45, 80, 100] as const;
 const ALIAS = [0, 0, 60, 70] as const;   // "form" inside "informe" is noise in a list of other names
@@ -94,17 +98,19 @@ export function score(h: Folded, ts: readonly string[], whole: string): number {
   for (const t of ts) {
     const a = hit(h.t, t);
     let best = TITLE[a.level] + (a.exact ? 12 : 0);
+    if (h.w) { const w = hit(h.w, t); best = Math.max(best, TITLE[w.level] + (w.exact ? 12 : 0)); }
     if (best < 100) {
       const b = hit(h.a, t);
       best = Math.max(best, ALIAS[b.level] + (b.exact ? 8 : 0), b.level === 1 && kind(t) > 2 ? 24 : 0);
       if (best < 20 && t.length > 1) best = Math.max(best, TEXT[hit(h.x, t).level]);
       else if (best === 0 && kind(t) === 4) best = TEXT[hit(h.x, t).level];
     }
+    if (best === 0 && t.length > 2 && h.c.includes(t)) best = 6;
     if (best === 0) return 0;
     sum += best;
   }
   let s = sum / ts.length;
-  if (h.t === whole) s += 45;
+  if (h.t === whole || h.w === whole) s += 45;
   else if (ts.length > 1) { const p = h.t.indexOf(whole); if (p === 0) s += 30; else if (p > 0) s += 18; }
   // Between equals, the shorter title is the closer one.
   return s - Math.min(6, h.t.length / 40);

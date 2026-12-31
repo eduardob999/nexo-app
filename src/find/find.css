@@ -17,6 +17,7 @@ dialog.eco-sheet.nx-sheet.find-sheet { overflow: hidden; block-size: calc(100dvh
 .find-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); color: var(--ink); font: 600 15px var(--sans); white-space: nowrap; }
 .find-chip svg { color: var(--accent); }
 .find-chip:active { background: var(--chip); }
+.find-chip[aria-pressed] { padding: 0 16px; } .find-chip[aria-pressed='true'] { background: var(--accent-tint); border-color: transparent; color: var(--accent); }
 
 .find-head { margin: 0; padding: 16px 20px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .find-head span { font: 500 12px var(--mono); margin-left: 4px; }

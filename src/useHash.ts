@@ -8,7 +8,7 @@ export type Route =
   | { name: 'upcoming' }
   | { name: 'browse' }
   | { name: 'search' }
-  | { name: 'shelf' }
+  | { name: 'shelf'; id?: string }
   | { name: 'new' }
   | { name: 'plans'; id?: string; card?: string }
   | { name: 'notes'; id?: string }
@@ -35,7 +35,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'upcoming') return { name: 'upcoming' };
   if (parts[0] === 'browse') return { name: 'browse' };
   if (parts[0] === 'search') return { name: 'search' };
-  if (parts[0] === 'shelf') return { name: 'shelf' };
+  if (parts[0] === 'shelf') return parts[1] ? { name: 'shelf', id: unescaped(parts[1]) } : { name: 'shelf' };
   if (parts[0] === 'new') return { name: 'new' };
   // The Trips screen is gone (nobody opened it); an old link shows the days ahead, trips included.
   if (parts[0] === 'trips') return { name: 'upcoming' };

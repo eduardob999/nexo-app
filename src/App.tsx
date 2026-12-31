@@ -22,7 +22,7 @@ import { isFirebaseConfigured, reconnect } from './firebase';
 import { retryDelay } from './idle';
 import { nexoSection } from './nexo';
 import { nextInQueue } from './nextcard';
-import { FIND_EVENT, openFind } from './find/FindButton';
+import { FIND_EVENT, onShelf as fromShelf, openFind } from './find/FindButton';
 import { goTo, reveal, revealId } from './find/reveal';
 import { goBack, screenKey, swapTo } from './nav';
 import { isList, listHref, useWide, type ListName } from './desk/wide';
@@ -218,7 +218,7 @@ function OwnerApp() {
   const voiceEmpty = useCallback(() => setVoiceOn(false), []);
   useEffect(() => { const on = () => setVoiceOn(voiceFlag()); window.addEventListener(VOICE_EVENT, on); return () => window.removeEventListener(VOICE_EVENT, on); }, []);
   /** The one search (src/find/). `addText` is what was typed there when he chose to make a card of it. */
-  const [finding, setFinding] = useState(false);
+  const [finding, setFinding] = useState<false | 'all' | 'shelf'>(false);
   const queue = useRef<string[]>([]);
   const [addText, setAddText] = useState('');
   /** The day in Upcoming the Add sheet was opened on. */
@@ -436,7 +436,7 @@ function OwnerApp() {
   const signedIn = !!user;
   useEffect(() => {
     if (!signedIn) return undefined;
-    const open = () => { if (!document.querySelector('dialog[open]')) setFinding(true); };
+    const open = (e?: Event) => { if (!document.querySelector('dialog[open]')) setFinding(e && fromShelf(e) ? 'shelf' : 'all'); };
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       const typing = !!t?.closest?.('input, textarea, select, [contenteditable]');
@@ -465,6 +465,10 @@ function OwnerApp() {
     const id = revealId(window.location.hash);
     return id ? reveal(id) : undefined;
   }, [route]);
+
+  /** What the search can use without a read: it is here already. */
+  const heldDone = useMemo(() => [...doneCards, ...finished], [doneCards, finished]);
+  const heldSaved = useMemo(() => ({ memos, resources, threads: closedRelays }), [memos, resources, closedRelays]);
 
   // From the first time Drafts or the search is opened, then for as long as the app is open.
   const sentOnce = useRef(false);
@@ -551,7 +555,7 @@ function OwnerApp() {
   const checkMail = () => { void callNexo(user.uid); void requestMailCheck(user.uid); flash('Nexo called, mail check included'); };
   const findSheet = finding ? (
     <Suspense fallback={null}>
-      <FindSheet uid={user.uid} cards={cards} drafts={allDrafts} now={new Date()} onGo={goTo} onClose={() => setFinding(false)}
+      <FindSheet uid={user.uid} cards={cards} drafts={allDrafts} done={heldDone} live={heldSaved} shelf={finding === 'shelf'} now={new Date()} onGo={goTo} onClose={() => setFinding(false)}
         doers={{ newCard: (t) => { setAddText(t ?? ''); setAdding(true); }, callNexo: () => { void callNexo(user.uid); flash('Nexo called'); }, checkMail,
           wakeNexo: nexo?.sleepUntil && Date.parse(nexo.sleepUntil) > Date.now() ? () => { void setSleep(user.uid, null); flash('Waking Nexo'); } : undefined,
           settings, onSettings: changeSettings }} />
@@ -636,7 +640,7 @@ function OwnerApp() {
       ) : tab === 'new' ? (
         <WhatsNew uid={user.uid} />
       ) : tab === 'shelf' ? (
-        <Shelf done={doneCards} closed={closedRelays} resources={resources} onShowOlder={showOlderDone ? undefined : () => setShowOlderDone(true)}
+        <Shelf asked={route.name === 'shelf' ? route.id : undefined} done={doneCards} closed={closedRelays} resources={resources} onShowOlder={showOlderDone ? undefined : () => setShowOlderDone(true)}
           onAdd={(r) => { void addResource(user.uid, r); }} onArchive={(r, a) => { void archiveResource(user.uid, r, a); }}
           onReopen={(c) => { void reopenCard(user.uid, c.id); flash('Reopened'); }}
           onClearDone={(ids) => { void clearDoneCards(user.uid, ids); flash(`Cleared ${ids.length} done cards`); }} />

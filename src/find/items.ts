@@ -25,6 +25,9 @@ export interface Item {
   icon: IconName;
   alias?: string;
   text?: string;
+  /** What it was called before; an id or address. See Hay. */
+  was?: string;
+  code?: string;
   href?: string;
   run?: () => void;
   /** Added to the score: what is open, new or used often is likelier to be the one he wants. */
@@ -32,8 +35,8 @@ export interface Item {
   f?: Folded;
 }
 
-export const GROUP_LABEL: Record<Group, string> = { open: 'Open cards', draft: 'Drafts', saved: 'Notes, reports, links and lists', screen: 'Go to', action: 'Do', done: 'Done cards' };
-const NOTHING: Saved = { memos: [], resources: [], reports: [], lines: [] };
+export const GROUP_LABEL: Record<Group, string> = { open: 'Open cards', draft: 'Drafts', saved: 'Notes, reports, links, lists and threads', screen: 'Go to', action: 'Do', done: 'Done cards' };
+const NOTHING: Saved = { memos: [], resources: [], reports: [], lines: [], threads: [] };
 const ORDER: Group[] = ['open', 'draft', 'saved', 'screen', 'action', 'done'];
 /** What a group shows before "Show all". */
 export const SHOWN: Record<Group, number> = { open: 6, draft: 4, saved: 5, screen: 5, action: 4, done: 6 };
@@ -62,7 +65,7 @@ export function screenItems(): Item[] {
     go('#/browse', 'Browse', 'Every screen and the settings', 'screen', 'menu más everything メニュー'),
     go('#/nexo', 'Nexo', 'What the assistant is working on', 'nexo', 'lane assistant asistente ネクソ'),
     go('#/chat', 'Live chat', 'Talk to Nexo now', 'chat', 'message mensaje hablar チャット'),
-    go('#/notes', 'Notes', 'Things worth keeping', 'note', 'memo notas apuntes メモ ノート'),
+    { ...go('#/notes', 'What Nexo knows about you', 'Your notes', 'note', 'memo notes notas apuntes about me sobre mí メモ ノート'), was: 'Notes' },
     go('#/sleep', 'Sleep', 'Nights and tonight’s plan', 'moon', 'sueño dormir bed rest descanso 睡眠'),
     go('#/study', 'Study', 'Plan, streak, reviews ahead and weak spots', 'chart', 'streak heatmap accuracy forecast progress stats kanjiba jlpt estudio racha progreso estadísticas 勉強 学習 統計'),
     go('#/plans', 'Plans', 'Big things made of many cards', 'steps', 'project move trip steps plan mudanza proyecto 計画'),
@@ -114,7 +117,7 @@ function cardItem(c: Card, now: Date): Item {
     : [dueText(c, now), ...tags, c.for === 'nexo' ? 'With Nexo' : ''].filter(Boolean).join(' · ');
   return {
     key: `card:${c.id}`, group: done ? 'done' : 'open', icon: done ? 'done' : 'card', title: c.title ?? c.id, sub,
-    alias: [c.type, c.place, c.ask, c.id].filter(Boolean).join(' '), text: [c.ask, c.last?.text].filter(Boolean).join(' / '), href: `#/card/${encodeURIComponent(c.id)}`,
+    alias: [c.type, c.place, c.ask, c.id].filter(Boolean).join(' '), code: c.id, text: [c.ask, c.last?.text].filter(Boolean).join(' / '), href: `#/card/${encodeURIComponent(c.id)}`,
     boost: done ? recency(c.doneAt ?? '', now) : c.for === 'you' ? 26 : 22,
   };
 }
@@ -154,8 +157,9 @@ function savedItems(v: Saved, now: Date): Item[] {
     ...v.resources.map((r) => {
       const url = r.url ?? '';
       return one(`link:${r.id}`, r.title, r.archived ? 'Shelf · archived' : 'Shelf', isWebLink(url) ? 'globe' : 'shelf',
-        { alias: `${r.kind} ${url}`, text: r.note ?? '', boost: r.archived ? 0 : 6, ...(isWebLink(url) ? { run: () => { if (opensInWeb(url)) openInWeb(url); else window.open(url, '_blank', 'noopener'); } } : { href: '#/shelf' }) });
+        { alias: `${r.kind} ${url}`, code: url, text: r.note ?? '', boost: r.archived ? 0 : 6, ...(isWebLink(url) ? { run: () => { if (opensInWeb(url)) openInWeb(url); else window.open(url, '_blank', 'noopener'); } } : { href: `#/shelf/${encodeURIComponent(r.id)}` }) });
     }),
+    ...v.threads.map((r) => one(`thread:${r.id}`, r.topic, `Closed thread · ${r.id}`, 'shelf', { code: r.id, href: `#/shelf/${encodeURIComponent(r.id)}` })),
     ...v.lines.map((l) => one(`line:${l.id}`, l.text, `On the list ${l.list}`, 'today', { alias: l.list, href: `#/kaji/lists/${encodeURIComponent(l.listId)}`, boost: 6 })),
   ];
 }
@@ -172,12 +176,15 @@ export function buildItems(cards: Card[], drafts: Draft[], history: readonly His
   // Two parts of the index read on either side of a rewrite can both hold the same card.
   const past = history.filter((r) => !seen.has(r.id) && seen.add(r.id)).map((r): Item => ({
     key: `card:${r.id}`, group: 'done', icon: 'done', title: r.title || r.id, sub: ['Done', r.day ? shortDay(r.day) : '', r.type].filter(Boolean).join(' · '),
-    alias: `${r.type} ${r.id}`, text: r.text, href: `#/card/${encodeURIComponent(r.id)}`, boost: recency(r.day, now),
+    alias: `${r.type} ${r.id}`, code: r.id, text: r.text, href: `#/card/${encodeURIComponent(r.id)}`, boost: recency(r.day, now),
   }));
   const all = [...cards.map((c) => cardItem(c, now)), ...drafts.map(draftItem), ...savedItems(saved, now), ...screenItems(), ...actionItems(doers), ...past];
-  for (const i of all) i.f = foldHay({ title: i.title, ...(i.alias ? { alias: i.alias } : {}), ...(i.text ? { text: i.text } : {}) });
+  for (const i of all) i.f = foldHay(i);
   return all;
 }
+
+/** What the Shelf shows: finished cards, saved links and files, closed threads. */
+export const isShelf = (i: Item): boolean => i.group === 'done' || i.key.startsWith('link:') || i.key.startsWith('thread:');
 
 export interface Section { group: Group; items: Item[]; total: number }
 

@@ -62,6 +62,8 @@ const SCREENS = {
   'today-study': 'eco-page-full',
   find: 'find',
   'find-typed': 'find-q-form',
+  'find-shelf': 'find-shelf',
+  'find-shelf-typed': 'find-shelf-form',
   upcoming: 'upcoming',
   'upcoming-empty': 'upcoming-empty',
   'upcoming-normal': 'upcoming-normal',
@@ -338,7 +340,7 @@ for (const [screen, route] of Object.entries(SCREENS)) {
 }
 
 /* Keyboard, both browser behaviours, on the two places he types most: a card's reply bar and the Add sheet. */
-const kb = [['thread', 'thread', '#reply'], ['thread-multi', 'thread-multi', '#reply'], ['add', 'add', '#add-text'], ['notes', 'notes', '#memo-text'], ['find', 'find', '.find-field input']];
+const kb = [['thread', 'thread', '#reply'], ['thread-multi', 'thread-multi', '#reply'], ['add', 'add', '#add-text'], ['notes', 'notes', '#memo-text'], ['find', 'find', '.find-field input'], ['find-shelf-typed', 'find-shelf-form', '.find-field input']];
 for (const [screen, route, sel] of kb) {
   if (wanted && !wanted.has(screen)) continue;
   const vp = VIEWPORTS[0];

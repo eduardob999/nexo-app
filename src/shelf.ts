@@ -45,12 +45,6 @@ export function recentDone(cards: Card[]): Card[] {
   return [...cards].sort((a, b) => t(b) - t(a));
 }
 
-/** Whether every word he typed is somewhere in these texts, in any order. */
-export function fits(query: string, ...texts: (string | undefined)[]): boolean {
-  const all = texts.join(' ').toLowerCase();
-  return query.toLowerCase().split(/\s+/).every((w) => all.includes(w));
-}
-
 /** Finished cards under the day they were finished, in the order given. A card with no time comes under "Earlier". */
 export function doneByDay(cards: Card[], now: Date): { day: string; cards: Card[] }[] {
   const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
