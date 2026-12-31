@@ -160,8 +160,12 @@ export function addHistory(hid: string, by: string, what: string, before?: unkno
 export async function saveTask(hid: string, by: string, task: TaskType, before?: TaskType): Promise<void> {
   await Promise.all([setDoc(doc(sub(hid, 'tasks'), task.id), clean(task)), addHistory(hid, by, before ? `edit ${task.id}` : `add ${task.id}`, before, task)]);
 }
+/** Only what changed is written, so a phone with an older copy cannot put back a setting the other one has changed since. */
 export async function saveSettings(hid: string, by: string, s: Settings, before: Settings): Promise<void> {
-  await Promise.all([setDoc(doc(sub(hid, 'settings'), 'main'), clean(s)), addHistory(hid, by, 'settings', before, s)]);
+  const keys = ([...new Set([...Object.keys(before), ...Object.keys(s)])] as (keyof Settings)[]).filter((k) => JSON.stringify(s[k]) !== JSON.stringify(before[k]));
+  if (!keys.length) return;
+  const patch = Object.fromEntries(keys.map((k) => [k, s[k] === undefined ? deleteField() : clean(s[k])]));
+  await Promise.all([setDoc(doc(sub(hid, 'settings'), 'main'), patch, { mergeFields: keys }), addHistory(hid, by, 'settings', before, s)]);
 }
 export function saveSurvey(hid: string, uid: string, answers: Record<string, number>): Promise<void> {
   return setDoc(doc(sub(hid, 'survey'), uid), { answers, at: Date.now() });
@@ -347,10 +351,11 @@ export function sendAsk(hid: string, a: Omit<import('./asks').Ask, 'id' | 'state
 }
 
 /** The doer fills in or changes how it went, later. Only these fields can change on a log entry (the rules enforce it). */
-export function rateEvent(hid: string, id: string, r: { effort?: number; dislike?: number; enjoyment?: number; note?: string; minutes?: number }): Promise<void> {
+export function rateEvent(hid: string, id: string, r: { effort?: number | undefined; dislike?: number | undefined; enjoyment?: number | undefined; note?: string; minutes?: number }): Promise<void> {
   const patch: Record<string, unknown> = { ratedAt: Date.now() };
   if (typeof r.minutes === 'number' && r.minutes >= 1) patch.minutes = Math.min(Math.round(r.minutes), 1440);
-  for (const k of ['effort', 'dislike', 'enjoyment'] as const) if (typeof r[k] === 'number') patch[k] = r[k];
+  // a face that was taken off is there without a value; one that is not mentioned stays as it is
+  for (const k of ['effort', 'dislike', 'enjoyment'] as const) if (k in r) patch[k] = r[k] ?? deleteField();
   if (typeof r.note === 'string') patch.note = r.note.trim().slice(0, 500);
   return updateDoc(doc(sub(hid, 'log'), id), patch);
 }

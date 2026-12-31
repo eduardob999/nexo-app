@@ -25,7 +25,7 @@ export interface KajiData {
   timers?: import('./sharedtimer').TimerDoc[];
 }
 
-export interface Ratings { effort?: number; dislike?: number; enjoyment?: number; note?: string; minutes?: number }
+export interface Ratings { effort?: number | undefined; dislike?: number | undefined; enjoyment?: number | undefined; note?: string; minutes?: number }
 
 /** What the screens can do. The live module wires these to Firestore; the preview wires them to nothing. */
 export interface KajiActions {

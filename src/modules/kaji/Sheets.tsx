@@ -20,7 +20,7 @@ function Faces({ lang, value, onChange }: { lang: Lang; value: Ratings; onChange
       <div className="faces" role="radiogroup" aria-label={label}>
         {faces(lang, scale).map((w, i) => (
           <button type="button" key={w} role="radio" aria-checked={value[key] === i + 1} className={`face ${value[key] === i + 1 ? 'on' : ''}`}
-            onClick={() => { const next = { ...value }; if (value[key] === i + 1) delete next[key]; else next[key] = i + 1; onChange(next); }}><Face v={scale === 'facesLike' ? i + 1 : 5 - i} /><small>{w}</small></button>
+            onClick={() => { const next = { ...value }; next[key] = value[key] === i + 1 ? undefined : i + 1; onChange(next); }}><Face v={scale === 'facesLike' ? i + 1 : 5 - i} /><small>{w}</small></button>
         ))}
       </div>
     </div>
