@@ -1,3 +1,4 @@
+import { usePersisted } from '../../persist';
 import { unescaped } from '../../useHash';
 import { useEffect, useState } from 'react';
 import { ConfirmButton } from '../../ConfirmButton';
@@ -24,7 +25,7 @@ export function ListsScreen({ data, lang, preview }: { data: KajiData; lang: Lan
   // The search names the list it found something on. Taken once, so his own choice after it stands.
   useEffect(() => { const on = () => { const id = askedList(); if (id) { setPick(id); window.history.replaceState(window.history.state, '', '#/kaji/lists'); } }; on(); window.addEventListener('hashchange', on); return () => window.removeEventListener('hashchange', on); }, []);
   useEffect(() => { if (pick && !preview) try { localStorage.setItem(`nexo-kaji-list:${data.hid}`, pick); } catch { /* storage blocked */ } }, [pick, preview, data.hid]);
-  const [text, setText] = useState('');
+  const [text, setText] = usePersisted('kaji-list-item');
   /** A new list's name, only while one is being made: a box always open under the items was taken for the box to add one. */
   const [title, setTitle] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);

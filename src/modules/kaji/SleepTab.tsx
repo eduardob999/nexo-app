@@ -1,3 +1,4 @@
+import { storeDraft, storedDraft } from '../../persist';
 import { useState } from 'react';
 import { TimeField } from '../../TimeField';
 import { Face } from '../../SleepFeedback';
@@ -42,12 +43,15 @@ function LastNight({ night, mine, his, hisName, onSave }: { night: string; mine:
   const [bed, setBed] = useState(from ? timeOf(from.bed) : '23:30');
   const [up, setUp] = useState(from?.wake ? timeOf(from.wake) : '07:30');
   const [rating, setRating] = useState<number | null>(mine?.rating ?? null);
-  const [note, setNote] = useState(mine?.note ?? '');
+  // Kept until it is saved: his times arriving start this form again (its key), and her words must still be there.
+  const kept = `kaji-night-${night}`;
+  const [note, setNoteState] = useState(() => storedDraft(kept, '') || (mine?.note ?? ''));
+  const setNote = (v: string) => { setNoteState(v); storeDraft(kept, v); };
   const [state, setState] = useState<'' | 'saved' | 'failed'>('');
   const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setState(''); };
   return (
     <form className="panel kaji-bal kaji-lastnight" aria-label={`Last night, ${label(night)}`}
-      onSubmit={(e) => { e.preventDefault(); setState('saved'); onSave(night, clockPair(bed), clockPair(up), rating, note.trim(), !!mine).catch(() => setState('failed')); }}>
+      onSubmit={(e) => { e.preventDefault(); setState('saved'); onSave(night, clockPair(bed), clockPair(up), rating, note.trim(), !!mine).then(() => storeDraft(kept, ''), () => setState('failed')); }}>
       <div className="kaji-bal-head"><b>Last night, {label(night)}</b><small className="mut">{mine ? 'Saved' : his ? `${hisName}’s times` : 'Not recorded'}</small></div>
       <div className="sleep-edit">
         <TimeField label="Bed" value={bed} onChange={edit(setBed)} />

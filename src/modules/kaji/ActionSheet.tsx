@@ -1,3 +1,4 @@
+import { storeDraft, storedDraft } from '../../persist';
 import { useEffect, useMemo, useState } from 'react';
 import { TimeField } from '../../TimeField';
 import { buildAsk, check, ICON, rowOf, say, splitItems, statusText, summary, switchedOff, TYPES, LIMIT, type ActionAsk, type ActionForm, type ActionType, type Problem } from './actions';
@@ -98,8 +99,14 @@ function initial(type: ActionType, data: KajiData): ActionForm {
   }
 }
 
+/** What was typed, not the days and choices, which go stale: it outlives a reload until it is sent or cancelled. */
+const WORDS: (keyof ActionForm)[] = ['title', 'place', 'note', 'items', 'amount', 'what'];
+function keptWords(type: ActionType): ActionForm {
+  try { return JSON.parse(storedDraft(`ga-${type}`, '') || '{}') as ActionForm; } catch { return {}; }
+}
+
 function ActionSheet({ type, data, lang, owner, asks, pending, send, undo, previewLists, onClose }: DoItNowProps & { type: ActionType; onClose: () => void }) {
-  const [f, setF] = useState<ActionForm>(() => initial(type, data));
+  const [f, setF] = useState<ActionForm>(() => ({ ...initial(type, data), ...keptWords(type) }));
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sendErr, setSendErr] = useState(false);
   const [sentId, setSentId] = useState<string | null>(null);
@@ -119,14 +126,14 @@ function ActionSheet({ type, data, lang, owner, asks, pending, send, undo, previ
   }, [onClose]);
 
   const me = data.members.find((m) => m.uid === data.me);
-  const set = (k: keyof ActionForm) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setProblem(null); setSendErr(false); };
+  const set = (k: keyof ActionForm) => (v: string) => { setF((x) => ({ ...x, [k]: v })); if (WORDS.includes(k)) storeDraft(`ga-${type}`, JSON.stringify({ ...keptWords(type), [k]: v })); setProblem(null); setSendErr(false); };
   const ctx = useMemo(() => ({ now: Date.now(), members: data.house.members, listIds: (lists ?? []).map((l) => l.id) }), [data.house.members, lists]);
   const submit = async () => {
     const r = check(type, f, { ...ctx, now: Date.now() });
     if (!r.ok) { setProblem(r); return; }
     const ask = buildAsk(type, r.args, { uid: data.me, name: me?.name ?? '' }, summary(lang, type, r.args, Object.fromEntries(data.members.map((m) => [m.uid, m.name]))));
     setSentAsk(ask); setSentId(ask.id); setSendErr(false);
-    try { await send(ask); } catch { setSentId(null); setSendErr(true); }
+    try { await send(ask); storeDraft(`ga-${type}`, ''); } catch { setSentId(null); setSendErr(true); }
   };
   const err = (field: string) => (problem?.field === field ? say(lang, `e.${problem.code}`, { max: problem.max ?? '' }) : null);
   const live = sentId ? asks.find((a) => a.id === sentId) ?? sentAsk : null;
@@ -202,7 +209,7 @@ function ActionSheet({ type, data, lang, owner, asks, pending, send, undo, previ
             {body}
             {sendErr ? <p className="ga-err" role="alert">{say(lang, 'e.send')}</p> : null}
             <div className="sheet-foot">
-              <button type="button" className="chip-btn" onClick={onClose}>{say(lang, 'cancel')}</button>
+              <button type="button" className="chip-btn" onClick={() => { storeDraft(`ga-${type}`, ''); onClose(); }}>{say(lang, 'cancel')}</button>
               <button type="submit" className="copy-main ga-main-btn" disabled={type === 'list.addMany' && !lists?.length}>{say(lang, 'doIt')}</button>
             </div>
           </>

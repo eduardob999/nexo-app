@@ -1,3 +1,4 @@
+import { usePersisted } from '../../persist';
 import { useState } from 'react';
 import { KINDS, problem, settled, whenFrom, type Ask, type AskKind, type StoredAsk } from './asks';
 import { Scrim } from './Scrim';
@@ -36,14 +37,14 @@ export function AskButton({ data, lang, actions, asks: all }: { data: KajiData; 
 }
 
 function CallSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string; onSend: (text: string) => Promise<boolean | void>; onClose: () => void }) {
-  const [text, setText] = useState('');
+  const [text, setText] = usePersisted('kaji-call');
   const [err, setErr] = useState('');
   const [state, setState] = useState<'write' | 'sending' | 'sent' | 'kept'>('write');
   const submit = async () => {
     const p = problem('call', text, null);
     if (p) { setErr(t(lang, p === 'long' ? 'askLong' : 'askShort')); return; }
     setState('sending');
-    try { setState((await onSend(text.trim())) === false ? 'kept' : 'sent'); } catch { setState('write'); setErr(t(lang, 'askFailed')); }
+    try { setState((await onSend(text.trim())) === false ? 'kept' : 'sent'); setText(''); } catch { setState('write'); setErr(t(lang, 'askFailed')); }
   };
   return (
     <Scrim onClose={onClose} done={state === 'sent' || state === 'kept'}>
@@ -56,7 +57,7 @@ function CallSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string
           <>
             <label className="kaji-field"><span>{t(lang, 'callText')}</span><textarea rows={3} maxLength={400} value={text} onChange={(e) => { setText(e.target.value); setErr(''); }} /></label>
             {err ? <p className="mut" role="alert">{err}</p> : null}
-            <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'cancel')}</button><button type="submit" className="copy-main" disabled={state === 'sending'}>{t(lang, 'callNexo')}</button></div>
+            <div className="sheet-foot"><button type="button" className="chip-btn" onClick={() => { setText(''); onClose(); }}>{t(lang, 'cancel')}</button><button type="submit" className="copy-main" disabled={state === 'sending'}>{t(lang, 'callNexo')}</button></div>
           </>
         )}
       </form>
@@ -66,7 +67,7 @@ function CallSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string
 
 function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string; onSend: (k: AskKind, text: string, when: number | null) => Promise<boolean | void>; onClose: () => void }) {
   const [kind, setKind] = useState<AskKind>('question');
-  const [text, setText] = useState('');
+  const [text, setText] = usePersisted('kaji-ask');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [err, setErr] = useState('');
@@ -77,7 +78,7 @@ function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string;
     const p = problem(kind, text, when);
     if (p) { setErr(t(lang, p === 'when' ? 'askNeedWhen' : p === 'long' ? 'askLong' : 'askShort')); return; }
     setState('sending');
-    try { setState((await onSend(kind, text.trim(), def.needsWhen ? when : null)) === false ? 'kept' : 'sent'); } catch { setState('write'); setErr(t(lang, 'askFailed')); }
+    try { setState((await onSend(kind, text.trim(), def.needsWhen ? when : null)) === false ? 'kept' : 'sent'); setText(''); } catch { setState('write'); setErr(t(lang, 'askFailed')); }
   };
   return (
     <Scrim onClose={onClose} done={state === 'sent' || state === 'kept'}>
@@ -99,7 +100,7 @@ function AskSheet({ lang, owner, onSend, onClose }: { lang: Lang; owner: string;
               </div>
             ) : null}
             {err ? <p className="mut" role="alert">{err}</p> : null}
-            <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'skip')}</button><button type="submit" className="copy-main" disabled={state === 'sending'}>{t(lang, 'askSend')}</button></div>
+            <div className="sheet-foot"><button type="button" className="chip-btn" onClick={() => { setText(''); onClose(); }}>{t(lang, 'skip')}</button><button type="submit" className="copy-main" disabled={state === 'sending'}>{t(lang, 'askSend')}</button></div>
           </>
         )}
       </form>

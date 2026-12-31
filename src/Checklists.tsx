@@ -1,3 +1,4 @@
+import { usePersisted } from './persist';
 import { useState } from 'react';
 import { ConfirmButton } from './ConfirmButton';
 import { carried } from './trips';
@@ -25,12 +26,12 @@ function Bar({ done, total }: { done: number; total: number }) {
  * stays a deliberate act. `items` is a free list that can grow in the shop aisle, so it has its own add row.
  */
 export function Checklists({ card, onBring, onItem, onAdd, onRemove }: Props) {
-  const [text, setText] = useState('');
+  const [text, setText] = usePersisted(`item-${card.id}`);
   const all = card.bring ?? [], bring = bringLabel(card) === 'Bring' ? carried(all) : all.map((b, at) => ({ ...b, at }));
   const items = Array.isArray(card.items) ? card.items.filter((x) => !x.deleted) : null;
   const bringDone = bring.filter((b) => b.got).length;
   const itemsDone = (items ?? []).filter((x) => x.done).length;
-  const [started, setStarted] = useState(false);
+  const [started, setStarted] = useState(text !== '');
   // A card with no list yet offers to start one; the first item added creates it.
   if (bring.length === 0 && items === null && !started) {
     return card.status === 'open' ? <button type="button" className="chip-btn add-cl" onClick={() => setStarted(true)}>Add checklist</button> : null;

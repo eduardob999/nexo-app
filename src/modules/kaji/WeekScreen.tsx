@@ -1,3 +1,4 @@
+import { usePersisted } from '../../persist';
 import { useState } from 'react';
 import { t } from './i18n';
 import { dayBoard } from './board';
@@ -15,7 +16,7 @@ const WD = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], es: ['dom', 
 export function WeekScreen({ data, lang, actions, merged = false }: { data: KajiData; lang: Lang; actions: KajiActions; merged?: boolean }) {
   const [open, setOpen] = useState<PlannedItem | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const [name, setName] = useState('');
+  const [name, setName] = usePersisted('kaji-week-task');
   const byId = new Map(data.tasks.map((x) => [x.id, x]));
   const days = dayBoard(data.plan, data.tasks, data.log, data.members, data.now).map((d, i) => (merged && i === 0 ? { ...d, rows: d.rows.filter((r) => !r.item) } : d));
   const today = days[0]?.day;
@@ -63,7 +64,7 @@ export function WeekScreen({ data, lang, actions, merged = false }: { data: Kaji
                     <input autoFocus maxLength={80} value={name} placeholder={t(lang, 'addTaskName')} onChange={(e) => setName(e.target.value)} style={{ flex: 1, minWidth: 0, height: 36 }} />
                     <button type="submit" className="chip-btn small" disabled={!name.trim()}>{t(lang, 'add')}</button>
                   </form>
-                ) : <button type="button" className="chip-btn small" onClick={() => { setName(''); setAdding(day); }}>+ {t(lang, 'addTask')}</button>}
+                ) : <button type="button" className="chip-btn small" onClick={() => setAdding(day)}>+ {t(lang, 'addTask')}</button>}
               </li>
             </ul>
           </section>

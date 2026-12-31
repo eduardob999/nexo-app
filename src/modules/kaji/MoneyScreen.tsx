@@ -1,3 +1,4 @@
+import { usePersisted } from '../../persist';
 import { useEffect, useState, type ReactNode } from 'react';
 import { GuestMoney } from '../../GuestMoney';
 import { OwnerMoney } from '../../OwnerMoney';
@@ -116,15 +117,16 @@ function PendingSplits({ splits, data, lang, busy, onConfirm, onDecline }: { spl
 }
 
 function AddSheet({ data, lang, onSave, onClose }: { data: KajiData; lang: Lang; onSave: (e: Omit<LedgerEntry, 'id'>) => void; onClose: () => void }) {
-  const [amount, setAmount] = useState('');
-  const [what, setWhat] = useState('');
+  const [amount, setAmount] = usePersisted('kaji-expense-yen');
+  const [what, setWhat] = usePersisted('kaji-expense-what');
+  const forget = () => { setAmount(''); setWhat(''); };
   const [payer, setPayer] = useState(data.me);
   const [forWho, setForWho] = useState<'both' | string>('both');
   const n = parseYen(amount);
   return (
     <Scrim onClose={onClose}>
       <form className="sheet kaji-sheet" role="dialog" aria-label={t(lang, 'addExpense')} onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => { e.preventDefault(); if (n > 0) onSave({ at: Date.now(), by: data.me, paidBy: payer, amount: n, text: what.trim() || t(lang, 'addExpense'), kind: 'expense', ...(forWho === 'both' ? {} : { split: { [forWho]: 1 } }) }); }}>
+        onSubmit={(e) => { e.preventDefault(); if (n > 0) forget(); if (n > 0) onSave({ at: Date.now(), by: data.me, paidBy: payer, amount: n, text: what.trim() || t(lang, 'addExpense'), kind: 'expense', ...(forWho === 'both' ? {} : { split: { [forWho]: 1 } }) }); }}>
         <span className="grab" />
         <b className="sheet-title">{t(lang, 'addExpense')}</b>
         <label className="kaji-field"><span>{t(lang, 'amount')}</span><input inputMode="numeric" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1200" /></label>
@@ -134,7 +136,7 @@ function AddSheet({ data, lang, onSave, onClose }: { data: KajiData; lang: Lang;
           <button type="button" className="chip-btn" aria-pressed={forWho === 'both'} onClick={() => setForWho('both')}>{t(lang, 'forBoth')}</button>
           {data.members.map((m) => <button type="button" key={m.uid} className="chip-btn" aria-pressed={forWho === m.uid} onClick={() => setForWho(m.uid)}>{t(lang, 'forOnly')} {m.name}</button>)}
         </div></div>
-        <div className="sheet-foot"><button type="button" className="chip-btn" onClick={onClose}>{t(lang, 'skip')}</button><button type="submit" className="copy-main" disabled={!(n > 0)}>{t(lang, 'save')}</button></div>
+        <div className="sheet-foot"><button type="button" className="chip-btn" onClick={() => { forget(); onClose(); }}>{t(lang, 'skip')}</button><button type="submit" className="copy-main" disabled={!(n > 0)}>{t(lang, 'save')}</button></div>
       </form>
     </Scrim>
   );

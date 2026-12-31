@@ -1,3 +1,4 @@
+import { usePersisted } from './persist';
 import { useEffect, useRef, useState } from 'react';
 import { allTimeTotals, earlierMonths, marketCounts, moneyItems, needsSeed, newestLog, qtyText, receiptMonths, receiptTotals, setAsideMonth, summarise, topBars, yen, parseYen } from './money';
 import { MoneyOverview } from './MoneyOverview';
@@ -97,9 +98,9 @@ export function Money({ allocations, onAdd, onToggle, onEdit, onRepeat, onSeed, 
     return () => window.removeEventListener('online', go);
   }, [allocations, month, onSeed]);
   const s = summarise(allocations, month);
-  const [label, setLabel] = useState('');
-  const [amount, setAmount] = useState('');
-  const [tag, setTag] = useState('');
+  const [label, setLabel] = usePersisted('money-line');
+  const [amount, setAmount] = usePersisted('money-line-yen');
+  const [tag, setTag] = usePersisted('money-line-tag');
   const [msg, setMsg] = useState('');
   const pct = s.total > 0 ? Math.round(((s.total - s.left) / s.total) * 100) : 0;
   const name = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -163,7 +164,7 @@ const CATS = ['food', 'transport', 'supplies', 'health', 'fees', 'other'];
 
 function MarketBlock({ market, onLog, onAddItem, onUndo }: Pick<Props, 'market' | 'onLog' | 'onAddItem' | 'onUndo'>) {
   const [q, setQ] = useState('');
-  const [name, setName] = useState('');
+  const [name, setName] = usePersisted('market-item');
   if (!market) return null;
   const counts = marketCounts(market.log, Date.now());
   const shown = market.items.filter((i) => !q.trim() || i.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -249,9 +250,9 @@ function ReceiptDetails({ r }: { r: Receipt }) {
 }
 
 function ReceiptsBlock({ receipts, onReceipt, onDeleteReceipt, onAttachReceipt, watchPhotos }: Pick<Props, 'onReceipt' | 'onDeleteReceipt' | 'onAttachReceipt' | 'watchPhotos'> & { receipts: Receipt[] }) {
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = usePersisted('receipt-yen');
   const [cat, setCat] = useState('food');
-  const [vendor, setVendor] = useState('');
+  const [vendor, setVendor] = usePersisted('receipt-vendor');
   const [msg, setMsg] = useState('');
   const months = receiptMonths(receipts);
   const all = allTimeTotals(receipts);
