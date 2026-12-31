@@ -108,7 +108,7 @@ export function AddSheet({ onAdd, onClose, initialFiles = [], initialText = '', 
         <div className="field">
           <Mirror text={text} tokens={parsed.tokens} />
           <label className="sr" htmlFor="add-text">New task</label>
-          <textarea id="add-text" className="add-input" autoFocus rows={1} placeholder="What needs doing? Try “call the office tomorrow 3 to 4pm”"
+          <textarea id="add-text" className="add-input" autoFocus rows={1} placeholder="What needs doing?"
             value={text} onChange={(e) => type(e.target.value)} onPaste={onPaste} enterKeyHint="enter" onKeyDown={(e) => onEnterSend(e, () => submit())} />
         </div>
         <AddChips text={text} parsed={parsed} card={card} hand={hand} off={off} now={now} day={day} places={places} onHand={setHand} onOff={setOff} />

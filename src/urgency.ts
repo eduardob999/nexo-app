@@ -110,10 +110,10 @@ export function dueText(card: Card, now: Date): string {
   if (Number.isNaN(due.getTime())) return card.due;
   const days = Math.floor((startOfDay(due) - startOfDay(now)) / DAY);
   const hasTime = card.due.length > 10;
-  const time = hasTime ? due.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  const time = hasTime ? due.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
   const day =
     days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' :
-    due.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+    due.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   const end = time ? endAfter(time, card.dueEnd) : '';
   return time ? `${day} ${time}${end ? `\u2013${end}` : ''}` : day;
 }

@@ -128,7 +128,7 @@ function AddressBar({ back, places, url, count, send, live, tabsOpen, onTabs, ch
         placeholder="Address or search" value={text ?? hostOf(url)} onFocus={() => { setText(url); send({ t: 'places', on: true }); fresh.current = true; }}
         onClick={(e) => { if (fresh.current) e.currentTarget.select(); fresh.current = false; }} onBlur={() => { setText(null); send({ t: 'places', on: false }); }} onChange={(e) => setText(e.target.value)} />
       <button type="button" className="icon-btn" aria-label={`Tabs, ${count} open`} aria-expanded={tabsOpen} disabled={!live} onClick={onTabs}><span className="web-count">{count}</span></button>
-      <button type="button" className="icon-btn" aria-label={chatOpen ? 'Close the chat' : 'Chat with Nexo'} aria-pressed={chatOpen} onClick={onChat}><Icon d="M4 5h16v11H9l-5 4z" /></button>
+      <button type="button" className="icon-btn" aria-label={chatOpen ? 'Close the chat' : 'Live chat'} aria-pressed={chatOpen} onClick={onChat}><Icon d="M4 5h16v11H9l-5 4z" /></button>
       {text !== null && places ? <Suggest places={places} text={text === url ? '' : text} onPick={pickOne} /> : null}
     </form>
   );
@@ -632,7 +632,7 @@ function ChatPanel({ msgs, onSay }: { msgs: ChatMsg[]; onSay: (t: string) => voi
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs.length, state, note]);
   const say = () => { const t = outgoing(text); if (t) { onSay(t); setText(''); } };
   return (
-    <section className="web-chat" aria-label="Chat with Nexo">
+    <section className="web-chat" aria-label="Live chat">
       <ol className="bubbles" ref={list}>
         {msgs.length === 0 ? <li className="who">Ask Nexo to read this page or do something on it.</li> : null}
         {msgs.slice(-20).map((m) => (

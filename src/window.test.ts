@@ -15,6 +15,8 @@ describe('hour windows', () => {
   it('shows the window after the start time only when the card has a time', () => {
     const now = new Date('2026-10-29T08:00:00');
     expect(dueText(card('2026-10-29T17:00', '18:00'), now)).toBe('Today 17:00–18:00');
+    // One way to write a date, whatever language the phone is in.
+    expect(dueText(card('2026-11-19T12:00'), now)).toBe('Thu 19 Nov 12:00');
     expect(dueText(card('2026-10-29', '14:30'), now)).toBe('Today');
   });
 });

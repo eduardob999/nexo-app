@@ -100,7 +100,7 @@ export function actionItems(d: Doers): Item[] {
     act('kanjiba', 'Start Kanjiba', 'Kanji session', 'book', 'study kanji estudiar 漢字 勉強', { href: STUDY_START.kanjiba }),
     act('jlpt', 'Start JLPT', 'Workbook session', 'book', 'study dojo japanese japonés estudiar 日本語 勉強 能力試験', { href: STUDY_START.jlpt }),
     act('guitar', 'Start guitar', 'Practice session', 'book', 'practise practice music chords guitarra tocar música acordes ギター 練習', { href: withFromNexo(`${ECO_APPS.guitar.base}#/practise.auto`) }),
-    act('chat', 'Chat with Nexo', 'Live chat', 'chat', 'message mensaje hablar チャット', { href: '#/chat' }),
+    act('chat', 'Live chat', 'Talk to Nexo now', 'chat', 'message mensaje hablar チャット', { href: '#/chat' }),
     ...(d.wakeNexo ? [act('wake', 'Wake Nexo', 'It is asleep now', 'bell', 'despertar 起こす', { run: d.wakeNexo })] : []),
     act('theme', dark ? 'Use the light theme' : 'Use the dark theme', 'Display', 'gear', 'theme mode dark light tema claro oscuro ダーク', { run: () => d.onSettings({ ...d.settings, theme: dark ? 'light' : 'dark' }) }),
   ];

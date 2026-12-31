@@ -71,7 +71,6 @@ const goLabel = (r: StudyRow) => (r.met ? 'More' : r.planned ? 'Start' : 'Open')
 const Chevron = () => <svg className="study-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>;
 
 const Tick = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5" /></svg>;
-const Play = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17l14-8.5z" /></svg>;
 
 function choiceLabel(m: number): string { return m === 0 ? 'Rest' : `${m}`; }
 
@@ -120,15 +119,13 @@ export function StudyBlock({ cards, page = false }: { cards: Card[]; page?: bool
         {v.rows.map((r) => (
           <a key={r.app} className="study-pill num" data-app={r.app} data-met={r.met ? '' : undefined} data-stale={r.stale ? '' : undefined} href={goHref(r)}
             aria-label={`${goLabel(r)} ${r.name}${r.target > 0 ? `, ${r.done} of ${r.target} done` : ''}${r.stale ? `, as of ${r.asOf}` : ''}`}>
-            {r.met
-              ? <Tick />
-              : <Play />}
+            {r.met ? <Tick /> : null}
             <span>{r.name}</span>{r.target > 0 ? <span className="study-n">{r.done}/{r.target}</span> : null}
           </a>
         ))}
         {course ? (
           <a className="study-pill num" data-app="course" data-met={course.met ? '' : undefined} href="#/course" aria-label={`Course, ${course.met ? 'done today' : course.line}`}>
-            {course.met ? <Tick /> : <Play />}<span>Course</span>{course.due && !course.met ? <span className="study-n">{course.due}</span> : null}
+            {course.met ? <Tick /> : null}<span>Course</span>{course.due && !course.met ? <span className="study-n">{course.due}</span> : null}
           </a>
         ) : null}
       </section>

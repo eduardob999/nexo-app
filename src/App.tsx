@@ -7,6 +7,7 @@ import type { WakeDoc } from './alarm';
 import type { SleepRec } from './sleepmodel';
 import { warmDrive } from './drive';
 import { AddButtons } from './AddButtons';
+import { titleOf } from './title';
 import { queueFiles } from './pending';
 import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
@@ -503,6 +504,7 @@ function OwnerApp() {
     flash(`Discarded: ${reason}`);
   };
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
+  document.title = titleOf(route, card?.title);
 
   const barTab = ['nexo', 'search', 'shelf', 'new', 'plans', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
   const todayCount = cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length;

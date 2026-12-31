@@ -109,6 +109,8 @@ function applyEcoFixture(mode: string) {
   setEcoSource((_uid, onDocs) => { onDocs(docs, null, goal); return () => {}; }, 'preview');
 }
 
+(window as unknown as { __nexoDiag?: string }).__nexoDiag = '0.0.0 uid …demo';
+
 /** The tab bar as the app draws it: on Today with the round buttons over it. */
 function TabBar(p: Parameters<typeof Bar>[0]) {
   return <>{p.current === 'today' ? <AddButtons onAdd={() => {}} onVoice={() => {}} onPhotos={() => {}} /> : null}<Bar {...p} /></>;

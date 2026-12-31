@@ -70,7 +70,7 @@ export function browseTiles({ cards, memos, docs, now, extra, apps, fresh = 0 }:
     t('records', 'sleep', 'Sleep', '', '#/sleep', 'moon'),
     t('records', 'notes', 'Notes', '', '#/notes', 'note', { count: memos, unit: memos === 1 ? 'note' : 'notes' }),
     t('records', 'shelf', 'Shelf', '', '#/shelf', 'shelf'),
-    t('records', 'new', 'News', '', '#/new', 'bell', { count: fresh, unit: 'not seen' }),
+    t('records', 'new', 'What’s new', '', '#/new', 'bell', { count: fresh, unit: 'not seen' }),
     ...apps.filter((a) => a.app === 'portfolio' && a.href).map((a) => t('records', a.id, a.name, '', a.href, 'globe')),
   ];
 }

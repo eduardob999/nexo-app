@@ -40,7 +40,7 @@ export function Notes({ asked, unread = false, memos, onKeep, onDelete, onCard }
       <header className="top"><h1>Notes</h1></header>
       <form className="nt-new" onSubmit={(e) => { e.preventDefault(); keep(); }}>
         <label className="sr" htmlFor="memo-text">A new note</label>
-        <textarea id="memo-text" ref={box} rows={1} placeholder={on ? `New note in #${on}` : 'New note. Add #tags anywhere'} value={text} onChange={(e) => setText(e.target.value)}
+        <textarea id="memo-text" ref={box} rows={1} placeholder={on ? `New note in #${on}` : 'New note'} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); keep(); } }} />
         {text.trim() ? <button type="submit" className="nt-keep">Keep</button>
           : <button type="button" className="nt-paste" onClick={() => { void readClipboard().then(({ text: t }) => { if (t) setText(t); }); }}>Paste</button>}

@@ -22,7 +22,8 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
-  { at: '2026-12-31T10:40', area: 'nexo', title: 'Today starts with your tasks', text: 'Weather, news, sleep and study moved under them. The news count by the date jumps there, and + steps aside as you scroll.', href: '#/', top: true },
+  { at: '2026-12-31T10:55', area: 'nexo', title: 'Buttons that look like buttons', text: 'More, Move, Close and Delete are buttons now, dates read the same everywhere, and each browser tab says which screen it is.' },
+  { at: '2026-12-31T10:40', area: 'nexo', title: 'Today starts with your tasks', text: 'Weather, news, sleep and study moved under them. The news count by the title jumps there, and + steps aside as you scroll.', href: '#/', top: true },
   { at: '2026-12-31T06:09', area: 'android', title: 'Talk to Nexo with the side button', text: 'Update the app to 1.7 and ask anything, or say “wake me up at 7”. The time shows large first, and “no, 9:10” corrects it.', href: 'https://eduardob999.github.io/nexo-app/install.html', top: true },
   { at: '2026-12-31T00:43', area: 'nexo', title: 'Overdue tasks to tomorrow in one tap', text: 'Press Tomorrow on a task, or Move all to tomorrow, with Undo. Trips, classes, meetings and assignments stay.', href: '#/', top: true },
   { at: '2026-12-31T00:43', area: 'nexo', title: 'Cards open on the latest message', text: 'It is under the title, and older messages of a long card fold. Amounts, codes and phone numbers in it can be copied.' },

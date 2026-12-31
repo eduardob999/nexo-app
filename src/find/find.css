@@ -9,7 +9,7 @@ dialog.eco-sheet.nx-sheet.find-sheet { overflow: hidden; block-size: calc(100dvh
 .eco .find-field input:focus-visible { outline: none; }
 .find-field input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
 .find-clear { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); display: grid; place-items: center; }
-.find-close { flex: none; height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: var(--accent); font: 600 16px var(--sans); }
+.find-close { flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--chip); color: var(--ink); font: 600 15px var(--sans); }
 .find-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 
 .find-quick { display: flex; gap: 8px; overflow-x: auto; padding: 12px 12px 4px; scrollbar-width: none; }
