@@ -76,6 +76,8 @@ const SCREENS = {
   'drafts-need': 'drafts-more-s3',
   'drafts-chat': 'drafts-more-s6',
   'drafts-revised': 'drafts-modify',
+  'drafts-replaced': 'drafts-open-s6',
+  'outbox-failed': 'outbox-failed',
   join: 'join',
   add: 'add',
   toast: 'toast',

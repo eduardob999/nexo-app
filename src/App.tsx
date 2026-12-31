@@ -661,7 +661,7 @@ function OwnerApp() {
           nexo={nexo} onMailCheck={() => { void requestMailCheck(user.uid); }}
           onRecipients={(d, l) => { void setRecipients(user.uid, d, l); }}
           onSend={(d) => { void requestSend(user.uid, d); flash('Send requested. Nexo sends it on its next run.'); }}
-          onEdit={(d, t) => { void editDraft(user.uid, d, t); }}
+          outbox={sync} onEdit={(d, t, was) => { void editDraft(user.uid, d, t, was); }}
           onRevise={(d, t) => { void reviseDraft(user.uid, d, t); }}
           onAskEdits={(d, list) => requestDraftEdits(user.uid, d, list)}
           watchEdits={(id, on) => watchDraftEdits(user.uid, id, on)}

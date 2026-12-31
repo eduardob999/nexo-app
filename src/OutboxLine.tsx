@@ -9,11 +9,11 @@ export function OutboxLine({ info, now }: { info: OutboxInfo | null; now: number
   const [seen, setSeen] = useState(read);
   const line = outboxLine(info, now, seen);
   if (!line) return null;
-  const { failedAt, card } = line;
+  const { failedAt, card, draft } = line;
   const open = () => { if (failedAt) { try { localStorage.setItem(KEY, failedAt); } catch { /* shown again next time */ } setSeen(failedAt); } };
   return (
     <p className="sync-warn outbox-line" role="status">{line.text}
-      {card ? <a href={`#/card/${encodeURIComponent(card)}`} onClick={open}>Open the card</a> : failedAt ? <button type="button" onClick={open}>Hide</button> : null}
+      {draft !== undefined ? <a href={draft ? `#/drafts/${encodeURIComponent(draft)}` : '#/drafts'} onClick={open}>Open Drafts</a> : card ? <a href={`#/card/${encodeURIComponent(card)}`} onClick={open}>Open the card</a> : failedAt ? <button type="button" onClick={open}>Hide</button> : null}
     </p>
   );
 }

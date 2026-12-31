@@ -44,6 +44,17 @@ const did = (p) => p.evaluate(() => JSON.stringify(window.__did ?? []));
   await row(p, 's1').click(); await p.getByRole('button', { name: 'Send', exact: true }).click(); await p.waitForTimeout(600);
   await p.getByRole('button', { name: 'Tap again' }).click(); check('two presses send', (await did(p)).includes('["send","s1"]'), await did(p));
 }
+{ // edits that meet Nexo's
+  const p = await start(390, 844, 'drafts-day');
+  await row(p, 's6').click(); await shot(p, 'phone-replaced'); await p.getByRole('button', { name: 'Use Nexo’s text' }).click(); await p.waitForTimeout(500); await p.getByRole('button', { name: /Drop your edit/ }).click();
+  check('the replaced text can be taken back', (await did(p)).includes('I will bring the poster') && await p.locator('.d-moved').count() === 0, await did(p));
+  await row(p, 's1').click(); await p.getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('button', { name: 'Edit', exact: true }).click();
+  await p.locator('#ed-s1').fill('My edit.'); await p.getByRole('button', { name: 'Save' }).click();
+  check('the edit says what the box was filled with', (await did(p)).includes('["edit","s1","My edit.","Dear Mori-san'), await did(p));
+  await p.evaluate(() => window.__refuse('s1')); await p.waitForTimeout(100);
+  check('a refused edit is said and kept', (await p.locator('.d-unsent').innerText()).includes('Your edit was not saved'), ''); await shot(p, 'phone-refused');
+  await p.getByRole('button', { name: 'Put it in the box' }).click(); check('and goes back in the box', await p.locator('#ed-s1').inputValue() === 'My edit.');
+}
 { // the computer, two columns
   const p = await start(1440, 900, 'desk-two-drafts-day');
   const at = () => p.locator('.d-pane .draft-title').first().innerText();

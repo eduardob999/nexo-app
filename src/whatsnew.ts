@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-31T15:23', area: 'nexo', title: 'No draft text is lost when two edits meet', text: 'If your edit replaces a newer text from Nexo, the draft shows it and you can take it back. A refused edit is given back.', href: '#/drafts' },
   { at: '2026-12-31T15:20', area: 'nexo', title: 'Drafts and notes beside their list', text: 'On the computer with two columns, what you open shows next to the list. J and K go to the next and the one before.', href: '#/drafts' },
   { at: '2026-12-31T15:17', area: 'nexo', title: 'Drafts as a short list', text: 'Who, what, how it begins and by when. Press one to open it. Send and Copy show, the rest is under More.', href: '#/drafts' },
   { at: '2026-12-31T15:26', area: 'nexo', title: 'Search is at the top of Browse', text: 'One box for everything. The Shelf uses it too: its search button starts on finished cards, links and threads.', href: '#/browse', top: true },

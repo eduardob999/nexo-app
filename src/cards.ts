@@ -366,12 +366,13 @@ export function discardDraft(uid: string, id: string): Promise<void> {
 }
 
 /** He rewrote the draft himself. The text Copy and Send use is now his. */
-export function editDraft(uid: string, draft: Draft, text: string): Promise<void> {
+/** `was`: the text his box was filled with, so the PC can tell when he had not seen the newest one. */
+export function editDraft(uid: string, draft: Draft, text: string, was?: string): Promise<void> {
   const batch = writeBatch(db);
   // The English of a Japanese draft was written for the old text (card nmx6zjri8dzd); the card says so until Nexo redoes it.
   const stale = draft.translation && draft.text !== text ? { translationOutdated: true } : {};
   batch.update(draftRef(uid, draft.id), { text, editedAt: new Date().toISOString(), editedBy: 'eduardo', ...stale, ...(draft.status === 'needs-info' ? { status: 'drafted' } : {}) });
-  intent(batch, uid, { type: 'draft', action: 'edit', draftId: draft.id, text });
+  intent(batch, uid, { type: 'draft', action: 'edit', draftId: draft.id, text, ...(was === undefined ? {} : { was }) });
   return batch.commit();
 }
 

@@ -148,6 +148,8 @@ export interface Draft {
   answeredAt?: string;
   editedAt?: string;
   editedBy?: string;
+  /** A newer text from Nexo that his edit replaced before he had seen it. */
+  replaced?: { text: string; at: string };
   /** Where a reply goes when it is not an email address: a phone number, a form, a person. */
   contact?: string;
   revisedAt?: string;

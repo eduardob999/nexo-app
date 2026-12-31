@@ -23,7 +23,7 @@ export function draftsFixture(now = Date.now()): Draft[] {
     { id: 's4', linkedNote: 'dc2', status: 'drafted', to: ['housing@example.org'], subject: 'Signed lease form', ts: ago(400), copiedAt: ago(90), text: 'Dear Tanaka-san,\n\nPlease find the signed lease form attached.\n\nBest regards,\nAlex',
       attachments: [{ id: 'f1', name: 'lease-page1.jpg', type: 'image/jpeg', driveId: 'x1', viewUrl: 'https://example.org/1' }, { id: 'f3', name: 'lease-form-signed.pdf', type: 'application/pdf', driveId: 'x3', viewUrl: 'https://example.org/3' }] },
     { id: 's5', status: 'drafted', to: ['studio@example.org'], subject: 'Re: Shift on Tuesday', ts: ago(500), text: 'I can take the Tuesday shift.', revise: { text: 'mention that I arrive at 18:15', at: ago(6), by: 'eduardo' } },
-    { id: 's6', status: 'drafted', contact: 'Chat app: Yuki (studio)', topic: 'Message to Yuki about Saturday', ts: ago(600), text: 'Hi Yuki! Saturday at 10:00 is fine for me. See you there.' },
+    { id: 's6', status: 'drafted', contact: 'Chat app: Yuki (studio)', topic: 'Message to Yuki about Saturday', ts: ago(600), text: 'Hi Yuki! Saturday at 10:00 is fine for me. See you there.', editedAt: ago(30), replaced: { text: 'Hi Yuki! Saturday at 10:30 is fine for me. I will bring the poster. See you there.', at: ago(30) } },
     { id: 's7', status: 'drafted', to: ['friend@example.org'], subject: 'Re: Dinner', ts: ago(900), text: 'See you at 19:00.', sendRequestedAt: ago(4) },
     sent('t1', 'Re: Lab safety briefing', 'safety@example.org', 80),
     sent('t2', 'Re: Lunch on Friday', 'yuki@example.org', 300, { sentVia: 'elsewhere' }),

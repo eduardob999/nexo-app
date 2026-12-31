@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldAt, forget, gist, hasUnsent, openDraft, draftDiff, groupDrafts, lastChange, mergeDrafts, quickAsks, rememberAsk, sendBy, sendKey, USUAL_ASKS } from './draftview';
+import { dropReplaced, keepSaved, refusedEdit, replacedText, foldAt, forget, gist, hasUnsent, openDraft, draftDiff, groupDrafts, lastChange, mergeDrafts, quickAsks, rememberAsk, sendBy, sendKey, USUAL_ASKS } from './draftview';
 import { storeDraft } from './persist';
 import type { Draft } from './types';
 
@@ -131,5 +131,33 @@ describe('gist', () => {
     expect(gist('みどり不動産\n佐藤様\n\nお世話になっております。')).toBe('お世話になっております。');
     expect(gist('See you at 19:00')).toBe('See you at 19:00');
     expect(gist(undefined)).toBe('');
+  });
+});
+
+describe('an edit that met a change of Nexo', () => {
+  const at = '2026-12-31T10:00:00Z';
+  it('shows the text it replaced until he keeps his, takes it, or Nexo writes again', () => {
+    const x = d('r', { text: 'mine', replaced: { text: 'newer', at } });
+    expect(replacedText(d('r', { text: 'mine' }))).toBeNull();
+    expect(replacedText(x)).toBe('newer');
+    expect(replacedText({ ...x, text: 'newer' })).toBeNull();
+    expect(replacedText({ ...x, revisedAt: '2026-12-31T11:00:00Z' })).toBeNull();
+    dropReplaced(x);
+    expect(replacedText(x)).toBeNull();
+    expect(replacedText({ ...x, replaced: { text: 'newer', at: '2026-12-31T12:00:00Z' } })).toBe('newer');
+  });
+  it('gives back a refused edit, and only that one', () => {
+    const x = d('q', { text: 'true text', linkedNote: 'c1' });
+    keepSaved('q', 'my edit', Date.parse(at));
+    const fail = (more: object) => [{ kind: 'draft', cardId: 'c1', at: '2026-12-31T10:00:20Z', ...more }];
+    expect(refusedEdit(x, undefined)).toBeNull();
+    expect(refusedEdit(x, fail({}))).toBe('my edit');
+    expect(refusedEdit({ ...x, text: 'my edit' }, fail({}))).toBeNull();
+    expect(refusedEdit(x, fail({ kind: 'reply' }))).toBeNull();
+    expect(refusedEdit(x, fail({ cardId: 'c2' }))).toBeNull();
+    expect(refusedEdit(x, fail({ draftId: 'other' }))).toBeNull();
+    expect(refusedEdit(x, fail({ at: '2026-12-31T09:00:00Z' }))).toBeNull();
+    forget('q');
+    expect(refusedEdit(x, fail({}))).toBeNull();
   });
 });

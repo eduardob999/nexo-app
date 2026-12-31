@@ -25,3 +25,13 @@ describe('outboxLine', () => {
     expect(outboxLine({ waiting: 2, oldestAt: at, held: 'tick' }, now)?.text).toBe('2 changes have waited 30 min for Nexo to end its run.');
   });
 });
+
+describe('a refused change is named', () => {
+  const at = '2026-12-31T10:00:00Z';
+  const say = (f: { kind: string; draftId?: string }) => outboxLine({ failed: [{ cardId: 'c', at, ...f }], failedCount: 1 }, Date.parse(at));
+  it('a join and a draft', () => {
+    expect(say({ kind: 'join' })).toEqual({ text: 'The cards were not joined. They are as they were.', card: null, failedAt: at });
+    expect(say({ kind: 'draft' })).toEqual({ text: 'Your change to a draft was not saved.', card: null, failedAt: at, draft: '' });
+    expect(say({ kind: 'draft', draftId: 'd1' })?.draft).toBe('d1');
+  });
+});

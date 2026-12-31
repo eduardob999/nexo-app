@@ -1,6 +1,7 @@
 import { diffWords, type Hunk } from './modules/fude/diff';
 import { listItems } from './modules/fude/edits';
 import { newestFirst } from './draftorder';
+import type { OutboxInfo } from './outbox';
 import { storeDraft, storedDraft } from './persist';
 import type { Draft } from './types';
 
@@ -94,10 +95,10 @@ export function keepAsk(list: string): void {
 }
 
 /** The boxes of one draft, as kept on this device until they are sent. `base` is the text his edit started from. */
-export const boxKey = { answer: (id: string) => `answer-${id}`, edit: (id: string) => `edit-${id}`, base: (id: string) => `editbase-${id}`, revise: (id: string) => `revise-${id}`, changes: (id: string) => `changes-${id}`, to: (id: string) => `to-${id}` };
+export const boxKey = { answer: (id: string) => `answer-${id}`, edit: (id: string) => `edit-${id}`, base: (id: string) => `editbase-${id}`, revise: (id: string) => `revise-${id}`, changes: (id: string) => `changes-${id}`, saved: (id: string) => `saved-${id}`, to: (id: string) => `to-${id}` };
 export const forget = (id: string): void => { for (const k of Object.values(boxKey)) storeDraft(k(id), ''); };
 /** Words of his are waiting in one of its boxes. */
-export const hasUnsent = (id: string): boolean => Object.entries(boxKey).some(([k, key]) => k !== 'base' && storedDraft(key(id), '').trim() !== '');
+export const hasUnsent = (id: string): boolean => Object.entries(boxKey).some(([k, key]) => k !== 'base' && k !== 'saved' && storedDraft(key(id), '').trim() !== '');
 
 /** Which draft is open. `picked` is what he chose, null when he closed it and undefined before he chose: then the only one there is opens. One that is gone leaves the list closed. With the message `beside` the list there is always one. */
 export function openDraft(list: readonly Draft[], picked: string | null | undefined, beside = false): string | null {
@@ -111,4 +112,24 @@ export function gist(text: string | undefined): string {
   let from = 0;
   while (from < lines.length - 1 && from < 4 && (lines[from] as string).length <= 40 && !/[.。!！?？]$/.test(lines[from] as string)) from += 1;
   return lines.slice(from).join(' ').slice(0, 160);
+}
+
+/** The newer text of Nexo's that his edit replaced unseen, while it still says something the draft does not. */
+export function replacedText(d: Draft): string | null {
+  const r = d.replaced;
+  if (!r || typeof r.text !== 'string' || !r.text.trim() || r.text.trim() === (d.text ?? '').trim()) return null;
+  if (ms(d.revisedAt, 0) > ms(r.at, 0)) return null;                      // Nexo has written it again since
+  return storedDraft(`seen-replaced-${d.id}`, '') === r.at ? null : r.text;
+}
+export const dropReplaced = (d: Draft): void => storeDraft(`seen-replaced-${d.id}`, d.replaced?.at ?? '');
+
+/** The edit he saved last is kept here until his next act on the draft, because one that is refused is gone from the draft. */
+export const keepSaved = (id: string, text: string, now = Date.now()): void => storeDraft(boxKey.saved(id), JSON.stringify({ text, at: now }));
+/** That edit, when the PC says it did not take it. */
+export function refusedEdit(d: Draft, failed: OutboxInfo['failed']): string | null {
+  let kept: { text?: unknown; at?: unknown };
+  try { kept = JSON.parse(storedDraft(boxKey.saved(d.id), '') || '{}') as typeof kept; } catch { return null; }
+  if (typeof kept.text !== 'string' || typeof kept.at !== 'number' || kept.text.trim() === (d.text ?? '').trim()) return null;
+  const at = kept.at - 60_000;                                            // the two clocks may differ a little
+  return (failed ?? []).some((f) => f.kind === 'draft' && ms(f.at, 0) >= at && (f.draftId ? f.draftId === d.id : (f.cardId ?? '') === (d.linkedNote ?? ''))) ? kept.text : null;
 }
