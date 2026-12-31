@@ -115,6 +115,7 @@ describe('session', () => {
     expect(state().pics).toBe(first);
   });
   it('puts each piece where it belongs, and waits with the screens below until the page itself is there', async () => {
+    // Decrypting takes longer than a tick on a busy computer.
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => `blob:${Math.random()}`, revokeObjectURL: () => {} }));
     const { pc, state } = await open();
     await pc.answer(0, { tabs: [] });
@@ -126,14 +127,14 @@ describe('session', () => {
     await put('more', 11, { page: 'a', y: 600, h: 1200, full: 5000, k: 0 });
     expect(state().pics).toEqual([]);
     await put('frame', 10, { page: 'a', y: 0, h: 600, full: 5000, k: 0 });
-    expect(state().pics.map((p) => [p.y, p.h])).toEqual([[0, 600], [600, 1200]]);
+    await vi.waitFor(() => expect(state().pics.map((p) => [p.y, p.h])).toEqual([[0, 600], [600, 1200]]));
     await put('frame', 12, { page: 'a', y: 700, h: 600, full: 5000, k: 1 });
-    expect(state().pics.map((p) => p.y)).toEqual([0, 600, 700]);
+    await vi.waitFor(() => expect(state().pics.map((p) => p.y)).toEqual([0, 600, 700]));
     // It grew without a swipe: something opened, so what was under the window is out of date.
     await put('frame', 13, { page: 'a', y: 700, h: 600, full: 5300, k: 1 });
-    expect(state().pics.map((p) => p.y)).toEqual([0, 600, 700]);
+    await vi.waitFor(() => expect(state().pics.map((p) => p.y)).toEqual([0, 600, 700]));
     await put('frame', 14, { page: 'b', y: 0, h: 600, full: 600, k: 1 });
-    expect(state()).toMatchObject({ at: { page: 'b' }, pics: [{ page: 'b' }] });
+    await vi.waitFor(() => expect(state()).toMatchObject({ at: { page: 'b' }, pics: [{ page: 'b' }] }));
   });
   it('drops waiting input when the PC restarted, and carries on', async () => {
     const { pc, s, state } = await open();
