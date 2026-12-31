@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { attachWith, drain, FUDE_THUMB_LIMIT, memoryStore, NeedsTap, thumbWith, toItems, type QueueItem, type Steps, type Writers } from './uploadqueue';
 import type { Uploaded } from './drive';
+import { PcWaiting } from './pcupload';
 
 const up = (n: string): Uploaded => ({ id: `f${n}`, name: n, type: 'image/jpeg', size: 3, driveId: `d${n}`, viewUrl: `https://x/${n}` });
 const file = (n: string) => new File(['abc'], n, { type: 'image/jpeg' });
@@ -177,5 +178,37 @@ describe('a course answer on paper', () => {
     failing.clear();
     expect((await drain(store, s)).waiting).toBe(0);
     expect(log).toEqual(['answer u1 q a.jpg T']);
+  });
+});
+
+describe('two windows on one queue', () => {
+  it('announces a file once', async () => {
+    const store = memoryStore();
+    for (const i of toItems('u', [file('a.jpg')], { target: { cardId: 'c' }, announce: { id: 'c' } })) await store.put(i);
+    // Each window reads its own copy of the items, as IndexedDB gives them.
+    const own = () => ({ ...store, all: async () => (await store.all()).map((i) => ({ ...i })) });
+    const log: string[] = [];
+    const s = steps({ upload: async (f) => { log.push('upload'); await new Promise((r) => setTimeout(r, 20)); return up(f.name); }, attach: async () => { log.push('attach'); }, announce: async () => { log.push('reply'); } });
+    await Promise.all([drain(own(), s), drain(own(), s)]);
+    expect(log).toEqual(['upload', 'attach', 'reply']);
+  });
+});
+
+describe('a file that can never arrive', () => {
+  const run = async (error: () => Error, times: number) => {
+    const store = memoryStore();
+    for (const i of toItems('u', [file('a.jpg')], { target: { cardId: 'gone' } })) await store.put(i);
+    let r = await drain(store, steps({ attach: async () => { throw error(); } }));
+    for (let n = 1; n < times; n += 1) r = await drain(store, steps({ attach: async () => { throw error(); } }));
+    return { r, store };
+  };
+  it('is named after five refusals, so he can remove it', async () => {
+    expect((await run(() => new Error('No document to update'), 4)).r.stuck ?? []).toEqual([]);
+    const { r, store } = await run(() => new Error('No document to update'), 5);
+    expect(r.stuck).toEqual([{ id: (await store.all())[0]!.id, name: 'a.jpg', inDrive: true }]);
+    expect(await store.all()).toHaveLength(1);
+  });
+  it('is never one that only waits for a connection, his PC or a Google tap', async () => {
+    for (const e of [() => new Error('Failed to fetch'), () => new PcWaiting(), () => new NeedsTap()]) expect((await run(e, 9)).r.stuck ?? []).toEqual([]);
   });
 });

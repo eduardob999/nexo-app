@@ -324,13 +324,11 @@ self.addEventListener('notificationclick', (event) => {
   const target = new URL(hash, self.registration.scope).href;
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of all) {
-      if (c.url.startsWith(self.registration.scope)) {
-        await c.focus();
-        if ('navigate' in c) await c.navigate(target);
-        return;
-      }
-    }
-    await self.clients.openWindow(target);
+    // Nexo's own window only: Fude and the quick chat are windows of their own, and what is written there stays.
+    const c = all.find((w) => pageKey(w) === pageKey({ url: target }) && !new URL(w.url).searchParams.has('quick'));
+    if (!c) { await self.clients.openWindow(target); return; }
+    await c.focus();
+    // A window this worker does not control (after a hard reload) cannot be sent anywhere, but it listens (App.tsx).
+    try { await c.navigate(target); } catch { c.postMessage({ type: 'OPEN', hash }); }
   })());
 });

@@ -1,3 +1,5 @@
+import { hasStopped, ms, UNREACHED_MS } from './alive';
+
 export type ChatStatus = 'new' | 'working' | 'done' | 'error';
 
 export interface ChatFile { name: string; type: string; data: string }
@@ -13,6 +15,12 @@ export interface ChatMsg {
   files?: ChatFile[];
   /** What Nexo is doing right now, on the message it is working on. */
   note?: string;
+  /** The answer as it is being written, on the message it answers. Gone when a tool starts and at the end. */
+  partial?: string | undefined;
+  /** The PC writes this once a minute while it works on the message. */
+  beatAt?: string;
+  /** On an answer: the message it answers. */
+  to?: string;
 }
 
 /** Oldest first, newest at the bottom. Messages with the same time keep their id order so the list does not shuffle. */
@@ -24,12 +32,22 @@ export function sortChat(msgs: ChatMsg[]): ChatMsg[] {
   });
 }
 
-/** What the typing area should show, decided from his latest message. */
-export function chatState(msgs: ChatMsg[]): 'thinking' | 'error' | 'idle' {
+const answered = (msgs: ChatMsg[], id: string): boolean => msgs.some((m) => m.by === 'nexo' && m.to === id);
+
+/**
+ * What the typing area should show, decided from his latest message. `unreached`: the PC never took it. `stopped`: it did,
+ * and gives no sign since. `changed` is when the message last changed on this screen, which is a sign too.
+ */
+export function chatState(msgs: ChatMsg[], now: number, changed = 0): 'thinking' | 'unreached' | 'stopped' | 'error' | 'idle' {
   for (let i = msgs.length - 1; i >= 0; i -= 1) {
     const m = msgs[i] as ChatMsg;
     if (m.by !== 'you') continue;
-    if (m.status === 'new' || m.status === 'working') return 'thinking';
+    if (m.status === 'new' || m.status === 'working') {
+      if (answered(msgs, m.id)) return 'idle';     // the answer lands a moment before the message is marked done
+      if (m.status === 'new') return now - ms(m.ts) > UNREACHED_MS ? 'unreached' : 'thinking';
+      const signs = msgs.flatMap((x) => (x.by === 'nexo' ? [ms(x.ts)] : [ms(x.beatAt)]));
+      return hasStopped(m, now, Math.max(changed, ...signs)) ? 'stopped' : 'thinking';
+    }
     if (m.status === 'error') return 'error';
     return 'idle';
   }
@@ -45,6 +63,11 @@ export function filesFit(files: ChatFile[]): boolean {
 /** What Nexo says it is doing for the message still in progress, if anything. */
 export function chatNote(msgs: ChatMsg[]): string {
   return [...msgs].reverse().find((m) => m.by === 'you' && m.status === 'working')?.note ?? '';
+}
+
+/** The answer being written, if any. It can belong to an earlier message than the latest, which then waits its turn. */
+export function chatPartial(msgs: ChatMsg[]): string {
+  return msgs.find((m) => m.by === 'you' && m.status === 'working' && m.partial && !answered(msgs, m.id))?.partial ?? '';
 }
 
 /** The text to send, or null when there is nothing worth sending. */

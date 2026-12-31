@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { sendPending, startPendingWatch, watchPending, type PendingState } from './pending';
+import { ConfirmButton } from './ConfirmButton';
+import './live.css';
+import { removePending, sendPending, startPendingWatch, watchPending, type PendingState } from './pending';
 import { flash } from './toast';
 
 /**
@@ -23,10 +25,10 @@ export function PendingUploads() {
   useEffect(() => (isLead ? watchPending(setS) : undefined), [isLead]);
   useEffect(() => (isLead ? startPendingWatch() : undefined), [isLead]);
   if (!isLead) return null;
-  return <PendingBar s={s} onFinish={() => { void sendPending(true, s.pc === true).then((r) => { if (r.waiting === 0) flash('Sent'); }); }} />;
+  return <PendingBar s={s} onFinish={() => { void sendPending(true, s.pc === true).then((r) => { if (r.waiting === 0) flash('Sent'); }); }} onRemove={(id) => { void removePending(id).then(() => flash('File removed')); }} />;
 }
 
-export function PendingBar({ s, onFinish }: { s: PendingState; onFinish: () => void }) {
+export function PendingBar({ s, onFinish, onRemove }: { s: PendingState; onFinish: () => void; onRemove?: (id: string) => void }) {
   if (s.count === 0) return null;
   const n = `${s.count} file${s.count > 1 ? 's' : ''}`;
   return (
@@ -36,6 +38,11 @@ export function PendingBar({ s, onFinish }: { s: PendingState; onFinish: () => v
         <span>{s.error ? s.error : s.needsTap ? 'Google needs one tap to send them. A blank page may flash for a second; it closes by itself.' : 'They will go as soon as there is a connection.'}</span>
       </div>
       <button className="chip-btn small" disabled={s.busy} onClick={onFinish}>Finish now</button>
+      {onRemove && s.stuck?.length ? (
+        <ul className="pending-stuck">
+          {s.stuck.map((f) => <li key={f.id}><span>{f.name} was refused each time.{f.inDrive ? ' It is in your Drive.' : ''}</span><ConfirmButton label="Remove" armedLabel="Tap again" ariaLabel={`Remove ${f.name}`} onConfirm={() => onRemove(f.id)} /></li>)}
+        </ul>
+      ) : null}
     </div>
   );
 }

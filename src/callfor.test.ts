@@ -121,3 +121,16 @@ describe('what he is waiting on, from the lists', () => {
     expect(waitOf({ id: 'n', status: 'open', for: 'nexo' } as Card, at)).toBeNull();
   });
 });
+
+describe('an answer being written in a card', () => {
+  const at = Date.parse('2026-12-31T01:00:00Z');
+  const call = (o: Partial<CardCall>): CardCall => ({ id: 'k', cardId: 'c', ts: '2026-12-31T01:00:00Z', status: 'working', note: 'Thinking', ...o });
+  it('shows what is written so far', () => {
+    expect(liveView([call({ partial: 'It opens at' })], [], at + 5000)).toEqual({ kind: 'thinking', note: 'Thinking', partial: 'It opens at' });
+  });
+  it('says that the PC stopped after three minutes without a beat', () => {
+    expect(liveView([call({ beatAt: '2026-12-31T01:05:00Z' })], [], at + 7 * 60_000)?.kind).toBe('thinking');
+    expect(liveView([call({ beatAt: '2026-12-31T01:05:00Z', partial: 'It' })], [], at + 9 * 60_000)).toEqual({ kind: 'stopped', partial: 'It' });
+    expect(liveView([call({ note: 'Waiting for the one before' })], [], at + 9 * 60_000)?.kind).toBe('thinking');
+  });
+});

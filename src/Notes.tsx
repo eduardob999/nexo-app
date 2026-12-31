@@ -5,6 +5,7 @@ import { usePersisted } from './persist';
 import { pickMemos, splitNote, tagCounts } from './notes';
 import { ConfirmButton } from './ConfirmButton';
 import { readClipboard } from './clipboard';
+import { pasteOnto } from './typed';
 import { flash } from './toast';
 import { Linkified } from './Linkified';
 import { Sheet } from './ui/Sheet';
@@ -43,7 +44,7 @@ export function Notes({ asked, unread = false, memos, onKeep, onDelete, onCard }
         <textarea id="memo-text" ref={box} rows={1} placeholder={on ? `New note in #${on}` : 'New note'} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); keep(); } }} />
         {text.trim() ? <button type="submit" className="nt-keep">Keep</button>
-          : <button type="button" className="nt-paste" onClick={() => { void readClipboard().then(({ text: t }) => { if (t) setText(t); }); }}>Paste</button>}
+          : <button type="button" className="nt-paste" onClick={() => { void pasteOnto(readClipboard(), () => box.current?.value ?? '').then(({ text: t }) => { if (t !== null) setText(t); }); }}>Paste</button>}
       </form>
       {tags.length > 0 ? (
         <div className="nt-tags" role="group" aria-label="Tags">

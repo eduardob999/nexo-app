@@ -2,7 +2,9 @@ import { takePending } from './openinweb';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { Bytes, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { sendChat, watchChat } from './cards';
-import { chatNote, chatState, outgoing, type ChatMsg } from './chatlogic';
+import { chatNote, chatPartial, chatState, nearEnd, outgoing, type ChatMsg } from './chatlogic';
+import { offText, Writing } from './Writing';
+import { useChangedAt, useClock } from './useAlive';
 import { onEnterSend } from './enterkey';
 import { db } from './firebase';
 import { Linkified } from './Linkified';
@@ -627,9 +629,13 @@ const dayWords = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en
 function ChatPanel({ msgs, onSay }: { msgs: ChatMsg[]; onSay: (t: string) => void }) {
   const [text, setText] = usePersisted('web-chat');
   const list = useRef<HTMLOListElement>(null);
-  const state = chatState(msgs);
   const note = chatNote(msgs);
+  const partial = chatPartial(msgs);
+  const last = msgs[msgs.length - 1];
+  const state = chatState(msgs, useClock(last?.by === 'you' && last.status !== 'done'), useChangedAt(last ? `${note}|${partial}` : ''));
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs.length, state, note]);
+  // The growing answer is followed only while he is at the end of it.
+  useEffect(() => { const l = list.current; if (l && partial && nearEnd(l.scrollTop, l.clientHeight, l.scrollHeight)) l.scrollTo({ top: l.scrollHeight }); }, [partial]);
   const say = () => { const t = outgoing(text); if (t) { onSay(t); setText(''); } };
   return (
     <section className="web-chat" aria-label="Live chat">
@@ -638,7 +644,8 @@ function ChatPanel({ msgs, onSay }: { msgs: ChatMsg[]; onSay: (t: string) => voi
         {msgs.slice(-20).map((m) => (
           <li key={m.id} className={`bubble-wrap ${m.by === 'you' ? 'you' : 'nexo'}`}>{m.text ? <div className="bubble"><Linkified text={m.text} /></div> : <span className="did-chip">Attachment</span>}</li>
         ))}
-        {state === 'thinking' ? <li className="who" role="status">{note || 'Nexo is thinking'}</li> : state === 'error' ? <li className="chat-error">Nexo did not answer, try again</li> : null}
+        {partial ? <Writing text={partial} stopped={state === 'stopped'} /> : null}
+        {state === 'unreached' || state === 'stopped' ? <li className="chat-error" role="status">{offText(state)}</li> : state === 'thinking' ? <li className="who" role="status">{note || 'Nexo is thinking'}</li> : state === 'error' ? <li className="chat-error">Nexo did not answer, try again</li> : null}
       </ol>
       <form className="reply-form" onSubmit={(e) => { e.preventDefault(); say(); }}>
         <label className="sr" htmlFor="web-say">Message to Nexo</label>

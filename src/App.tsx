@@ -413,6 +413,13 @@ function OwnerApp() {
     return () => stops.forEach((s) => s());
   }, [user, onShelf, showOlderDone]);
 
+  // A tapped notification, when the service worker could not move this window itself.
+  useEffect(() => {
+    const on = (e: MessageEvent) => { const d = e.data as { type?: string; hash?: string } | null; if (d?.type === 'OPEN' && d.hash?.startsWith('#/')) window.location.hash = d.hash; };
+    navigator.serviceWorker?.addEventListener('message', on);
+    return () => navigator.serviceWorker?.removeEventListener('message', on);
+  }, []);
+
   // Search: "/" or Ctrl+K on a keyboard, the button in a screen's header, or the old #/search address.
   const signedIn = !!user;
   useEffect(() => {

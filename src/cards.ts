@@ -9,6 +9,7 @@ import type { DraftAttachment, Alloc, Market, Receipt, Card, CardCall, CardFile,
 import { withLate, type DepartDoc, type LateRoute } from './departure';
 import { todayYmd } from './urgency';
 import { doneCutoff, onlyDone } from './shelf';
+import { joinedDue } from './joindue';
 import { askedKey, loadAsked, saveAsked } from './asked';
 import { mergeDrafts } from './draftview';
 import { NEWS_DAYS, reportable, type Asked } from './news';
@@ -141,11 +142,11 @@ export function joinCards(uid: string, cards: Card[]): Promise<string> {
   const ids = cards.map((c) => c.id);
   const newId = `nj${Date.now().toString(36)}`;
   const at = new Date().toISOString();
-  const dues = cards.map((c) => c.due).filter((d): d is string => !!d).sort();
+  const due = joinedDue(cards.map((c) => c.due));
   const first = cards[0];
   const batch = writeBatch(db);
   const merged: Record<string, unknown> = { id: newId, status: 'open', for: cards.some((c) => c.for === 'you') ? 'you' : 'nexo', title: first?.title ?? newId, prio: first?.prio ?? 'normal', mergedFrom: ids, ts: at };
-  if (dues[0]) merged.due = dues[0];
+  if (due) merged.due = due;
   if (first?.type) merged.type = first.type;
   if (first?.place) merged.place = first.place;
   batch.set(doc(db, ...root(uid), 'cards', newId), merged);

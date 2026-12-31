@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CHAT_SUGGESTIONS, chatNote, chatState, filesFit, incomingFiles, nearEnd, outgoing, type ChatFile, type ChatMsg } from './chatlogic';
+import { CHAT_SUGGESTIONS, chatNote, chatPartial, chatState, filesFit, incomingFiles, nearEnd, outgoing, type ChatFile, type ChatMsg } from './chatlogic';
 import { readClipboard } from './clipboard';
 import { makeThumb } from './drive';
 import { isDesktop, onEnterSend } from './enterkey';
 import { Linkified } from './Linkified';
 import { usePersisted } from './persist';
 import { stamp } from './stamp';
+import { pasteOnto } from './typed';
+import { useChangedAt, useClock } from './useAlive';
+import { offText, Writing } from './Writing';
 
 interface Props {
   /** What waits for him in the Web tab, shown over the message box. */
@@ -37,8 +40,10 @@ export function Chat({ msgs, waiting, quick = false, onBack, onSend }: Props) {
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const state = chatState(msgs);
   const note = chatNote(msgs);
+  const partial = chatPartial(msgs);
+  const last = msgs[msgs.length - 1];
+  const state = chatState(msgs, useClock(last?.by === 'you' && last.status !== 'done'), useChangedAt(last ? `${last.id}|${note}|${partial}` : ''));
   const [files, setFiles] = useState<ChatFile[]>([]);
   const [fileError, setFileError] = useState('');
 
@@ -65,39 +70,60 @@ export function Chat({ msgs, waiting, quick = false, onBack, onSend }: Props) {
     };
   }, []);
 
-  // Newest at the bottom: on open and on every new message or progress line. The newest id, not the count: only the
-  // last 80 messages are kept, so in a long chat the count stays the same when one arrives.
-  const lastId = msgs[msgs.length - 1]?.id;
+  // Newest at the bottom: on open, and on a message of his. What Nexo writes is followed from the end, and leaves the
+  // page alone where he has scrolled up to read. The newest id, not the count: only the last 80 messages are kept, so in
+  // a long chat the count stays the same when one arrives.
+  const lastId = last?.id;
+  const mine = last?.by === 'you';
   useEffect(() => {
-    pinned.current = true;
+    if (mine) pinned.current = true;
+    if (!pinned.current) return undefined;
     const id = requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight })));
     return () => cancelAnimationFrame(id);
-  }, [lastId, state, note]);
+  }, [lastId, mine]);
 
   useEffect(() => { if (quick) inputRef.current?.focus(); }, [quick]);
 
+  // Read through refs: two pastes in a row must both stay, and the first may still be shrinking.
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const textRef = useRef(text);
+  textRef.current = text;
+  /** Files being read and shrunk. Send pressed meanwhile waits for them, or the message would leave without its photo. */
+  const reading = useRef(0);
+  const [toSend, setToSend] = useState(false);
   const send = () => {
-    const t = outgoing(text);
-    if (!t && files.length === 0) return;
-    onSend(t ?? '', files);
+    if (reading.current > 0) { setToSend(true); return; }
+    const t = outgoing(textRef.current);
+    if (!t && filesRef.current.length === 0) return;
+    onSend(t ?? '', filesRef.current);
+    filesRef.current = [];
     setText('');
     setFiles([]);
     setFileError('');
   };
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const goes = useRef(toSend);
+  goes.current = toSend;
 
-  // Read through a ref: two pastes in a row must both stay, and the first may still be shrinking.
-  const filesRef = useRef(files);
-  filesRef.current = files;
   const pick = async (chosen: File[]) => {
     if (chosen.length === 0) return;
+    reading.current += 1;
+    let ok = false;
     try {
       const added = await Promise.all(chosen.map(toChatFile));
       const next = [...filesRef.current, ...added];
-      if (!filesFit(next)) { setFileError('Too large for the chat. Attach it to a card instead.'); return; }
-      filesRef.current = next;
-      setFiles(next);
-      setFileError('');
+      if (filesFit(next)) {
+        filesRef.current = next;
+        setFiles(next);
+        setFileError('');
+        ok = true;
+      } else setFileError('Too large for the chat. Attach it to a card instead.');
     } catch { setFileError('That file could not be read.'); }
+    reading.current -= 1;
+    // A file that failed keeps the message in the box, so he sees why before it goes.
+    if (!ok) { goes.current = false; setToSend(false); } else if (goes.current && reading.current === 0) { setToSend(false); sendRef.current(); }
   };
 
   const onPaste = (e: React.ClipboardEvent) => {
@@ -110,9 +136,9 @@ export function Chat({ msgs, waiting, quick = false, onBack, onSend }: Props) {
   // A phone keyboard gives a plain text box no paste for pictures, so a touch screen gets a button that reads the clipboard.
   const canRead = !isDesktop() && typeof navigator !== 'undefined' && !!navigator.clipboard?.read;
   const pasteButton = () => {
-    void readClipboard().then(({ files: got, text: t }) => {
+    void pasteOnto(readClipboard(), () => textRef.current).then(({ files: got, text: t }) => {
       if (got.length > 0) void pick(got);
-      else if (t) setText(text ? `${text}\n${t}` : t);
+      else if (t !== null) setText(t);
       else setFileError('The clipboard is empty or could not be read.');
     });
   };
@@ -160,12 +186,14 @@ export function Chat({ msgs, waiting, quick = false, onBack, onSend }: Props) {
               </li>
             );
           })}
+          {partial ? <Writing text={partial} stopped={state === 'stopped'} /> : null}
           {state === 'thinking' ? (
             <li className="bubble-wrap nexo" role="status" aria-label="Nexo is thinking">
-              <div className="bubble typing" aria-hidden="true"><i /><i /><i /></div>
+              {partial ? null : <div className="bubble typing" aria-hidden="true"><i /><i /><i /></div>}
               {note ? <span className="who">{note}</span> : null}
             </li>
           ) : null}
+          {state === 'unreached' || state === 'stopped' ? <li className="chat-error" role="status">{offText(state)}</li> : null}
           {state === 'error' ? <li className="chat-error" role="status">Nexo did not answer, try again</li> : null}
         </ol>
       )}
@@ -185,6 +213,7 @@ export function Chat({ msgs, waiting, quick = false, onBack, onSend }: Props) {
             ))}
           </div>
         ) : null}
+        {toSend ? <p className="mut" role="status">Adding the file, then it is sent</p> : null}
         {fileError ? <p className="chat-error" role="alert">{fileError}</p> : null}
         {waiting}
         <form className="reply-form" onSubmit={(e) => { e.preventDefault(); send(); }}>

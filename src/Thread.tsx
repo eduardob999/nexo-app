@@ -25,7 +25,10 @@ import { askChoices } from './askoptions';
 import { AskOptions } from './AskOptions';
 import { factsFromLast } from './messagefacts';
 import { foldCount, latestEntry } from './threadview';
+import { nearEnd } from './chatlogic';
 import { pasteOnto, withChip } from './typed';
+import { useChangedAt } from './useAlive';
+import { offText, Writing } from './Writing';
 
 interface Props {
   card: Card;
@@ -128,8 +131,9 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
     const id = window.setInterval(() => setClock(Date.now()), pendingCall ? 5000 : 30_000);
     return () => window.clearInterval(id);
   }, [pendingCall]);
-  const live = liveView(calls, entries, Math.max(clock, now.getTime()));
+  const live = liveView(calls, entries, Math.max(clock, now.getTime()), useChangedAt(calls.map((c) => `${c.id}${c.status}${c.note}${c.partial}`).join()));
   const answering = live?.kind === 'thinking';
+  const partial = live?.kind === 'thinking' || live?.kind === 'stopped' ? live.partial : undefined;
   const [hint, setHint] = useState('');
   const wait = onCallNexo ? waitView(card, entries, live, clock) : null;
   // Closed cards keep the button (nmxqz4rbsv50): an in-card answer that closes the card must not take away the way
@@ -142,13 +146,24 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
     if (callWouldAnswer(entries)) { onCallNexo?.('', callReopens(card, entries, '')); setHint(''); return; }
     setHint('Write what you need, then press Call Nexo.');
   };
-  // Newest at the bottom while a call is live, as in the chat: his message, the typing bubble, the answer.
-  const liveKey = live ? `${live.kind}:${live.kind === 'thinking' ? live.note : ''}` : '';
+  // Newest at the bottom while a call is live, as in the chat: his message, the typing bubble, the answer. A press brings
+  // him there; after that it is followed only from the end, so nothing moves where he has scrolled up to read.
+  const atEnd = useRef(true);
   useEffect(() => {
-    if (!liveKey) return;
+    const on = () => { atEnd.current = nearEnd(window.scrollY, window.innerHeight, document.documentElement.scrollHeight); };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  const asked = live ? `${calls.length}:${entries.filter((e) => e.by === 'eduardo').length}` : '';
+  const askedBefore = useRef('');
+  const liveKey = live ? `${live.kind}:${live.kind === 'thinking' ? live.note : ''}:${partial ?? ''}` : '';
+  useEffect(() => {
+    const pressed = asked !== askedBefore.current;
+    askedBefore.current = asked;
+    if (!liveKey || (!pressed && !atEnd.current)) return undefined;
     const id = requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight })));
     return () => cancelAnimationFrame(id);
-  }, [liveKey, entries.length]);
+  }, [liveKey, asked, entries.length]);
   useEffect(() => { markSeen(card.id); }, [card.id, entries.length]);
   const newest = latestEntry(card, entries);
   // A single message is whole under the title, so the thread below would only repeat it.
@@ -299,9 +314,10 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
             {hasResponse(card, entries) ? <button type="button" className="chip-btn small" onClick={() => onCallNexo?.('', false)}>Answer now</button> : null}
           </li>
         ) : null}
+        {partial ? <Writing text={partial} stopped={live?.kind === 'stopped'} /> : null}
         {live?.kind === 'thinking' ? (
           <li className="bubble-wrap nexo" role="status" aria-label="Nexo is answering">
-            <div className="bubble typing" aria-hidden="true"><i /><i /><i /></div>
+            {partial ? null : <div className="bubble typing" aria-hidden="true"><i /><i /><i /></div>}
             <span className="who">{live.note}</span>
           </li>
         ) : null}
@@ -311,7 +327,10 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
             <div className="bubble"><Linkified text={live.text} /></div>
           </li>
         ) : null}
-        {live?.kind === 'unreached' ? <li className="chat-error" role="status">Nexo has not picked this up yet. The PC may be off; it is answered here once it is on.</li> : null}
+        {live?.kind === 'unreached' ? <li className="chat-error" role="status">{offText('unreached')}</li> : null}
+        {live?.kind === 'stopped' ? (
+          <li className="chat-error" role="status">{offText('stopped')} <button type="button" className="chip-btn small" onClick={() => onCallNexo?.('', callReopens(card, entries, ''))}>Try again</button></li>
+        ) : null}
         {live?.kind === 'error' ? (
           <li className="chat-error" role="status">{live.text} <button type="button" className="chip-btn small" onClick={() => onCallNexo?.('', callReopens(card, entries, ''))}>Try again</button></li>
         ) : null}

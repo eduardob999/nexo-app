@@ -1,7 +1,7 @@
 import { addEntry, attachFile, attachToDraft } from './cards';
 import { makeThumb, sendToDrive, watchPc } from './drive';
 import type { Card, Draft } from './types';
-import { attachWith, drain, idbStore, thumbWith, toItems, type DrainResult, type QueueStore, type Steps } from './uploadqueue';
+import { alone, attachWith, drain, idbStore, stuckOf, thumbWith, toItems, type DrainResult, type QueueStore, type Steps, type Stuck } from './uploadqueue';
 
 /**
  * The phone side of the upload queue: where the files wait, and the steps that send them.
@@ -11,7 +11,7 @@ let store: QueueStore | null = null;
 const queue = (): QueueStore => (store ??= idbStore());
 
 const listeners = new Set<(s: PendingState) => void>();
-export interface PendingState { count: number; busy: boolean; error: string; needsTap: boolean; pc?: boolean }
+export interface PendingState { count: number; busy: boolean; error: string; needsTap: boolean; pc?: boolean; stuck?: Stuck[] }
 let state: PendingState = { count: 0, busy: false, error: '', needsTap: false };
 
 function set(next: Partial<PendingState>): void {
@@ -25,7 +25,7 @@ export function watchPending(l: (s: PendingState) => void): () => void {
   return () => { listeners.delete(l); };
 }
 async function refreshCount(): Promise<void> {
-  try { set({ count: (await queue().all()).length }); } catch { /* storage blocked: nothing can be queued either */ }
+  try { const all = await queue().all(); set({ count: all.length, stuck: stuckOf(all) }); } catch { /* storage blocked: nothing can be queued either */ }
 }
 
 function stepsFor(interactive: boolean, direct: boolean): Steps {
@@ -47,6 +47,12 @@ function stepsFor(interactive: boolean, direct: boolean): Steps {
   };
 }
 
+/** Takes a file out of the queue, at his word only. In turn with a send, which would otherwise put it back. */
+export async function removePending(id: string): Promise<void> {
+  await alone(() => queue().del(id));
+  await refreshCount();
+}
+
 let running: Promise<DrainResult> | null = null;
 
 /**
@@ -60,7 +66,7 @@ export function sendPending(interactive = false, direct = false): Promise<DrainR
   running = (async () => {
     try {
       const r = await drain(queue(), stepsFor(interactive, direct));
-      set({ count: r.waiting, busy: false, needsTap: r.needsTap, pc: r.pc === true, error: r.waiting > 0 ? (r.error ?? '') : '' });
+      set({ count: r.waiting, busy: false, needsTap: r.needsTap, pc: r.pc === true, stuck: r.stuck ?? [], error: r.waiting > 0 ? (r.error ?? '') : '' });
       return r;
     } catch (e) {
       set({ busy: false, error: e instanceof Error ? e.message : 'Could not send' });

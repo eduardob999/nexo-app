@@ -105,6 +105,11 @@ export interface CardCall {
   text?: string;
   /** What Nexo is doing while it works ("Searching the web"). */
   note?: string;
+  /** The answer as it is being written. Gone when a tool starts and at the end. */
+  partial?: string;
+  startedAt?: string;
+  /** Written once a minute while the PC works on it. */
+  beatAt?: string;
   reply?: string;
   /** Where the answer sits in the card's thread, so the card stops showing it from here once the entry arrives. */
   replyIndex?: number;

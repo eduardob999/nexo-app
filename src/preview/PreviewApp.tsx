@@ -40,6 +40,7 @@ import { VersionsPreview } from './VersionsPreview';
 import { FudeCardWidget } from '../modules/fude/CardWidget';
 import { Chat } from '../Chat';
 import type { ChatMsg } from '../chatlogic';
+import { CardLivePreview, ChatPreview } from './ChatPreview';
 import { Today } from '../Today';
 import { TabBar as Bar } from '../TabBar';
 import { AddButtons } from '../AddButtons';
@@ -284,8 +285,8 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     { date: '2026-11-08', kind: 'full', wellbeing: null, performance: null },
   ];
   if (which.startsWith('pending')) {
-    const s = { count: 2, busy: false, error: which.includes('pc') ? new PcWaiting().message : which.includes('err') ? 'The Google window was closed before it finished. Your files are saved, tap Finish now to try again.' : '', needsTap: !which.includes('err') };
-    return <><PendingBar s={s} onFinish={() => {}} /><main className="screen"><p className="notice">Today</p></main></>;
+    const s = { count: 2, busy: false, error: which.includes('pc') ? new PcWaiting().message : which.includes('err') ? 'The Google window was closed before it finished. Your files are saved, tap Finish now to try again.' : '', needsTap: !which.includes('err'), ...(which.includes('stuck') ? { needsTap: false, error: 'No document to update', stuck: [{ id: 'u1', name: 'receipt-2026-12-30-with-a-long-name.jpg', inDrive: true }, { id: 'u2', name: 'form.pdf', inDrive: false }] } : {}) };
+    return <><PendingBar s={s} onFinish={() => {}} onRemove={() => {}} /><main className="screen"><p className="notice">Today</p></main></>;
   }
   if (which.startsWith('sky-')) {
     // sky-<HHMM>-<weather>-<MMDD>-<mode>: the live background at that time, with the Kaji screen over it.
@@ -557,6 +558,8 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'card-allow') return <Thread card={card} entries={ENTRIES} drafts={[]} now={NOW} onBack={() => {}} onReply={() => {}} waiting={<WebAskStrip kind="allow" text={'Nexo wants to press "Pay now" on shop.example. The ticket for the 5 Nov talk.'} />} />;
   if (which === 'chat-signin') return <Chat msgs={[]} onBack={() => {}} onSend={() => {}} waiting={<WebAskStrip text="Sign in to KULMS." />} />;
   if (which === 'chat-long') return <ChatLong />;
+  if (which.startsWith('chat-live')) return <ChatPreview which={which} />;
+  if (which.startsWith('card-live')) return <CardLivePreview which={which} />;
   if (which === 'chat' || which === 'chat-empty') {
     const at = (min: number) => new Date(new Date('2026-11-05T09:00:00+09:00').getTime() + min * 60_000).toISOString();
     const msgs: ChatMsg[] = which === 'chat-empty' ? [] : [

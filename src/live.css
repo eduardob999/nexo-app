@@ -1,0 +1,8 @@
+/* An answer that is still being written: dashed, and open at the end. */
+.nexo .bubble.partial { border: 1.5px dashed var(--muted); }
+.bubble.partial::after { content: '…'; margin-left: 2px; color: var(--muted); }
+/* Files the queue cannot deliver. */
+.pending-bar:has(.pending-stuck) { flex-wrap: wrap; }
+.pending-stuck { flex: 1 0 100%; list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pending-stuck li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pending-bar .pending-stuck span { opacity: 1; overflow-wrap: anywhere; }

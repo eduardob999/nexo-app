@@ -1,3 +1,4 @@
+import { hasStopped, UNREACHED_MS } from './alive';
 import type { Card, CardCall, Entry } from './types';
 
 /**
@@ -25,11 +26,12 @@ export function callReopens(card: Card, entries: Entry[], text: string): boolean
   return card.status === 'done' && (!!text.trim() || callWouldAnswer(entries));
 }
 
-/** How long a call may sit unread before the card says the PC may be off. The responder picks one up in about a second. */
-export const UNREACHED_MS = 45_000;
+export { UNREACHED_MS };
 
 export type LiveView =
-  | { kind: 'thinking'; note: string }
+  | { kind: 'thinking'; note: string; partial?: string }
+  /** The PC took it and has given no sign since. */
+  | { kind: 'stopped'; partial?: string }
   | { kind: 'reply'; text: string }
   | { kind: 'unreached' }
   | { kind: 'error'; text: string };
@@ -40,14 +42,17 @@ export type LiveView =
  * entry. While Nexo works: a typing bubble with what it is doing. When it has answered: the answer, taken from the
  * call, until the real entry arrives through the sync a few seconds later. A failure stays until the thread moves on.
  */
-export function liveView(calls: CardCall[], entries: Entry[], now: number): LiveView | null {
+export function liveView(calls: CardCall[], entries: Entry[], now: number, changed = 0): LiveView | null {
   const call = [...calls].sort((a, b) => a.ts.localeCompare(b.ts)).pop();
   if (!call) return null;
   if (call.status === 'new') {
     const age = now - Date.parse(call.ts);
     return age > UNREACHED_MS ? { kind: 'unreached' } : { kind: 'thinking', note: 'Sending to Nexo' };
   }
-  if (call.status === 'working') return { kind: 'thinking', note: call.note || 'Thinking' };
+  if (call.status === 'working') {
+    const partial = call.partial ? { partial: call.partial } : {};
+    return hasStopped(call, now, changed) ? { kind: 'stopped', ...partial } : { kind: 'thinking', note: call.note || 'Thinking', ...partial };
+  }
   if (call.status === 'done') {
     const idx = call.replyIndex ?? -1;
     return call.reply && idx >= 0 && entries.length <= idx ? { kind: 'reply', text: call.reply } : null;

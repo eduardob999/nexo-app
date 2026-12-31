@@ -32,6 +32,8 @@ export interface QueueItem {
   size: number;
   at: string;
   tries: number;
+  /** Failures that waiting does not mend: not a lost connection, not a PC that is off, not a Google tap. */
+  refused?: number;
   error?: string;
   /** Kept once the Drive upload has worked, so a retry after a failed card write does not upload it twice. */
   uploaded?: Uploaded;
@@ -57,7 +59,26 @@ export interface Steps {
   announce?(item: QueueItem, up: Uploaded): Promise<void>;
 }
 
-export interface DrainResult { done: number; waiting: number; needsTap: boolean; error?: string; pc?: boolean }
+/** A file that was refused too often to believe it will ever arrive. He decides; it is never dropped by itself. */
+export interface Stuck { id: string; name: string; inDrive: boolean }
+export const STUCK_AFTER = 5;
+export const stuckOf = (items: readonly QueueItem[]): Stuck[] => items.filter((i) => (i.refused ?? 0) >= STUCK_AFTER).map((i) => ({ id: i.id, name: i.name, inDrive: !!i.uploaded }));
+
+export interface DrainResult { done: number; waiting: number; needsTap: boolean; error?: string; pc?: boolean; stuck?: Stuck[] }
+
+/** How long a window waits for another one that is sending. Past it the files stay queued and that window goes on with them. */
+const TURN_MS = 20_000;
+/**
+ * One window at a time on the queue, which every window of the app shares: two at once sent and announced a file twice.
+ * Null when another window kept it. Without Web Locks it just runs.
+ */
+export async function alone<T>(work: () => Promise<T>, wait = TURN_MS): Promise<T | null> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return work();
+  let mine = false;
+  try { return await locks.request('nexo-uploads', { signal: AbortSignal.timeout(wait) }, () => { mine = true; return work(); }); }
+  catch (e) { if (mine) throw e; return null; }
+}
 
 export function plainError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : 'upload failed';
@@ -65,6 +86,10 @@ export function plainError(e: unknown): string {
 }
 
 export async function drain(store: QueueStore, steps: Steps, only?: (i: QueueItem) => boolean): Promise<DrainResult> {
+  return await alone(() => drainNow(store, steps, only)) ?? { done: 0, waiting: (await store.all()).length, needsTap: false };
+}
+
+async function drainNow(store: QueueStore, steps: Steps, only?: (i: QueueItem) => boolean): Promise<DrainResult> {
   const items = (await store.all()).filter((i) => (only ? only(i) : true)).sort((a, b) => a.at.localeCompare(b.at));
   let done = 0;
   let needsTap = false;
@@ -82,6 +107,7 @@ export async function drain(store: QueueStore, steps: Steps, only?: (i: QueueIte
     } catch (e) {
       item.tries += 1;
       item.error = plainError(e);
+      if (!(e instanceof PcWaiting) && !(e instanceof NeedsTap) && item.error !== 'No connection') item.refused = (item.refused ?? 0) + 1;
       await store.put(item);
       error = item.error;
       pc = e instanceof PcWaiting || e instanceof PcFailed;
@@ -89,8 +115,9 @@ export async function drain(store: QueueStore, steps: Steps, only?: (i: QueueIte
       if (e instanceof NeedsTap) { needsTap = true; break; }   // every later file would ask for the same tap
     }
   }
-  const waiting = (await store.all()).length;
-  return { done, waiting, needsTap, ...(error ? { error } : {}), ...(pc ? { pc } : {}) };
+  const left = await store.all();
+  const stuck = stuckOf(left);
+  return { done, waiting: left.length, needsTap, ...(stuck.length ? { stuck } : {}), ...(error ? { error } : {}), ...(pc ? { pc } : {}) };
 }
 
 /** The writers a queued file can end in. Each is the same call the screen used to make inline. */
