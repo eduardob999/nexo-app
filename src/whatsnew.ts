@@ -22,8 +22,10 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
-  { at: '2026-12-31T11:35', area: 'nexo', title: 'Change the tag of a card', text: 'Open a card, press More, then the tag. Undo puts everything back, and Nexo keeps the tag you chose.', top: true },
-  { at: '2026-12-31T11:15', area: 'nexo', title: 'Answers appear while Nexo writes them', text: 'In chat and on cards. If the PC goes quiet for 3 minutes, or never takes the message, it says so.', href: '#/chat', top: true },
+  { at: '2026-12-31T10:56', area: 'nexo', title: 'On the computer a card opens on its own', text: 'Esc goes back to the list. The switch at the bottom of the sidebar puts the list beside it again.' },
+  { at: '2026-12-31T10:55', area: 'nexo', title: 'What you have seen follows you', text: 'A card opened on the phone, or cleared from News, counts as seen on the computer too.' },
+  { at: '2026-12-31T10:50', area: 'nexo', title: 'Change the tag of a card', text: 'Open a card, press More, then the tag. Undo puts everything back, and Nexo keeps the tag you chose.', top: true },
+  { at: '2026-12-31T10:46', area: 'nexo', title: 'Answers appear while Nexo writes them', text: 'In chat and on cards. If the PC goes quiet for 3 minutes, or never takes the message, it says so.', href: '#/chat', top: true },
   { at: '2026-12-31T10:55', area: 'nexo', title: 'Buttons that look like buttons', text: 'More, Move, Close and Delete are buttons now, dates read the same everywhere, and each browser tab says which screen it is.' },
   { at: '2026-12-31T10:40', area: 'nexo', title: 'Today starts with your tasks', text: 'Weather, news, sleep and study moved under them. The news count by the title jumps there, and + steps aside as you scroll.', href: '#/', top: true },
   { at: '2026-12-31T06:09', area: 'android', title: 'Talk to Nexo with the side button', text: 'Update the app to 1.7 and ask anything, or say “wake me up at 7”. The time shows large first, and “no, 9:10” corrects it.', href: 'https://eduardob999.github.io/nexo-app/install.html', top: true },

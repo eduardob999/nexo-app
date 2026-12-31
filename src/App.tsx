@@ -252,10 +252,11 @@ function OwnerApp() {
   const minute = useMinute();
   const route = useRoute();
   const wide = useWide();
-  /** At a computer: the list a card opened from stays beside it. */
   const lastList = useRef<ListName>('today');
   if (isList(route.name)) lastList.current = route.name;
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  /** At a computer, if he chose so: the list a card opened from stays beside it. */
+  const two = wide && settings.desk === 'two';
   const [prefersDark, setPrefersDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -386,6 +387,15 @@ function OwnerApp() {
     return () => { stop(); stopNexo(); window.clearTimeout(kick); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); window.removeEventListener('nexo:resume', wake); };
   }, [user, sync]);
 
+  // What he has opened counts as seen on his other devices too. The quick chat shows no cards, so it does not ask.
+  useEffect(() => {
+    if (!user || isQuick(window.location.search)) return undefined;
+    let stop = () => {};
+    let gone = false;
+    void import('./seensync').then((m) => { if (!gone) stop = m.syncSeen(user.uid); }).catch(() => {});
+    return () => { gone = true; stop(); };
+  }, [user]);
+
   // Which screens he opens, for the weekly report. An offline write is queued by Firestore.
   useEffect(() => {
     if (!user || route.name === 'search') return;   // the search counts itself when it opens
@@ -472,7 +482,7 @@ function OwnerApp() {
   const day = todayNow.toDateString();
   // From the first time Today is shown, then for as long as the app is open.
   const shownOnce = useRef(false);
-  if (route.name === 'today' || (wide && route.name === 'card' && lastList.current === 'today')) shownOnce.current = true;
+  if (route.name === 'today' || (two && route.name === 'card' && lastList.current === 'today')) shownOnce.current = true;
   const lists = shownOnce.current;
   useEffect(() => {
     if (!user || !lists) return undefined;
@@ -570,16 +580,16 @@ function OwnerApp() {
   const byId = (id: string, go: (c: Card) => void) => { const c = cards.find((x) => x.id === id); if (c) go(c); };
   const frame = (screen: ReactNode, list?: { name: ListName; body: ReactNode; open: string | null }) => (wide ? shell(
     <Suspense fallback={<Loading />}>
-      <Desk uid={user.uid} cards={cards} memos={memos.length} counts={{ today: todayCount, drafts: draftCount }} current={list ? list.name : route.name === 'kaji' && route.id ? `kaji/${route.id}` : route.name}
-        onNew={() => setAdding(true)} onDone={(id) => byId(id, done)} onLater={(id) => byId(id, setMoving)}
-        {...(list ? { list: list.body, listKey: list.name, back: listHref(list.name), open: list.open } : {})}>{screen}</Desk>
+      <Desk uid={user.uid} cards={cards} memos={memos.length} counts={{ today: todayCount, drafts: draftCount }} current={list ? list.name : route.name === 'card' ? lastList.current : route.name === 'kaji' && route.id ? `kaji/${route.id}` : route.name}
+        onNew={() => setAdding(true)} onDone={(id) => byId(id, done)} onLater={(id) => byId(id, setMoving)} onTwo={(on) => changeSettings({ ...settings, desk: on ? 'two' : 'one' })}
+        {...(list ? { list: list.body, listKey: list.name, back: listHref(list.name), open: list.open } : !two && (isList(route.name) || route.name === 'card') ? { one: true, open: route.name === 'card' ? route.id : null, onClose: goBack } : {})}>{screen}</Desk>
     </Suspense>) : shell(screen));
   const confirmBox = confirmDone ? <Confirm claim={confirmDone.claim} body={confirmDone.body} keepLabel="Keep open" actLabel="Close and discard" onKeep={() => setConfirmDone(null)} onAct={() => { const x = confirmDone; setConfirmDone(null); finishDone(x.card, x.discarding); }} /> : null;
-  const backToList = wide ? { onBack: () => { window.location.hash = listHref(lastList.current); } } : {};
+  const backToList = two ? { onBack: () => { window.location.hash = listHref(lastList.current); } } : {};
   // His queue in Today's order, as it was when he left Today: an answered card leaves it, and the one after it is still wanted.
   const live = sortQueue(cards.filter((c) => onTodayBoard(c, new Date())), new Date()).map((c) => c.id);
   if (route.name !== 'card' || queue.current.length === 0) queue.current = live;
-  const after = card && !wide ? cards.find((c) => c.id === nextInQueue(queue.current, card.id, live)) : undefined;
+  const after = card && !two ? cards.find((c) => c.id === nextInQueue(queue.current, card.id, live)) : undefined;
   const next = after ? { title: after.title ?? after.id, go: () => swapTo(`#/card/${encodeURIComponent(after.id)}`) } : undefined;
   const cardScreen = card ? <ThreadView next={next} key={card.id} uid={user.uid} card={card} board={cards} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} {...backToList} />
     : route.name === 'card' ? <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} {...backToList} /> : null;
@@ -590,7 +600,7 @@ function OwnerApp() {
     return frame(<MoveScreen key="chat"><Suspense fallback={<Loading />}><Chat msgs={chat} waiting={<WebAsk uid={user.uid} cardId="" />} quick={isQuick(window.location.search)} onBack={isQuick(window.location.search) ? () => { void closeQuick(); } : goBack} onSend={(t, f) => { void holdOpen(sendChat(user.uid, t, f)).catch(() => flash('Message not sent', 'warn')); }} /></Suspense></MoveScreen>);
   }
 
-  if (route.name === 'card' && !wide) return shell(<><MoveScreen key={`card:${route.id}`}>{cardScreen}</MoveScreen>{card ? confirmBox : null}</>);
+  if (route.name === 'card' && !two) return frame(<><MoveScreen key={`card:${route.id}`}>{cardScreen}</MoveScreen>{card ? confirmBox : null}</>);
 
   const screenOf = (tab: Route['name']) => (
       <Suspense fallback={<Loading />}>
@@ -671,7 +681,7 @@ function OwnerApp() {
       )}
       </Suspense>
   );
-  const listed: ListName | null = !wide ? null : route.name === 'card' ? lastList.current : isList(route.name) ? route.name : null;
+  const listed: ListName | null = !two ? null : route.name === 'card' ? lastList.current : isList(route.name) ? route.name : null;
   return frame(
     <>
       <UpdateBar />

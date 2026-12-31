@@ -387,7 +387,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
   const all = sortQueue(board.filter((c) => c.id !== trip?.id), now);
   const [seen, setSeen] = useState(seenTimes);
   const [opened, setOpened] = useState(seenStore);
-  useEffect(() => { const on = () => setOpened(seenStore()); window.addEventListener(SEEN_EVENT, on); return () => window.removeEventListener(SEEN_EVENT, on); }, []);
+  useEffect(() => { const on = (e: Event) => { setOpened(seenStore()); if ((e as CustomEvent).detail === 'remote') setSeen(seenTimes()); }; window.addEventListener(SEEN_EVENT, on); return () => window.removeEventListener(SEEN_EVENT, on); }, []);
   const news = you ? newsOf(cards, answered, seen, now).filter((c) => c.id !== leadCard?.id && c.id !== trip?.id) : [];
   const inNews = new Set(news.map((c) => c.id));
   const mine = all.filter((c) => c.id !== leadCard?.id && !inNews.has(c.id));

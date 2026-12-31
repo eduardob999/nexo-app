@@ -19,7 +19,7 @@ function save(s: Store): void {
 /**
  * A card is new when Nexo's newest entry on it is later than the moment he last opened it. The first time
  * the app runs on a device, everything already there counts as read (the baseline), so the first screen is not
- * a wall of markers. This lives on the device only: reading something is not an edit, so it is never synced.
+ * a wall of markers. The times also go to his other devices (seensync.ts); the baseline stays here.
  */
 export function isNew(card: Card, store: Store): boolean {
   if (card.last?.by !== 'nexo') return false;
@@ -44,6 +44,21 @@ export function markSeen(cardId: string): void {
   s.seen[cardId] = new Date().toISOString();
   save(s);
   window.dispatchEvent(new Event(SEEN_EVENT));
+}
+
+/** The times two devices know, the later one for each card; the same object when `b` adds nothing. Pure. */
+export function laterOf(a: Record<string, string>, b: Readonly<Record<string, string>>): Record<string, string> {
+  const add = Object.entries(b).filter(([id, t]) => (Date.parse(t) || 0) > (Date.parse(a[id] ?? '') || 0));
+  return add.length ? { ...a, ...Object.fromEntries(add) } : a;
+}
+
+/** Takes in what he opened on another device. */
+export function mergeSeen(theirs: Readonly<Record<string, string>>): void {
+  const s = seenStore();
+  const seen = laterOf(s.seen, theirs);
+  if (seen === s.seen) return;
+  save({ ...s, seen });
+  window.dispatchEvent(new CustomEvent(SEEN_EVENT, { detail: 'remote' }));
 }
 
 /** Make sure a baseline exists, so a first run does not mark the whole board new. */

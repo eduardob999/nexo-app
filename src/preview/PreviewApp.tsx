@@ -278,7 +278,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which.startsWith('browse-eco-')) {
-    return (<><Browse uid="preview" cards={FIXTURES} memos={4} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+    return (<><Browse uid="preview" cards={FIXTURES} memos={4} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30, desk: 'one' }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
   }
   const card = { ...(FIXTURES[2] as Card), bring: [{ t: 'Signed lease form', got: true }, { t: 'Residence card' }, { t: 'Pen' }], items: [{ id: 'i1', text: 'Ask about the deposit', done: false }], ask: 'Should I send the signed form on Monday, or wait for their reply?', qreplies: ['Send it Monday', 'Wait for their reply', 'Call them first'] };
   const fakeRest: RestRec[] = [
@@ -506,7 +506,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   // any other preview inside the computer layout: desk-in-drafts
   if (which.startsWith('desk-in-')) return <Desk current={which.slice(8)} counts={{ today: 3, drafts: 4 }} cards={FIXTURES} memos={4} onNew={() => {}} onDone={() => {}} onLater={() => {}}><PreviewApp route={which.slice(8)} /></Desk>;
-  if (which.startsWith('desk')) return <DeskPreview cards={FIXTURES} entries={ENTRIES} now={NOW} info={INFO} start={which === 'desk-open' ? card.id : null} upcoming={which === 'desk-upcoming'} />;
+  if (which.startsWith('desk')) return <DeskPreview cards={FIXTURES} entries={ENTRIES} now={NOW} info={INFO} start={which.endsWith('-open') ? card.id : null} upcoming={which.endsWith('upcoming')} one={which.startsWith('desk-one')} />;
   if (which === 'thread') {
     // nmxwrxndo7mg: key facts in the header box, and the linked drafts' current text in the thread.
     const facts: Card = { ...card, keyFacts: [{ label: 'Amount', value: '¥120,000' }, { label: 'Account (普通)', value: '1234567' }, { label: 'Payee', value: '(株)サンプル不動産' }, { label: 'Deadline', value: 'Fri 25 Dec' }, { label: 'Join', value: 'https://kyoto-u-edu.zoom.us/j/00000000000?pwd=example' }] };
@@ -590,7 +590,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   if (which === 'browse') {
     const usage = { fiveHour: { pct: 11.6, resetsAt: new Date(Date.now() + 3 * 3600e3).toISOString() }, sevenDay: { pct: 78.2, resetsAt: new Date(Date.now() + 27 * 3600e3).toISOString() }, asOf: new Date(Date.now() - 3 * 60e3).toISOString(), error: null };
-    return (<><Browse uid="preview" usage={usage} cards={FIXTURES} memos={4} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+    return (<><Browse uid="preview" usage={usage} cards={FIXTURES} memos={4} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30, desk: 'one' }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
   }
   if (which === 'money') {
     const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' }).slice(0, 7);

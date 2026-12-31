@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isNew } from './seen';
+import { isNew, laterOf } from './seen';
+import { toShare, tooOld } from './seensync';
 import type { Card } from './types';
 
 const card = (by: string, ts: string): Card => ({ id: 'x', status: 'open', for: 'you', last: { by, text: 't', ts } });
@@ -20,5 +21,26 @@ describe('isNew', () => {
   });
   it('ignores a card with no usable time', () => {
     expect(isNew(card('nexo', 'garbage'), store)).toBe(false);
+  });
+});
+
+describe('seen on every device', () => {
+  const now = Date.parse('2026-12-31T12:00:00Z');
+  it('keeps the later time of the two', () => {
+    const a = { x: '2026-12-31T10:00:00Z', y: '2026-12-31T10:00:00Z' };
+    expect(laterOf(a, { x: '2026-12-31T09:00:00Z', y: '2026-12-31T11:00:00Z', z: '2026-12-31T08:00:00Z' }))
+      .toEqual({ x: '2026-12-31T10:00:00Z', y: '2026-12-31T11:00:00Z', z: '2026-12-31T08:00:00Z' });
+    expect(laterOf(a, a)).toBe(a);
+  });
+  it('shares only what the other devices do not know, and nothing old', () => {
+    const local = { known: '2026-12-31T09:00:00Z', later: '2026-12-31T11:00:00Z', fresh: '2026-12-31T11:30:00Z', old: '2026-10-01T00:00:00Z' };
+    const shared = { known: '2026-12-31T09:00:00Z', later: '2026-12-31T10:00:00Z' };
+    expect(toShare(local, shared, now)).toEqual({ later: '2026-12-31T11:00:00Z', fresh: '2026-12-31T11:30:00Z' });
+    expect(toShare(local, { ...shared, ...toShare(local, shared, now) }, now)).toEqual({});
+  });
+  it('drops from the shared copy only what no device would put back', () => {
+    const shared = { gone: '2026-11-01T00:00:00Z', month: '2026-11-25T00:00:00Z', new: '2026-12-30T00:00:00Z' };
+    expect(tooOld(shared, now)).toEqual(['gone']);
+    expect(toShare(shared, {}, now)).not.toHaveProperty('gone');
   });
 });

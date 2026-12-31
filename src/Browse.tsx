@@ -14,6 +14,7 @@ import { lastSeen, unseen, WHATS_NEW } from './whatsnew';
 import { Glyph } from './find/Glyph';
 import type { Card } from './types';
 import './browse.css';
+import { useWide } from './desk/wide';
 import { ClaudeUsage } from './ClaudeUsage';
 import type { UsageDoc } from './claudeUsage';
 
@@ -23,6 +24,7 @@ interface Props { uid?: string; usage?: UsageDoc | null | undefined; cards?: rea
 export function Browse({ uid, usage, cards = [], memos = 0, settings, onSettings, onSleep }: Props) {
   const { state: installState, install } = useInstall();
   const android = useAndroidState();
+  const wide = useWide();
   const { docs, now } = useEco(uid);
   const [uses] = useState(() => (uid ? loadUses(uid) : {}));   // read once, so nothing moves while he looks at it
   const [fresh] = useState(() => (uid ? unseen(WHATS_NEW, lastSeen(uid)) : 0));
@@ -130,6 +132,14 @@ export function Browse({ uid, usage, cards = [], memos = 0, settings, onSettings
             ))}
           </div>
         </div>
+        {wide ? (
+          <div className="setting"><span>Cards open</span>
+            <div className="seg" role="group" aria-label="Where a card opens at this computer">
+              <button aria-pressed={settings.desk === 'one'} onClick={() => onSettings({ ...settings, desk: 'one' })}>full page</button>
+              <button aria-pressed={settings.desk === 'two'} onClick={() => onSettings({ ...settings, desk: 'two' })}>beside list</button>
+            </div>
+          </div>
+        ) : null}
         <div className="setting"><span>Study min</span>
           <div className="seg" role="group" aria-label="Study minutes per day">
             {STUDY_PER_DAY.map((m) => (

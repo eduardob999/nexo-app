@@ -34,7 +34,7 @@ export function FindPreview({ which, cards, drafts, now }: { which: string; card
       <output id="find-went" hidden>{went}</output>
       {open ? <FindSheet uid="preview" cards={cards} drafts={drafts} now={now} history={HISTORY} initial={which.startsWith('find-q-') ? decodeURIComponent(which.slice(7)) : ''}
         onGo={(h) => setWent(h)} onClose={() => setOpen(false)}
-        doers={{ newCard: (t) => { setWent(`new:${t ?? ''}`); }, callNexo: () => flash('Nexo called'), checkMail: () => flash('Nexo called, mail check included'), settings: { theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30 }, onSettings: () => {} }} /> : null}
+        doers={{ newCard: (t) => { setWent(`new:${t ?? ''}`); }, callNexo: () => flash('Nexo called'), checkMail: () => flash('Nexo called, mail check included'), settings: { theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30, desk: 'one' }, onSettings: () => {} }} /> : null}
     </>
   );
 }

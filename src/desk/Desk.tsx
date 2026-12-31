@@ -7,6 +7,7 @@ import { Glyph } from '../find/Glyph';
 import { openFind } from '../find/FindButton';
 import { Sheet } from '../ui/Sheet';
 import type { Card } from '../types';
+import { swapTo } from '../nav';
 import { afterDone, deskKey, KEYS, neighbour } from './keys';
 import './desk.css';
 
@@ -22,10 +23,10 @@ function shownIds(list: HTMLElement | null): string[] {
   return [...out];
 }
 
-interface SideProps { uid?: string | undefined; current: string; counts: Partial<Record<string, number>>; cards: readonly Card[]; memos: number; onNew: () => void; onHelp: () => void }
+interface SideProps { uid?: string | undefined; current: string; counts: Partial<Record<string, number>>; cards: readonly Card[]; memos: number; onNew: () => void; onHelp: () => void; two?: boolean | undefined; onTwo?: ((two: boolean) => void) | undefined }
 
 /** The left column at a computer: what the tab bar and Browse hold on the phone, always in view. */
-function Side({ uid, current, counts, cards, memos, onNew, onHelp }: SideProps) {
+function Side({ uid, current, counts, cards, memos, onNew, onHelp, two = false, onTwo }: SideProps) {
   const { docs, now } = useEco(uid);
   const tiles = browseTiles({ cards, memos, docs, now, extra: MODULES.filter((m) => !m.external && m.id !== 'fude' && m.id !== 'kaji'),
     apps: MODULES.filter((m) => m.external).map((m) => ({ id: m.id, name: m.name, hint: m.hint, app: m.external!.app, href: m.external!.href })) }).filter((t) => t.id !== 'web');
@@ -45,27 +46,36 @@ function Side({ uid, current, counts, cards, memos, onNew, onHelp }: SideProps) 
           {tiles.filter((t) => t.group === g.id).map((t) => link(t.id, t.href, <Glyph name={t.icon} size={18} />, t.label, t.group === 'records' ? 0 : t.count))}
         </div>
       ))}
+      {onTwo ? <button type="button" className="side-help side-two" role="switch" aria-checked={two} onClick={() => onTwo(!two)}>Open cards beside the list<i className={`switch ${two ? 'on' : ''}`} aria-hidden="true" /></button> : null}
       <button type="button" className="side-help" onClick={onHelp}>Keyboard<kbd>?</kbd></button>
     </nav>
   );
 }
 
-interface Props extends Omit<SideProps, 'onHelp'> {
+/** In one column the list is gone while a card is open, so its order is kept for J and K, and the last card for coming back to it. */
+let kept: string[] = [];
+let lastOpen: string | null = null;
+
+interface Props extends Omit<SideProps, 'onHelp' | 'two'> {
   /** The card list, when this screen has one. */
   list?: ReactNode;
   listKey?: string;
   /** Where the list alone lives, for closing a card. */
   back?: string;
   open?: string | null;
+  /** One column: this screen is the list, or the card opened from it. */
+  one?: boolean;
+  onClose?: () => void;
   children: ReactNode;
   onDone: (id: string) => void;
   onLater: (id: string) => void;
 }
 
 /** The whole window at a computer: sidebar, list, and the open card beside it. */
-export function Desk({ list, listKey, back = '#/', open = null, children, onDone, onLater, ...side }: Props) {
+export function Desk({ list, listKey, back = '#/', open = null, one = false, onClose, children, onDone, onLater, ...side }: Props) {
   const two = list !== undefined;
   const pane = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLDivElement>(null);
   const [help, setHelp] = useState(false);
   useLayoutEffect(() => {
     const d = document.documentElement.dataset;
@@ -74,9 +84,11 @@ export function Desk({ list, listKey, back = '#/', open = null, children, onDone
   }, [two]);
 
   // Moving from card to card replaces the address, so Back leaves the cards and does not walk through all of them.
-  const show = (id: string) => { if (open === null) window.location.hash = cardHref(id); else window.location.replace(cardHref(id)); };
-  const live = useRef({ open, show, onDone, onLater, onNew: side.onNew, back });
-  live.current = { open, show, onDone, onLater, onNew: side.onNew, back };
+  const show = (id: string) => { if (open === null) window.location.hash = cardHref(id); else if (one) swapTo(cardHref(id)); else window.location.replace(cardHref(id)); };
+  const close = onClose ?? (() => { window.location.hash = back; });
+  const now = { open, show, onDone, onLater, onNew: side.onNew, close, one };
+  const live = useRef(now);
+  live.current = now;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector('dialog[open], .scrim, .cam')) return;
@@ -89,10 +101,11 @@ export function Desk({ list, listKey, back = '#/', open = null, children, onDone
       if (typeof k === 'object') { e.preventDefault(); window.location.hash = k.go; return; }
       if (k === 'new') { e.preventDefault(); s.onNew(); return; }
       if (k === 'help') { e.preventDefault(); setHelp(true); return; }
-      if (k === 'close') { if (typing) t?.blur(); else if (at !== null) window.location.hash = s.back; return; }
+      if (k === 'close') { if (typing) t?.blur(); else if (at !== null) s.close(); return; }
       if (k === 'next' || k === 'prev') {
-        if (!pane.current) return;                 // no list here: the arrows scroll as usual
-        const id = neighbour(shownIds(pane.current), at, k === 'next' ? 1 : -1);
+        if (s.one ? e.key.startsWith('Arrow') : !pane.current) return;                 // the arrows scroll the page as usual
+        if (s.one && at === null) kept = shownIds(main.current);
+        const id = neighbour(s.one ? kept : shownIds(pane.current), at ?? (s.one ? lastOpen : null), k === 'next' ? 1 : -1);
         if (id === null) return;
         e.preventDefault();
         if (id !== at) s.show(id);
@@ -114,7 +127,19 @@ export function Desk({ list, listKey, back = '#/', open = null, children, onDone
   }, [open, listKey]);
   // The next card opens by itself when the open one is done and leaves the list.
   const ids = useRef<string[]>([]);
+  const has = open !== null && side.cards.some((c) => c.id === open);
+  const had = useRef(has);
   useEffect(() => {
+    if (!one) { had.current = false; return; }
+    if (open === null) { kept = shownIds(main.current); had.current = false; return; }
+    if (has) { lastOpen = open; had.current = true; return; }
+    if (!had.current) return;
+    had.current = false;
+    const left = afterDone(kept.filter((id) => id === open || side.cards.some((c) => c.id === id)), open);
+    if (left) swapTo(cardHref(left)); else close();
+  });
+  useEffect(() => {
+    if (one) return;
     const now = shownIds(pane.current);
     if (open !== null && ids.current.includes(open) && !now.includes(open) && !side.cards.some((c) => c.id === open)) {
       const next = afterDone(ids.current, open);
@@ -125,6 +150,7 @@ export function Desk({ list, listKey, back = '#/', open = null, children, onDone
 
   // On the phone the first tap unfolds the row. Here the card opens beside it, so there is nothing to unfold.
   const onRow = (e: MouseEvent) => {
+    if (one && open !== null) return;
     const row = (e.target as HTMLElement).closest('.row-main');
     const li = row?.closest<HTMLElement>('li[data-card]');
     if (!row || !li?.dataset.card || li.querySelector('.pickbox') || e.ctrlKey || e.metaKey) return;
@@ -133,10 +159,10 @@ export function Desk({ list, listKey, back = '#/', open = null, children, onDone
   };
   return (
     <>
-      <Side {...side} onHelp={() => setHelp(true)} />
+      <Side {...side} two={two} onHelp={() => setHelp(true)} />
       {two ? <div className="desk-list" ref={pane} key={listKey} onClickCapture={onRow}>{list}</div> : null}
       {two && open !== null ? <style>{`.desk-list li[data-card="${CSS.escape(open)}"]{box-shadow:inset 3px 0 0 var(--accent);background:var(--accent-tint)}`}</style> : null}
-      <div className="desk-main">{children}</div>
+      <div className="desk-main" ref={main} {...(one ? { onClickCapture: onRow } : {})}>{children}</div>
       {help ? (
         <Sheet label="Keyboard" onClose={() => setHelp(false)}>
           <div className="keys-box"><h2 className="keys-title">Keyboard</h2>

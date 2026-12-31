@@ -3,6 +3,7 @@ import { onEnterSend } from './enterkey';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { storedDraft, usePersisted } from './persist';
 import { markSeen } from './seen';
+import { whenHere } from './here';
 import type { Card, CardCall, CardFile, Draft, Entry } from './types';
 import { stamp } from './stamp';
 import { calendarLabel, cardTags, holidayLine, keyFacts, onMap, placeLabel, placeUrl, priorityLabel } from './cardmeta';
@@ -167,7 +168,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
     const id = requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight })));
     return () => cancelAnimationFrame(id);
   }, [liveKey, asked, entries.length]);
-  useEffect(() => { markSeen(card.id); }, [card.id, entries.length]);
+  useEffect(() => whenHere(() => markSeen(card.id)), [card.id, entries.length]);
   const newest = latestEntry(card, entries);
   // A single message is whole under the title, so the thread below would only repeat it.
   const onlyOne = !!newest && entries.length === 1 && !live;

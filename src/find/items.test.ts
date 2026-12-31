@@ -9,7 +9,7 @@ import { revealId } from './reveal';
 import { pushRecent } from '../recent';
 
 const now = new Date('2026-12-23T12:00:00+09:00');
-const doers: Doers = { newCard: vi.fn(), callNexo: vi.fn(), checkMail: vi.fn(), settings: { theme: 'auto', compact: false, start: 'today', sky: 'off', study: 30 }, onSettings: vi.fn() };
+const doers: Doers = { newCard: vi.fn(), callNexo: vi.fn(), checkMail: vi.fn(), settings: { theme: 'auto', compact: false, start: 'today', sky: 'off', study: 30, desk: 'one' }, onSettings: vi.fn() };
 const cards: Card[] = [
   { id: 'a', status: 'open', for: 'you', title: 'Reply to the housing office', last: { by: 'nexo', text: 'Draft ready', ts: '' } },
   { id: 'b', status: 'open', for: 'nexo', title: 'Call the clinic', place: '北駅' },
