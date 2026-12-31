@@ -1,9 +1,11 @@
 import { unescaped } from '../useHash';
 
-/** The part of a screen an address asks for: `#/drafts/<id>` is one draft, `#/browse/<part>` one block of Browse, `#/shelf/<id>` one saved thing. */
+/** The part of a screen an address asks for: `#/drafts/<id>` is one draft, `#/browse/<part>` one block of Browse, `#/settings/<part>` one of Settings, `#/shelf/<id>` one saved thing. */
 export function revealId(hash: string): string | null {
-  const m = /^#\/(drafts|browse|shelf)\/([^/?]+)/.exec(hash);
+  const m = /^#\/(drafts|browse|shelf|settings)\/([^/?]+)/.exec(hash);
   if (!m) return null;
+  // Settings lived in Browse, where Display was called settings.
+  if (m[1] === 'browse' && m[2] !== 'usage') return `settings-${m[2] === 'settings' ? 'display' : unescaped(m[2] as string)}`;
   return `${m[1] === 'drafts' ? 'draft' : m[1]}-${unescaped(m[2] as string)}`;
 }
 

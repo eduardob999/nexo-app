@@ -6,7 +6,7 @@ import { dueText, onTodayBoard } from './urgency';
 
 export type TileGroup = 'work' | 'home' | 'study' | 'records' | 'settings';
 export const TILE_GROUPS: { id: TileGroup; label: string }[] = [
-  { id: 'work', label: 'Work' }, { id: 'study', label: 'Study' }, { id: 'home', label: 'Home' }, { id: 'records', label: 'Records' }, { id: 'settings', label: 'Settings' },
+  { id: 'work', label: 'Work' }, { id: 'study', label: 'Study' }, { id: 'home', label: 'Home' }, { id: 'records', label: 'Records' }, { id: 'settings', label: 'You and Nexo' },
 ];
 
 const STUDY_TILES = ['kanjiba', 'jlpt', 'guitar', 'gre'] as const;
@@ -71,6 +71,7 @@ export function browseTiles({ cards, memos, docs, now, extra, apps, fresh = 0 }:
     t('records', 'shelf', 'Shelf', '', '#/shelf', 'shelf'),
     t('records', 'new', 'What’s new', '', '#/new', 'bell', { count: fresh, unit: 'not seen' }),
     ...apps.filter((a) => a.app === 'portfolio' && a.href).map((a) => t('records', a.id, a.name, '', a.href, 'globe')),
+    t('settings', 'settings', 'Settings', 'Display, notifications, secrets', '#/settings', 'gear'),
     t('settings', 'notes', 'What Nexo knows about you', 'Your notes', '#/notes', 'note', { count: memos, unit: memos === 1 ? 'note' : 'notes' }),
   ];
 }

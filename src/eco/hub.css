@@ -11,14 +11,13 @@
 .eco-hub-count small { color: var(--muted); font-size: 12px; margin-top: 4px; }
 .eco-hub-go {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px;
-  background: var(--eco-tile-c); color: #fff; font-weight: 600; font-size: 15px;
+  background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px;
 }
 /* Greyed, not faded: muted ink keeps every pair above AA, unlike an opacity drop. */
 .eco-tile.eco-hub-tile[data-stale] { opacity: 1; border-inline-start-color: var(--edge); }
 .eco-hub-tile[data-stale] .eco-tile__kicker,
 .eco-hub-tile[data-stale] .eco-tile__headline,
 .eco-hub-tile[data-stale] .eco-tile__big { color: var(--muted); }
-.eco-hub-tile[data-stale] .eco-hub-go { background: var(--muted); }
 .eco-hub-row b { display: block; }
 .eco-hub-row { border-inline-start: 4px solid var(--eco-tile-c, var(--edge)); }
 .eco-hub-row[data-app='kanjiba'] { --eco-tile-c: var(--eco-app-kanjiba); }
@@ -26,9 +25,6 @@
 .eco-hub-row[data-app='portfolio'] { --eco-tile-c: var(--eco-app-portfolio); }
 .eco-hub-open { color: var(--muted); font-size: 14px; font-weight: 600; }
 @media (max-width: 360px) { .eco-hub-tile .eco-tile__big { font-size: 32px; } }
-/* The dark app colours are light tints: dark text on them keeps the Study pill above AA. */
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .eco-hub-go { color: #0f1114; } }
-:root[data-theme='dark'] .eco-hub-go { color: #0f1114; }
 
 /* Study block on Today (CONTRACT 10.5): one row per app, Nexo sets the minutes. JLPT has no shared token yet. */
 :root { --eco-app-jlpt: #1d7556; }
@@ -74,15 +70,12 @@ h2.study-title { margin: 0; font-size: inherit; font-weight: inherit; }
 .study-count b { color: var(--ink); font-size: 20px; }
 .study-go {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px;
-  background: var(--eco-tile-c); color: #fff; font-weight: 600; font-size: 15px; text-decoration: none;
+  background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px; text-decoration: none;
 }
-.study-row[data-met] .study-go { background: var(--chip); color: var(--ink); }
+/* Blue is the one main action: the first app still open. The rest of the list is quieter. */
+.study-row:not([data-met]) ~ .study-row .study-go { background: var(--accent-tint); color: var(--accent); }
+.study-rows .study-row[data-met] .study-go { background: var(--chip); color: var(--ink); }
 .study-row[data-stale] { border-inline-start-color: var(--edge); }
 .study-row[data-stale] .study-name, .study-row[data-stale] .study-count b { color: var(--muted); }
-.study-row[data-stale] .study-go { background: var(--muted); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .study-go { color: #0f1114; } }
-:root[data-theme='dark'] .study-go { color: #0f1114; }
-:root[data-theme='dark'] .study-row[data-met] .study-go { color: var(--ink); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .study-row[data-met] .study-go { color: var(--ink); } }
 .study-done { display: flex; align-items: center; gap: 6px; min-height: 48px; text-decoration: none; margin: 12px 0 4px; padding: 12px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--edge); color: var(--ink); }
 .study-done span { color: var(--muted); }

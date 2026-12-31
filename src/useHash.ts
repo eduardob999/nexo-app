@@ -7,6 +7,7 @@ export type Route =
   | { name: 'drafts'; id?: string }
   | { name: 'upcoming' }
   | { name: 'browse' }
+  | { name: 'settings' }
   | { name: 'search' }
   | { name: 'shelf'; id?: string }
   | { name: 'new' }
@@ -33,6 +34,8 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'nexo') return { name: 'nexo' };
   if (parts[0] === 'drafts') return parts[1] ? { name: 'drafts', id: unescaped(parts[1]) } : { name: 'drafts' };
   if (parts[0] === 'upcoming') return { name: 'upcoming' };
+  // The settings were the lower half of Browse; the old addresses of its parts open them.
+  if (parts[0] === 'settings' || (parts[0] === 'browse' && parts[1] && parts[1] !== 'usage')) return { name: 'settings' };
   if (parts[0] === 'browse') return { name: 'browse' };
   if (parts[0] === 'search') return { name: 'search' };
   if (parts[0] === 'shelf') return parts[1] ? { name: 'shelf', id: unescaped(parts[1]) } : { name: 'shelf' };

@@ -24,6 +24,8 @@ export interface NewThing {
 export const WHATS_NEW: readonly NewThing[] = [
   { at: '2026-12-31T15:23', area: 'nexo', title: 'No draft text is lost when two edits meet', text: 'If your edit replaces a newer text from Nexo, the draft shows it and you can take it back. A refused edit is given back.', href: '#/drafts' },
   { at: '2026-12-31T15:20', area: 'nexo', title: 'Drafts and notes beside their list', text: 'On the computer with two columns, what you open shows next to the list. J and K go to the next and the one before.', href: '#/drafts' },
+  { at: '2026-12-31T15:45', area: 'nexo', title: 'Settings on its own screen', text: 'Display, notifications, pause, install and secrets left Browse. Open it from its tile there, or from the sidebar.', href: '#/settings', top: true },
+  { at: '2026-12-31T15:44', area: 'nexo', title: 'Blue is the main button', text: 'Call Nexo, Start, + in Kaji and New card with this were black, red, green or brown. Now all are blue.' },
   { at: '2026-12-31T15:17', area: 'nexo', title: 'Drafts as a short list', text: 'Who, what, how it begins and by when. Press one to open it. Send and Copy show, the rest is under More.', href: '#/drafts' },
   { at: '2026-12-31T15:26', area: 'nexo', title: 'Search is at the top of Browse', text: 'One box for everything. The Shelf uses it too: its search button starts on finished cards, links and threads.', href: '#/browse', top: true },
   { at: '2026-12-31T15:25', area: 'nexo', title: 'What Nexo knows about you', text: 'The new name of Notes, now by the settings in Browse. Your notes are the same.', href: '#/notes' },

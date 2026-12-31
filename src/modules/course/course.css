@@ -14,7 +14,7 @@
 .cr-card > span:first-child { display: grid; gap: 3px; min-width: 0; }
 .cr-card small { font-size: 14px; color: var(--muted); }
 .cr-card b { font-size: 20px; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.cr-go { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--c); color: var(--on-c); font-weight: 600; font-size: 15px; }
+.cr-go { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px; }
 .cr-card.quiet .cr-go { background: var(--chip); color: var(--ink); }
 
 .cr-list { list-style: none; margin: 0; padding: 0; border-radius: 18px; background: var(--surface); border: 1px solid var(--edge); overflow: hidden; }
@@ -57,7 +57,7 @@
 
 .cr-foot { position: sticky; bottom: 0; display: flex; gap: 10px; margin: 0 -20px; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
 .cr-main, .cr-back { display: grid; place-items: center; min-height: 54px; padding: 0 20px; border: 0; border-radius: 999px; font-weight: 600; font-size: 17px; text-align: center; text-decoration: none; }
-.cr-main { flex: 1; background: var(--c); color: var(--on-c); }
+.cr-main { flex: 1; background: var(--accent); color: var(--on-accent); }
 .cr-main:disabled { background: var(--chip); color: var(--muted); cursor: default; }
 .cr-back { background: var(--chip); color: var(--ink); }
 .cr-done .cr-step { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }

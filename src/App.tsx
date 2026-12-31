@@ -99,6 +99,7 @@ const GuestApp = lazyScreen(() => import('./modules/kaji/GuestApp').then((m) => 
 const SleepScreen = lazyScreen(() => import('./SleepScreen').then((m) => m.SleepScreen));
 const StudyPage = lazyScreen(() => import('./eco/StudyPage').then((m) => m.StudyPage));
 const Browse = lazyScreen(() => import('./Browse').then((m) => m.Browse));
+const SettingsScreen = lazyScreen(() => import('./SettingsScreen').then((m) => m.SettingsScreen));
 const Drafts = lazyScreen(() => import('./Drafts').then((m) => m.Drafts));
 const Chat = lazyScreen(() => import('./Chat').then((m) => m.Chat));
 const WebTab = lazyScreen(() => import('./Web').then((m) => m.WebTab));
@@ -545,7 +546,7 @@ function OwnerApp() {
   const card = route.name === 'card' ? cards.find((c) => c.id === route.id) : undefined;
   document.title = titleOf(route, card?.title);
 
-  const barTab = ['nexo', 'search', 'shelf', 'new', 'plans', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
+  const barTab = ['nexo', 'search', 'shelf', 'settings', 'new', 'plans', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
   const todayCount = cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length;
   const draftCount = drafts.length;
   const tabBar = wide ? null : (
@@ -647,7 +648,9 @@ function OwnerApp() {
       ) : tab === 'upcoming' ? (
         <Upcoming cards={cards} now={new Date()} onDone={done} onLater={setMoving} onAdd={(d) => { setAddDay(d); setAdding(true); }} withDraft={withDraft} />
       ) : tab === 'browse' ? (
-        <Browse uid={user.uid} cards={cards} memos={memos.length} settings={settings} onSettings={changeSettings}
+        <Browse uid={user.uid} cards={cards} memos={memos.length} />
+      ) : tab === 'settings' ? (
+        <SettingsScreen uid={user.uid} settings={settings} onSettings={changeSettings}
           onSleep={(until) => { void setSleep(user.uid, until); }} />
       ) : tab === 'drafts' ? (
         <Drafts two={two} asked={route.name === 'drafts' ? route : undefined} drafts={allDrafts} onOlderSent={olderSent ? undefined : () => setOlderSent(true)} cards={cards}

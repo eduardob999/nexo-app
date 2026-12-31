@@ -36,6 +36,8 @@ describe('what the search holds', () => {
     for (const q of ['money', 'dinero', '家計']) expect(find(q)[0]).toBe('go:#/kaji/money');
     expect(find('drafts')[0]).toBe('go:#/drafts');
     for (const q of ['notes', 'nota', 'what nexo knows', 'メモ']) expect(find(q)[0], q).toBe('go:#/notes');
+    for (const [q, part] of [['theme', 'display'], ['dark', 'display'], ['compact', 'display'], ['sky', 'display'], ['study minutes', 'display'], ['start screen', 'display'], ['beside', 'display'], ['pause', 'pause'], ['notifications', 'notifications'], ['passwords', 'secrets'], ['secrets', 'secrets'], ['install', 'install'], ['version', 'version']]) expect(find(q as string), q).toContain(`go:#/settings/${part}`);
+    expect(find('settings')[0]).toBe('go:#/settings');
     expect(find('kaji lists')[0]).toBe('go:#/kaji/lists');
     expect(find('new card')[0]).toBe('do:new');
     expect(find('check mail')[0]).toBe('do:mail');
@@ -96,7 +98,14 @@ describe('the server index', () => {
 describe('addresses and recents', () => {
   it('names the part of a screen to scroll to', () => {
     expect(revealId('#/drafts/d1')).toBe('draft-d1');
-    expect(revealId('#/browse/secrets')).toBe('browse-secrets');
+    expect(revealId('#/browse/usage')).toBe('browse-usage');
+    // Links from before Settings had its own screen
+    for (const [old, now] of [['settings', 'display'], ['pause', 'pause'], ['notifications', 'notifications'], ['secrets', 'secrets']]) {
+      expect(revealId(`#/browse/${old}`)).toBe(`settings-${now}`);
+      expect(revealId(`#/settings/${now}`)).toBe(`settings-${now}`);
+      expect(parseHash(`#/browse/${old}`).name).toBe('settings');
+    }
+    expect([parseHash('#/browse').name, parseHash('#/browse/usage').name]).toEqual(['browse', 'browse']);
     expect(revealId('#/shelf/P-1')).toBe('shelf-P-1');
     expect(revealId('#/drafts')).toBeNull();
     expect(revealId('#/drafts/%E0')).toBe('draft-%E0');

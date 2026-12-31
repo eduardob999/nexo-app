@@ -1,7 +1,7 @@
 import type { Route } from './useHash';
 
 const NAMES: Record<Exclude<Route['name'], 'card'>, string> = {
-  today: 'Today', nexo: 'With Nexo', drafts: 'Drafts', upcoming: 'Upcoming', browse: 'Browse', search: 'Search', shelf: 'Shelf', new: 'What’s new', plans: 'Plans', notes: 'What Nexo knows about you',
+  today: 'Today', nexo: 'With Nexo', drafts: 'Drafts', upcoming: 'Upcoming', browse: 'Browse', settings: 'Settings', search: 'Search', shelf: 'Shelf', new: 'What’s new', plans: 'Plans', notes: 'What Nexo knows about you',
   chat: 'Live chat', web: 'Web', sleep: 'Sleep', study: 'Study', practice: 'Kanji practice', course: 'Course', homework: 'Fude', kaji: 'Kaji',
 };
 

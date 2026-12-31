@@ -9,6 +9,7 @@ import { AddSheet } from '../AddSheet';
 import { SheetPreview } from '../ui/SheetPreview';
 import { ShareSheet } from '../ShareSheet';
 import { Browse } from '../Browse';
+import { SettingsScreen } from '../SettingsScreen';
 import { KajiView } from '../modules/kaji';
 import { toShared, type SharedNight } from '../modules/kaji/sharedsleep';
 import type { TimerDoc } from '../modules/kaji/sharedtimer';
@@ -280,7 +281,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return (<><Today cards={FIXTURES} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onReady={() => {}} onDiscard={() => {}} onCallNexo={() => {}} info={INFO} /><TabBar current="today" draftCount={0} /></>);
   }
   if (which.startsWith('browse-eco-')) {
-    return (<><Browse uid="preview" cards={FIXTURES} memos={4} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30, desk: 'one' }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+    return (<><Browse uid="preview" cards={FIXTURES} memos={4} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
   }
   const card = { ...(FIXTURES[2] as Card), bring: [{ t: 'Signed lease form', got: true }, { t: 'Residence card' }, { t: 'Pen' }], items: [{ id: 'i1', text: 'Ask about the deposit', done: false }], ask: 'Should I send the signed form on Monday, or wait for their reply?', qreplies: ['Send it Monday', 'Wait for their reply', 'Call them first'] };
   const fakeRest: RestRec[] = [
@@ -598,9 +599,12 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'upcoming') {
     return (<><Upcoming cards={FIXTURES} now={NOW} onDone={() => {}} /><TabBar current="upcoming" draftCount={DRAFTS.length} /></>);
   }
+  if (which === 'settings') {
+    return (<><SettingsScreen uid="preview" settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30, desk: 'one' }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+  }
   if (which === 'browse') {
     const usage = { fiveHour: { pct: 11.6, resetsAt: new Date(Date.now() + 3 * 3600e3).toISOString() }, sevenDay: { pct: 78.2, resetsAt: new Date(Date.now() + 27 * 3600e3).toISOString() }, asOf: new Date(Date.now() - 3 * 60e3).toISOString(), error: null };
-    return (<><Browse uid="preview" usage={usage} cards={FIXTURES} memos={4} settings={{ theme: 'auto', compact: false, start: 'today', sky: 'subtle', study: 30, desk: 'one' }} onSettings={() => {}} onSleep={() => {}} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
+    return (<><Browse uid="preview" usage={usage} cards={FIXTURES} memos={4} /><TabBar current="browse" draftCount={DRAFTS.length} /></>);
   }
   if (which === 'money') {
     const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' }).slice(0, 7);

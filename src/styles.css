@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 8px; }
 .kicker { font: 500 12px var(--mono); letter-spacing: .04em; color: var(--muted); }
 h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; }
-.call { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 15px; }
+.call { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px; }
 .notice { color: var(--muted); font-size: 14px; padding: 0 8px; }
 .empty { color: var(--muted); text-align: center; margin-top: 64px; }
 
@@ -169,7 +169,7 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .draft-link { display: inline-flex; margin: 16px 8px 0; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--edge); font-weight: 600; text-decoration: none; color: var(--ink); min-height: 44px; align-items: center; }
 .reply-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--edge); padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 10px; max-width: 640px; margin: 0 auto; }
 .reply-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.act-ink { height: 44px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 600; font-size: 15px; }
+.act-ink { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px; }
 .reply-form { display: flex; gap: 8px; }
 .reply-input { flex: 1; height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); color: var(--ink); font: 16px var(--sans); }
 .send.small { width: 44px; height: 44px; }
@@ -291,8 +291,6 @@ textarea, [contenteditable='true'], .row-said { touch-action: pan-y pinch-zoom; 
 .np-mark { width: 16px; text-align: center; color: var(--accent); flex: none; }
 
 /* send */
-.send-main { height: 52px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 17px; font-weight: 700; }
-.send-main.armed { background: var(--now); color: var(--bg); }
 .send-confirm { margin: -4px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .send-wait { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--today-tint); color: var(--today); font-weight: 600; font-size: 15px; }
 .copy-main.alt { background: var(--chip); color: var(--ink); }
@@ -652,21 +650,22 @@ main.thread { padding-bottom: calc(var(--reply-h, 260px) + 24px); }
 .next-card small { flex: none; color: var(--accent); font-size: 13px; font-weight: 600; } .next-card span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } .next-card i { flex: none; font-style: normal; font-size: 22px; color: var(--muted); }
 .thread-foot { display: flex; justify-content: center; padding: 16px 0 8px; }
 
-/* Command deck: Call Nexo with a Mail segment, and Live chat. Same ink, surface and accent as the rest of the app. */
+/* Command deck: Call Nexo with a Mail segment, and Live chat. Same accent and surface as the rest of the app. */
 .top-wrap .deck { flex: 0 0 100%; margin-top: 14px; display: flex; gap: 10px; align-items: stretch; }
-.call-split { display: flex; flex: 1 1 0; min-width: 0; height: 48px; border-radius: 24px; overflow: hidden; background: var(--ink); color: var(--bg); }
+.call-split { display: flex; flex: 1 1 0; min-width: 0; height: 48px; border-radius: 24px; overflow: hidden; background: var(--accent); color: var(--on-accent); }
 .top-wrap .call-split .call { flex: 1 1 auto; height: 100%; padding: 0 8px 0 16px; gap: 9px; background: transparent; color: inherit; border: 0; border-radius: 0; font-weight: 600; font-size: 15px; }
-.call-split .call:active { background: color-mix(in srgb, var(--bg) 14%, transparent); }
+.call-split .call:active { background: color-mix(in srgb, var(--on-accent) 14%, transparent); }
+.call .call-count { background: var(--on-accent); color: var(--accent); }
 .reactor { flex: none; opacity: .92; }
 /* Turns while Nexo works, and once round after a press. Turning for ever kept the whole screen drawing 60 times a second. */
 .reactor-ring { transform-origin: 12px 12px; }
 .reactor-ring.turning { animation: spin 18s linear infinite; }
 .reactor-ring.once { animation: spin 18s linear 1; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.mail-seg { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 52px; border: 0; border-left: 1px solid color-mix(in srgb, var(--bg) 28%, transparent);
-  background: transparent; color: color-mix(in srgb, var(--bg) 72%, transparent); transition: background .15s, color .15s; }
+.mail-seg { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 52px; border: 0; border-left: 1px solid color-mix(in srgb, var(--on-accent) 35%, transparent);
+  background: transparent; color: inherit; transition: background .15s, color .15s; }
 .mail-tag { font: 500 12px/1 var(--mono); letter-spacing: 0; }
-.mail-seg[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.mail-seg[aria-pressed='true'] { background: var(--on-accent); color: var(--accent); }
 .top-wrap .chat-btn { height: 48px; padding: 0 16px 0 14px; gap: 8px; border-radius: 24px; font-weight: 600; font-size: 15px; background: var(--surface); border: 1px solid var(--edge); color: var(--ink); }
 .top-wrap .chat-btn:active { background: var(--chip); }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #2f9e6a; flex: none; }
@@ -993,7 +992,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 
 .share-sheet { max-height: 85vh; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto; }
 .share-what { margin: 0; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
-.share-new { background: var(--ink); color: var(--surface); border-color: var(--ink); justify-self: stretch; }
+.share-new { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; justify-self: stretch; }
 .share-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 4px; }
 .share-list button { all: unset; box-sizing: border-box; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; font-size: 15px; }
 .share-list button:active { background: var(--bg); }
@@ -1018,7 +1017,7 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .kaji-empty { padding: 20px; text-align: left; } .kaji-empty p { margin: 6px 0 0; }
 .kaji-run { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 16px; margin-bottom: 8px; border: 1px solid var(--accent); } .kaji-run > div { display: grid; flex: 1 1 140px; }
 .kaji-clock { font: 600 22px var(--mono); }
-.kaji-fab { position: fixed; right: 18px; bottom: var(--eco-bottom-clearance); width: 56px; height: 56px; border-radius: 28px; border: 0; background: var(--ink); color: var(--bg); font-size: 30px; line-height: 1; box-shadow: 0 6px 18px rgba(21, 23, 27, .28); z-index: 5; }
+.kaji-fab { position: fixed; right: 18px; bottom: var(--eco-bottom-clearance); width: 56px; height: 56px; border-radius: 28px; border: 0; background: var(--accent); color: var(--on-accent); font-size: 30px; line-height: 1; box-shadow: 0 8px 20px rgba(59, 78, 255, .35); z-index: 5; }
 .kaji-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 14px; font-size: 14px; z-index: 6; }
 .kaji-sheet { max-height: 88vh; overflow-y: auto; } .kaji-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .kaji-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .kaji-part { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; } .kaji-part-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
