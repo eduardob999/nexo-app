@@ -142,8 +142,10 @@ function OnePlan({ uid, plan, cards, now }: { uid: string; plan: PlanDoc; cards:
   );
 }
 
-export function Plans({ uid, cards, id, cardId }: { uid: string; cards: Card[]; id?: string | undefined; cardId?: string | undefined }) {
-  const plans = usePlans(uid), now = new Date();
+interface PlansProps { uid: string; cards: Card[]; id?: string | undefined; cardId?: string | undefined }
+export function Plans(p: PlansProps) { return <PlansView {...p} plans={usePlans(p.uid)} now={new Date()} />; }
+
+export function PlansView({ uid, cards, id, cardId, plans, now }: PlansProps & { plans: PlanDoc[] | undefined; now: Date }) {
   // Without the cards every step would read as finished.
   if (!plans || cards.length === 0) return <main className="screen center" aria-busy="true"><p className="notice">Loading</p></main>;
   if (id === 'new' || id === 'add') return <NewPlan uid={uid} cards={cards} plans={plans} now={now} first={cardId ? cards.find((c) => c.id === cardId) : undefined} />;

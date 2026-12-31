@@ -6,13 +6,16 @@
  *   UI_OUT=/some/dir npm run ui         PNGs somewhere other than .ui/
  *   UI_BASE=http://127.0.0.1:5173 ...   audit a server that is already running instead of starting one
  *   UI_JOBS=4 ...                       pages open at once (8 by default); the checks and the report order do not change
+ *   UI_PART=1/4 ...                     one quarter of the renders, on a port of its own, so parts can run side by side
  *
  * It starts its own dev server on a fixed port with --strictPort and stops it at the end, so it can never audit a stale
  * server left over from earlier. Only the preview harness (#/preview/...) is loaded: invented fixtures, never signed in,
  * never live data.
  *
- * Checks, per screen and viewport: horizontal overflow, tap targets under 44 px, text under 12 px, text under WCAG AA
- * contrast, console errors. Plus three stated simulations: the keyboard (resizes-content, which is Chrome on Android
+ * Checks, per screen and viewport: horizontal overflow, tap targets under 44 px at phone width and 24 px at a computer (the part that takes the press, not the
+ * part that is drawn), text under 12 px, text under WCAG AA contrast, console errors. At phone width also: nothing drawn over the
+ * tab bar at the top, middle and end of the page, and every text field on the screen, focused with half the height left, is not
+ * behind a fixed bar and has one focus ring, not two. A new sheet gets these by being listed here. Plus three stated simulations: the keyboard (resizes-content, which is Chrome on Android
  * with interactive-widget=resizes-content, and resizes-visual, which is iOS), a keyboard Tab walk that every focused
  * control shows a ring, and one reduced-motion render. A simulation is not his phone: the keyboard checks prove the
  * app's own measurement reacts, not that a real IME behaves.
@@ -26,9 +29,13 @@ import { chromium } from 'playwright-core';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(process.env.UI_OUT ?? resolve(ROOT, '.ui'));
-const PORT = Number(process.env.UI_PORT ?? 5241);
+const [PART, PARTS] = (process.env.UI_PART ?? '1/1').split('/').map(Number);
+if (!(PART >= 1 && PART <= PARTS)) throw new Error('UI_PART is i/n, for example 2/4');
+const PORT = Number(process.env.UI_PORT ?? 5241) + PART - 1;
 const EXECUTABLE = resolve(homedir(), '.cache/ms-playwright/chromium-1148/chrome-linux/chrome');
 const MIN_TAP = 44;
+/** With a mouse, WCAG 2.2 asks for 24. */
+const MIN_CLICK = 24;
 const MIN_FONT = 12;
 const KEYBOARD_FRACTION = 0.5;
 
@@ -91,20 +98,80 @@ const SCREENS = {
   'web-going': 'web-going',
   'web-away': 'web-away',
   'web-tabs': 'web-tabs',
+  signin: 'signin',
+  'signin-error': 'signin-error',
+  'first-offline': 'first-offline',
+  'card-closed': 'card-closed',
+  'cards-coming': 'cards-coming',
+  'update-bar': 'update-bar',
+  'sync-late': 'sync-late',
+  plans: 'plans',
+  'plans-empty': 'plans-empty',
+  'plan-one': 'plan-one',
+  'plan-new': 'plan-new',
+  chat: 'chat',
+  sleep: 'sleep',
+  'rest-sheet': 'rest-sheet',
+  'sleep-feedback': 'sleep-feedback',
+  share: 'share',
+  shelf: 'shelf',
+  new: 'new',
+  money: 'money',
+  guest: 'guest',
+  // The desktop frame begins at 1100 px, so these are drawn at the wide sizes only.
+  desk: 'desk',
+  'desk-open': 'desk-open',
+  'desk-upcoming': 'desk-upcoming',
+  'desk-drafts': 'desk-in-drafts',
+  'desk-browse': 'desk-in-browse',
+  'desk-study': 'desk-in-study',
+  'desk-notes': 'desk-in-notes',
+  'desk-web': 'desk-in-web',
+  'desk-chat': 'desk-in-chat',
+  'desk-plans': 'desk-in-plans',
 };
 
-/** Pre-existing findings this package did not introduce are still reported; the run fails only on overflow and console errors. */
+/** Every finding fails the run except an element past the edge that the page itself does not scroll to. */
 const wanted = process.env.UI_SCREENS ? new Set(process.env.UI_SCREENS.split(',')) : null;
 
 function inspect([minTap, minFont]) {
+  // Any colour the browser can write (color-mix comes back as color(srgb ...)) is read by painting one pixel of it.
+  const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const read = new Map();
   const doc = document.documentElement;
   const vw = doc.clientWidth;
   const out = { overflow: [], taps: [], small: [], faint: [] };
   const channel = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  const parse = (s) => { const p = s.match(/[\d.]+/g); return p && p.length >= 3 ? { r: +p[0], g: +p[1], b: +p[2], a: p.length > 3 ? +p[3] : 1 } : null; };
+  const parse = (s) => {
+    if (!read.has(s)) { pen.clearRect(0, 0, 1, 1); pen.fillStyle = s; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; read.set(s, { r, g, b, a: a / 255 }); }
+    return read.get(s);
+  };
   const lum = ({ r, g, b }) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
   const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
-  const bgOf = (el) => { for (let n = el; n; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c && c.a > 0.95) return c; } return parse(getComputedStyle(document.body).backgroundColor) ?? { r: 255, g: 255, b: 255, a: 1 }; };
+  /** What is behind the text: see-through layers are added up. Null when a picture or gradient is among them, which cannot be judged here. */
+  const bgOf = (el) => {
+    const layers = [];
+    let base = { r: 255, g: 255, b: 255, a: 1 };
+    for (let n = el; n; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (s.backgroundImage !== 'none' && n !== document.body && n !== doc) return null;
+      const c = parse(s.backgroundColor);
+      if (c.a > 0.98) { base = c; break; }
+      if (c.a > 0) layers.push(c);
+    }
+    return layers.reduceRight((b, f) => over(f, b), base);
+  };
+  /** The part that takes the press: the box, or a ::before or ::after laid over it to make it larger, or the label around a field. */
+  const press = (el, box) => {
+    let w = box.width, h = box.height;
+    for (const p of ['::before', '::after']) {
+      const s = getComputedStyle(el, p);
+      if (s.content === 'none' || s.position !== 'absolute' || s.pointerEvents === 'none' || getComputedStyle(el).position === 'static') continue;
+      w = Math.max(w, parseFloat(s.width) || 0); h = Math.max(h, parseFloat(s.height) || 0);
+    }
+    const label = el.matches('input, select, textarea') ? el.closest('label')?.getBoundingClientRect() : null;
+    return { w: Math.max(w, label?.width ?? 0), h: Math.max(h, label?.height ?? 0) };
+  };
   const ratio = (a, b) => { const [l, d] = lum(a) > lum(b) ? [a, b] : [b, a]; return (lum(l) + 0.05) / (lum(d) + 0.05); };
   const scrollsX = (el) => { for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) { const o = getComputedStyle(n).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return true; } return false; };
   const name = (el) => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : ''}`;
@@ -112,14 +179,16 @@ function inspect([minTap, minFont]) {
     const box = el.getBoundingClientRect();
     if (box.width === 0 && box.height === 0) continue;
     const st = getComputedStyle(el);
-    if (st.visibility === 'hidden') continue;
+    // What lies in a closed fold still has a box in Chrome; checkVisibility knows it is not drawn.
+    if (st.visibility === 'hidden' || !el.checkVisibility()) continue;
     if ((box.right > vw + 1 || box.left < -1) && !scrollsX(el)) {
       const p = el.parentElement?.getBoundingClientRect();
       if (!p || !(p.right > vw + 1 || p.left < -1)) out.overflow.push(`${name(el)} ${Math.round(box.left)}..${Math.round(box.right)}`);
     }
     const interactive = el.matches('button, a[href], input:not([type=hidden]), select, textarea, [role="button"], summary');
-    const inProse = el.tagName === 'A' && [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === 3 && n.textContent.trim());
-    if (interactive && !inProse && (box.height < minTap - 0.5 || box.width < minTap - 0.5)) out.taps.push(`${name(el)} ${Math.round(box.width)}x${Math.round(box.height)} "${(el.textContent ?? '').trim().slice(0, 20)}"`);
+    // A link inside a sentence is as tall as its line.
+    const inProse = el.tagName === 'A' && (st.display === 'inline' || [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === 3 && n.textContent.trim()));
+    if (interactive && !inProse && (press(el, box).h < minTap - 0.5 || press(el, box).w < minTap - 0.5)) out.taps.push(`${name(el)} ${Math.round(box.width)}x${Math.round(box.height)} "${(el.textContent ?? '').trim().slice(0, 20)}"`);
     const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (!ownText) continue;
     const size = parseFloat(st.fontSize);
@@ -127,6 +196,7 @@ function inspect([minTap, minFont]) {
     const fg = parse(st.color);
     if (fg && !el.closest('[disabled], :disabled, [aria-hidden="true"]')) {
       const bg = bgOf(el);
+      if (!bg) continue;
       const r = ratio(over(fg, bg), bg);
       const w = parseInt(st.fontWeight, 10) || 400;
       const floor = size >= 24 || (size >= 18.66 && w >= 700) ? 3 : 4.5;
@@ -135,6 +205,60 @@ function inspect([minTap, minFont]) {
   }
   out.hscroll = doc.scrollWidth > vw + 1;
   return out;
+}
+
+/** Points along the tab bar that something else is drawn over, at the top, the middle and the end of the page. */
+async function tabsCovered(page) {
+  return page.evaluate(async () => {
+    const bar = document.querySelector('.tabs');
+    if (!bar || getComputedStyle(bar).display === 'none' || document.querySelector('dialog[open], [role=dialog], .sheet, .find-sheet')) return [];
+    const hits = new Set();
+    const end = document.documentElement.scrollHeight;
+    for (const y of [0, end / 2, end]) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((r) => { setTimeout(r, 60); });
+      const t = bar.getBoundingClientRect();
+      for (let x = t.left + 30; x < t.right - 30; x += 8) for (const at of [t.top + 3, (t.top + t.bottom) / 2, t.bottom - 3]) {
+        const e = document.elementFromPoint(x, at);
+        if (e && !bar.contains(e)) hits.add(`${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}`);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    return [...hits];
+  });
+}
+
+/** Every text field of the screen, focused one by one with half the height left: in view, not behind a bar, one ring. */
+async function fieldsHidden(page, vp) {
+  const fields = await page.$$('textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color])');
+  const seen = [];
+  for (const f of fields) if (seen.length < 10 && await f.evaluate((e) => { const b = e.getBoundingClientRect(); return e.checkVisibility() && !e.disabled && !e.readOnly && b.width > 20 && b.height > 10 && getComputedStyle(e).opacity !== '0'; })) seen.push(f);
+  if (!seen.length) return [];
+  const found = [];
+  for (const [i, f] of seen.entries()) {
+    const looks = (e) => { const out = []; for (let n = e, k = 0; n && k < 4; n = n.parentElement, k += 1) { const s = getComputedStyle(n); out.push([s.borderColor, s.boxShadow, s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 ? s.outlineColor : ''].join('/')); } return out; };
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.waitForTimeout(220);
+    const before = await f.evaluate(looks);
+    await f.focus();
+    if (i === 0) await page.setViewportSize({ width: vp.width, height: Math.round(vp.height * (1 - KEYBOARD_FRACTION)) });
+    await page.waitForTimeout(450);
+    const after = await f.evaluate(looks);
+    const rings = after.filter((x, n) => x !== before[n]).length;
+    const bad = await f.evaluate((e) => {
+      const q = e.getBoundingClientRect();
+      const name = `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : typeof e.className === 'string' && e.className ? '.' + e.className.split(' ')[0] : ''}`;
+      // A field with little to spare in the room there is may run past one edge: then the part in view has to be free, two lines of it at least.
+      const tall = q.height > window.innerHeight * 0.6;
+      const top = tall ? Math.max(q.top, 60) : q.top, end = tall ? Math.min(q.bottom, window.innerHeight - 70) : q.bottom;
+      if (tall && end - top < 48) return { name, by: 'the edge of the screen' };
+      const at = [top + 6, (top + end) / 2, end - 6].map((y) => (y < 0 || y > window.innerHeight ? 'the edge of the screen' : (() => { const h = document.elementFromPoint(q.left + Math.min(20, q.width / 2), y); return h === e || e.contains(h) || h?.contains(e) || h?.closest('label')?.contains(e) ? '' : `${h?.tagName.toLowerCase()}.${String(h?.className).split(' ')[0]}`; })()));
+      return { name: `${name} (${Math.round(q.top)}..${Math.round(q.bottom)} of ${window.innerHeight})`, by: at.find(Boolean) ?? '' };
+    });
+    if (bad.by) found.push(`${bad.name} behind ${bad.by}`);
+    if (rings > 1) found.push(`${bad.name} has ${rings} focus rings`);
+  }
+  return found;
 }
 
 /** With a simulated keyboard up: was it noticed, is the bottom chrome out of the way, is the field still reachable. */
@@ -194,11 +318,15 @@ const job = (run) => { const slot = jobs.length; jobs.push(() => run((r) => { (r
 
 for (const [screen, route] of Object.entries(SCREENS)) {
   if (wanted && !wanted.has(screen)) continue;
-  for (const vp of VIEWPORTS) job(async (say) => {
+  for (const vp of VIEWPORTS) if (vp.width > 1100 || !screen.startsWith('desk')) job(async (say) => {
     const { ctx, page, errors } = await open(vp, route);
-    const found = await page.evaluate(inspect, [MIN_TAP, MIN_FONT]);
+    const found = await page.evaluate(inspect, [vp.width < 1100 ? MIN_TAP : MIN_CLICK, MIN_FONT]);
     await page.screenshot({ path: resolve(OUT, `${screen}-${vp.name}.png`), fullPage: false });
-    if (found.hscroll || errors.length) failures += 1;
+    if (vp.width < 1100) {
+      found.covered = await tabsCovered(page);
+      if (vp.scheme === 'light') found.fields = await fieldsHidden(page, vp);
+    }
+    if (found.hscroll || errors.length || ['taps', 'small', 'faint', 'covered', 'fields'].some((k) => found[k]?.length)) failures += 1;
     say({ screen, vp: vp.name, ...found, errors });
     await ctx.close();
   });
@@ -284,13 +412,14 @@ if (!wanted || wanted.has('toast')) job(async (say) => {
   await ctx.close();
 });
 
+const mine = jobs.filter((_, i) => i % PARTS === PART - 1);
 const started = Date.now();
 try {
   // One page first, alone: it makes the dev server transform the modules once instead of eight times at the same moment.
   { const { ctx } = await open(VIEWPORTS[0], ''); await ctx.close(); }
   let next = 0;
   await Promise.all(Array.from({ length: Math.max(1, Number(process.env.UI_JOBS ?? 8)) }, async () => {
-    while (next < jobs.length) { const run = jobs[next]; next += 1; await run(); }
+    while (next < mine.length) { const run = mine[next]; next += 1; await run(); }
   }));
 } finally {
   await browser.close();
@@ -299,10 +428,10 @@ try {
 
 for (const r of report.flat()) {
   const lines = [];
-  for (const k of ['overflow', 'taps', 'small', 'faint', 'keyboard', 'noRing', 'clippedRing', 'errors']) if (r[k]?.length) lines.push(`    ${k}: ${r[k].slice(0, 6).join(' | ')}${r[k].length > 6 ? ` (+${r[k].length - 6})` : ''}`);
+  for (const k of ['overflow', 'taps', 'small', 'faint', 'covered', 'fields', 'keyboard', 'noRing', 'clippedRing', 'errors']) if (r[k]?.length) lines.push(`    ${k}: ${r[k].slice(0, 6).join(' | ')}${r[k].length > 6 ? ` (+${r[k].length - 6})` : ''}`);
   if (r.hscroll) lines.push('    PAGE SCROLLS SIDEWAYS');
   if (r.visited !== undefined) lines.push(`    tab stops visited: ${r.visited}`);
   console.log(`${r.screen} @ ${r.vp}${lines.length ? '\n' + lines.join('\n') : ': clean'}`);
 }
-console.log(`\n${jobs.length} renders in ${Math.round((Date.now() - started) / 1000)} s. PNGs in ${OUT}. ${failures ? `${failures} blocking problem(s): sideways scroll, console errors, keyboard or focus.` : 'No blocking problems.'}`);
+console.log(`\n${mine.length} renders in ${Math.round((Date.now() - started) / 1000)} s. PNGs in ${OUT}. ${failures ? `${failures} blocking problem(s): sideways scroll, console errors, small targets or text, faint text, a covered tab bar or field, keyboard or focus.` : 'No blocking problems.'}`);
 process.exit(failures ? 1 : 0);

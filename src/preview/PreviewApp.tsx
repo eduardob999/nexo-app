@@ -2,6 +2,7 @@ import { WebAskStrip } from '../WebAsk';
 import { VoicePreview } from './VoicePreview';
 import { OutboxLine } from '../OutboxLine';
 import { WebPreview } from './WebPreview';
+import { EDGES, EdgePreview } from './EdgePreview';
 import { PendingBar } from '../PendingUploads';
 import { PcWaiting } from '../pcupload';
 import { AddSheet } from '../AddSheet';
@@ -268,6 +269,8 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     return <><PendingBar s={s} onFinish={() => {}} /><PreviewApp route={which.slice(0, -'-queued'.length)} /></>;
   }
   applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none|study-goal|page-(?:full|one|old|none|late))$/.exec(which)?.[1] ?? 'absent');
+  if (EDGES.includes(which)) return <EdgePreview which={which} cards={FIXTURES} now={NOW} />;
+  if (which === 'study') { applyEcoFixture('page-full'); return <><StudyPage cards={[]} /><TabBar current="browse" draftCount={0} /></>; }
   if (which.startsWith('course-')) return <CoursePreview key={which} mode={which.slice(7)} />;
   if (which.startsWith('now-')) { applyEcoFixture('study-busy'); return <NowPreview which={which.slice(4)} />; }
   if (which.startsWith('study-eco-')) return <><StudyPage cards={[]} /><TabBar current="browse" draftCount={0} /></>;

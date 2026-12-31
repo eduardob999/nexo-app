@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chipLabel, durationMin, operatorOf, optionRows, routeColumns, routeKey, stepLines, transfers } from './tripOptions';
+import { chipLabel, durationMin, lineColor, operatorOf, optionRows, routeColumns, routeKey, stepLines, transfers } from './tripOptions';
 import { bringList, currentTrip } from './trips';
 import type { Card, TrainOption } from './types';
 
@@ -49,4 +49,9 @@ describe('the trip at the top of Today', () => {
   it('reads a plain-string bring list (nmxnv2vs3om8)', () => {
     expect(bringList({ id: 'x', status: 'open', for: 'you', bring: ['Seal' as never, { t: 'ID', got: true }] })).toEqual([{ t: 'Seal', got: false }, { t: 'ID', got: true }]);
   });
+});
+
+it('white text reads on the colour of every line', () => {
+  const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+  for (const line of ['JR奈良線', '京阪宇治線', '京阪本線', 'JR京都線', '近鉄京都線', '阪急京都線', '京都市営烏丸線', '叡山本線', '嵐電', '京都市営バス 37号系統', 'other']) expect(1.05 / (lum(lineColor(line)) + 0.05), line).toBeGreaterThanOrEqual(4.5);
 });

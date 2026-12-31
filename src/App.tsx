@@ -39,6 +39,7 @@ import { ToastHost } from './Toast';
 import { Sky } from './sky/Sky';
 import { useSky } from './sky/useSky';
 import { UpdateBar } from './UpdateBar';
+import { FirstTime, NoCard, SignIn } from './Welcome';
 import { reloadToNewest } from './pwa/registerServiceWorker';
 import { flash } from './toast';
 import { tomorrowDue } from './overdue';
@@ -150,24 +151,12 @@ function Loading() {
   return <main className="screen center" aria-busy="true"><p className="notice">Loading</p></main>;
 }
 
-function SignIn({ error, onSignIn }: { error: string; onSignIn: () => void }) {
-  return (
-    <main className="screen center signin">
-      <div className="mark" aria-hidden="true"><i /></div>
-      <h1>One queue for what needs you.</h1>
-      <p className="lede">Your tasks, drafts and assistant in one place. Works offline.</p>
-      <button className="send-wide" onClick={onSignIn}>Continue with Google</button>
-      {error ? <p className="notice">{error}</p> : null}
-    </main>
-  );
-}
-
 /** A card that is not among the open ones: read it directly, so a finished card's thread opens and can be reopened. */
 function ClosedThread({ uid, id, drafts, fromCache, onBack = goBack }: { onBack?: () => void; uid: string; id: string; drafts: Draft[]; fromCache: boolean }) {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   useEffect(() => { setCard(undefined); return watchCard(uid, id, setCard); }, [uid, id]);
   if (card) return <ThreadView key={card.id} uid={uid} card={card} drafts={drafts} onBack={onBack} />;
-  return <main className="screen center"><p className="notice">{card === undefined ? 'Loading' : fromCache ? 'This card is not saved on this phone. It opens when there is a connection.' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
+  return <NoCard waiting={card === undefined} fromCache={fromCache} />;
 }
 
 function ThreadView({ next, uid, card: real, board, drafts, onDone, onMove, onVoice, onBack = goBack }: { next?: ComponentProps<ThreadScreen>['next']; onBack?: () => void; uid: string; card: Card; board?: Card[]; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
@@ -723,16 +712,6 @@ function OwnerApp() {
 }
 
 /** First opening on this phone with no connection: which app this person gets is not known, and neither is guessed. */
-function FirstTime({ onAnyway }: { onAnyway?: (() => void) | undefined }) {
-  return (
-    <main className="screen center signin">
-      <h1>This needs a connection the first time.</h1>
-      <p className="lede">Nothing is saved on this phone yet. It opens by itself when the connection is back, and works offline after that.</p>
-      {onAnyway ? <button className="chip-btn" onClick={onAnyway}>Open my own Nexo without it</button> : null}
-    </main>
-  );
-}
-
 /**
  * Which app this person gets. Someone who belongs to a household as a plain member gets the guest app (the house and nothing else);
  * everyone else gets the full app. The answer is saved on the device so the right app opens at once the next time.

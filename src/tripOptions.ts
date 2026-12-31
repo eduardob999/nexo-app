@@ -138,7 +138,7 @@ export function lineColor(line: string | undefined): string {
   if (/奈良線/.test(l)) return '#9a6b2f';
   if (/京阪宇治線/.test(l)) return '#2f7d4f';
   const op = operatorOf(l);
-  return ({ Keihan: '#1d4f91', JR: '#0b72b9', Kintetsu: '#c8102e', Hankyu: '#6d1f2b', Subway: '#0f8a4b', Eiden: '#b5651d', Randen: '#7a3e9d', Bus: '#b45309' } as Record<string, string>)[op] ?? '#475569';
+  return ({ Keihan: '#1d4f91', JR: '#0b72b9', Kintetsu: '#c8102e', Hankyu: '#6d1f2b', Subway: '#0e7f45', Eiden: '#a85c18', Randen: '#7a3e9d', Bus: '#b45309' } as Record<string, string>)[op] ?? '#475569';
 }
 
 /** The number on the front of a city bus: "京都市営バス 37号系統" gives "37". */

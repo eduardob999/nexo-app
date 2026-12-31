@@ -12,11 +12,14 @@ export function UpdateBar() {
     if (justOpened()) fn();
     else setApply(() => fn);
   }), []);
-  if (!apply) return null;
+  return apply ? <UpdateLine onApply={apply} /> : null;
+}
+
+export function UpdateLine({ onApply }: { onApply: () => void }) {
   return (
     <div className="update-bar" role="status">
       <span>A new version is ready.</span>
-      <button className="chip-btn small" onClick={apply}>Update</button>
+      <button className="chip-btn small" onClick={onApply}>Update</button>
     </div>
   );
 }
