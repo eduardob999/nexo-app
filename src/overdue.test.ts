@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canMoveTomorrow, tomorrowDue } from './overdue';
 import type { Card } from './types';
+import { bandOf, underWay } from './urgency';
 
 const now = new Date(2026, 10, 5, 12, 30);
 const task = (over: Partial<Card> = {}): Card => ({ id: 'x', status: 'open', for: 'you', type: 'TASK', title: 'Buy tape', due: '2026-11-03', ...over });
@@ -28,5 +29,15 @@ describe('one tap to tomorrow', () => {
     expect(tomorrowDue(task({ due: '2026-11-03T09:30:00+09:00' }), now)).toMatch(/^2026-11-06T/);
     expect(new Date(tomorrowDue(task({ due: new Date(2026, 10, 3, 9, 30).toISOString() }), now)).getTime()).toBe(new Date(2026, 10, 6, 9, 30).getTime());
     expect(tomorrowDue(task(), new Date(2026, 11, 31, 23, 0))).toBe('2027-01-01');
+  });
+});
+
+describe('something that runs past midnight', () => {
+  const party = task({ due: '2026-12-31T23:30:00+09:00', dueEnd: '01:00' } as Partial<Card>);
+  it('is not overdue until it ends', () => {
+    expect(bandOf(party, new Date('2027-01-01T00:05:00+09:00'))).toBe('today');
+    expect(canMoveTomorrow({ ...party, prio: 'high' }, new Date('2027-01-01T00:05:00+09:00'))).toBe(false);
+    expect(underWay(party, new Date('2027-01-01T01:00:00+09:00'))).toBe(false);
+    expect(underWay({ ...party, dueEnd: '23:50' }, new Date('2027-01-01T00:05:00+09:00'))).toBe(false);
   });
 });

@@ -331,3 +331,18 @@ describe('year end, ranges and an hour right after its day', () => {
     expect({ date: r.date, title: r.title }).toEqual({ date: null, title: 'trip jan 5-7' });
   });
 });
+
+describe('tonight, past midnight', () => {
+  const late = (t: string, at = new Date(2026, 11, 31, 23, 50)) => parseQuickAdd(t, at).due?.slice(0, 16);
+  it('is the next day', () => {
+    for (const t of ['Fireworks tonight 00:30', 'Fireworks tonight 12:30am', 'cohetes esta noche 0:30', '今夜0時半に花火']) expect(late(t), t).toBe('2027-01-01T00:30');
+    expect(late('Taxi tonight at 1')).toBe('2027-01-01T01:00');
+    expect(late('Taxi tonight 1am')).toBe('2027-01-01T01:00');
+  });
+  it('stays today once it is past midnight, and for an evening hour', () => {
+    expect(late('Taxi tonight 1am', new Date(2027, 0, 1, 0, 10))).toBe('2027-01-01T01:00');
+    expect(late('Taxi tonight 23:55')).toBe('2026-12-31T23:55');
+    expect(late('Taxi tonight at 8', new Date(2026, 11, 31, 12, 0))).toBe('2026-12-31T20:00');
+    expect(late('Show tonight 13:30', new Date(2026, 11, 31, 12, 0))).toBe('2026-12-31T13:30');
+  });
+});

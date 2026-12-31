@@ -60,7 +60,7 @@ export function bandOf(card: Card, now: Date): Band {
     if (days === 0 && card.type === 'INFO') return 'today';
     return days >= 1 && days <= NOTICE_DAYS ? 'prep' : 'other';
   }
-  if (days < 0) return 'overdue';
+  if (days < 0) return underWay(card, now) ? 'today' : 'overdue';
   if (days === 0) return 'today';
   const horizon = lead ?? (isPlanned(card) ? PREP_DAYS_TRIP : PREP_DAYS);
   return days <= horizon ? 'prep' : 'other';
@@ -95,6 +95,19 @@ export function endAfter(start: string, raw: string | null | undefined): string 
   const end = windowEnd(raw);
   const min = (x: string) => Number(x.slice(0, x.indexOf(':'))) * 60 + Number(x.slice(-2));
   return end && min(end) < min(start) && min(end) + 1440 - min(start) > 720 ? '' : end;
+}
+
+/** Begun before midnight, and its end, after midnight, is still ahead. */
+export function underWay(card: Card, now: Date): boolean {
+  const start = startTime(card);
+  if (!start) return false;
+  // dueEnd is an hour in Japan, whatever zone the phone is in.
+  const at = new Date(start.getTime() + 9 * 3_600_000).toISOString().slice(11, 16);
+  const from = Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+  const end = endAfter(at, card.dueEnd);
+  if (!end) return false;
+  const to = Number(end.slice(0, 2)) * 60 + Number(end.slice(3));
+  return to < from && start.getTime() <= now.getTime() && now.getTime() < start.getTime() + (to + 1440 - from) * 60_000;
 }
 
 /** The end of an hour window as HH:MM, from a bare HH:MM or an ISO time. Anything else is no window. */

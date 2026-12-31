@@ -49,7 +49,8 @@ export function WakeSuggestion({ cards, now, wake, onRecord, onAnswer, sleep = [
   const tomorrow = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() < 12 ? 0 : 1)));
   const phase = phaseOf(sleep, now);
   const evening = now.getHours() >= 18 || now.getHours() < 5;
-  const s = suggestWake(cards, now, prefs);
+  // suggestWake looks at the day after the one it is given; `tomorrow` above is the morning it has to speak of.
+  const s = suggestWake(cards, now.getHours() < 12 ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23) : now, prefs);
   const rec: WakeRecord = { minutes: s.minutes, basis: s.basis, lead: s.lead, ...(s.first ? { first: s.first.title } : {}) };
   const saved = wake?.log?.[tomorrow];
   const [sheet, setSheet] = useState(startOpen === 'feedback');

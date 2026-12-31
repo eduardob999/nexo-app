@@ -17,6 +17,8 @@ export interface KajiData {
   busy: Record<string, Interval[]>;
   plan: PlannedItem[];
   unplaced: Unplaced[];
+  /** The week is still being worked out after opening, so an empty `plan` says nothing about his chores. */
+  planning?: boolean;
   estimates: Record<string, Estimate>;
   now: number;
   /** Food documents (food.ts); absent until they have been read, so nothing reads as an empty kitchen. */

@@ -67,3 +67,11 @@ describe('suggestWake ignores deadlines', () => {
     expect(suggestWake(cards, now).basis).toBe('usual');
   });
 });
+
+describe('the small hours', () => {
+  it('a midnight visit is not what the morning is for', () => {
+    const eve = new Date('2026-12-31T21:00:00+09:00');
+    const s = suggestWake([c('a', { due: '2027-01-01T00:30:00+09:00', place: 'Hill Shrine' }), c('b', { due: '2027-01-01T08:30:00+09:00', place: 'North campus' })], eve);
+    expect(s.first?.at).toBe(8 * 60 + 30);
+  });
+});

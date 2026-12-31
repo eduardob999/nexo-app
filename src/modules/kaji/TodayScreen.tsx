@@ -191,7 +191,7 @@ export function TodayScreen({ data, actions, lang, rand = Math.random, askPrevie
   const chores = (
     <>
       <h2 className="group-title">{t(lang, 'yourChores')}</h2>
-      {mine.length === 0 ? (
+      {mine.length === 0 && data.planning ? <p className="empty" role="status">{t(lang, 'loading')}</p> : mine.length === 0 ? (
         <div className="panel kaji-empty"><b>{t(lang, 'nothingToday')}</b><p className="mut">{t(lang, 'nothingTodayHelp')}</p></div>
       ) : (
         <ul className="kaji-list panel">

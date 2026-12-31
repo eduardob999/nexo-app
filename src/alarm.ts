@@ -21,6 +21,7 @@ export interface WakeRecord { minutes: number; basis: WakeBasis; lead: number; f
 export interface WakeDoc { prefs?: Partial<WakePrefs>; log?: Record<string, WakeRecord> }
 
 const EARLIEST = 4 * 60;
+const SMALL_HOURS = 3 * 60;
 const LATEST_USUAL = 10 * 60;
 const EARLIEST_USUAL = 5 * 60;
 
@@ -63,7 +64,8 @@ function startOf(card: Card, tomorrow: string): number | null {
   if (events.length && !events.some((s) => s.slice(0, 10) === tomorrow)) return null;
   // 00:00 is how a deadline "by the end of the day" is stored, and a report to submit online is not something
   // he has to be awake early for: neither is an event with a start time.
-  if (at === null || at === 0 || (card.type ?? '').toUpperCase() === 'ASSIGNMENT') return null;
+  // Neither is something in the small hours: he is still up for that, not up already.
+  if (at === null || at < SMALL_HOURS || (card.type ?? '').toUpperCase() === 'ASSIGNMENT') return null;
   const leave = hm(card.plan?.out?.leave);
   return leave !== null && leave <= at ? leave : at;
 }

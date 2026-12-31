@@ -1,7 +1,7 @@
 import { onDay, localDue } from './later';
 import { isTrip } from './trips';
 import type { Card } from './types';
-import { bandOf, meetingLink, todayYmd } from './urgency';
+import { bandOf, meetingLink, todayYmd, underWay } from './urgency';
 
 /** These happen at their time or have a real deadline: once past, tomorrow is not where they belong. */
 const FIXED = /TRIP|CLASS|LECTURE|MEETING|CALL|ASSIGNMENT|HOLIDAY|INFO|QUESTION|ANSWER/;
@@ -10,7 +10,7 @@ const FIXED = /TRIP|CLASS|LECTURE|MEETING|CALL|ASSIGNMENT|HOLIDAY|INFO|QUESTION|
 export function canMoveTomorrow(card: Card, now: Date): boolean {
   const due = localDue(card.due);
   if (!due || due.slice(0, 10) >= todayYmd(now) || card.status === 'done' || card.relay) return false;
-  if (!['overdue', 'urgent'].includes(bandOf(card, now))) return false;
+  if (underWay(card, now) || !['overdue', 'urgent'].includes(bandOf(card, now))) return false;
   return !FIXED.test((card.type ?? '').toUpperCase()) && !isTrip(card) && !card.plan && !meetingLink(card);
 }
 

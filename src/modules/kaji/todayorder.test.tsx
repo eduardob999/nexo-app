@@ -26,3 +26,13 @@ describe('the order of Today', () => {
     expect(html).not.toContain('food-gap');
   });
 });
+
+describe('while the week is being worked out', () => {
+  it('does not say there is nothing left', () => {
+    const { data, actions } = kajiFixture();
+    const draw = (planning: boolean) => renderToStaticMarkup(<TodayScreen data={{ ...data, plan: [], ...(planning ? { planning } : {}) }} actions={actions} lang="en" onFood={() => {}} askPreview={[]} />);
+    expect(draw(true)).not.toContain('Nothing left for you');
+    expect(draw(true)).toContain('Loading');
+    expect(draw(false)).toContain('Nothing left for you');
+  });
+});

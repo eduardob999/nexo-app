@@ -179,7 +179,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   const planAt = useRef<number | undefined>(undefined);
   planAt.current = planDoc?.at;
   const [again, setAgain] = useState(0);
-  const [computed, setComputed] = useState<{ items: PlannedItem[]; unplaced: Unplaced[] }>({ items: [], unplaced: [] });
+  const [computed, setComputed] = useState<{ items: PlannedItem[]; unplaced: Unplaced[]; planning?: boolean }>({ items: [], unplaced: [], planning: true });
   const lastSaved = useRef('');
   /** What someone moved by hand, on either phone: it is shown at once, not at the next five minutes. */
   const pins = useMemo(() => week.filter((i) => i.pinned).map((i) => `${i.id} ${i.uid} ${i.start}`).sort().join('|'), [week]);
@@ -264,7 +264,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
   }, [hid, uid, settings, stored, house]);
 
   const data = useMemo<KajiData | null>(() => (hid && house && members.length ? {
-    hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, estimates, now: screenNow(slot * 5 * MIN, log, Date.now()), ...(food ? { food } : {}),
+    hid, me: uid, house, members, tasks, log, survey, settings, away, presence: awayDocs, busy: busy?.events ?? {}, plan: computed.items, unplaced: computed.unplaced, ...(computed.planning ? { planning: true } : {}), estimates, now: screenNow(slot * 5 * MIN, log, Date.now()), ...(food ? { food } : {}),
   } : null), [hid, house, members, tasks, log, survey, settings, away, awayDocs, busy, computed, estimates, slot, uid, food]);
   return { hid, data, actions };
 }

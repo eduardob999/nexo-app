@@ -506,7 +506,11 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
   const later = /afternoon|evening|night|tarde|noche/i.test(dayWords) && !/a\.?m|:/i.test(hourWords.replace(/^\D*[1-9]:/, ''));
   const early = /morning|(?:por|en|a)\s+la\s+ma[nñ]ana|esta\s+ma[nñ]ana/i.test(dayWords) && !/p\.?m|1[3-9]|2\d|tarde|noche/i.test(hourWords);
   if (early && start !== null && start >= 780 && start < 1140) { start -= 720; if (end !== null && end >= 780) end -= 720; }
-  if ((night || later) && start !== null && start >= 60 && start < 720) { start += 720; if (end !== null && end < 720) end += 720; }
+  // "tonight 00:30", "esta noche a la 1": the night runs on into the next day.
+  const small = /tonight|esta\s+noche|今晩|今夜/i.test(dayWords) && start !== null
+    && (start < 300 || (end === null && start >= 780 && start < 1020 && !/p\.?m|午後|1[3-6]|tarde/i.test(hourWords)));
+  if (small && start !== null && start >= 780) start -= 720;
+  if (!small && (night || later) && start !== null && start >= 60 && start < 720) { start += 720; if (end !== null && end < 720) end += 720; }
   if (start !== null && end === null) {
     const long = take('dur', findDurations(t));
     if (long !== null) end = (start + long) % 1440;
@@ -526,7 +530,7 @@ export function parseQuickAdd(text: string, now: Date, opts: ParseOptions = {}):
   // A card needs a name: with nothing but a day in it, the words are the name.
   if (!/[\p{L}\p{N}\p{S}]/u.test(title)) title = text.replace(/\s+/g, ' ').trim();
 
-  const date = day ? ymd(day) : null;
+  const date = day ? ymd(small && now.getHours() >= 5 ? plus(day, 1) : day) : null;
   const time = start === null ? null : hm(start);
   return { title, date, time, end: end === null || end === start ? null : hm(end), place, prio, who, due: dueOf(date, time, now), tokens };
 }
