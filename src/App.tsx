@@ -42,7 +42,7 @@ import { UpdateBar } from './UpdateBar';
 import { FirstTime, NoCard, SignIn } from './Welcome';
 import { reloadToNewest } from './pwa/registerServiceWorker';
 import { flash } from './toast';
-import { tomorrowDue } from './overdue';
+import { stillMoved, tomorrowDue } from './overdue';
 import { queueSend } from './quicksend';
 import { retagged } from './cardmeta';
 import { uploadFailText } from './addfiles';
@@ -209,6 +209,8 @@ async function uploadNewCardFiles(uid: string, cardId: string, files: File[]): P
 function OwnerApp() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [cards, setCards] = useState<Card[]>([]);
+  const latest = useRef(cards);
+  latest.current = cards;
   const [fromCache, setFromCache] = useState(true);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
@@ -519,15 +521,20 @@ function OwnerApp() {
     else flash('Marked done', 'ok', { label: 'Undo', run: () => { void reopenCard(user.uid, c.id); flash('Reopened'); } });
   };
   // Later, from the row, a swipe or the card itself: choose the day first. Undo puts the old date back; a card that had none has no date to go back to.
+  const putBack = (moved: { card: Card; to: string }[]) => {
+    const back = stillMoved(moved, latest.current);
+    back.forEach((c) => { void moveCard(user.uid, c, c.due as string); });
+    if (back.length === moved.length) flash('Moved back'); else flash(back.length ? 'Moved back, except what has been moved again since' : 'Moved again since, so it stays where it is', 'warn');
+  };
   const move = (c: Card, due: string) => {
-    const old = c.due;
     void moveCard(user.uid, c, due);
-    flash(`Moved to ${whenText(due)}`, 'ok', old ? { label: 'Undo', run: () => { void moveCard(user.uid, c, old); flash('Moved back'); } } : undefined);
+    flash(`Moved to ${whenText(due)}`, 'ok', c.due ? { label: 'Undo', run: () => putBack([{ card: c, to: due }]) } : undefined);
   };
   const tomorrow = (cs: Card[]) => {
     const now = new Date();
-    cs.forEach((c) => { void moveCard(user.uid, c, tomorrowDue(c, now)); });
-    flash(cs.length > 1 ? `${cs.length} cards moved to tomorrow` : 'Moved to tomorrow', 'ok', { label: 'Undo', run: () => { cs.forEach((c) => { if (c.due) void moveCard(user.uid, c, c.due); }); flash('Moved back'); } });
+    const moved = cs.map((card) => ({ card, to: tomorrowDue(card, now) }));
+    moved.forEach((m) => { void moveCard(user.uid, m.card, m.to); });
+    flash(cs.length > 1 ? `${cs.length} cards moved to tomorrow` : 'Moved to tomorrow', 'ok', { label: 'Undo', run: () => putBack(moved) });
   };
   // A suggested reply tapped from the list goes through addEntry, the same path as a reply typed in the card, after a
   // short wait so Undo can still take it back (quicksend.ts).

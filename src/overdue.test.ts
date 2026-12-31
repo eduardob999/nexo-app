@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canMoveTomorrow, tomorrowDue } from './overdue';
+import { canMoveTomorrow, stillMoved, tomorrowDue } from './overdue';
 import type { Card } from './types';
 import { bandOf, underWay } from './urgency';
 
@@ -39,5 +39,21 @@ describe('something that runs past midnight', () => {
     expect(canMoveTomorrow({ ...party, prio: 'high' }, new Date('2027-01-01T00:05:00+09:00'))).toBe(false);
     expect(underWay(party, new Date('2027-01-01T01:00:00+09:00'))).toBe(false);
     expect(underWay({ ...party, dueEnd: '23:50' }, new Date('2027-01-01T00:05:00+09:00'))).toBe(false);
+  });
+});
+
+describe('Undo of a move', () => {
+  const a = task({ id: 'a' }), b = task({ id: 'b' });
+  const moved = [{ card: a, to: '2026-11-06' }, { card: b, to: '2026-11-06' }];
+  it('puts back what is still where the move put it', () => {
+    expect(stillMoved(moved, [{ ...a, due: '2026-11-06' }, { ...b, due: '2026-11-06' }])).toEqual([a, b]);
+  });
+  it('leaves a card that another device moved again, or that is gone', () => {
+    expect(stillMoved(moved, [{ ...a, due: '2026-11-09' }, { ...b, due: '2026-11-06' }])).toEqual([b]);
+    expect(stillMoved(moved, [])).toEqual([]);
+  });
+  it('has no day to go back to for a card that had none', () => {
+    const { due: _none, ...bare } = a;
+    expect(stillMoved([{ card: bare as Card, to: '2026-11-06' }], [{ ...a, due: '2026-11-06' }])).toEqual([]);
   });
 });
