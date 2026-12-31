@@ -50,7 +50,7 @@ import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
 import './eco/hub.css';   // Today's, here because a file loaded later waits for its own styles before it runs
 import type { Asked } from './news';
-import type { Card, CardCall, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
+import type { Build, Card, CardCall, CardFile, Draft, Entry, Memo, NexoStatus, Relay, Resource, TodayInfo } from './types';
 import { useRoute, type Route } from './useHash';
 import { VOICE_EVENT, voiceOpen as voiceFlag } from './voice/flag';
 import type { VoiceNote, VoiceTarget } from './voice/core';
@@ -85,6 +85,7 @@ function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>): Co
 const loadAddSheet = () => import('./AddSheet').then((m) => m.AddSheet);
 const AddSheet = lazyScreen(loadAddSheet);
 const Desk = lazyScreen(() => import('./desk/Desk').then((m) => m.Desk));
+const BuildLine = lazyScreen(() => import('./Builds').then((m) => m.BuildLine));
 const DeskEmpty = lazyScreen(() => import('./desk/Desk').then((m) => m.DeskEmpty));
 const VoiceSheet = lazyScreen(() => import('./voice/VoiceSheet').then((m) => m.VoiceSheet));
 const VoiceTray = lazyScreen(() => import('./voice/VoiceTray').then((m) => m.VoiceTray));
@@ -152,14 +153,14 @@ function Loading() {
 }
 
 /** A card that is not among the open ones: read it directly, so a finished card's thread opens and can be reopened. */
-function ClosedThread({ uid, id, drafts, fromCache, onBack = goBack }: { onBack?: () => void; uid: string; id: string; drafts: Draft[]; fromCache: boolean }) {
+function ClosedThread({ build, uid, id, drafts, fromCache, onBack = goBack }: { build?: Build | undefined; onBack?: () => void; uid: string; id: string; drafts: Draft[]; fromCache: boolean }) {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   useEffect(() => { setCard(undefined); return watchCard(uid, id, setCard); }, [uid, id]);
-  if (card) return <ThreadView key={card.id} uid={uid} card={card} drafts={drafts} onBack={onBack} />;
+  if (card) return <ThreadView build={build} key={card.id} uid={uid} card={card} drafts={drafts} onBack={onBack} />;
   return <NoCard waiting={card === undefined} fromCache={fromCache} />;
 }
 
-function ThreadView({ next, uid, card: real, board, drafts, onDone, onMove, onVoice, onBack = goBack }: { next?: ComponentProps<ThreadScreen>['next']; onBack?: () => void; uid: string; card: Card; board?: Card[]; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
+function ThreadView({ build, next, uid, card: real, board, drafts, onDone, onMove, onVoice, onBack = goBack }: { build?: Build | undefined; next?: ComponentProps<ThreadScreen>['next']; onBack?: () => void; uid: string; card: Card; board?: Card[]; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
   /** A new tag shows at once and is written a few seconds later, so Undo brings back everything it changes: the question too. */
   const [tag, setNewTag] = useState('');
   const card = tag ? retagged(real, tag) : real;
@@ -183,7 +184,7 @@ function ThreadView({ next, uid, card: real, board, drafts, onDone, onMove, onVo
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
   return (
     <CardScreen next={next} card={card} board={board} entries={entries} pics={pics} drafts={mergeDrafts(drafts, sent)} now={new Date()} calls={calls}
-      waiting={<WebAsk uid={uid} cardId={card.id} />} widget={<><Suspense fallback={null}><PlanLine uid={uid} card={card} /></Suspense>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
+      waiting={<WebAsk uid={uid} cardId={card.id} />} widget={<><Suspense fallback={null}>{build ? <BuildLine build={build} now={new Date()} /> : null}<PlanLine uid={uid} card={card} /></Suspense>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
       onBack={onBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
@@ -591,8 +592,9 @@ function OwnerApp() {
   if (route.name !== 'card' || queue.current.length === 0) queue.current = live;
   const after = card && !two ? cards.find((c) => c.id === nextInQueue(queue.current, card.id, live)) : undefined;
   const next = after ? { title: after.title ?? after.id, go: () => swapTo(`#/card/${encodeURIComponent(after.id)}`) } : undefined;
-  const cardScreen = card ? <ThreadView next={next} key={card.id} uid={user.uid} card={card} board={cards} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} {...backToList} />
-    : route.name === 'card' ? <ClosedThread uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} {...backToList} /> : null;
+  const build = route.name === 'card' ? nexo?.builds?.find((b) => b.cardId === route.id) : undefined;
+  const cardScreen = card ? <ThreadView build={build} next={next} key={card.id} uid={user.uid} card={card} board={cards} drafts={drafts} onDone={done} onMove={setMoving} onVoice={() => setSpeaking({ kind: 'reply', cardId: card.id, title: card.title ?? '' })} {...backToList} />
+    : route.name === 'card' ? <ClosedThread build={build} uid={user.uid} id={route.id} drafts={drafts} fromCache={fromCache} {...backToList} /> : null;
 
   if (route.name === 'web') return frame(<><MoveScreen key="web"><Suspense fallback={<Loading />}><WebTab uid={user.uid} /></Suspense></MoveScreen>{tabBar}</>);
 

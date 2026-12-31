@@ -16,6 +16,7 @@ import { useFold } from './useFold';
 import { StudyBlock } from './eco/Study';
 import { Clipboard } from './Clipboard';
 import { News } from './News';
+import { buildsNow } from './builds';
 import { newsOf, type Asked } from './news';
 import { isNew, markSeen, SEEN_EVENT, seenStore, seenTimes } from './seen';
 import { untilLabel } from './sleep';
@@ -40,6 +41,7 @@ import { bandOf, countdownText, dueText, meetingLink, minutesToStart, onTodayBoa
 
 // The map code loads after the first paint: neither draws anything until it is asked for or has something to say.
 const late = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(() => load().then((C) => ({ default: C }), () => ({ default: (() => null) as ComponentType<P> })));
+const Builds = late(() => import('./Builds').then((m) => m.default));
 const DayAhead = late(() => import('./DayAhead').then((m) => m.DayAhead));
 const TripWalk = late(() => import('./TripWalk').then((m) => m.TripWalk));
 const Around = late(() => import('./Around').then((m) => m.Around));
@@ -390,6 +392,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
   useEffect(() => { const on = (e: Event) => { setOpened(seenStore()); if ((e as CustomEvent).detail === 'remote') setSeen(seenTimes()); }; window.addEventListener(SEEN_EVENT, on); return () => window.removeEventListener(SEEN_EVENT, on); }, []);
   const news = you ? newsOf(cards, answered, seen, now).filter((c) => c.id !== leadCard?.id && c.id !== trip?.id) : [];
   const inNews = new Set(news.map((c) => c.id));
+  const building = you ? buildsNow(nexo?.builds, opened.seen, inNews) : [];
   const mine = all.filter((c) => c.id !== leadCard?.id && !inNews.has(c.id));
   const wanted = lane === 'you' ? YOU_BANDS : NEXO_BANDS;
   // Alarms sit directly under the title, above the panels, so nothing is above them: a mail from his supervisor
@@ -524,6 +527,7 @@ export function Today({ watchSaid, onFude, cards, now, fromCache, onTripSelect, 
           <Suspense fallback={null}><DayAhead cards={cards} info={info} now={now} /></Suspense>
         </TodayStrip>
       ) : null}
+      {building.length ? <Suspense fallback={null}><Builds items={building} now={now} /></Suspense> : null}
       <News items={news} now={now} onSeen={(cs) => { cs.forEach((c) => markSeen(c.id)); setSeen(seenTimes()); }} />
       {you && !unread ? <WakeSuggestion cards={cards} now={now} wake={wake} onRecord={onRecordWake} onAnswer={onAnswerWake} sleep={sleep} onGoToBed={sleepActions?.onGoToBed} onUndoBed={sleepActions?.onUndoBed} onImUp={sleepActions?.onImUp} onRate={sleepActions?.onRate} onEditTimes={sleepActions?.onEditTimes} onAddNight={sleepActions?.onAddNight} onPlan={sleepActions?.onPlan} /> : null}
       {you && rest && onRateRest ? <RestCheckin recs={rest} now={now} onRate={onRateRest} /> : null}

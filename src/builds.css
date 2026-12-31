@@ -1,0 +1,10 @@
+.builds { margin: 12px 0; border: 1px solid var(--edge); border-radius: 16px; background: var(--surface); }
+.builds ul { list-style: none; margin: 0; padding: 4px 18px; }
+.builds li + li { border-top: 1px solid var(--edge); }
+.builds a { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; min-height: 44px; padding: 6px 0; box-sizing: border-box; color: var(--ink); text-decoration: none; font-size: 15px; }
+.builds b { flex: 1 1 12em; min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
+.builds span, .build-line { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; }
+.build-line { display: flex; margin: 0 0 12px; }
+.build-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--muted); }
+.build-dot.building { border-color: var(--accent); background: var(--accent); } .build-dot.live { border-color: #1f9d6b; background: #1f9d6b; } .build-dot.stopped { border-color: #d0553f; }
+.builds button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 13.5px var(--sans); cursor: pointer; }

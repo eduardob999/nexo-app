@@ -162,6 +162,8 @@ export interface Draft {
 export type { TodayInfo } from './strip';
 
 /** What the sync service publishes at meta/nexo. */
+export interface Build { cardId: string; title: string; state: 'queued' | 'building' | 'live' | 'stopped'; since: string; endedAt?: string }
+
 export interface NexoStatus {
   phase: 'idle' | 'queued' | 'working';
   startedAt: string | null;
@@ -173,6 +175,8 @@ export interface NexoStatus {
   lastEndedAt: string | null;
   /** While set and in the future, the loop makes no calls at all. */
   sleepUntil?: string | null;
+  /** What is being built from his cards, newest first, one per card, kept two days after its end. */
+  builds?: Build[];
   /** A mail-check request still waiting in the loop's inbox, since when. */
   mailCheckSince?: string | null;
   /** How the loop looks from outside, worked out by the sync from the loop's own files. */

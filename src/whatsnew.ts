@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-31T10:57', area: 'nexo', title: 'See what is being built', text: 'When something you asked for is in the queue, being built or live, Today says so, and so does its card.', top: true },
   { at: '2026-12-31T10:56', area: 'nexo', title: 'On the computer a card opens on its own', text: 'Esc goes back to the list. The switch at the bottom of the sidebar puts the list beside it again.' },
   { at: '2026-12-31T10:55', area: 'nexo', title: 'What you have seen follows you', text: 'A card opened on the phone, or cleared from News, counts as seen on the computer too.' },
   { at: '2026-12-31T10:50', area: 'nexo', title: 'Change the tag of a card', text: 'Open a card, press More, then the tag. Undo puts everything back, and Nexo keeps the tag you chose.', top: true },

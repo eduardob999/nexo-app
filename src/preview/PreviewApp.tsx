@@ -51,7 +51,8 @@ import { ToastHost } from '../Toast';
 import { flash } from '../toast';
 import { useEffect, useState } from 'react';
 import { WebLive } from './WebLive';
-import type { Card, CardCall, Draft, Entry, NexoStatus, TrainOption, TripStep } from '../types';
+import { BuildLine } from '../Builds';
+import type { Build, Card, CardCall, Draft, Entry, NexoStatus, TrainOption, TripStep } from '../types';
 import type { EditRequest } from '../modules/fude/edits';
 import type { TodayInfo } from '../strip';
 import { StudyPage } from '../eco/StudyPage';
@@ -562,6 +563,12 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   if (which === 'chat-signin') return <Chat msgs={[]} onBack={() => {}} onSend={() => {}} waiting={<WebAskStrip text="Sign in to KULMS." />} />;
   if (which === 'chat-long') return <ChatLong />;
   if (which.startsWith('chat-live')) return <ChatPreview which={which} />;
+  if (which.startsWith('builds')) {
+    const since = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOString();
+    const builds: Build[] = [{ cardId: 'b1', title: 'A map on each trip card', state: 'building', since: since(25) }, { cardId: 'b2', title: 'Search in the notes, with the pictures in them', state: 'queued', since: since(10) }, { cardId: 'b3', title: 'Larger clock', state: 'live', since: since(200), endedAt: since(90) }, { cardId: 'b4', title: 'Colours for the week', state: 'stopped', since: since(300), endedAt: since(240) }];
+    return which === 'builds-card' ? <main className="screen"><h1>A map on each trip card</h1>{builds.map((b) => <BuildLine key={b.cardId} build={b} now={NOW} />)}</main>
+      : <><Today cards={FIXTURES.slice(0, 1)} now={NOW} fromCache={false} onDone={() => {}} onLater={() => {}} onCallNexo={() => {}} nexo={{ ...WORKING, phase: 'idle', builds }} /><TabBar current="today" draftCount={0} /></>;
+  }
   if (which.startsWith('card-live')) return <CardLivePreview which={which} />;
   if (which === 'chat' || which === 'chat-empty') {
     const at = (min: number) => new Date(new Date('2026-11-05T09:00:00+09:00').getTime() + min * 60_000).toISOString();
