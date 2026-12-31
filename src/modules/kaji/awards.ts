@@ -5,7 +5,7 @@ import type { KajiData } from './ui';
 import { DAY, dayKey } from './time';
 
 /**
- * Weekly and season winners, with a medal drawn by the other person and a prize of rest (card nmxyrste1m3r, 2026-12-22).
+ * Weekly and season winners, with a medal drawn by the other person and a prize (card nmxyrste1m3r, 2026-12-22).
  * The winner is read from the same weekly balance the Balance tab shows: whoever did most above their fair part, karma taken off,
  * nothing carried in from the week before. A gap under one tama is even there, so it is even here.
  */
@@ -22,7 +22,9 @@ export const inReach = (start: number, now: number): boolean => start >= now - L
 const WEEKS_SHOWN = 12;
 
 export const REST_PRIZE = 'A day with no chores';
-export const DEFAULT_PRIZES = [REST_PRIZE];
+/** The one prize on offer (Carla's idea, he agreed on 2026-12-31 and dropped the day with no chores). */
+export const MOVIE_PRIZE = 'Two hours together on an anime, film or game the winner picks';
+export const DEFAULT_PRIZES = [MOVIE_PRIZE];
 /** The days taken off, read from the used prizes. */
 export const restDaysOf = (saved: Award[]): string[] => saved.filter((a) => a.prize === REST_PRIZE && a.usedAt).map((a) => dayKey(a.usedAt as number));
 /** The day off is for routine days only (his rule, 2026-12-23): not when the freezer meal prep is planned or done that day. */
@@ -39,9 +41,7 @@ export const DEFAULT_RULES = [
   'The week runs from Monday to Sunday and starts from zero. Half of any gap carries into the next week.',
   'A season is 13 weeks. At its end the balance starts again from zero.',
   'Whoever did most above their fair part wins the week or the season. Less than 1 tama above it is even, with no winner.',
-  'The other person draws the medal. The prize is the same for every winner: a day with no chores.',
-  'A day off is for routine days only, not a day of freezer meal prep.',
-  'On the day it is taken, every chore done counts half for each of you, and nothing skipped that day is owed.',
+  'The other person draws the medal. The prize is the same for every winner: two hours together on an anime, film or game the winner picks.',
   'Doing the chore suggested to you counts 20% extra.',
   'Skipping a chore because you dislike it owes half its weight, doubling if you skip it again within 14 days. Doing it once clears it.',
   'If you do a chore together, its tama are split by the minutes each of you did.',
