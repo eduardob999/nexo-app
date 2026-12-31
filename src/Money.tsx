@@ -46,16 +46,18 @@ function Line({ a, onToggle, onEdit, onRepeat, onDismiss }: { a: Alloc } & Pick<
   const [editing, setEditing] = useState<'label' | 'amount' | 'tag' | null>(null);
   const [asking, setAsking] = useState(false);
   const [val, setVal] = useState('');
-  const begin = (f: 'label' | 'amount' | 'tag') => { setEditing(f); setVal(f === 'amount' ? String(a.amount) : f === 'label' ? a.label : a.tag ?? ''); };
+  const [wrong, setWrong] = useState(false);
+  const begin = (f: 'label' | 'amount' | 'tag') => { setWrong(false); setEditing(f); setVal(f === 'amount' ? String(a.amount) : f === 'label' ? a.label : a.tag ?? ''); };
   const save = () => {
-    if (editing === 'amount') { const n = parseYen(val); if (n > 0) onEdit(a, { amount: n }); }
+    if (editing === 'amount') { const n = parseYen(val); if (!n && val.trim()) { setWrong(true); return; } if (n > 0) onEdit(a, { amount: n }); }
     else if (editing === 'label') { if (val.trim()) onEdit(a, { label: val.trim() }); }
     else if (editing === 'tag') onEdit(a, { tag: val.trim() });
     setEditing(null);
   };
   const field = (f: 'label' | 'amount' | 'tag', shown: string, cls: string) => editing === f ? (
-    <input className={`al-edit ${cls}`} autoFocus value={val} inputMode={f === 'amount' ? 'numeric' : 'text'} aria-label={f}
-      onChange={(e) => setVal(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(null); }} />
+    <><input className={`al-edit ${cls}`} aria-invalid={wrong} autoFocus value={val} inputMode={f === 'amount' ? 'numeric' : 'text'} aria-label={f}
+      onChange={(e) => { setVal(e.target.value); setWrong(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(null); }} />
+      {wrong ? <span className="d-warn" role="alert">Not an amount. Write it like 1200.</span> : null}</>
   ) : <button className={`al-field ${cls}`} onClick={() => begin(f)}>{shown}</button>;
   return (
     <li className={`al ${a.done ? 'done' : ''}`}>

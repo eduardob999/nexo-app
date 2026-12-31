@@ -49,6 +49,13 @@ export function seedLines(all: Alloc[], month: string, ts: string): Alloc[] {
     .map((a, n) => ({ id: `a${month}-${n}`, label: a.label, amount: a.amount, done: false, recurring: true, month, ts, ...(a.tag ? { tag: a.tag } : {}) }));
 }
 
+/** The market without the undone lines. An undone line may be there twice, once as it was and once as undone (`lineUndone`), so its id decides. */
+export function liveMarket(m: Market | null): Market | null {
+  if (!m) return null;
+  const log = m.log ?? [], gone = new Set(log.filter((l) => l.deleted).map((l) => l.id));
+  return { ...m, items: m.items ?? [], log: log.filter((l) => !gone.has(l.id)) };
+}
+
 /** The household copy of his market and receipts (relaunch/share_core.py writes it), back into the shapes the Money screen takes. */
 export function fromShare(docs: { part?: string; items?: Market['items']; log?: Market['log']; receipts?: Receipt[] }[]): { market: Market | null; receipts: Receipt[] } {
   const m = docs.find((d) => d.part === 'market');

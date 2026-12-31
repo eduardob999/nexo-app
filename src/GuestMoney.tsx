@@ -5,6 +5,7 @@ import { queueFiles } from './pending';
 import { PendingUploads } from './PendingUploads';
 import { guestMarket, guestMoney, watchShare } from './moneystore';
 import { watchMyHousehold } from './modules/kaji/store';
+import { told } from './refused';
 import { flash } from './toast';
 import type { Alloc, Market, Receipt } from './types';
 
@@ -36,12 +37,12 @@ export function GuestMoney({ uid, ownerName = 'The owner', embedded }: { uid: st
   return (
     <>
     <PendingUploads />
-    <Money embedded={embedded} uid={uid} ready={!!allocsRead && !!receiptsRead} failed={failed} allocations={allocs} onAdd={(a) => { void guestMoney.add(uid, a); }} onToggle={(a) => { void guestMoney.toggle(uid, a); }}
-      onEdit={(a, c) => { void guestMoney.edit(uid, a, c); }} onRepeat={(a) => { void guestMoney.repeat(uid, a); }} onSeed={onSeed}
-      onDismiss={(a, sc) => { void guestMoney.dismiss(uid, a, sc); }} onRestore={(a) => { void guestMoney.restore(uid, a); }}
-      market={mine} receipts={receipts} onLog={(i) => { void guestMarket.log(uid, i); }} onAddItem={(n) => { void guestMarket.addItem(uid, n); }}
-      onUndo={(id) => { void guestMarket.undo(uid, mine, id); }} onReceipt={(r) => { void guestMarket.addReceipt(uid, r); }}
-      onDeleteReceipt={(r) => { void guestMarket.deleteReceipt(uid, r.id); flash('Receipt deleted'); }}
+    <Money embedded={embedded} uid={uid} ready={!!allocsRead && !!receiptsRead} failed={failed} allocations={allocs} onAdd={(a) => { void told(guestMoney.add(uid, a)); }} onToggle={(a) => { void told(guestMoney.toggle(uid, a)); }}
+      onEdit={(a, c) => { void told(guestMoney.edit(uid, a, c)); }} onRepeat={(a) => { void told(guestMoney.repeat(uid, a)); }} onSeed={onSeed}
+      onDismiss={(a, sc) => { void told(guestMoney.dismiss(uid, a, sc)); }} onRestore={(a) => { void told(guestMoney.restore(uid, a)); }}
+      market={mine} receipts={receipts} onLog={(i) => { void told(guestMarket.log(uid, i)); }} onAddItem={(n) => { void told(guestMarket.addItem(uid, n)); }}
+      onUndo={(id) => { void told(guestMarket.undo(uid, mine, id)); }} onReceipt={(r) => { void told(guestMarket.addReceipt(uid, r)); }}
+      onDeleteReceipt={(r) => { void told(guestMarket.deleteReceipt(uid, r.id)); flash('Receipt deleted'); }}
       watchPhotos={(id, on) => watchReceiptFiles(uid, id, on)}
       onAttachReceipt={async (r, files) => { const q = await queueFiles(uid, files, { target: { receiptId: r.id, guest: true } }); flash(q.waiting > 0 ? 'Saved on this phone, sending' : 'Photo attached'); }}
       shared={{ title: `${ownerName}'s market and receipts`, market: share.market, receipts: share.receipts }} />

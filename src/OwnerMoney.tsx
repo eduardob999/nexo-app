@@ -4,6 +4,7 @@ import { queueFiles } from './pending';
 import { Money } from './Money';
 import { PAYDAYS } from './money';
 import { dismissAlloc, restoreAlloc } from './moneystore';
+import { told } from './refused';
 import { flash } from './toast';
 import type { Alloc, Market, Receipt } from './types';
 
@@ -21,13 +22,13 @@ export function OwnerMoney({ uid }: { uid: string }) {
   }, [uid]);
   const allocs = allocsRead ?? [], receipts = receiptsRead ?? [];
   return (
-    <Money embedded uid={uid} ready={!!allocsRead && !!receiptsRead} failed={failed} paydays={PAYDAYS} allocations={allocs} onAdd={(a) => { void addAlloc(uid, a); }} onToggle={(a) => { void toggleAlloc(uid, a); }}
-      onEdit={(a, c) => { void editAlloc(uid, a, c); }} onRepeat={(a) => { void repeatAlloc(uid, a); }} onSeed={(m) => { void seedAllocMonth(uid, m); }}
-      market={market} receipts={receipts} onLog={(i) => { void logPurchase(uid, i); }} onAddItem={(n) => { void addMarketItem(uid, n); }} onReceipt={(r) => { void addReceipt(uid, r); }}
-      onUndo={(id) => { if (market) void undoPurchase(uid, market, id); }} onDeleteReceipt={(r) => { void deleteReceipt(uid, r.id); flash('Receipt deleted'); }}
+    <Money embedded uid={uid} ready={!!allocsRead && !!receiptsRead} failed={failed} paydays={PAYDAYS} allocations={allocs} onAdd={(a) => { void told(addAlloc(uid, a)); }} onToggle={(a) => { void told(toggleAlloc(uid, a)); }}
+      onEdit={(a, c) => { void told(editAlloc(uid, a, c)); }} onRepeat={(a) => { void told(repeatAlloc(uid, a)); }} onSeed={(m) => { void seedAllocMonth(uid, m); }}
+      market={market} receipts={receipts} onLog={(i) => { void told(logPurchase(uid, i)); }} onAddItem={(n) => { void told(addMarketItem(uid, n)); }} onReceipt={(r) => { void told(addReceipt(uid, r)); }}
+      onUndo={(id) => { if (market) void told(undoPurchase(uid, market, id)); }} onDeleteReceipt={(r) => { void told(deleteReceipt(uid, r.id)); flash('Receipt deleted'); }}
       watchPhotos={(id, on) => watchReceiptFiles(uid, id, on)}
-      onDismiss={(a, sc) => { void dismissAlloc(uid, a, sc); flash(sc === 'month' ? `${a.label} dismissed for this month` : `${a.label} dismissed for good`); }}
-      onRestore={(a) => { void restoreAlloc(uid, a); flash(`${a.label} restored`); }}
+      onDismiss={(a, sc) => { void told(dismissAlloc(uid, a, sc)); flash(sc === 'month' ? `${a.label} dismissed for this month` : `${a.label} dismissed for good`); }}
+      onRestore={(a) => { void told(restoreAlloc(uid, a)); flash(`${a.label} restored`); }}
       onAttachReceipt={async (r, files) => { const q = await queueFiles(uid, files, { target: { receiptId: r.id } }); flash(q.waiting > 0 ? 'Saved on this phone, sending' : 'Photo attached'); }} />
   );
 }

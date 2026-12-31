@@ -1,4 +1,5 @@
 import { Diag } from '../../Diag';
+import { tellAll, told } from '../../refused';
 import { kept } from '../../kept';
 import { screenNow } from './view';
 import { addMoves, applyMoves, loadMoves, storeMoves, type Move } from './moves';
@@ -223,7 +224,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
     if (!hid) return null;
     // On the screen at once and kept on this phone; the effect above puts it on the server's plan.
     const change = (more: Move[]) => setMoves((all) => { const next = addMoves(all, more); storeMoves(hid, next); return next; });
-    return {
+    return tellAll<KajiActions>({
       logDone: async (taskId, minutes, r, o) => {
         const f = forBonus.current;
         const bonus = o?.at === undefined && suggestFor(taskId, Date.now(), f.log, f.tasks, f.members, f.plan)?.uid === uid;
@@ -233,7 +234,7 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
         const riders = (o?.with ?? []).map((w): Omit<LogEvent, 'id'> => ({ taskId: w.taskId, uid, kind: 'done', at, minutes: w.minutes, planned: true, ...(o?.start !== undefined ? { start: o.start } : {}) }));
         // all sent at once: with no signal a write is only confirmed later, and waiting for the first would lose the others
         if (o?.run) await finishRun(hid, uid, o.run.id, [main, ...riders], o.run.end);
-        else await kept(Promise.all([main, ...riders].map((e) => logEvent(hid, e))));
+        else await kept(told(Promise.all([main, ...riders].map((e) => logEvent(hid, e)))));
       },
       rate: async (id, r) => rateEvent(hid, id, r),
       undo: async (id) => undoLog(hid, id),
@@ -258,7 +259,8 @@ export function useKaji(uid: string): { hid: string | null | undefined; data: Ka
       foodSave: async (dishId, patch) => saveDish(hid, dishId, patch),
       foodReserve: async (n) => saveReserve(hid, n),
       ask: async (kind, text, when) => kept(sendAsk(hid, { kind, text, when, by: uid, byName: membersOf(house).find((m) => m.uid === uid)?.name ?? '' })),
-    };
+      // finishing a run another device finished first is refused on purpose, so logDone speaks for itself
+    }, ['ask', 'invite', 'logDone']);
   }, [hid, uid, settings, stored, house]);
 
   const data = useMemo<KajiData | null>(() => (hid && house && members.length ? {

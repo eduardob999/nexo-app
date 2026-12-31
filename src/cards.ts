@@ -1,5 +1,5 @@
 import { applyFeedback, type WakeDoc, type WakeFeedback, type WakePrefs, type WakeRecord } from './alarm';
-import { arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocs, getDocsFromCache, increment, limit, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocs, getDocsFromCache, increment, limit, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch, type WriteBatch } from 'firebase/firestore';
 import type { OutboxInfo } from './outbox';
 import { db } from './firebase';
 import { checklistLines } from './checklistlines';
@@ -11,6 +11,7 @@ import { todayYmd } from './urgency';
 import { doneCutoff, onlyDone } from './shelf';
 import { joinedDue } from './joindue';
 import { askedKey, loadAsked, saveAsked } from './asked';
+import { liveMarket } from './money';
 import { mergeDrafts } from './draftview';
 import { NEWS_DAYS, reportable, type Asked } from './news';
 import type { RestRec } from './restmodel';
@@ -651,12 +652,8 @@ export function seedAllocMonth(uid: string, month: string): Promise<void> {
 }
 
 /** The market list and its log live in one document, `meta/market`, under `value`. */
-function withoutUndone(m: Market | null): Market | null {
-  return m ? { ...m, log: m.log.filter(shown) } : null;
-}
-
 export function watchMarket(uid: string, onMarket: (m: Market | null) => void): () => void {
-  return onSnapshot(doc(db, ...root(uid), 'meta', 'market'), (snap) => onMarket(snap.exists() ? withoutUndone((snap.data() as { value?: Market }).value ?? null) : null), () => onMarket(null));
+  return onSnapshot(doc(db, ...root(uid), 'meta', 'market'), (snap) => onMarket(snap.exists() ? liveMarket((snap.data() as { value?: Market }).value ?? null) : null), () => onMarket(null));
 }
 
 export function watchReceipts(uid: string, onItems: (r: Receipt[]) => void, onError: (e: Error) => void): () => void {
@@ -852,9 +849,17 @@ export function deleteReceipt(uid: string, id: string): Promise<void> {
 }
 
 /** Undo a market log line. The log is one document, so the line is rewritten with the flag. */
+/** Marks one line undone. Only that line is touched: writing the whole list back would lose one logged on another device meanwhile. */
+export function lineUndone(batch: WriteBatch, uid: string, market: Market, logId: string): void {
+  const ref = doc(db, ...root(uid), 'meta', 'market'), line = market.log.find((l) => l.id === logId);
+  if (!line) return;
+  batch.update(ref, { 'value.log': arrayRemove(line) });
+  batch.update(ref, { 'value.log': arrayUnion({ ...line, deleted: true }) });
+}
+
 export function undoPurchase(uid: string, market: Market, logId: string): Promise<void> {
   const batch = writeBatch(db);
-  batch.update(doc(db, ...root(uid), 'meta', 'market'), { 'value.log': market.log.map((l) => (l.id === logId ? { ...l, deleted: true } : l)) });
+  lineUndone(batch, uid, market, logId);
   intent(batch, uid, { type: 'market', action: 'undo', logId });
   return batch.commit();
 }

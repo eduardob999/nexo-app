@@ -1,4 +1,5 @@
 import { arrayUnion, collection, deleteField, doc, getDocsFromServer, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { lineUndone } from './cards';
 import { db } from './firebase';
 import { fromShare, needsSeed, seedLines } from './money';
 import type { Alloc, CardFile, Market, Receipt } from './types';
@@ -72,7 +73,7 @@ export const guestMarket = {
   log: (uid: string, item: { id: string; name: string }) =>
     setDoc(marketRef(uid), { value: { log: arrayUnion({ id: `ml${newId()}`, itemId: item.id, name: item.name, ts: new Date().toISOString(), price: null }) } }, { merge: true }),
   addItem: (uid: string, name: string) => setDoc(marketRef(uid), { value: { items: arrayUnion({ id: `mi${newId()}`, name }) } }, { merge: true }),
-  undo: (uid: string, market: Market, logId: string) => updateDoc(marketRef(uid), { 'value.log': market.log.map((l) => (l.id === logId ? { ...l, deleted: true } : l)) }),
+  undo: (uid: string, market: Market, logId: string) => { const batch = writeBatch(db); lineUndone(batch, uid, market, logId); return batch.commit(); },
   addReceipt: (uid: string, r: { amount: number; cat: string; vendor: string }) => {
     const id = `r${newId()}`;
     return setDoc(receiptRef(uid, id), { id, ...r, ts: new Date().toISOString() });
