@@ -42,6 +42,7 @@ import { UpdateBar } from './UpdateBar';
 import { FirstTime, NoCard, SignIn } from './Welcome';
 import { reloadToNewest } from './pwa/registerServiceWorker';
 import { flash } from './toast';
+import { useBedtime } from './sky/useBedtime';
 import { stillMoved, tomorrowDue } from './overdue';
 import { queueSend } from './quicksend';
 import { retagged } from './cardmeta';
@@ -270,7 +271,7 @@ function OwnerApp() {
     return () => mq.removeEventListener('change', on);
   }, []);
   const isDark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark);
-  const sky = useSky(cards, undefined, settings.sky !== 'off');
+  const sky = useSky(cards, useBedtime(sleep, cards, wake, settings.sky !== 'off'), settings.sky !== 'off');
   const changeSettings = (next: Settings) => { setSettings(next); saveSettings(next); applySettings(next); };
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 /** The final check on the Submit screen (rules in finalcheck.ts): one button, the answer with its fixes, and a box to ask or paste the page into. */
+import { onEnterSend } from '../../enterkey';
 import { useEffect, useRef } from 'react';
 import { useOneTap } from '../../ConfirmButton';
 import { usePersisted } from '../../persist';
@@ -36,7 +37,7 @@ export function FinalCheck({ doc, capi, out, ja }: { doc: FudeDoc; capi: Compose
       {busy || check?.current ? null : <div className="fude-tool-actions"><button type="button" className="flow-primary" onClick={() => ask('')}>{check ? 'Check it again' : 'Check it before I submit'}</button></div>}
       <div className="talk-say">
         <textarea className="hw-answer" rows={1} value={said} aria-label="Ask about the report, or paste the submission page" placeholder="Ask, or paste the page"
-          onChange={(e) => setSaid(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+          onChange={(e) => setSaid(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } else onEnterSend(e, send); }} />
         <button type="button" className="flow-primary" disabled={!said.trim() || busy} onClick={send}>Send</button>
       </div>
       {page ? <p role="status" className={page.same ? 'mut' : 'fude-tool-warn'}>{page.same ? 'The text on that page matches the final text exactly.' : `That page is different from the final text at “${page.ours}”.`}</p> : null}

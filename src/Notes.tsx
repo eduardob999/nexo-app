@@ -1,3 +1,4 @@
+import { onEnterSend } from './enterkey';
 import { CardsComing } from './CardsComing';
 import { useKept } from './useKept';
 import { useLayoutEffect, useRef, useState, useEffect } from 'react';
@@ -54,7 +55,7 @@ export function Notes({ two = false, asked, unread = false, memos, onKeep, onDel
       <form className="nt-new" onSubmit={(e) => { e.preventDefault(); keep(); }}>
         <label className="sr" htmlFor="memo-text">A new note</label>
         <textarea id="memo-text" ref={box} rows={1} placeholder={on ? `New note in #${on}` : 'New note'} value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); keep(); } }} />
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); keep(); } else if (!text.includes('\n')) onEnterSend(e, keep); }} />
         {text.trim() ? <button type="submit" className="nt-keep">Keep</button>
           : <button type="button" className="nt-paste" onClick={() => { void pasteOnto(readClipboard(), () => box.current?.value ?? '').then(({ text: t }) => { if (t !== null) setText(t); }); }}>Paste</button>}
       </form>

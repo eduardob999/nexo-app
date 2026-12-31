@@ -2,6 +2,7 @@
  * The Talk view (rules in talk.ts, answers from relaunch/talk_core.py): the whole report, and one box to talk to. A message is
  * his version of a passage, something to change, or a question. The answer appears under the paragraph it is about, one at a time.
  */
+import { onEnterSend } from '../../enterkey';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmButton, useOneTap } from '../../ConfirmButton';
 import { usePersisted } from '../../persist';
@@ -75,7 +76,7 @@ export function TalkView({ doc, capi, onCheck }: { doc: FudeDoc; capi: ComposeAp
         <p className="talk-status"><span>{cur ? `At paragraph ${paras.indexOf(cur) + 1} of ${paras.length}` : ''}</span><span className={room.over ? 'bad' : ''}>{room.text}</span></p>
         <div className="talk-say">
           <textarea className="hw-answer" rows={1} value={said} autoCorrect="off" spellCheck={false} aria-label="Talk about the report" placeholder="Say it, change it, or ask"
-            onChange={(e) => setSaid(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+            onChange={(e) => setSaid(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } else onEnterSend(e, send); }} />
           <button type="button" className="flow-primary" disabled={!said.trim()} onClick={send}>Send</button>
         </div>
       </div>
