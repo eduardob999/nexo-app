@@ -5,9 +5,10 @@ import { storedDraft, usePersisted } from './persist';
 import { markSeen } from './seen';
 import type { Card, CardCall, CardFile, Draft, Entry } from './types';
 import { stamp } from './stamp';
-import { calendarLabel, cardTags, holidayLine, keyFacts, onMap, placeLabel, placeUrl, priorityLabel, tagKey } from './cardmeta';
+import { calendarLabel, cardTags, holidayLine, keyFacts, onMap, placeLabel, placeUrl, priorityLabel } from './cardmeta';
 import { Checklists } from './Checklists';
 import { Linkified } from './Linkified';
+import { TagRow } from './TagRow';
 import { Depart } from './Depart';
 import { TripTicket } from './TripTicket';
 import { TripWalk } from './TripWalk';
@@ -44,6 +45,8 @@ interface Props {
   waiting?: ReactNode;
   onReply: (text: string) => void;
   onPriority?: () => void;
+  /** Give the card another tag. */
+  onTag?: ((tag: string) => void) | undefined;
   /** Easy-to-miss flag: true, false, or null for Auto. */
   onIncoming?: (value: boolean | null) => void;
   onBring?: (index: number, got: boolean) => void;
@@ -94,7 +97,7 @@ const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: 'near
 
 const GENERIC_REPLIES = ['Done', 'Not yet', 'Yes', 'No', "I'll do it"];
 
-export function Thread({ next, card, entries, pics = [], drafts, now, onBack, widget, waiting, onReply, onPriority = () => {}, onIncoming = () => {}, onBring = () => {}, onTripSelect, board, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
+export function Thread({ next, card, entries, pics = [], drafts, now, onBack, widget, waiting, onReply, onPriority = () => {}, onTag, onIncoming = () => {}, onBring = () => {}, onTripSelect, board, onItem = () => {}, onAddItem = () => {}, onRemoveItem, onDelete, onReopen, onDone, onMove, onVoice, onAttach, onCallNexo, calls = [] }: Props) {
   const [attaching, setAttaching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -252,7 +255,7 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
           </button>
         </li>
         {details ? <>
-          {cardTags(card).length ? <li id="props-details"><Icon d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" /><span className="tagchips">{cardTags(card).map((t) => <span key={t} className={`tagchip tag-${tagKey(t)}`}>{t}</span>)}</span></li> : null}
+          {cardTags(card).length ? <li id="props-details"><Icon d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" /><TagRow card={card} onTag={onTag} /></li> : null}
           <li {...(cardTags(card).length ? {} : { id: 'props-details' })}><Icon d="M5 3v18M5 4h12l-2 4 2 4H5" /><button className="prio-btn" onClick={onPriority} aria-label={`Priority ${priorityLabel(card)}, tap to change`}>{priorityLabel(card)} <span className="mut">tap to change</span></button></li>
           <li><Icon d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /><button className="prio-btn" onClick={() => onIncoming(card.incoming === undefined ? true : card.incoming ? false : null)} aria-label={`Alert 15 min before: ${incomingState(card)}, tap to change`}>Alert 15 min before <span className="mut">{incomingState(card)}</span></button></li>
           <li><Icon d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" /><span>{card.for === 'you' ? 'Waiting on you' : 'With Nexo'}</span></li>

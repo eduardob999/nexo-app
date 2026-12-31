@@ -761,6 +761,14 @@ export function cyclePriority(uid: string, card: Card): Promise<void> {
   return batch.commit();
 }
 
+/** Give a card another tag. What else changes with it is in `retagged` (cardmeta.ts). */
+export function setTag(uid: string, card: Card, tag: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, ...root(uid), 'cards', card.id), { type: tag, typeBy: 'him', ...(tag === 'QUESTION' ? {} : { ask: deleteField(), askOptions: deleteField() }), ...(tag === 'ASSIGNMENT' ? { for: 'you' } : {}) });
+  intent(batch, uid, { type: 'tag', cardId: card.id, value: tag });
+  return batch.commit();
+}
+
 /** Easy-to-miss flag: true always alerts 15 minutes before, false never, null goes back to Auto. */
 export function setIncoming(uid: string, card: Card, value: boolean | null): Promise<void> {
   const batch = writeBatch(db);

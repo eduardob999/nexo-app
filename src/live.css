@@ -6,3 +6,9 @@
 .pending-stuck { flex: 1 0 100%; list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pending-stuck li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pending-bar .pending-stuck span { opacity: 1; overflow-wrap: anywhere; }
+/* The tag among a card's details, and the ones it can be changed to. */
+.tag-row { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.tag-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-pick button { min-height: 44px; padding: 0 12px; display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.tag-pick button[aria-pressed='true'] { border: 2px solid var(--accent); }
+.tag-pick p { flex: 1 0 100%; margin: 0; font-size: 14px; }

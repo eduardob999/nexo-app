@@ -14,7 +14,7 @@ import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthS
 import { mergeDrafts } from './draftview';
 import { SyncLine, syncStore } from './SyncLine';
 import { keepSame, steady, useMinute } from './steady';
-import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchSentDrafts, watchSentOf, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchAnswered, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
+import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setTag, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchSentDrafts, watchSentOf, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchAnswered, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
 import { dayStart, doneCutoff } from './shelf';
 import { refreshPush } from './push';
 import type { RestRec } from './restmodel';
@@ -43,6 +43,7 @@ import { reloadToNewest } from './pwa/registerServiceWorker';
 import { flash } from './toast';
 import { tomorrowDue } from './overdue';
 import { queueSend } from './quicksend';
+import { retagged } from './cardmeta';
 import { uploadFailText } from './addfiles';
 import { Confirm, doneDecision, joinBlock } from './ui/Confirm';
 import { isShareLoad, takeShared, type Shared } from './share';
@@ -169,7 +170,18 @@ function ClosedThread({ uid, id, drafts, fromCache, onBack = goBack }: { onBack?
   return <main className="screen center"><p className="notice">{card === undefined ? 'Loading' : fromCache ? 'This card is not saved on this phone. It opens when there is a connection.' : 'That card is closed or not found.'}</p><a className="chip-btn link" href="#/">Back</a></main>;
 }
 
-function ThreadView({ next, uid, card, board, drafts, onDone, onMove, onVoice, onBack = goBack }: { next?: ComponentProps<ThreadScreen>['next']; onBack?: () => void; uid: string; card: Card; board?: Card[]; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
+function ThreadView({ next, uid, card: real, board, drafts, onDone, onMove, onVoice, onBack = goBack }: { next?: ComponentProps<ThreadScreen>['next']; onBack?: () => void; uid: string; card: Card; board?: Card[]; drafts: Draft[]; onDone?: (c: Card) => void; onMove?: (c: Card) => void; onVoice?: () => void }) {
+  /** A new tag shows at once and is written a few seconds later, so Undo brings back everything it changes: the question too. */
+  const [tag, setNewTag] = useState('');
+  const card = tag ? retagged(real, tag) : real;
+  const waiting = useRef<() => boolean>(() => false);
+  const onTag = (t: string) => {
+    waiting.current();                             // a second change within those seconds takes the place of the first
+    setNewTag(t);
+    const cancel = queueSend(() => { void setTag(uid, real, t); setNewTag(''); });
+    waiting.current = cancel;
+    flash(`Tag changed to ${t}`, 'ok', { label: 'Undo', run: () => { if (cancel()) { setNewTag(''); flash('Tag back as it was'); } else flash('Already saved. Change it again on the card.', 'warn'); } });
+  };
   const [entries, setEntries] = useState<Entry[]>([]);
   useEffect(() => watchEntries(uid, card.id, setEntries, (e) => console.warn('[entries]', e)), [uid, card.id]);
   const [pics, setPics] = useState<CardFile[]>([]);
@@ -186,7 +198,7 @@ function ThreadView({ next, uid, card, board, drafts, onDone, onMove, onVoice, o
       onBack={onBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
       onCallNexo={(t, reopen) => { void callNexoInCard(uid, card, t, reopen).catch(() => flash('Could not reach Nexo. Try again.', 'warn')); }}
-      onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
+      onTag={onTag} onPriority={() => { void cyclePriority(uid, card); }} onIncoming={(v) => { void setIncoming(uid, card, v); }} onBring={(i, g) => { void tickBring(uid, card, i, g); }} onTripSelect={(side, id) => { void selectTrip(uid, card, side, id); }} onItem={(id, d) => { void tickItem(uid, card, id, d); }} onAddItem={(t) => { void addItem(uid, card, t); }} onRemoveItem={(id) => { void removeItem(uid, card, id); }}
       onReopen={() => { void reopenCard(uid, card.id); flash('Reopened'); }}
       {...(onDone ? { onDone: () => onDone(card) } : {})} {...(onMove ? { onMove: () => onMove(card) } : {})} {...(onVoice ? { onVoice } : {})}
       onDelete={() => { void deleteCard(uid, card.id); window.location.hash = '#/'; flash('Card deleted'); }}

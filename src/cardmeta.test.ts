@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarLabel, cardTag, cardTags, holidayLine, isAddress, keyFacts, onMap, placeLabel, placeUrl, priorityLabel, ringClass, tagKey } from './cardmeta';
+import { calendarLabel, cardTag, cardTags, holidayLine, isAddress, keyFacts, onMap, placeLabel, placeUrl, priorityLabel, retagged, ringClass, tagChoices, tagKey } from './cardmeta';
 import type { Card } from './types';
 
 const c = (extra: Partial<Card>): Card => ({ id: 'x', status: 'open', for: 'you', ...extra });
@@ -95,5 +95,20 @@ describe('isAddress', () => {
   it('knows an address by its label, and nothing else', () => {
     const f = (label: string, value = '1-2-3 Example-cho') => isAddress({ label, value, copy: true });
     expect([f('Address'), f('Shop'), f('住所'), f('Dirección'), f('Address', 'someone@example.com'), f('Phone')]).toEqual([true, false, true, true, false, false]);
+  });
+});
+
+describe('changing the tag', () => {
+  const q: Card = { id: 'q', status: 'open', for: 'nexo', type: 'QUESTION', ask: 'Which day?', askOptions: { mode: 'single', options: ['Mon', 'Tue'] } };
+  it('offers QUESTION only where there is a question, and nothing on a finished card', () => {
+    expect(tagChoices(q)).toContain('QUESTION');
+    expect(tagChoices({ id: 'a', status: 'open', for: 'you' })).toEqual(['TASK', 'INFO', 'ANSWER', 'ASSIGNMENT']);
+    expect(tagChoices({ ...q, status: 'done' })).toEqual([]);
+  });
+  it('shows what the PC will write', () => {
+    expect(retagged(q, 'TASK')).toEqual({ id: 'q', status: 'open', for: 'nexo', type: 'TASK', typeBy: 'him' });
+    expect(retagged(q, 'QUESTION')).toMatchObject({ ask: 'Which day?', askOptions: { options: ['Mon', 'Tue'] } });
+    expect(retagged(q, 'ASSIGNMENT').for).toBe('you');
+    expect(cardTags(retagged(q, 'INFO'))).toEqual(['INFO']);
   });
 });

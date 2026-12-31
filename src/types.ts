@@ -14,6 +14,8 @@ export interface Card {
   /** Hours the work needs, for assignments: sets how early the card starts to shout. */
   workHours?: number;
   type?: string;
+  /** `him`: he chose the tag, so no rule changes it back. */
+  typeBy?: string;
   /** ISO date or date-time. */
   due?: string | null;
   /** End of an hour window (HH:MM or an ISO time), or the last day of a multi-day card (a date). */

@@ -22,6 +22,16 @@ export function cardTags(card: Card): string[] {
   return (t === 'ANSWER' || t === 'QUESTION') && card.trip ? [t, 'TRIP'] : [t];
 }
 
+/** The tags he can give a card himself. QUESTION needs a question on it, so it is offered only where there is one. */
+const HIS_TAGS = ['TASK', 'INFO', 'ANSWER', 'ASSIGNMENT', 'QUESTION'];
+export const tagChoices = (card: Card): string[] => (cardTags(card).length === 0 ? [] : HIS_TAGS.filter((t) => t !== 'QUESTION' || card.ask));
+
+/** The card with the tag he chose, as the PC writes it (`_tag_card` in PM relaunch/sync_core.py): any tag but QUESTION closes an open question, and an assignment stays on his board. */
+export function retagged(card: Card, tag: string): Card {
+  const { ask, askOptions, ...rest } = card;
+  return { ...rest, type: tag, typeBy: 'him', ...(tag === 'QUESTION' ? { ...(ask ? { ask } : {}), ...(askOptions ? { askOptions } : {}) } : {}), ...(tag === 'ASSIGNMENT' ? { for: 'you' } : {}) };
+}
+
 /**
  * Each tag has its own colour, used by its chip and by the card's Done ring. His words, 2026-11-22 (nmwrc3n0d3kw): "Info card should
  * have a green 'done' button instead of the yellow ones like the task card, in fact each tag should give a distinctive color."

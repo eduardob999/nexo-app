@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2026-12-31T11:35', area: 'nexo', title: 'Change the tag of a card', text: 'Open a card, press More, then the tag. Undo puts everything back, and Nexo keeps the tag you chose.', top: true },
   { at: '2026-12-31T11:15', area: 'nexo', title: 'Answers appear while Nexo writes them', text: 'In chat and on cards. If the PC goes quiet for 3 minutes, or never takes the message, it says so.', href: '#/chat', top: true },
   { at: '2026-12-31T10:55', area: 'nexo', title: 'Buttons that look like buttons', text: 'More, Move, Close and Delete are buttons now, dates read the same everywhere, and each browser tab says which screen it is.' },
   { at: '2026-12-31T10:40', area: 'nexo', title: 'Today starts with your tasks', text: 'Weather, news, sleep and study moved under them. The news count by the title jumps there, and + steps aside as you scroll.', href: '#/', top: true },

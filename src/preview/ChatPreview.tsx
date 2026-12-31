@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Chat } from '../Chat';
 import type { ChatMsg } from '../chatlogic';
 import { Thread } from '../Thread';
+import { retagged } from '../cardmeta';
 import type { Card, CardCall, Entry } from '../types';
 
 const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
@@ -24,10 +25,13 @@ export function ChatPreview({ which }: { which: string }) {
 
 /** A card whose call is being written (`card-live-writing`), or whose PC stopped halfway (`card-live-stopped`). */
 export function CardLivePreview({ which }: { which: string }) {
+  useState(() => { if (which === 'card-live-tag') window.localStorage.setItem('nexo-thread-details', '1'); });
   const [calls, setCalls] = useState<CardCall[]>(() => [{ id: 'k', cardId: 'lv', ts: ago(which === 'card-live-stopped' ? 900 : 9), status: 'working', note: 'Searching the web', partial: SO_FAR, ...(which === 'card-live-stopped' ? { beatAt: ago(400) } : {}) }]);
   useEffect(() => { (window as unknown as { __card: unknown }).__card = { set: setCalls }; }, []);
-  const card: Card = { id: 'lv', status: 'open', for: 'nexo', type: 'TASK', title: 'Register at the office, Friday morning', due: '2027-01-08T10:30:00+09:00', ts: ago(90_000), place: 'Building 3' };
+  const [tag, setNewTag] = useState('');
+  const plain: Card = { id: 'lv', status: 'open', for: 'nexo', type: 'TASK', title: 'Register at the office, Friday morning', due: '2027-01-08T10:30:00+09:00', ts: ago(90_000), place: 'Building 3', ...(which === 'card-live-tag' ? { for: 'you', type: 'QUESTION', ask: 'Which counter do you want, the first floor or the second?' } : {}) };
+  const card = tag ? retagged(plain, tag) : plain;
   const said = ['Bring the form and 300 yen in cash. The counter is on the first floor.', 'Is the counter open at lunch?', 'Closed from 12:00 to 13:00.', 'When is it open, and when do I leave?'];
   const entries: Entry[] = said.map((text, i) => ({ id: `e${i}`, by: i % 2 ? 'eduardo' : 'nexo', ts: ago(90_000 - i * 29_000), text }));
-  return <Thread card={card} entries={entries} drafts={[]} now={new Date()} calls={calls} onBack={() => {}} onReply={() => {}} onCallNexo={() => {}} onDone={() => {}} onMove={() => {}} />;
+  return <Thread card={card} entries={entries} drafts={[]} now={new Date()} calls={which === 'card-live-tag' ? [] : calls} onTag={setNewTag} onBack={() => {}} onReply={() => {}} onCallNexo={() => {}} onDone={() => {}} onMove={() => {}} />;
 }
