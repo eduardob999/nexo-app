@@ -133,7 +133,10 @@ function ActionSheet({ type, data, lang, owner, asks, pending, send, undo, previ
     if (!r.ok) { setProblem(r); return; }
     const ask = buildAsk(type, r.args, { uid: data.me, name: me?.name ?? '' }, summary(lang, type, r.args, Object.fromEntries(data.members.map((m) => [m.uid, m.name]))));
     setSentAsk(ask); setSentId(ask.id); setSendErr(false);
-    try { await send(ask); storeDraft(`ga-${type}`, ''); } catch { setSentId(null); setSendErr(true); }
+    // With no signal the answer can take hours: what was sent must not wait in the form meanwhile.
+    const words = storedDraft(`ga-${type}`, '');
+    storeDraft(`ga-${type}`, '');
+    try { await send(ask); } catch { storeDraft(`ga-${type}`, words); setSentId(null); setSendErr(true); }
   };
   const err = (field: string) => (problem?.field === field ? say(lang, `e.${problem.code}`, { max: problem.max ?? '' }) : null);
   const live = sentId ? asks.find((a) => a.id === sentId) ?? sentAsk : null;

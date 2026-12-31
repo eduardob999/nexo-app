@@ -28,6 +28,7 @@ import { SettingsScreen } from './SettingsScreen';
 import { Setup } from './Setup';
 import { createHousehold, join } from './store';
 import type { KList, KItem } from './store';
+import { CardsComing } from '../../CardsComing';
 import { TodayScreen } from './TodayScreen';
 import type { KajiActions, KajiData } from './ui';
 import { WeekScreen } from './WeekScreen';
@@ -147,7 +148,8 @@ export function GuestApp({ uid }: { uid: string }) {
   const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   const joinHid = window.location.hash.startsWith('#/kaji/join-') ? window.location.hash.slice('#/kaji/join-'.length) : null;
   const link = hid ? `${window.location.origin}${window.location.pathname}#/kaji/join-${hid}` : '';
-  if (hid === undefined) return <main className="screen"><p className="empty">{t(lang, 'loading')}</p></main>;
+  // A household is known but its documents have not arrived: that is loading, never the place to create a second household.
+  if (hid === undefined || (hid && (!data || !actions))) return <main className="screen"><CardsComing what="chores" /></main>;
   if (!hid || !data || !actions) {
     return (
       <main className="screen kaji">

@@ -1,3 +1,4 @@
+import { CardsComing } from '../../CardsComing';
 import { Diag } from '../../Diag';
 import { tellAll, told } from '../../refused';
 import { kept } from '../../kept';
@@ -281,10 +282,10 @@ export function KajiModule({ uid, openId }: ModuleProps) {
   const lang = initialLang();
   const joinHid = openId?.startsWith('join-') ? openId.slice(5) : null;
   const link = hid ? `${window.location.origin}${window.location.pathname}#/kaji/join-${hid}` : '';
-  if (hid === undefined) return <main className="screen"><p className="empty">{t(lang, 'loading')}</p><Diag /></main>;
+  if (hid === undefined) return <main className="screen"><CardsComing what="chores" /><Diag /></main>;
   // A household is known but its documents have not arrived: that is loading, never the place to create a second household.
   if (hid && (!data || !actions)) {
-    return <main className="screen"><p className="empty">{t(lang, 'loading')}</p><Diag more={`household ${hid}`} /></main>;
+    return <main className="screen"><CardsComing what="chores" /><Diag more={`household ${hid}`} /></main>;
   }
   if (!hid || !data || !actions) {
     return (
