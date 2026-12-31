@@ -491,7 +491,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
     const sub = far('b2', '16:00', '16:10', '16:26', '16:40', '17:19', [{ kind: 'walk', from: '三条(京都府)', to: '三条京阪', start: '16:42', end: '16:44', min: 2, txt: 'Walk' },
       { kind: 'train', board: '16:47', alight: '16:51', from: '三条京阪', to: '烏丸御池', line: '京都市営東西線', toward: '太秦天神川' }, { kind: 'change', at: '烏丸御池', wait_min: 5 },
       { kind: 'train', board: '16:56', alight: '17:03', from: '烏丸御池', to: '北大路', line: '京都市営烏丸線', toward: '国際会館' },
-      { kind: 'walk', from: '北大路', to: 'The hall', start: '17:07', end: '17:19', min: 12, txt: 'Walk to The hall' }], { fare: 620, pay: 260 });
+      { kind: 'walk', from: '北大路', to: 'The hall', start: '17:07', end: '17:19', min: 12, txt: 'Walk to The hall' }], { fare: 620, pay: 260, last: true });
     const trip: Card = { id: 'tt', status: 'open', for: 'you', type: 'TRIP', trip: true, title: 'Leave 16:00 for the housing office, Tue 3 Nov', due: '2026-11-03T16:00:00+09:00', place: 'Housing office, 丹波橋',
       bring: [{ t: 'Residence card' }, { t: '認印', got: true }, 'Bank book' as never],
       last: { by: 'nexo', ts: '', text: 'Office phone 075-611-2345, mail desk@example.jp, map https://example.org/office' },
@@ -612,7 +612,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       onDismiss={() => {}} onRestore={() => {}}
       onLog={() => {}} onAddItem={() => {}} onReceipt={() => {}} onUndo={() => {}} onDeleteReceipt={() => {}} onAttachReceipt={async () => {}} watchPhotos={(_id, on) => { on([{ id: 'p1', thumb: PHOTO }]); return () => {}; }}
       market={{ items: [{ id: 'a', name: 'Rice' }, { id: 'b', name: 'Eggs' }, { id: 'c', name: 'Milk' }], log: [{ id: 'l1', itemId: 'a', name: 'Rice', ts: new Date(Date.now() - 3 * 3_600_000).toISOString() }, { id: 'l2', itemId: 'a', name: 'Rice', ts: new Date(Date.now() - 2 * 86_400_000).toISOString() }] }}
-      receipts={[{ id: 'r1', amount: 299, cat: 'food', vendor: 'Shop (milk cocoa)', ts: new Date().toISOString(), files: [{ id: 'p1', name: 'receipt.jpg', viewUrl: 'https://example.org' }] }, { id: 'r2', amount: 299, cat: 'food', vendor: 'Shop (milk cocoa)', ts: new Date().toISOString() }, { id: 'r3', amount: 439, cat: 'food', vendor: 'Shop (granola)', ts: new Date().toISOString() }, { id: 'r4', amount: 120, cat: 'supplies', vendor: 'Daiso (bag)', ts: new Date().toISOString() }]} /><TabBar current="browse" draftCount={0} /></>);
+      receipts={[{ id: 'r1', amount: 299, cat: 'food', vendor: 'Shop (milk cocoa)', needsCheck: 'The total is cut off at the bottom.', ts: new Date().toISOString(), files: [{ id: 'p1', name: 'receipt.jpg', viewUrl: 'https://example.org' }] }, { id: 'r2', amount: 299, cat: 'food', vendor: 'Shop (milk cocoa)', ts: new Date().toISOString() }, { id: 'r3', amount: 439, cat: 'food', vendor: 'Shop (granola)', ts: new Date().toISOString() }, { id: 'r4', amount: 120, cat: 'supplies', vendor: 'Daiso (bag)', ts: new Date().toISOString() }]} /><TabBar current="browse" draftCount={0} /></>);
   }
   if (which === 'notes') {
     return (<><Notes onKeep={() => {}} onDelete={() => {}} onCard={() => {}} memos={[

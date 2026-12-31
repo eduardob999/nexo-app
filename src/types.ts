@@ -225,7 +225,7 @@ export interface TrainOption {
   id?: string;
   /** When he starts moving (leaves the lab or the dojo). Older options only have `leave`, which means the same. */
   start?: string;
-  leave: string; arrive: string; txt?: string; pick?: boolean; late?: boolean;
+  leave: string; arrive: string; txt?: string; pick?: boolean; late?: boolean; /** The last train of the night on this route. */ last?: boolean;
   /** IC fare in yen, and the same split by company, so a pass can be taken off by eye. */
   fare?: number; fares?: { co: string; yen: number }[];
   /** What it still costs with his commuter pass; absent when there is none or it is not known. */
@@ -254,4 +254,4 @@ export interface Alloc { id: string; label: string; amount: number; done: boolea
 
 export interface Market { items: { id: string; name: string }[]; log: { id: string; itemId?: string | null; name: string; ts: string; price?: number | null; receiptId?: string; deleted?: boolean }[] }
 export interface ReceiptLine { name: string; qty?: number; unit?: number; amount: number; tax?: number; item?: string }
-export interface Receipt { id: string; amount: number; cat: string; vendor: string; ts: string; files?: CardFile[]; deleted?: boolean; lines?: ReceiptLine[]; subtotal?: number; taxTotal?: number; paid?: number; change?: number }
+export interface Receipt { id: string; amount: number; cat: string; vendor: string; ts: string; files?: CardFile[]; deleted?: boolean; lines?: ReceiptLine[]; subtotal?: number; taxTotal?: number; paid?: number; change?: number; /** Why its photo could not be read; a new photo clears it. */ needsCheck?: string }

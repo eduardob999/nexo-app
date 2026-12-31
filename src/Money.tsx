@@ -218,7 +218,7 @@ function PhotoFold(props: React.ComponentProps<typeof ReceiptPhotos>) {
   const [open, setOpen] = useState(false);
   return (
     <details className="shelf-sub" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary>Photos{props.receipt.files?.length ? ` (${props.receipt.files.length})` : ''}</summary>
+      <summary>{props.receipt.needsCheck ? 'Add a clearer photo' : 'Photos'}{props.receipt.files?.length ? ` (${props.receipt.files.length})` : ''}</summary>
       {open ? <ReceiptPhotos {...props} /> : null}
     </details>
   );
@@ -255,9 +255,10 @@ function ReceiptsBlock({ receipts, onReceipt, onDeleteReceipt, onAttachReceipt, 
   const [msg, setMsg] = useState('');
   const months = receiptMonths(receipts);
   const all = allTimeTotals(receipts);
+  const unread = receipts.filter((r) => r.needsCheck).length;
   const [showAll, setShowAll] = useState<string[]>([]);
   return (
-    <details className="shelf-fold"><summary>Receipts <span className="mut">{receipts.length}</span></summary>
+    <details className="shelf-fold"><summary>Receipts <span className="mut">{receipts.length}{unread ? `, ${unread} need${unread === 1 ? 's' : ''} a clearer photo` : ''}</span></summary>
       {onReceipt ? (
         <form className="al-add" onSubmit={(e) => { e.preventDefault(); const n = parseYen(amount); if (!(n > 0)) return setMsg('An amount, first.'); onReceipt({ amount: n, cat, vendor: vendor.trim() }); setAmount(''); setVendor(''); setMsg(''); }}>
           <input className="search-input" placeholder="Yen" inputMode="numeric" aria-label="Yen" value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -277,8 +278,9 @@ function ReceiptsBlock({ receipts, onReceipt, onDeleteReceipt, onAttachReceipt, 
         <div key={m.month}>
           <h3 className="group-title">{m.month} <span className="mut">{yen(m.total)}</span></h3>
           <p className="mut al-cats">{m.cats.map((c) => `${c.cat} ${yen(c.sum)}`).join(' · ')}</p>
-          <ul className="res-list">{(showAll.includes(m.month) ? m.items : m.items.slice(0, 25)).map((r) => <li key={r.id} className="res done"><span>{yen(r.amount)} · {r.vendor || r.cat}</span><span className="mut">{r.cat} · {new Date(r.ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{r.files?.length ? ` · ${r.files.length} photo${r.files.length > 1 ? 's' : ''}` : ''}</span>
+          <ul className="res-list">{(showAll.includes(m.month) ? m.items : m.items.filter((r, i) => i < 25 || r.needsCheck)).map((r) => <li key={r.id} className="res done"><span>{yen(r.amount)} · {r.vendor || r.cat}</span><span className="mut">{r.cat} · {new Date(r.ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{r.files?.length ? ` · ${r.files.length} photo${r.files.length > 1 ? 's' : ''}` : ''}</span>
             <ReceiptDetails r={r} />
+            {r.needsCheck ? <p className="d-warn">Photo not read. {r.needsCheck}</p> : null}
             {onAttachReceipt && watchPhotos ? <PhotoFold receipt={r} watch={watchPhotos} onAttach={onAttachReceipt} /> : null}
             {onDeleteReceipt ? <ConfirmButton label="Delete" ariaLabel={`Delete receipt ${r.vendor || r.cat}`} onConfirm={() => onDeleteReceipt(r)} /> : null}</li>)}</ul>
           {m.items.length > 25 && !showAll.includes(m.month) ? <button className="chip-btn small" onClick={() => setShowAll([...showAll, m.month])}>Show all {m.items.length}</button> : null}

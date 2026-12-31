@@ -114,7 +114,7 @@ function Journey({ side, label, selected, errand, onPick }: { errand?: Errand | 
                   </span>
                   {fareText(r) ? <span className="rg-sub">{fareText(r)}</span> : null}
                   {miss ? <span className="rg-sub rg-miss">{miss}</span> : null}
-                  {r.kind === 'pick' || r.late ? <span className="rg-tags">{r.kind === 'pick' ? <em className="rg-planned">Planned</em> : null}{r.late ? <em className="rg-late">After the deadline</em> : null}</span> : null}
+                  {r.kind === 'pick' || r.late || r.last ? <span className="rg-tags">{r.kind === 'pick' ? <em className="rg-planned">Planned</em> : null}{r.late ? <em className="rg-late">After the deadline</em> : null}{r.last ? <em className="rg-late">Last train</em> : null}</span> : null}
                 </button>
               );
             })}
