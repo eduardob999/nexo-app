@@ -29,6 +29,14 @@ describe('what he typed on a draft', () => {
     box.set('nexo-draft-revise-d1', 'Shorter');
     expect(show({})).toMatch(/<textarea[^>]*>Shorter<\/textarea>/);
   });
+  it('is there again when the draft is opened again, and its row says so while it is closed', () => {
+    const two = (id: string | undefined) => renderToStaticMarkup(<Drafts asked={{ ...(id ? { id } : {}) }} drafts={[{ id: 'd1', status: 'drafted', text: 'One.' }, { id: 'd2', status: 'drafted', text: 'Two.' }]} cards={[]}
+      onCopied={no} onSent={no} onDiscard={no} onSend={no} onEdit={no} onRevise={no} onAnswer={no} />);
+    box.set('nexo-draft-edit-d1', 'My words'); box.set('nexo-draft-editbase-d1', 'One.');
+    expect(two('d2')).not.toContain('My words');
+    expect(two('d2')).toContain('You started writing here');
+    expect(two('d1')).toMatch(/<textarea[^>]*>My words<\/textarea>/);
+  });
   it('is not saved over a text that arrived meanwhile until he has chosen', () => {
     box.set('nexo-draft-edit-d1', 'Old text. My line.'); box.set('nexo-draft-editbase-d1', 'Old text.');
     const h = show({ revisedAt: '2026-12-31T00:00:00Z' });
@@ -36,7 +44,7 @@ describe('what he typed on a draft', () => {
     expect(h).toMatch(/<button[^>]*disabled=""[^>]*>Save<\/button>/);
     box.set('nexo-draft-editbase-d1', 'New text.');
     expect(show({})).not.toContain('while you were editing');
-    expect(show({})).toMatch(/<button class="copy-main alt">Save<\/button>/);
+    expect(show({})).toMatch(/<button class="copy-main">Save<\/button>/);
   });
 });
 
@@ -45,5 +53,28 @@ describe('send by', () => {
     expect(show({}, { due: '2020-01-07' })).toContain('Send by Tue 7 Jan, past');
     expect(show({}, { due: 'soon' })).not.toContain('Send by');
     expect(show({ status: 'sent', sentAt: '2026-12-01T00:00:00Z' }, { due: '2020-01-07' })).not.toContain('Send by');
+  });
+});
+
+describe('the list', () => {
+  const many = (asked?: { id?: string }, n = 3) => renderToStaticMarkup(<Drafts asked={asked} drafts={[1, 2, 3].slice(0, n).map((i): Draft => ({ id: `d${i}`, status: 'drafted', to: [`p${i}@example.org`], subject: `Subject ${i}`, text: `Dear Ana,\n\nBody ${i}.` }))} cards={[]}
+    onCopied={no} onSent={no} onDiscard={no} onSend={no} onEdit={no} onRevise={no} onAnswer={no} />);
+  const sends = (h: string) => h.split('>Send</button>').length - 1;
+  it('shows a row for each and opens none of several', () => {
+    const h = many();
+    expect(h.split('class="d-row"').length - 1).toBe(3);
+    expect(sends(h)).toBe(0);
+    expect(h).toContain('>Body 2.<');
+  });
+  it('opens the one a link asks for, and only that', () => {
+    const h = many({ id: 'd2' });
+    expect(sends(h)).toBe(1);
+    expect(h).toMatch(/data-pick="d2" aria-expanded="true"/);
+  });
+  it('opens the only one', () => { expect(sends(many(undefined, 1))).toBe(1); });
+  it('keeps the rest behind More', () => {
+    const h = many({ id: 'd1' });
+    expect(h).toContain('>More</button>');
+    expect(h).not.toContain('>Discard<');
   });
 });

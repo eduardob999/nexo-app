@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { boxKey } from './draftview';
+import { usePersisted } from './persist';
 import type { Draft } from './types';
 
 export type Lists = { to: string[]; cc: string[]; bcc: string[] };
@@ -15,7 +17,7 @@ export function knownAddresses(drafts: Draft[]): string[] {
 /** The panel under the To line: take an address off, add one, or move to Cc and Bcc. */
 export function Recipients({ draft, known, onSave, onClose }: { draft: Draft; known: string[]; onSave: (lists: Lists) => void; onClose: () => void }) {
   const [field, setField] = useState<keyof Lists>(draft.to?.length ? 'cc' : 'to');
-  const [text, setText] = useState('');
+  const [text, setText] = usePersisted(boxKey.to(draft.id));
   const lists: Lists = { to: draft.to ?? [], cc: draft.cc ?? [], bcc: draft.bcc ?? [] };
   const used = new Set([...lists.to, ...lists.cc, ...lists.bcc]);
   const q = text.trim().toLowerCase();
@@ -30,7 +32,7 @@ export function Recipients({ draft, known, onSave, onClose }: { draft: Draft; kn
       )))}
       <div className="draft-more" role="group" aria-label="Where to add">
         {FIELDS.map(([f, label]) => <button type="button" key={f} className="chip-btn small" aria-pressed={field === f} onClick={() => setField(f)}>{label}</button>)}
-        <button type="button" className="chip-btn small d-right" onClick={onClose}>Close</button>
+        <button type="button" className="chip-btn small d-right" onClick={() => { setText(''); onClose(); }}>Close</button>
       </div>
       <form className="d-addr-row" onSubmit={(e) => { e.preventDefault(); if (ADDRESS.test(typed)) add(typed); else if (suggestions[0] && q) add(suggestions[0]); }}>
         <input className="relay-answer" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" aria-label="Name or address"

@@ -673,20 +673,20 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       result: d1.replace('on Monday morning', 'on Monday at 10:00'),
       items: [{ n: 1, instruction: 'Say Monday 10:00', status: 'applied', note: 'Changed "Monday morning" to "Monday at 10:00".' },
         { n: 2, instruction: 'Add the room number', status: 'needs', note: 'The room number is not in the draft or your list; give it and apply again.' }] };
-    return (<><Drafts drafts={ds} cards={FIXTURES} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={(d, t) => { console.log(`edit ${d.id}: ${t}`); }} onRevise={() => {}} onAnswer={() => {}}
+    return (<><Drafts asked={{ id: 'd1' }} drafts={ds} cards={FIXTURES} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={(d, t) => { console.log(`edit ${d.id}: ${t}`); }} onRevise={() => {}} onAnswer={() => {}}
       watchEdits={(id, on) => { subs.set(id, on); on(id === 'd1' ? ready : null); return () => subs.delete(id); }}
       onAskEdits={async (d, list) => { const at = new Date().toISOString(); subs.get(d.id)?.({ status: 'working', text: d.text ?? '', instructions: list, at });
         window.setTimeout(() => subs.get(d.id)?.({ status: 'ready', text: d.text ?? '', instructions: list, at, result: `${d.text ?? ''} Thank you again for organising it.`, items: [{ n: 1, instruction: list.slice(0, 60), status: 'applied', note: 'Added a closing thanks.' }] }), 1000); }}
       onClearEdits={(id) => subs.get(id)?.(null)} /><TabBar current="drafts" draftCount={2} /></>);
   }
-  if (which === 'drafts-day') return <><DraftsPreview cards={FIXTURES} thumbs={[{ id: 'f1', thumb: svgThumb('#4a7') }]} /><TabBar current="drafts" draftCount={7} /></>;
+  if (which === 'drafts-day' || /^drafts-(open|more)-/.test(which)) return <><DraftsPreview which={which} cards={FIXTURES} thumbs={[{ id: 'f1', thumb: svgThumb('#4a7') }]} /><TabBar current="drafts" draftCount={7} /></>;
   if (which === 'drafts-ja') {
     // A Japanese draft carries its English below the copyable text (nmx6zjri8dzd); the second one was edited after it was translated.
     const ds: Draft[] = [
       { id: 'j1', status: 'drafted', to: ['office@example.jp'], subject: 'Re: 書類の件', text: '佐藤様\n\nご連絡ありがとうございます。月曜日の午前中に書類を持参いたします。\nよろしくお願いいたします。', translation: 'Dear Sato-san,\n\nThank you for your message. I will bring the documents on Monday morning.\nBest regards.' },
       { id: 'j2', status: 'drafted', to: ['studio@example.jp'], subject: 'Re: 土曜日', text: '承知しました。土曜日に伺います。', translation: 'Understood.', translationOutdated: true, editedAt: new Date(Date.now() - 600_000).toISOString(), editedBy: 'eduardo' },
     ];
-    return (<><Drafts drafts={ds} cards={[]} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} /><TabBar current="drafts" draftCount={2} /></>);
+    return (<><Drafts asked={{ id: 'j1' }} drafts={ds} cards={[]} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} /><TabBar current="drafts" draftCount={2} /></>);
   }
   if (which === 'drafts-meta') {
     const ds: Draft[] = [
@@ -694,7 +694,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
       { id: 'x2', status: 'needs-info', topic: 'Reply about the studio shift', need: 'which Saturday you can cover', answeredAt: new Date(Date.now() - 1_800_000).toISOString() },
       { id: 'x3', status: 'sent', to: ['a@example.org'], subject: 'Re: Old thing', text: 'x', sentAt: '2026-10-20T10:00:00+09:00', sentBy: 'nexo' },
     ];
-    return (<><Drafts drafts={ds} cards={[]} onDetach={() => {}} onAttachExisting={() => {}} onUpload={async () => {}} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} /><TabBar current="drafts" draftCount={2} /></>);
+    return (<><Drafts asked={{ id: 'x1' }} drafts={ds} cards={[]} onDetach={() => {}} onAttachExisting={() => {}} onUpload={async () => {}} onCopied={() => {}} onSent={() => {}} onDiscard={() => {}} onSend={() => {}} onEdit={() => {}} onRevise={() => {}} onAnswer={() => {}} /><TabBar current="drafts" draftCount={2} /></>);
   }
   if (which === 'nexolane') {
     const mk = (id: string, title: string, last: string, extra: Partial<Card> = {}): Card => ({ id, status: 'open', for: 'nexo', title, last: { by: 'nexo', text: last, ts: '2026-11-02T10:00:00+09:00' }, ...extra });

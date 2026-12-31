@@ -1,6 +1,7 @@
 import { diffWords, type Hunk } from './modules/fude/diff';
 import { listItems } from './modules/fude/edits';
 import { newestFirst } from './draftorder';
+import { storeDraft, storedDraft } from './persist';
 import type { Draft } from './types';
 
 /** How long a pressed Send counts as asked. */
@@ -90,4 +91,24 @@ export function loadAsks(): string[] {
 }
 export function keepAsk(list: string): void {
   try { window.localStorage.setItem(KEY, JSON.stringify(rememberAsk(loadAsks(), list))); } catch { /* storage blocked */ }
+}
+
+/** The boxes of one draft, as kept on this device until they are sent. `base` is the text his edit started from. */
+export const boxKey = { answer: (id: string) => `answer-${id}`, edit: (id: string) => `edit-${id}`, base: (id: string) => `editbase-${id}`, revise: (id: string) => `revise-${id}`, changes: (id: string) => `changes-${id}`, to: (id: string) => `to-${id}` };
+export const forget = (id: string): void => { for (const k of Object.values(boxKey)) storeDraft(k(id), ''); };
+/** Words of his are waiting in one of its boxes. */
+export const hasUnsent = (id: string): boolean => Object.entries(boxKey).some(([k, key]) => k !== 'base' && storedDraft(key(id), '').trim() !== '');
+
+/** Which draft is open. `picked` is what he chose, null when he closed it and undefined before he chose: then the only one there is opens. One that is gone leaves the list closed. */
+export function openDraft(list: readonly Draft[], picked: string | null | undefined): string | null {
+  if (picked === undefined) return list.length === 1 ? (list[0] as Draft).id : null;
+  return picked !== null && list.some((d) => d.id === picked) ? picked : null;
+}
+
+/** How a mail begins, for one line of a list: the greeting and the name above it say nothing there. */
+export function gist(text: string | undefined): string {
+  const lines = (text ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  let from = 0;
+  while (from < lines.length - 1 && from < 4 && (lines[from] as string).length <= 40 && !/[.。!！?？]$/.test(lines[from] as string)) from += 1;
+  return lines.slice(from).join(' ').slice(0, 160);
 }

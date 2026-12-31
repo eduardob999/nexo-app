@@ -1,11 +1,14 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Drafts } from '../Drafts';
 import type { EditRequest } from '../modules/fude/edits';
 import type { Card, CardFile, Draft } from '../types';
 import { draftCards, draftsFixture } from './draftsFixture';
 
-/** `#/preview/drafts-day`: one of each kind of draft, and every press works on the fixture. What it did is on window.__did. */
-export function DraftsPreview({ cards, thumbs }: { cards: Card[]; thumbs: CardFile[] }) {
+/** `#/preview/drafts-day`: one of each kind of draft, and every press works on the fixture. What it did is on window.__did.
+ * `drafts-open-s1` has that one open, `drafts-more-s1` with More pressed. */
+export function DraftsPreview({ cards, thumbs, which }: { cards: Card[]; thumbs: CardFile[]; which: string }) {
+  const [asked] = useState(() => { const id = /^drafts-(?:open|more)-(.+)$/.exec(which)?.[1]; return id ? { id } : undefined; });
+  useEffect(() => { if (which.startsWith('drafts-more-')) [...document.querySelectorAll('button')].find((b) => b.textContent === 'More')?.click(); }, [which]);
   const [ds, setDs] = useState<Draft[]>(() => draftsFixture());
   const subs = useRef(new Map<string, (r: EditRequest | null) => void>());
   const did = (...x: unknown[]) => { const w = window as unknown as { __did?: unknown[] }; (w.__did ??= []).push(x); };
@@ -13,7 +16,7 @@ export function DraftsPreview({ cards, thumbs }: { cards: Card[]; thumbs: CardFi
   const now = () => new Date().toISOString();
   // `__lands(id, text)`: a new text from Nexo, as if it had just arrived.
   (window as unknown as { __lands?: unknown }).__lands = (id: string, text: string) => put(id, { text, status: 'drafted', revise: null as never, revisedAt: now() });
-  return <Drafts drafts={ds} cards={[...draftCards(), ...cards]} watchPics={(_id, on) => { on(thumbs); return () => {}; }}
+  return <Drafts asked={asked} drafts={ds} cards={[...draftCards(), ...cards]} watchPics={(_id, on) => { on(thumbs); return () => {}; }}
     onCopied={(id) => { did('copied', id); put(id, { copiedAt: now() }); }}
     onSent={(id) => { did('sent', id); put(id, { status: 'sent', sentAt: now(), sentVia: 'elsewhere' }); }}
     onDiscard={(id) => { did('discard', id); setDs((all) => all.filter((d) => d.id !== id)); }}

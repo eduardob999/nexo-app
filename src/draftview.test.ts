@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { foldAt, draftDiff, groupDrafts, lastChange, mergeDrafts, quickAsks, rememberAsk, sendBy, sendKey, USUAL_ASKS } from './draftview';
+import { foldAt, forget, gist, hasUnsent, openDraft, draftDiff, groupDrafts, lastChange, mergeDrafts, quickAsks, rememberAsk, sendBy, sendKey, USUAL_ASKS } from './draftview';
+import { storeDraft } from './persist';
 import type { Draft } from './types';
 
 const NOW = Date.parse('2026-12-24T09:00:00Z');
@@ -105,5 +106,30 @@ describe('a long draft', () => {
     expect(foldAt(10 * 24, 18, 24)).toBeUndefined();
     expect(foldAt(24 * 24, 18, 24)).toBeUndefined();
     expect(foldAt(25 * 24, 18, 24)).toBe(18 * 24);
+  });
+});
+
+describe('the open draft', () => {
+  it('is the only one, or the one he chose while it is there', () => {
+    expect(openDraft([d('a')], undefined)).toBe('a');
+    expect(openDraft([d('a'), d('b')], undefined)).toBeNull();
+    expect(openDraft([d('a'), d('b')], 'b')).toBe('b');
+    expect(openDraft([d('a')], 'b')).toBeNull();
+    expect(openDraft([d('a')], null)).toBeNull();
+  });
+  it('keeps his words while the app is open even where storage is blocked', () => {
+    storeDraft('edit-z', 'mine');           // no window here: storage throws
+    expect(hasUnsent('z')).toBe(true);
+    forget('z');
+    expect(hasUnsent('z')).toBe(false);
+  });
+});
+
+describe('gist', () => {
+  it('leaves out the greeting and the name above it', () => {
+    expect(gist('Dear Ana,\n\nThe room is free.\nSee you.')).toBe('The room is free. See you.');
+    expect(gist('みどり不動産\n佐藤様\n\nお世話になっております。')).toBe('お世話になっております。');
+    expect(gist('See you at 19:00')).toBe('See you at 19:00');
+    expect(gist(undefined)).toBe('');
   });
 });

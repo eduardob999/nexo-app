@@ -4,7 +4,7 @@ import { canAnimate, navigate, screenKey, startAt, willMove } from './nav';
 export type Route =
   | { name: 'today' }
   | { name: 'nexo' }
-  | { name: 'drafts' }
+  | { name: 'drafts'; id?: string }
   | { name: 'upcoming' }
   | { name: 'browse' }
   | { name: 'search' }
@@ -31,7 +31,7 @@ export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'card' && parts[1]) return { name: 'card', id: unescaped(parts[1]) };
   if (parts[0] === 'nexo') return { name: 'nexo' };
-  if (parts[0] === 'drafts') return { name: 'drafts' };
+  if (parts[0] === 'drafts') return parts[1] ? { name: 'drafts', id: unescaped(parts[1]) } : { name: 'drafts' };
   if (parts[0] === 'upcoming') return { name: 'upcoming' };
   if (parts[0] === 'browse') return { name: 'browse' };
   if (parts[0] === 'search') return { name: 'search' };

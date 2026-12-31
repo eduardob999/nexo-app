@@ -349,10 +349,9 @@ export function Thread({ next, card, entries, pics = [], drafts, now, onBack, wi
           {d.revise ? <p className="mut live-draft-need">Rewrite asked, the new text appears here when it lands.</p> : null}
         </section>
       ))}
-      {/* nmwx0050fst8: one clickable link per draft, opening the Drafts tab scrolled to that draft. */}
+      {/* nmwx0050fst8: one clickable link per draft, opening that draft. */}
       {mine.map((d) => (
-        <a key={d.id} className="draft-link" href="#/drafts"
-          onClick={() => { window.setTimeout(() => document.getElementById(`draft-${d.id}`)?.scrollIntoView({ block: 'start' }), 120); }}>
+        <a key={d.id} className="draft-link" href={`#/drafts/${encodeURIComponent(d.id)}`}>
           Open draft: {draftName(d)}{d.status === 'sent' ? ' (sent)' : d.status === 'needs-info' ? ' (needs info)' : ''}
         </a>
       ))}

@@ -646,7 +646,7 @@ function OwnerApp() {
         <Browse uid={user.uid} cards={cards} memos={memos.length} settings={settings} onSettings={changeSettings}
           onSleep={(until) => { void setSleep(user.uid, until); }} />
       ) : tab === 'drafts' ? (
-        <Drafts drafts={allDrafts} onOlderSent={olderSent ? undefined : () => setOlderSent(true)} cards={cards}
+        <Drafts asked={route.name === 'drafts' ? route : undefined} drafts={allDrafts} onOlderSent={olderSent ? undefined : () => setOlderSent(true)} cards={cards}
           watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))}
           onAttachExisting={(d, f) => { if (f.driveId) void attachToDraft(user.uid, d, { id: f.id, name: f.name ?? 'file', ...(f.type ? { type: f.type } : {}), driveId: f.driveId, ...(f.viewUrl ? { viewUrl: f.viewUrl } : {}) }); }}
           onDetach={(d, id) => { void detachFromDraft(user.uid, d, id); }}
