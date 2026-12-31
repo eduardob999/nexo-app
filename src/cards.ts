@@ -1,5 +1,5 @@
 import { applyFeedback, type WakeDoc, type WakeFeedback, type WakePrefs, type WakeRecord } from './alarm';
-import { arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocs, increment, limit, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
+import { arrayUnion, collection, deleteDoc, deleteField, doc, documentId, getDocs, getDocsFromCache, increment, limit, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
 import type { OutboxInfo } from './outbox';
 import { db } from './firebase';
 import { checklistLines } from './checklistlines';
@@ -9,6 +9,8 @@ import type { DraftAttachment, Alloc, Market, Receipt, Card, CardCall, CardFile,
 import { withLate, type DepartDoc, type LateRoute } from './departure';
 import { todayYmd } from './urgency';
 import { doneCutoff, onlyDone } from './shelf';
+import { askedKey, loadAsked, saveAsked } from './asked';
+import { mergeDrafts } from './draftview';
 import { NEWS_DAYS, reportable, type Asked } from './news';
 import type { RestRec } from './restmodel';
 import type { EditRequest } from './modules/fude/edits';
@@ -282,10 +284,37 @@ export function addEntry(uid: string, card: Card, text: string): Promise<void> {
   return batch.commit();
 }
 
-/** Drafts that still need him, plus sent ones so the tab can confirm a send. Discarded ones leave. */
+const asDrafts = (snap: { docs: { id: string; data: () => unknown }[] }): Draft[] => snap.docs.map((d) => ({ ...(d.data() as Omit<Draft, 'id'>), id: d.id }));
+
+/** Drafts that still need him. Sent ones are asked for by the screens that show them: there are far more of those, and more each week. */
 export function watchDrafts(uid: string, onDrafts: (d: Draft[]) => void, onError: (e: Error) => void): () => void {
-  const q = query(collection(db, ...root(uid), 'drafts'), where('status', 'in', ['drafted', 'needs-info', 'sent']));
-  return onSnapshot(q, (snap) => onDrafts(snap.docs.map((d) => ({ ...(d.data() as Omit<Draft, 'id'>), id: d.id }))), onError);
+  const q = query(collection(db, ...root(uid), 'drafts'), where('status', 'in', ['drafted', 'needs-info']));
+  return onSnapshot(q, (snap) => onDrafts(asDrafts(snap)), onError);
+}
+
+/** How many days of sent drafts Drafts and the search read. */
+export const SENT_DAYS = 30;
+
+/**
+ * Sent drafts, for Drafts and the search: the last month from the server, and older ones as far as this phone has them, which
+ * costs no reads. `all` reads every one.
+ */
+export function watchSentDrafts(uid: string, all: boolean, onDrafts: (d: Draft[]) => void, onError: (e: Error) => void): () => void {
+  const drafts = collection(db, ...root(uid), 'drafts');
+  const every = query(drafts, where('status', '==', 'sent'));
+  let older: Draft[] = [];
+  let live: Draft[] | null = null;
+  let on = true;
+  const tell = () => { if (on && live) onDrafts(mergeDrafts(live, older)); };
+  if (!all) void getDocsFromCache(every).then((snap) => { older = asDrafts(snap); tell(); }, () => {});
+  const stop = onSnapshot(all ? every : query(drafts, where('sentAt', '>=', doneCutoff(new Date(), SENT_DAYS))), (snap) => { live = asDrafts(snap).filter((d) => d.status === 'sent'); tell(); }, onError);
+  return () => { on = false; stop(); };
+}
+
+/** The sent drafts of one card, for the links on it. */
+export function watchSentOf(uid: string, cardId: string, onDrafts: (d: Draft[]) => void): () => void {
+  const q = query(collection(db, ...root(uid), 'drafts'), where('linkedNote', '==', cardId), where('status', '==', 'sent'));
+  return onSnapshot(q, (snap) => onDrafts(asDrafts(snap)), (e) => console.warn('[drafts]', e));
 }
 
 const draftRef = (uid: string, id: string) => doc(db, ...root(uid), 'drafts', id);
@@ -502,9 +531,6 @@ export function watchDoneCards(uid: string, onCards: (c: Card[]) => void, onErro
   return onSnapshot(q, (snap) => onCards(snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter(shown)), onError);
 }
 
-/** When he last wrote on a card, by card and number of entries, so a card is asked about once and not at every change. */
-const askedAt = new Map<string, string>();
-
 /**
  * Cards he wrote on that Nexo has since answered, for News on Today. Found by the last entry's time and not `doneAt`, which
  * a card Nexo closes does not carry. The list knows only a card's last message, so whether he ever wrote is asked per card.
@@ -512,12 +538,13 @@ const askedAt = new Map<string, string>();
 export function watchAnswered(uid: string, onCards: (c: Asked[]) => void, onError: (e: Error) => void): () => void {
   const q = query(collection(db, ...root(uid), 'cards'), where('last.ts', '>=', doneCutoff(new Date(), NEWS_DAYS)));   // reportable() keeps the exact two days
   let turn = 0;
+  const askedAt = loadAsked(uid);
   const stop = onSnapshot(q, (snap) => {
     const mine = ++turn;
     const now = new Date();
     const cards = snap.docs.map((d) => normCard({ ...(d.data() as Omit<Card, 'id'>), id: d.id })).filter((c) => shown(c) && reportable(c, now));
     void Promise.all(cards.map(async (c): Promise<Asked[]> => {
-      const key = `${c.id}:${c.entryCount ?? 0}`;
+      const key = askedKey(c);
       let at = askedAt.get(key);
       if (at === undefined) {
         const his = await getDocs(query(collection(db, ...root(uid), 'cards', c.id, 'entries'), where('by', '==', 'eduardo')));
@@ -526,7 +553,7 @@ export function watchAnswered(uid: string, onCards: (c: Asked[]) => void, onErro
         if (at || !his.metadata.fromCache) askedAt.set(key, at);
       }
       return at ? [{ ...c, askedAt: at }] : [];
-    })).then((r) => { if (mine === turn) onCards(r.flat()); }, onError);
+    })).then((r) => { if (mine === turn) { saveAsked(uid, askedAt, cards); onCards(r.flat()); } }, onError);
   }, onError);
   return () => { turn = -1; stop(); };
 }

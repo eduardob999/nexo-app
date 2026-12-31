@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { foldAt, draftDiff, groupDrafts, lastChange, quickAsks, rememberAsk, sendBy, sendKey, USUAL_ASKS } from './draftview';
+import { foldAt, draftDiff, groupDrafts, lastChange, mergeDrafts, quickAsks, rememberAsk, sendBy, sendKey, USUAL_ASKS } from './draftview';
 import type { Draft } from './types';
 
 const NOW = Date.parse('2026-12-24T09:00:00Z');
 const d = (id: string, extra: Partial<Draft> = {}): Draft => ({ id, status: 'drafted', ts: '2026-12-20T00:00:00Z', ...extra });
+
+describe('mergeDrafts', () => {
+  it('names a draft once while it changes lists, and keeps the list when there is nothing to add', () => {
+    const waiting = [d('a'), d('b')];
+    expect(mergeDrafts(waiting, [d('b', { status: 'sent' }), d('c', { status: 'sent' })]).map((x) => `${x.id} ${x.status}`)).toEqual(['a drafted', 'b drafted', 'c sent']);
+    expect(mergeDrafts(waiting, [])).toBe(waiting);
+  });
+});
 
 describe('groupDrafts', () => {
   it('sorts every draft by whose move it is', () => {

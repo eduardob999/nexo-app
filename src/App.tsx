@@ -11,9 +11,10 @@ import { titleOf } from './title';
 import { queueFiles } from './pending';
 import { PendingUploads } from './PendingUploads';
 import { completeRedirectSignIn, describeAuthError, signInWithGoogle, watchAuthState } from './auth';
+import { mergeDrafts } from './draftview';
 import { SyncLine, syncStore } from './SyncLine';
 import { keepSame, steady, useMinute } from './steady';
-import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchAnswered, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
+import { callNexoInCard, watchCardCalls, countScreen, newCardId, reopenCard, watchCard, joinCards, clearDoneCards, deleteCard, deleteMemo, removeItem, addCard, cyclePriority, setIncoming, addItem, tickBring, tickItem, selectTrip, addEntry, addMemo, addResource, archiveResource, answerDraft, attachToDraft, detachFromDraft, answerRelay, closeRelay, editDraft, reviseDraft, requestDraftEdits, watchDraftEdits, clearDraftEdits, callNexo, cardContext, discardDraft, markCopied, markDone, markReady, discardCard, pendingDraftsOf, cardClosedBySend, moveCard, markSent, requestMailCheck, requestSend, setRecipients, setSleep, answerWake, recordWake, watchWake, watchSleep, goToBed, undoBed, imUp, rateSleep, editSleep, addNight, writeSleepPlan, watchDrafts, watchSentDrafts, watchSentOf, watchRest, markRestDay, undoRestDay, rateRest, watchEntries, watchFiles, watchNexo, watchClosedRelays, watchDoneCards, watchRecentDoneCards, watchAnswered, watchChat, sendChat, watchMemos, watchOpenCards, watchRelays, watchAnsweredRelays, watchResources, watchSync, watchTodayInfo } from './cards';
 import { dayStart, doneCutoff } from './shelf';
 import { refreshPush } from './push';
 import type { RestRec } from './restmodel';
@@ -173,12 +174,14 @@ function ThreadView({ next, uid, card, board, drafts, onDone, onMove, onVoice, o
   useEffect(() => watchEntries(uid, card.id, setEntries, (e) => console.warn('[entries]', e)), [uid, card.id]);
   const [pics, setPics] = useState<CardFile[]>([]);
   useEffect(() => watchFiles(uid, card.id, setPics, (e) => console.warn('[files]', e)), [uid, card.id]);
+  const [sent, setSent] = useState<Draft[]>([]);
+  useEffect(() => watchSentOf(uid, card.id, setSent), [uid, card.id]);
   const [calls, setCalls] = useState<CardCall[]>([]);
   useEffect(() => watchCardCalls(uid, card.id, setCalls, (e) => console.warn('[cardcalls]', e)), [uid, card.id]);
   // Whatever way a card was opened, the search offers it again under Recent.
   useEffect(() => { noteRecent(uid, { key: `card:${card.id}`, title: card.title ?? card.id, href: `#/card/${encodeURIComponent(card.id)}` }); }, [uid, card.id, card.title]);
   return (
-    <CardScreen next={next} card={card} board={board} entries={entries} pics={pics} drafts={drafts} now={new Date()} calls={calls}
+    <CardScreen next={next} card={card} board={board} entries={entries} pics={pics} drafts={mergeDrafts(drafts, sent)} now={new Date()} calls={calls}
       waiting={<WebAsk uid={uid} cardId={card.id} />} widget={<><Suspense fallback={null}><PlanLine uid={uid} card={card} /></Suspense>{(card.type ?? '').toUpperCase() === 'ASSIGNMENT' ? <Suspense fallback={null}><FudeCardWidget uid={uid} card={{ ...card, entries, files: pics.length ? pics : card.files }} /></Suspense> : null}</>}
       onBack={onBack}
       onReply={(t) => { void addEntry(uid, card, t); flash('Reply sent to Nexo'); }}
@@ -225,7 +228,10 @@ function OwnerApp() {
   const [shared, setShared] = useState<Shared | null>(null);
   const [addingShared, setAddingShared] = useState<Shared | null>(null);
   const [shareBusy, setShareBusy] = useState('');
+  /** Those that still need him; `sent` is empty until Drafts or the search asks for them. */
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [sent, setSent] = useState<Draft[]>([]);
+  const [olderSent, setOlderSent] = useState(false);
   const [nexo, setNexo] = useState<NexoStatus | null | undefined>(undefined);
   const [relays, setRelays] = useState<Relay[]>([]);
   const [answeredRelays, setAnsweredRelays] = useState<Relay[]>([]);
@@ -441,7 +447,17 @@ function OwnerApp() {
     return id ? reveal(id) : undefined;
   }, [route]);
 
-  const withDraft = useMemo(() => new Set(drafts.filter((d) => d.status !== 'sent').map((d) => d.linkedNote ?? '')), [drafts]);
+  // From the first time Drafts or the search is opened, then for as long as the app is open.
+  const sentOnce = useRef(false);
+  if (route.name === 'drafts' || finding) sentOnce.current = true;
+  const readSent = sentOnce.current;
+  useEffect(() => {
+    if (!user || !readSent) return undefined;
+    return watchSentDrafts(user.uid, olderSent, (d) => setSent((old) => keepSame(old, d)), (e) => console.warn('[drafts]', e));
+  }, [user, readSent, olderSent]);
+  const allDrafts = useMemo(() => mergeDrafts(drafts, sent), [drafts, sent]);
+
+  const withDraft = useMemo(() => new Set(drafts.map((d) => d.linkedNote ?? '')), [drafts]);
   // Today's clock: a new time with every change of what it shows and with every minute, and otherwise the same one.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const todayNow = useMemo(() => new Date(), [minute, route, cards, fromCache, drafts, nexo, info, wake, sleep, rest, relays, answeredRelays, finished, answered]);
@@ -508,7 +524,7 @@ function OwnerApp() {
 
   const barTab = ['nexo', 'search', 'shelf', 'new', 'plans', 'notes', 'sleep', 'homework', 'study', 'practice', 'course'].includes(route.name) ? 'browse' : route.name;
   const todayCount = cards.filter((c) => c.for === 'you' && ['alarm', 'incoming', 'urgent', 'overdue'].includes(bandOf(c, new Date()))).length + relays.length;
-  const draftCount = drafts.filter((d) => d.status !== 'sent').length;
+  const draftCount = drafts.length;
   const tabBar = wide ? null : (
     <TabBar todayCount={todayCount} browseCount={cards.filter((c) => c.for === 'nexo' && ['nexo', 'close'].includes(nexoSection(c, new Date()))).length + answeredRelays.length} current={barTab} draftCount={draftCount} />
   );
@@ -516,7 +532,7 @@ function OwnerApp() {
   const checkMail = () => { void callNexo(user.uid); void requestMailCheck(user.uid); flash('Nexo called, mail check included'); };
   const findSheet = finding ? (
     <Suspense fallback={null}>
-      <FindSheet uid={user.uid} cards={cards} drafts={drafts} now={new Date()} onGo={goTo} onClose={() => setFinding(false)}
+      <FindSheet uid={user.uid} cards={cards} drafts={allDrafts} now={new Date()} onGo={goTo} onClose={() => setFinding(false)}
         doers={{ newCard: (t) => { setAddText(t ?? ''); setAdding(true); }, callNexo: () => { void callNexo(user.uid); flash('Nexo called'); }, checkMail,
           wakeNexo: nexo?.sleepUntil && Date.parse(nexo.sleepUntil) > Date.now() ? () => { void setSleep(user.uid, null); flash('Waking Nexo'); } : undefined,
           settings, onSettings: changeSettings }} />
@@ -592,7 +608,7 @@ function OwnerApp() {
       ) : tab === 'course' ? (
         <CourseModule uid={user.uid} openId={route.name === 'course' ? route.id : undefined} />
       ) : tab === 'homework' ? (
-        <FudeModule uid={user.uid} openId={route.name === 'homework' ? route.id : undefined} host={{ assignments: cards.flatMap((c) => (c.status !== 'done' && (c.type ?? '').toUpperCase() === 'ASSIGNMENT' ? [{ id: c.id, title: c.title ?? 'Homework', ...(c.due ? { due: c.due } : {}), ...(() => { const l = c.keyFacts?.find((f) => f.label === 'Language'); return l ? { language: String(l.value) } : {}; })() }] : [])), startCard: (id) => { const c = cards.find((x) => x.id === id); if (c) void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }, markCardDone: (cardId) => markDone(user.uid, cardId), reopenCard: (cardId) => reopenCard(user.uid, cardId), sendBackDraft: (draftId, text) => { const d = drafts.find((x) => x.id === draftId); if (d) { void editDraft(user.uid, d, text); flash('Text sent back to the draft'); window.location.hash = '#/drafts'; } } }} />
+        <FudeModule uid={user.uid} openId={route.name === 'homework' ? route.id : undefined} host={{ assignments: cards.flatMap((c) => (c.status !== 'done' && (c.type ?? '').toUpperCase() === 'ASSIGNMENT' ? [{ id: c.id, title: c.title ?? 'Homework', ...(c.due ? { due: c.due } : {}), ...(() => { const l = c.keyFacts?.find((f) => f.label === 'Language'); return l ? { language: String(l.value) } : {}; })() }] : [])), startCard: (id) => { const c = cards.find((x) => x.id === id); if (c) void cardContext(user.uid, c).then((full) => openForCard(user.uid, full)); }, markCardDone: (cardId) => markDone(user.uid, cardId), reopenCard: (cardId) => reopenCard(user.uid, cardId), sendBackDraft: (draftId, text) => { const d = drafts.find((x) => x.id === draftId); if (d) { void editDraft(user.uid, d, text); flash('Text sent back to the draft'); window.location.hash = '#/drafts'; } else flash('That draft is no longer waiting', 'warn'); } }} />
       ) : tab === 'kaji' ? (
         <KajiModule uid={user.uid} openId={route.name === 'kaji' ? route.id : undefined} />
       ) : tab === 'plans' ? (
@@ -610,7 +626,7 @@ function OwnerApp() {
         <Browse uid={user.uid} cards={cards} memos={memos.length} settings={settings} onSettings={changeSettings}
           onSleep={(until) => { void setSleep(user.uid, until); }} />
       ) : tab === 'drafts' ? (
-        <Drafts drafts={drafts} cards={cards}
+        <Drafts drafts={allDrafts} onOlderSent={olderSent ? undefined : () => setOlderSent(true)} cards={cards}
           watchPics={(id, on) => watchFiles(user.uid, id, on, (e) => console.warn('[files]', e))}
           onAttachExisting={(d, f) => { if (f.driveId) void attachToDraft(user.uid, d, { id: f.id, name: f.name ?? 'file', ...(f.type ? { type: f.type } : {}), driveId: f.driveId, ...(f.viewUrl ? { viewUrl: f.viewUrl } : {}) }); }}
           onDetach={(d, id) => { void detachFromDraft(user.uid, d, id); }}

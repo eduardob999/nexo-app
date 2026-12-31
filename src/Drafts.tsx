@@ -17,6 +17,8 @@ import type { Card, CardFile, Draft, DraftAttachment, NexoStatus } from './types
 
 interface Props {
   drafts: Draft[];
+  /** Reads the sent ones from before the last month too. Not given once they are there. */
+  onOlderSent?: (() => void) | undefined;
   /** `opened`: it went to his mail app or the share menu, nothing is on the clipboard. */
   onCopied: (id: string, opened?: boolean) => void;
   onSent: (id: string) => void;
@@ -487,7 +489,7 @@ function DraftCard({ draft, onCopied, onSent, onDiscard, onSend, onEdit, onRevis
   );
 }
 
-export function Drafts({ drafts, onMailCheck, nexo, ...on }: Props) {
+export function Drafts({ drafts, onMailCheck, onOlderSent, nexo, ...on }: Props) {
   const [asked, setAsked] = useState(0);
   // The button comes back a minute after the press.
   useEffect(() => { if (!asked) return undefined; const t = window.setTimeout(() => setAsked(0), 60_000); return () => window.clearTimeout(t); }, [asked]);
@@ -525,7 +527,8 @@ export function Drafts({ drafts, onMailCheck, nexo, ...on }: Props) {
       {group('With Nexo', waiting)}
       {last ? (
         <details className="shelf-fold d-sentfold"><summary>Sent <span className="mut">{sent.length} · last {dayHm(last.sentAt)}, {draftName(last)}</span></summary>
-          <ul className="d-sentlist">{sent.slice(0, 80).map((d) => <SentLine key={d.id} draft={d} />)}</ul>
+          <ul className="d-sentlist">{sent.slice(0, onOlderSent ? 80 : undefined).map((d) => <SentLine key={d.id} draft={d} />)}</ul>
+          {onOlderSent ? <button type="button" className="chip-btn" onClick={onOlderSent}>Get all older ones</button> : null}
         </details>
       ) : null}
     </main>

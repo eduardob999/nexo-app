@@ -29,6 +29,13 @@ export function sendBy(due: string | null | undefined, now = Date.now()): SendBy
   return { at, late: at < now, text: `Send by ${day}${whole ? '' : ` ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`}` };
 }
 
+/** Two lists of drafts as one. A draft that is in both, while it changes from waiting to sent, is taken from the first. */
+export function mergeDrafts(first: Draft[], more: Draft[]): Draft[] {
+  if (!more.length) return first;
+  const have = new Set(first.map((d) => d.id));
+  return [...first, ...more.filter((d) => !have.has(d.id))];
+}
+
 /** Whose move it is: ready to go, missing something only he has, or with Nexo. The ones with a day to send by come first, soonest first, then the newest; sent ones by when. */
 export function groupDrafts(drafts: Draft[], now = Date.now(), dueOf: (d: Draft) => number | undefined = () => undefined): DraftGroups {
   const g: DraftGroups = { ready: [], needs: [], waiting: [], sent: [] };
