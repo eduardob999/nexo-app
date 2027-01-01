@@ -1,7 +1,7 @@
 import { INSTALL_PAGE } from './phoneweb';
 
 /** The Android app (android/): the same Nexo, plus widgets, alarms and the phone's own notifications. */
-export const ANDROID_LATEST = 7;
+export const ANDROID_LATEST = 8;
 /** Its settings screen on the phone. Without the app, its install page opens. */
 export const ANDROID_SETUP = `intent://setup#Intent;scheme=nexo;package=io.github.eduardob999.nexo;S.browser_fallback_url=${encodeURIComponent(INSTALL_PAGE)};end`;
 /** "Update now": the app (1.8 on) downloads and installs the latest release. An older app, or none, gets the install page. */
