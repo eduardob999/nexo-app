@@ -41,4 +41,7 @@
     <string name="notes_gentle">Answers and news</string><string name="notes_strong">Coming up and urgent</string><string name="notes_urgent">About to start</string>
     <string name="go_voice">Voice note</string><string name="go_card">New card</string><string name="go_drafts">Drafts</string><string name="go_fude">Fude</string>
     <string name="share_target" translatable="false">{\"action\":\"https://eduardob999.github.io/nexo-app/share-target\",\"method\":\"POST\",\"enctype\":\"multipart/form-data\",\"params\":{\"title\":\"title\",\"text\":\"text\",\"url\":\"url\",\"files\":[{\"name\":\"files\",\"accept\":[\"image/*\",\"application/pdf\",\"text/plain\"]}]}}</string>
+    <string name="updates">Updates</string><string name="version">Nexo %1$s</string><string name="update_now">Update now</string>
+    <string name="auto_update">Update by itself</string><string name="auto_update_line">Installs while the screen is off.</string>
+    <string name="install_page">Open the install page</string>
 </resources>

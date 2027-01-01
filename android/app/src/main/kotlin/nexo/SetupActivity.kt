@@ -7,10 +7,12 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.widget.Switch
 import android.widget.TextView
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
@@ -42,9 +44,27 @@ class SetupActivity : Activity() {
         step(R.id.addNext, R.string.step_next) { pin(NextWidget::class.java) }
         step(R.id.addButtons, R.string.step_buttons) { pin(ButtonsWidget::class.java) }
         step(R.id.alarm, R.string.step_alarm) { if (!Alarm.allowed(this)) findViewById<View>(R.id.notify).performClick() else Alarm.ring(this, getString(R.string.alarm_try), getString(R.string.alarm_try_line), "", 15_000) }
+        findViewById<View>(R.id.version).run {
+            findViewById<TextView>(R.id.text).text = getString(R.string.version, BuildConfig.VERSION_NAME)
+            findViewById<TextView>(R.id.state).run { setText(R.string.update_now); setTextColor(getColor(R.color.accent)) }
+            setOnClickListener { updateNow() }
+        }
+        findViewById<Switch>(R.id.auto).run { isChecked = Update.auto(context); setOnCheckedChangeListener { _, on -> Update.setAuto(context, on); show() } }
+        findViewById<View>(R.id.page).setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Update.PAGE))) }
+        if (b == null) asksUpdate(intent)
         findViewById<View>(R.id.out).setOnClickListener { scope.launch { Store.signOut(this@SetupActivity); Show.all(this@SetupActivity, false); withContext(Dispatchers.Main) { show() } } }
     }
     private var asked = false
+    /** Nexo's own pages send him here with nexo://update. */
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); asksUpdate(i) }
+    private fun asksUpdate(i: Intent) { if (i.data?.host == "update") updateNow() }
+    private fun updateNow() {
+        // Android asks for this once per app. Without it nothing can be installed.
+        if (!packageManager.canRequestPackageInstalls()) startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        else scope.launch { Update.run(applicationContext, true) }
+    }
+    override fun onStart() { super.onStart(); Update.changed = { runOnUiThread { show() } } }
+    override fun onStop() { super.onStop(); Update.changed = null }
     private var error: String? = null
 
     override fun onResume() { super.onResume(); show(); if (Store.uid != null) scope.launch { Store.register(this@SetupActivity); Show.all(this@SetupActivity, true) } }
@@ -68,6 +88,8 @@ class SetupActivity : Activity() {
         findViewById<View>(R.id.alarm).findViewById<TextView>(R.id.state).run { setText(R.string.try_it); setTextColor(getColor(R.color.accent)) }
         findViewById<View>(R.id.web).findViewById<TextView>(R.id.state).run { setText(R.string.open); setTextColor(getColor(R.color.accent)) }
         findViewById<TextView>(R.id.error).run { text = error; visibility = if (error == null) View.GONE else View.VISIBLE }
+        findViewById<TextView>(R.id.updateLine).text = Update.line(this) ?: getString(R.string.auto_update_line)
+        findViewById<View>(R.id.page).visibility = if (Update.failed(this)) View.VISIBLE else View.GONE
         findViewById<View>(R.id.out).visibility = if (Store.uid == null) View.GONE else View.VISIBLE
     }
     private fun pin(w: Class<*>) { AppWidgetManager.getInstance(this).run { if (isRequestPinAppWidgetSupported) requestPinAppWidget(ComponentName(this@SetupActivity, w), null, null) } }

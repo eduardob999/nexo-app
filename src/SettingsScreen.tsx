@@ -1,5 +1,5 @@
 import { useInstall } from './install';
-import { ANDROID_SETUP, useAndroidState } from './androidapp';
+import { ANDROID_SETUP, ANDROID_UPDATE, androidCode, useAndroidState } from './androidapp';
 import { sleepOptions, untilLabel } from './sleep';
 import { STUDY_PER_DAY, type Settings } from './settings';
 import { Diag } from './Diag';
@@ -83,7 +83,8 @@ export function SettingsScreen({ uid, settings, onSettings, onSleep }: Props) {
           <h2 className="group-title">{android === 'get' ? 'Android app' : 'This phone'}</h2>
           <div className="panel settings">
             {android === 'get' ? <div className="setting install"><span>Nexo as an app, with widgets, alarms and the side button</span><a className="copy-main" href="./install.html">Get the app</a></div> : null}
-            {android === 'update' ? <div className="setting install"><span>A newer Nexo app is ready</span><a className="copy-main" href="./install.html">Update</a></div> : null}
+            {android === 'update' ? <div className="setting install"><span>Nexo 1.{androidCode()} is installed and a newer one is ready</span><a className="copy-main" href={ANDROID_UPDATE}>Update now</a></div> : null}
+            {android === 'current' ? <div className="setting"><span>Nexo 1.{androidCode()} is installed</span><a className="chip-btn small" href={ANDROID_UPDATE}>Update now</a></div> : null}
             {android !== 'get' ? <div className="setting"><span>Widgets, alarms and side button</span><a className="chip-btn small" href={ANDROID_SETUP}>Phone settings</a></div> : null}
           </div>
         </div>

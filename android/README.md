@@ -13,10 +13,19 @@ What the app adds, all listed on its "Phone settings" screen (`SetupActivity`, `
 - Nexo's notifications (`Notes.kt`), sent by the PC to the app instead of to the web copy once the phone allows them
 - an alarm that rings on silent, when the PC sends `alarm: ring`
 - a browser screen that Nexo can use while it is open (`WebActivity`)
+- it updates itself (`Update.kt`, rules in `UpdateCore.kt`)
 
 The widgets read Firestore; the timer document and log entries are the web app's own (`src/modules/kaji/sharedtimer.ts`).
-Keep the class name `nexo.MainActivity`: the icon on his home screen points at it. When a release goes out, set
-`ANDROID_LATEST` in `src/androidapp.ts` to its code, after the release is up, so Browse offers the update.
+Keep the class name `nexo.MainActivity`: the icon on his home screen points at it.
+
+**A release** is `./release.sh N "notes"`: it builds, and publishes `nexo-controls.apk` together with `nexo-update.json`
+(the code and the SHA-256), which the installed apps read once a day and on opening. Without the second file no phone
+updates. Every release on this repository must be an app release, since the phones read `releases/latest`. Afterwards set
+`ANDROID_LATEST` in `src/androidapp.ts` to N, so Settings offers the update too.
+
+The app installs by itself only with the screen off, no sound playing, no alarm ringing, no chore timer running and none of
+its own screens showing. Android installs without asking when the app updates itself and he has once allowed it to install
+apps. `-Pemu=true -Pupdate=http://10.0.2.2:8765/` makes a test build read the two files from this PC.
 
 It also has a browser (`WebActivity`), opened from the app or with `nexo://web?url=...` (http and https only). The phone draws the
 pages itself. While it is on screen and he is signed in, Nexo can read, press and fill there; a line shows when it does, with a
@@ -52,3 +61,4 @@ Install: <https://eduardob999.github.io/nexo-app/install.html>, which has the do
 - `WebCore.kt` holds the browser's rules and the sealing, `WebNexo.kt` the line to the PC, `WebHands.kt` the commands and
   `assets/page.js` what runs in the page. The rules and the sealing have a twin on the PC: `WebCoreTest` holds a sealed
   message both sides must reach, so change both together.
+- Not checked on his S24 FE: that One UI installs without asking, and that Auto Blocker lets Nexo install at all.

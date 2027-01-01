@@ -48,6 +48,8 @@ object Alarm {
         c.getSystemService(NotificationManager::class.java).notify(NOTE, n)
     }
 
+    fun ringing(c: Context) = c.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == NOTE }
+
     fun stop(c: Context) = c.getSystemService(NotificationManager::class.java).cancel(NOTE)
 }
 

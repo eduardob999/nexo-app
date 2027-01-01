@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Asked the first time he names someone to call or write to. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Nexo updates itself (Update.kt): the second one lets Android install it without asking him each time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -41,7 +44,7 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <activity android:name=".SetupActivity" android:exported="true" android:label="@string/setup" android:launchMode="singleTask" android:taskAffinity="nexo.setup">
-            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="nexo" android:host="setup" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="nexo" android:host="setup" /><data android:scheme="nexo" android:host="update" /></intent-filter>
         </activity>
         <!-- The library adds a "site settings" shortcut that opens this, and stops the app when it is not declared. -->
         <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
@@ -54,6 +57,7 @@
         <activity android:name=".WebActivity" android:exported="true" android:theme="@style/Web" android:label="@string/web" android:launchMode="singleTask" android:taskAffinity="nexo.web" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|touchscreen">
             <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="nexo" android:host="web" /></intent-filter>
         </activity>
+        <receiver android:name=".UpdateResult" android:exported="false" />
         <receiver android:name=".TimerActions" android:exported="false" />
         <receiver android:name=".AlarmStop" android:exported="false" />
         <receiver android:name=".RemindAt" android:exported="false" />

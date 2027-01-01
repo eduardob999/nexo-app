@@ -23,6 +23,7 @@ class MainActivity : LauncherActivity() {
         // The library puts "Site settings" on the icon's menu, where it takes the place of one of ours.
         runCatching { getSystemService(ShortcutManager::class.java).removeAllDynamicShortcuts() }
         scope.launch { Store.register(applicationContext) }
+        Update.check(applicationContext)
     }
     /** The icon also says which version this is, so Nexo can tell him when a newer one is out. Links are left as they are. */
     override fun getLaunchingUrl(): Uri = super.getLaunchingUrl().let { u -> if (u.toString() == SITE) Uri.parse("$SITE?app=${BuildConfig.VERSION_CODE}") else u }

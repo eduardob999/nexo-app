@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDateTime
@@ -89,4 +90,13 @@ class RemindAt : BroadcastReceiver() {
         when (i.action) { "fire" -> Remind.fire(c, id); "done" -> Remind.done(c, id); "later" -> Remind.later(c, id, i.getStringExtra("text").orEmpty(), Lang.of(i.getStringExtra("lang")) ?: Lang.EN) }
     }
 }
-class RemindAgain : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = Remind.again(c) }
+class RemindAgain : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        Remind.again(c)
+        if (i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // An update takes the running timer's notice with it. Put it back from what the phone holds, then ask the server.
+        Update.replaced(c)
+        val done = goAsync()
+        scope.launch { try { Show.all(c, false); Sync.now(c) } finally { done.finish() } }
+    }
+}

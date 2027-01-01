@@ -4,6 +4,8 @@ import { INSTALL_PAGE } from './phoneweb';
 export const ANDROID_LATEST = 7;
 /** Its settings screen on the phone. Without the app, its install page opens. */
 export const ANDROID_SETUP = `intent://setup#Intent;scheme=nexo;package=io.github.eduardob999.nexo;S.browser_fallback_url=${encodeURIComponent(INSTALL_PAGE)};end`;
+/** "Update now": the app (1.8 on) downloads and installs the latest release. An older app, or none, gets the install page. */
+export const ANDROID_UPDATE = ANDROID_SETUP.replace('intent://setup#', 'intent://update#');
 const KEY = 'nexo-android-code';
 
 /** The app opens Nexo with `?app=<its version>`. Returns that version and the address without it. */
@@ -31,8 +33,10 @@ export function androidState(agent: string, code: number, latest = ANDROID_LATES
   if (!/Android/i.test(agent)) return 'none';
   return !code ? 'get' : code < latest ? 'update' : 'current';
 }
+/** The version of the installed app, as it said when it last opened Nexo. 0 when it never did. */
+export function androidCode(): number {
+  try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; }
+}
 export function useAndroidState(): AndroidState {
-  let code = 0;
-  try { code = Number(localStorage.getItem(KEY)) || 0; } catch { /* ignore */ }
-  return androidState(navigator.userAgent, code);
+  return androidState(navigator.userAgent, androidCode());
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANDROID_SETUP, androidState, takeAppFlag } from './androidapp';
+import { ANDROID_SETUP, ANDROID_UPDATE, androidState, takeAppFlag } from './androidapp';
 
 describe('the Android app', () => {
   it('says its version once and leaves the rest of the address alone', () => {
@@ -14,5 +14,6 @@ describe('the Android app', () => {
     expect(androidState('Mozilla (Linux; Android 16)', 4, 4)).toBe('current');
     expect(androidState('Mozilla (Windows NT 10.0)', 0, 4)).toBe('none');
   });
+  it('asks the app to update, or opens the install page', () => { expect(ANDROID_UPDATE).toMatch(/^intent:\/\/update#Intent;scheme=nexo;.*install\.html;end$/); });
   it('opens the phone settings, or the install page without the app', () => { expect(ANDROID_SETUP).toMatch(/^intent:\/\/setup#Intent;scheme=nexo;package=io\.github\.eduardob999\.nexo;S\.browser_fallback_url=https%3A%2F%2Feduardob999\.github\.io%2Fnexo-app%2Finstall\.html;end$/); });
 });

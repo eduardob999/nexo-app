@@ -18,6 +18,8 @@ android {
         manifestPlaceholders["emu"] = findProperty("emu") as String? ?: "false"
         // A build against the emulators on this PC, for tests: never his data.
         buildConfigField("boolean", "EMU", (findProperty("emu") as String? ?: "false"))
+        // Test builds only: where to look for a newer version instead of the GitHub release.
+        buildConfigField("String", "UPDATE_URL", "\"${findProperty("update") as String? ?: ""}\"")
     }
     buildFeatures { buildConfig = true }
     signingConfigs {

@@ -18,3 +18,4 @@
 .get-panel li span { color: var(--muted); font-size: 15px; }
 .get-foot { margin: 18px 0 0; text-align: center; color: var(--muted); font-size: 15px; }
 .get-file { white-space: nowrap; }
+.get-panel p + ol { margin-top: 14px; }
