@@ -6,6 +6,8 @@ import { cardTags, placeLabel, ringClass, tagKey } from './cardmeta';
 import { FindButton } from './find/FindButton';
 import { returning } from './nav';
 import { isNewCard } from './seen';
+import { HoldRing } from './HoldRing';
+import { isQuiet } from './quiet';
 import type { Card } from './types';
 import { SwipeHints } from './ui/SwipeHints';
 import { useSwipe } from './ui/swipe';
@@ -16,6 +18,7 @@ interface Props {
   cards: Card[];
   now: Date;
   onDone: (card: Card) => void;
+  onSeen?: ((card: Card) => void) | undefined;
   onLater?: ((card: Card) => void) | undefined;
   /** Opens the add form with this day filled in. */
   onAdd?: ((day: string) => void) | undefined;
@@ -42,6 +45,7 @@ interface RowProps {
   dated?: boolean;
   draft: boolean;
   onDone: (card: Card) => void;
+  onSeen?: ((card: Card) => void) | undefined;
   onLater?: ((card: Card) => void) | undefined;
 }
 
@@ -62,10 +66,11 @@ function When({ item, lead, dated }: { item: Item; lead: boolean; dated: boolean
 }
 
 /** One card: a tap opens it, the ring or a swipe right marks it done, a swipe left picks another day. */
-const Row = memo(function Row({ item, now, lead = true, dated = false, draft, onDone, onLater }: RowProps) {
+const Row = memo(function Row({ item, now, lead = true, dated = false, draft, onDone, onSeen, onLater }: RowProps) {
   const { card, kind, trip } = item;
   const swipe = useSwipe({ onRight: () => onDone(card), onLeft: onLater ? () => onLater(card) : undefined, leaves: !draft });
   const title = card.title ?? card.id;
+  const quiet = isQuiet(card, now);
   const heat = kind === 'due' ? assignmentHeat(card, now) : null;
   const place = placeLabel(card);
   const tags = cardTags(card).filter((t) => t !== 'TASK' && !(t === 'TRIP' && trip));   // "leave" in front of the time says it already
@@ -83,16 +88,17 @@ const Row = memo(function Row({ item, now, lead = true, dated = false, draft, on
     </li>
   );
   return (
-    <li {...swipe} data-card={card.id} className={`row swipes ag-row band-${bandOf(card, now)}${ringClass(card)}${heat ? ` ag-due heat-${heat.level}` : ''}`}>
+    <li {...swipe} data-card={card.id} className={`row swipes ag-row band-${bandOf(card, now)}${ringClass(card)}${heat ? ` ag-due heat-${heat.level}` : ''}${quiet ? ' quiet' : ''}`}>
       <SwipeHints />
       <When item={item} lead={lead} dated={dated} />
-      <button className="ring" aria-label={`Mark done: ${title}`} onClick={() => onDone(card)} />
+      <HoldRing title={title} onDone={() => onDone(card)} onSeen={onSeen ? () => onSeen(card) : undefined} />
       <a className="row-main link" href={`#/card/${card.id}`} draggable={false}>
-        <span className="row-title">{isNewCard(card) ? <i className="new-dot" role="img" aria-label="New message from Nexo" /> : null}{title}</span>
-        {tags.length || heat || card.ready || draft || way || old || place || item.until ? (
+        <span className="row-title">{!quiet && isNewCard(card) ? <i className="new-dot" role="img" aria-label="New message from Nexo" /> : null}{title}</span>
+        {tags.length || quiet || heat || card.ready || draft || way || old || place || item.until ? (
           <span className="ag-meta">
             {tags.map((t) => <span key={t} className={`tagchip tag-${tagKey(t)}`}>{t}</span>)}
             {card.ready ? <span className="tagchip tag-progress">In progress</span> : null}
+            {quiet ? <span className="tagchip">Seen</span> : null}
             {heat ? <span className={`heat-chip heat-${heat.level}`}>{heat.label}</span> : null}
             {item.until ? <span>until {shortDay(item.until)}</span> : null}
             {way ? <span className="ag-way">{way}</span> : null}
@@ -112,16 +118,16 @@ const Row = memo(function Row({ item, now, lead = true, dated = false, draft, on
   );
 });
 
-interface ListProps { now: Date; withDraft: Set<string>; onDone: (card: Card) => void; onLater?: ((card: Card) => void) | undefined }
+interface ListProps { now: Date; withDraft: Set<string>; onDone: (card: Card) => void; onSeen?: ((card: Card) => void) | undefined; onLater?: ((card: Card) => void) | undefined }
 
-function Rows({ items, dated, nowAt, now, withDraft, onDone, onLater }: ListProps & { items: Item[]; dated?: boolean; /** Draw the line of the present minute here. */ nowAt?: number | undefined }) {
+function Rows({ items, dated, nowAt, now, withDraft, onDone, onSeen, onLater }: ListProps & { items: Item[]; dated?: boolean; /** Draw the line of the present minute here. */ nowAt?: number | undefined }) {
   // Only between what has begun and what has not: before the first or after the last it would say nothing.
   const line = nowAt === undefined ? 0 : items.filter((i) => (i.start ?? 0) <= nowAt).length;
   return (
     <ul className="rows panel-flat ag-rows">
       {items.map((i, k) => [
         k === line && k > 0 && nowAt !== undefined ? <li key="now" className="ag-now"><span>Now {hm(nowAt)}</span></li> : null,
-        <Row key={i.booked ? `${i.card.id}-${i.start}` : i.card.id} item={i} now={now} dated={!!dated} lead={k === 0 || items[k - 1]?.kind !== i.kind} draft={withDraft.has(i.card.id)} onDone={onDone} onLater={onLater} />,
+        <Row key={i.booked ? `${i.card.id}-${i.start}` : i.card.id} item={i} now={now} dated={!!dated} lead={k === 0 || items[k - 1]?.kind !== i.kind} draft={withDraft.has(i.card.id)} onDone={onDone} onSeen={onSeen} onLater={onLater} />,
       ])}
     </ul>
   );
@@ -182,7 +188,7 @@ const List = memo(function List({ a, late, onLate, onAdd, ...list }: ListProps &
         <section id="ag-undated" className="ag-day">
           <div className="ag-head"><h2><b>No date</b></h2></div>
           <ul className="rows panel-flat ag-rows no-when">
-            {a.undated.map((c) => <Row key={c.id} item={{ card: c, kind: 'any', day: '', start: null, end: null }} now={list.now} draft={list.withDraft.has(c.id)} onDone={list.onDone} onLater={list.onLater} />)}
+            {a.undated.map((c) => <Row key={c.id} item={{ card: c, kind: 'any', day: '', start: null, end: null }} now={list.now} draft={list.withDraft.has(c.id)} onDone={list.onDone} onSeen={list.onSeen} onLater={list.onLater} />)}
           </ul>
         </section>
       ) : null}
@@ -307,7 +313,7 @@ const Chevron = ({ d }: { d: string }) => <svg width="20" height="20" viewBox="0
  * The agenda: a week strip that stays on top, and every day from today on in order, with the empty stretches folded.
  * The day at the top of the list is the day marked in the strip.
  */
-export function Upcoming({ cards, now, onDone, onLater, onAdd, withDraft = NONE }: Props) {
+export function Upcoming({ cards, now, onDone, onSeen, onLater, onAdd, withDraft = NONE }: Props) {
   // The app draws every five seconds; the days only change with the cards or the minute.
   const minute = Math.floor(now.getTime() / 60_000);
   const [pick, setPick] = useState(kept.pick);
@@ -320,9 +326,10 @@ export function Upcoming({ cards, now, onDone, onLater, onAdd, withDraft = NONE 
   const held = useRef(false);
   const goal = useRef<string | null>(null);
 
-  const latest = useRef({ onDone, onLater, onAdd });
-  latest.current = { onDone, onLater, onAdd };
+  const latest = useRef({ onDone, onSeen, onLater, onAdd });
+  latest.current = { onDone, onSeen, onLater, onAdd };
   const done = useCallback((c: Card) => latest.current.onDone(c), []);
+  const seen = useCallback((c: Card) => latest.current.onSeen?.(c), []);
   const later = useCallback((c: Card) => latest.current.onLater?.(c), []);
   const add = useCallback((d: string) => latest.current.onAdd?.(d), []);
   const flip = useCallback(() => setLate((v) => { kept.late = !v; return !v; }), []);
@@ -394,7 +401,7 @@ export function Upcoming({ cards, now, onDone, onLater, onAdd, withDraft = NONE 
       </header>
       <Weeks a={a} at={at < a.today ? a.today : at} onDay={goDay} />
       <div ref={list}>
-        <List a={a} now={at0} late={late} onLate={flip} withDraft={drafts} onDone={done} onLater={onLater ? later : undefined} onAdd={onAdd ? add : undefined} />
+        <List a={a} now={at0} late={late} onLate={flip} withDraft={drafts} onDone={done} onSeen={onSeen ? seen : undefined} onLater={onLater ? later : undefined} onAdd={onAdd ? add : undefined} />
       </div>
     </main>
   );

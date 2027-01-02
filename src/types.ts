@@ -39,6 +39,11 @@ export interface Card {
   relay?: string;
   /** He pressed Ready: in progress, off the high bands, and closed by itself after `until` (never for an assignment). */
   ready?: { at: string; until?: string } | null;
+  /** He pressed the ring briefly: seen. `last` is the newest entry's time then; the card is dim while it still is. */
+  quiet?: { at: string; last: string } | null;
+  /** Cards tied to this one: closing either closes both. */
+  linkedNote?: string;
+  links?: string[];
   /** He pressed Discard: the card is done and Nexo reads why. */
   discarded?: { at: string; reason: string };
   /** Set when he reopens a finished card. */

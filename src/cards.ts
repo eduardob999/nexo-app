@@ -77,6 +77,16 @@ export function reopenCard(uid: string, id: string): Promise<void> {
   return batch.commit();
 }
 
+/** He has seen the card (a short press on its ring), or takes that back. No entry, so Nexo is not called. */
+export function quietCard(uid: string, card: Card, on: boolean): Promise<void> {
+  const at = new Date().toISOString();
+  const last = card.last?.ts ?? '';
+  const batch = writeBatch(db);
+  batch.update(doc(db, ...root(uid), 'cards', card.id), { quiet: on ? { at, last } : deleteField() });
+  intent(batch, uid, { type: 'quiet', cardId: card.id, on, last });
+  return batch.commit();
+}
+
 /** One card by id, open or done, so a finished card's thread can still be read. */
 export function watchCard(uid: string, id: string, on: (c: Card | null) => void): () => void {
   return onSnapshot(doc(db, ...root(uid), 'cards', id), (snap) => {

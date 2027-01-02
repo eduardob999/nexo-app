@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2027-01-02T17:30', area: 'nexo', title: 'Press for seen, hold for done', text: 'A press on a card’s circle dims it until something new is written. Hold half a second for done.', href: '#/', top: true },
   { at: '2026-12-31T15:23', area: 'nexo', title: 'No draft text is lost when two edits meet', text: 'If your edit replaces a newer text from Nexo, the draft shows it and you can take it back. A refused edit is given back.', href: '#/drafts' },
   { at: '2026-12-31T15:20', area: 'nexo', title: 'Drafts and notes beside their list', text: 'On the computer with two columns, what you open shows next to the list. J and K go to the next and the one before.', href: '#/drafts' },
   { at: '2026-12-31T15:45', area: 'nexo', title: 'Settings on its own screen', text: 'Display, notifications, pause, install and secrets left Browse. Open it from its tile there, or from the sidebar.', href: '#/settings', top: true },

@@ -1607,3 +1607,20 @@ button.tool-chip::after, a.tool-chip::after { content: ''; position: absolute; i
 .to-tomorrow { flex: none; padding: 0 12px; } .band-title:has(.all-tomorrow) { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; } .all-tomorrow { margin-left: auto; height: 44px; letter-spacing: 0; text-transform: none; color: var(--ink); }
 .row .ask-options { margin-top: 10px; } .row .ask-send:disabled { display: none; }
 .screen.center > a.chip-btn.link { justify-self: center; }
+
+/* The mark on a card: press for seen, hold for done (nmye3tqe7oxa). The filling ring is wider than a fingertip. */
+.hold-ring { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.hold-ring::before { content: ''; position: absolute; inset: -10px; border-radius: 50%; }
+.hold-ring:active { background: var(--tint); }
+.hold-fill { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; transform: rotate(-90deg); pointer-events: none; opacity: 0; z-index: 3; }
+.hold-fill circle { fill: none; stroke-width: 6; }
+.hold-track { stroke: var(--chip); }
+.hold-arc { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.hold-ring.holding .hold-fill { opacity: 1; transition: opacity 0s linear .1s; }
+.hold-ring:not(.holding) .hold-fill { transition: none; }
+.hold-ring.holding .hold-arc { stroke-dashoffset: 0; transition: stroke-dashoffset .4s linear .1s; }
+
+/* Seen: the card stays, quietly, until something new is written on it. */
+.row.quiet, .alarm-panel .row.quiet, .panel-flat .ag-row.quiet { background: none; border-left-color: transparent; box-shadow: none; --ring: var(--later-ring); --tint: var(--chip); }
+.row.quiet .row-body > *, .row.quiet > .row-main, .row.quiet .ag-when { opacity: .55; }
+.row.quiet .ring { border-width: 2px; background: var(--chip); }

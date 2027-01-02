@@ -1,3 +1,4 @@
+import { isQuiet } from './quiet';
 import { bookedOf, daysBetween, dayText, hm, itemOf, nowIn, placeOf, sitsThrough, type Item } from './agenda';
 import { eventStarts } from './alarm';
 import { assignmentHeat, type AssignmentHeat } from './assignment';
@@ -166,7 +167,7 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
   if (alarm) return pick('alarm', alarm, 'Alarm', '');
 
   const late = queue.find((c) => {
-    if (bandOf(c, now) !== 'urgent' || !c.due) return false;
+    if (bandOf(c, now) !== 'urgent' || !c.due || isQuiet(c, now)) return false;
     const i = itemOf(c);
     return !!i && (i.day < today || (i.day === today && i.start !== null && i.start < t));
   });
@@ -174,7 +175,7 @@ export function nowAt(board: Card[], now: Date, trip?: Card): NowPick {
 
   const n = items.find((i) => i.at > t && i.at < DAY);
   if (n) return pick('next', n.card, n.kind === 'trip' ? 'Trip today' : n.booked && tag(n.card) === 'ASSIGNMENT' ? `Work on it at ${hm(n.at)}` : 'Next', n.kind === 'trip' ? `${(() => { const ride = firstRide(n.card.plan?.out); return ride ? `${ride.word} departs` : 'Leave'; })()} in ${span(n.at - t)}` : n.at - t < 30 ? `in ${span(n.at - t)}` : `${span(n.at - t)} free`, n.at);
-  const todo = queue.find((c) => !isNews(c) && !isTrip(c) && ['qa', 'urgent', 'overdue', 'today'].includes(bandOf(c, now)));
+  const todo = queue.find((c) => !isNews(c) && !isTrip(c) && !isQuiet(c, now) && ['qa', 'urgent', 'overdue', 'today'].includes(bandOf(c, now)));
   if (todo) return pick('todo', todo, 'First on the list', 'no set times left');
   return pick('clear', undefined, 'Now', '');
 }

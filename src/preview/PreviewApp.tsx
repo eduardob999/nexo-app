@@ -47,6 +47,7 @@ import { Today } from '../Today';
 import { TabBar as Bar } from '../TabBar';
 import { AddButtons } from '../AddButtons';
 import { DeskPreview } from './DeskPreview';
+import { SeenPreview } from './SeenPreview';
 import { Desk } from '../desk/Desk';
 import { ToastHost } from '../Toast';
 import { flash } from '../toast';
@@ -273,6 +274,7 @@ export function PreviewApp({ route }: { route?: string } = {}) {
   }
   applyEcoFixture(/(?:^|-)eco-(fresh|stale|absent|study-busy|study-done|study-none|study-goal|page-(?:full|one|old|none|late))$/.exec(which)?.[1] ?? 'absent');
   if (EDGES.includes(which)) return <EdgePreview which={which} cards={FIXTURES} now={NOW} />;
+  if (which === 'seen' || which === 'seen-upcoming') return <><SeenPreview cards={FIXTURES} now={NOW} upcoming={which === 'seen-upcoming'} /><TabBar current="today" draftCount={0} /></>;
   if (which === 'study') { applyEcoFixture('page-full'); return <><StudyPage cards={[]} /><TabBar current="browse" draftCount={0} /></>; }
   if (which.startsWith('course-')) return <CoursePreview key={which} mode={which.slice(7)} />;
   if (which.startsWith('now-')) { applyEcoFixture('study-busy'); return <NowPreview which={which.slice(4)} />; }
