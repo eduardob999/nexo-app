@@ -541,6 +541,9 @@ const NEAR = 2;             // pixels; the PC rounds, and that is not the page h
 const RECENT = 64;          // ms; how far back the speed of a drag is measured, and so how long a resting finger still counts as moving
 const STALE = 4000;         // ms; after this a picture is believed even if it does not know about the last swipe
 
+/** How much of the window may be left without a picture while he drags. */
+const EDGE = 0.15;
+
 /**
  * The phone's own scrolling. The picture follows the finger and glides on its own; the PC is told once, when the finger
  * lifts, how far the page should go, and its next picture only corrects what is shown here. All in picture pixels.
@@ -669,6 +672,13 @@ export class Scroller {
       if (this.down) { const was = this.shown; this.follow(); this.trace.forEach((t) => { t.y += this.shown - was; }); } else { this.pull = 0; this.mine = false; if (still) this.shown = this.in(at.y); }
     }
     this.reach(pics);
+    // The PC has arrived, and there are pictures missing between here and there: nothing will fill them, so go there.
+    const to = this.in(this.base);
+    if (!this.down && !this.live && at.k === this.k && Math.abs(at.y - to) <= NEAR && (to < this.lo - 2 || to + this.h > this.hi + 2)) {
+      this.shown = to;
+      this.speed = 0;
+      this.reach(pics);
+    }
   }
 
   /** New pieces arrived without the window having moved. */
@@ -690,9 +700,14 @@ export class Scroller {
 
   private follow(): void {
     const y = this.base + this.rest;
-    this.shown = this.in(y);
-    // Nothing to scroll here may mean that a part of the page scrolls instead, so the picture gives way fully.
-    this.pull = (y - this.shown) * (this.max > 0 ? 0.35 : 1);
+    const give = EDGE * this.h;
+    let to = this.in(y);
+    // With no video to fill it, not far past what the phone holds, or the window is mostly empty until the PC answers.
+    if (!this.live && this.hi - this.lo >= this.h) to = clamp(to, Math.min(this.shown, this.lo - give), Math.max(this.shown, this.hi - this.h + give));
+    this.shown = to;
+    // Nothing to scroll here may mean that a part of the page scrolls instead, so the picture gives a little.
+    const most = Math.max(80, give);
+    this.pull = clamp((y - this.in(y)) * (this.max > 0 ? 0.35 : 1), -most, most);
   }
 
   /** The finger lifts at `speed` (pixels per ms). How far the PC should scroll, or null when it is already there. */

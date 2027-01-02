@@ -22,6 +22,7 @@ export interface NewThing {
 }
 
 export const WHATS_NEW: readonly NewThing[] = [
+  { at: '2027-01-02T17:40', area: 'web', title: 'Taps land where you press', text: 'Also on pages wider than the phone. While the PC catches up, scrolling leaves at most a thin empty strip.', href: '#/web' },
   { at: '2027-01-02T17:30', area: 'nexo', title: 'Press for seen, hold for done', text: 'A press on a card’s circle dims it until something new is written. Hold half a second for done.', href: '#/', top: true },
   { at: '2026-12-31T15:23', area: 'nexo', title: 'No draft text is lost when two edits meet', text: 'If your edit replaces a newer text from Nexo, the draft shows it and you can take it back. A refused edit is given back.', href: '#/drafts' },
   { at: '2026-12-31T15:20', area: 'nexo', title: 'Drafts and notes beside their list', text: 'On the computer with two columns, what you open shows next to the list. J and K go to the next and the one before.', href: '#/drafts' },

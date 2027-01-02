@@ -284,6 +284,15 @@ describe('scrolling on the phone', () => {
     expect(back).toEqual({ dy: Math.round(there - 750), k: 2 });
     expect(Math.abs(s.shown - there)).toBeLessThan(1);
   });
+  it('does not leave the window mostly empty while it waits for the PC', () => {
+    const s = start();                       // holds the first 1800 pixels of the page
+    s.hold(); s.move(3000);
+    expect(s.shown).toBe(1290);              // the end of what it holds, and no more than 15% of the window past it
+    s.release(0, 0);
+    s.place(at(0, 1, { full: 600, page: 'b' }), [], 0);
+    s.hold(); s.move(900);
+    expect([s.shown, s.pull]).toEqual([0, 90]);
+  });
   it('goes no further than the page, and gives way where nothing scrolls', () => {
     const s = start();
     s.hold(); s.move(-100);
