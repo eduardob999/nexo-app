@@ -30,6 +30,21 @@ export const PRESETS: SecretPreset[] = [
       { key: 'KAJI_CAL_PARTNER', label: 'Partner calendar', type: 'text', hint: 'her@gmail.com' },
     ],
   },
+  {
+    name: 'healthchecks',
+    title: 'PC off alert',
+    about: 'Paste the ping URL of your check on healthchecks.io. The computer calls it every 10 minutes, and the site writes to you when that stops.',
+    fields: [{ key: 'HC_URL', label: 'Ping URL', type: 'url', hint: 'https://hc-ping.com/…' }],
+  },
+  {
+    name: 'keybackup',
+    title: 'Copy of the keys',
+    about: 'A passphrase of 12 characters or more locks the daily copy of your computer\u2019s keys in OneDrive. Keep it somewhere else too: without it the copy cannot be opened.',
+    fields: [
+      { key: 'PASSPHRASE', label: 'Passphrase', type: 'password' },
+      { key: 'CONFIRM', label: 'Same again', type: 'password' },
+    ],
+  },
 ];
 
 const KEY_RE = /^[A-Z][A-Z0-9_]{0,39}$/;
